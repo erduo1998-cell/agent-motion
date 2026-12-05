@@ -1,10 +1,10 @@
 {
-  "version": "2.0.0-rc.2",
+  "version": "2.0.0-rc.3",
   "baseline": "e7c4271a375792da1bfb98005f1edbe9c5c44280",
   "files": [
     {
       "path": ".agents/motion-craft-install.json",
-      "sha256": "c1d95021f36f65420a2d831255ec33092d361a6d7cebc1f5c837901392d67bb9"
+      "sha256": "5ea71195d36bee53df4dfd82ac49dd175964101fc98b7a7a8168886b7140e9d6"
     },
     {
       "path": ".agents/skills/motion-craft/SKILL.md",
@@ -256,7 +256,7 @@
     },
     {
       "path": ".gitattributes",
-      "sha256": "d60f352d0db1404c70afb4bb8b2ca3fd1c610572aa40720e8a0b7baa7885418c"
+      "sha256": "3926bf161e003c71a5f72e6a3a01784c4a07e3e4f82c8e4a240e47a8691a510e"
     },
     {
       "path": ".github/CONTRIBUTING.md",
@@ -288,7 +288,7 @@
     },
     {
       "path": "01-拆片建库/README.md",
-      "sha256": "98905d55b97c5f3cea2a3f2ecd15f2dba52ae9add8bf5919654a42d271e1deac"
+      "sha256": "069c91ced85113c2eb53241dd4fb217a3c62cccf2518ed82fee62b11501fbd72"
     },
     {
       "path": "01-拆片建库/examples/pulse-card/manifest.json",
@@ -348,11 +348,11 @@
     },
     {
       "path": "02-口播动效/BACKENDS.md",
-      "sha256": "3ca1c6adb96a094a9d48a5e3b6d2b63d6ef9ad75200eaff17e1ad8201af17b7e"
+      "sha256": "f1937fda833d87ce3be872de5f4b1b40d11a6a5e3c030972d0878167ea4825ec"
     },
     {
       "path": "02-口播动效/README.md",
-      "sha256": "210c2086d9d6a52b1896facfa1f64aa1abfc14b71a0b0cc283038a855ef0b2dd"
+      "sha256": "0549e29676787a0d005e17a382abf2f43b96540753e42f590c3c82ba9eade89a"
     },
     {
       "path": "02-口播动效/skills/am-animate-talk/SKILL.md",
@@ -377,14 +377,6 @@
     {
       "path": "02-口播动效/skills/am-sound-motion/scripts/mix_picture.py",
       "sha256": "4402a4a3e66b44a6960904ff584e8bb7beda8676a2f2889c9d725295d5f4a7c4"
-    },
-    {
-      "path": "02-口播动效/tools/player.css",
-      "sha256": "c3eec912bad705040ebdce4c3d6446490c6849f96a548f21f65dd31198d38aed"
-    },
-    {
-      "path": "02-口播动效/tools/player.js",
-      "sha256": "d40e1055bf9b50489ac851cb529a995562b6a72d9ec6ef218be3e1f88aa3d9bd"
     },
     {
       "path": "02-口播动效/tools/render.mjs",
@@ -484,11 +476,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "c62e430336e44099dd42f0e65a6692951c9d9c03ff9126ecf7a6800a391bfbc4"
+      "sha256": "f8a60aa815075701be652a194a70941c0102b712c2c7bf5a460083d739b1d6a7"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "sha256": "da811fc4ada9952d0f75607bfe1de02820f51e3aa0525278437b7a4ff68ac440"
+      "sha256": "f262a74968887b23b21ebace235b1d945411287138f27e2078f32515c853fe33"
     },
     {
       "path": "docs/COMMERCIAL-LICENSE.md",
@@ -516,23 +508,23 @@
     },
     {
       "path": "docs/getting-started.md",
-      "sha256": "208cc556b9d2ff82c480f7595e99ed03a83c345068d058939127e35902553f30"
+      "sha256": "5646f9beca785094d6d58b4efe702d4967a279ee6757d0c449079abfb6510637"
     },
     {
       "path": "docs/i18n/README.en.md",
-      "sha256": "9a5bd6b3baa65abc5947389f0558d31c710055076de012480cb9c80cf374361f"
+      "sha256": "7f5e3ad3da152aea76478546e771b55041a3f2c9042efd479184b990300c972c"
     },
     {
       "path": "docs/i18n/README.es.md",
-      "sha256": "30bce0a3bd4c07f6a603ad29e25e46a98b60ccad56077ca8956cd77b2e2e2c47"
+      "sha256": "6fd9b057ea4cf25725d9240e6e488e1249ee4dd0996f08a3c64fd2e7db797278"
     },
     {
       "path": "docs/i18n/README.fr.md",
-      "sha256": "ff915f7ded3440988453faf598663d06f2fdd093e1d6dc99e8f1075517ce7316"
+      "sha256": "619bf9a0cc0d369c56adfd51b830d31e73feb3e6fd09be3d37dd7890f3e6cb1b"
     },
     {
       "path": "docs/i18n/README.ja.md",
-      "sha256": "0419eb5fe52e83bd90bf4772ee340fef4670e62af7bbe0b9a168f80d4cfa54b0"
+      "sha256": "c5faf0229bbee6b17429a427f95ab953705b589c06ff215d8bea84ace9530e3d"
     },
     {
       "path": "docs/i18n/README.zh-CN.md",
@@ -543,64 +535,8 @@
       "sha256": "ec47cc435248d48698c322f2e818c1c692441fbdd836ad9ef3ae50a9964ecc7b"
     },
     {
-      "path": "examples/creator/ai-efficiency/README.md",
-      "sha256": "181f753b44f2063b84ff8276dfb1ad4de78e75ebee88cfadfc1a4ac97246be77"
-    },
-    {
-      "path": "examples/creator/ai-efficiency/content.js",
-      "sha256": "520118af6f0725901659f1c4ec6bb6c5a90ec6856e471d63f22cb6a846b56807"
-    },
-    {
-      "path": "examples/creator/ai-efficiency/index.html",
-      "sha256": "2be029b4f9f7aa37b733243a99960eacbe41196bfdbc3329163ee6fb5a0848a2"
-    },
-    {
-      "path": "examples/creator/ai-efficiency/preview.mp4",
-      "sha256": "9ada82d1a436aa91e8763046f390788196d3bb90194034ca632b83e40ddc1a0f"
-    },
-    {
-      "path": "examples/creator/ai-efficiency/replacement.mp4",
-      "sha256": "45f9b2382ca572cb0de1640595c3eebc3273557616e75b7d517667a54a09483b"
-    },
-    {
-      "path": "examples/creator/ai-efficiency/scene.js",
-      "sha256": "b38508a2fcbe27d331381013cb049bff14b4d0a56a47a001b48ddda8e3e2fae7"
-    },
-    {
-      "path": "examples/creator/project-practice/README.md",
-      "sha256": "d7a7ad0f6b0fad7bd5e7bd1fd3dfd3c1397889c9f0a3b319714c9bf58f4cd784"
-    },
-    {
-      "path": "examples/creator/project-practice/content.js",
-      "sha256": "7bc89fe32000ad2fef89642d0c426ed2e465dd97d8456d55016347ca4777a2f0"
-    },
-    {
-      "path": "examples/creator/project-practice/index.html",
-      "sha256": "94bc0d70596522b64539a7b48e76128c3eb5432831e04b2582c989001053079e"
-    },
-    {
-      "path": "examples/creator/project-practice/preview.mp4",
-      "sha256": "d08ca45e9070e0b4bfcece098b200ace0a004750cff9aaf7e7a1d2cb31619457"
-    },
-    {
-      "path": "examples/creator/project-practice/replacement.mp4",
-      "sha256": "b63c4e93032b83e1c75181e714f6849304e3c469661e6caf3d8bad53ecdacc9e"
-    },
-    {
-      "path": "examples/creator/project-practice/scene.js",
-      "sha256": "5ee5f71d4cb7e3fc88d8965dfc10d61c1774900bad87a21ff09c83e6d3d8a9df"
-    },
-    {
       "path": "examples/gallery/README.md",
-      "sha256": "bcd41f46a6fac0374b400b61515da3f28c962f0c6f45444f3f7ffb4d3f25fdf0"
-    },
-    {
-      "path": "examples/gallery/drawers.gif",
-      "sha256": "341386051abbe5771dace9948e9181947a60b5fab7c9f4653c912a24672e4d98"
-    },
-    {
-      "path": "examples/gallery/drawers.webp",
-      "sha256": "ce9e04c66ddabda10f3080e6b38ccf49fad1f65730f9eab266c35bf7fa222ffa"
+      "sha256": "974643618ab2d378375f7b56f26fa240c1617ccf3d76c853d7b4a6dc81f2533c"
     },
     {
       "path": "examples/gallery/greening-compare.gif",
@@ -612,7 +548,7 @@
     },
     {
       "path": "examples/gallery/index.html",
-      "sha256": "192a7e9fb29812490b8a11788489bb884a5a58f83f5cdf01dbd81c31a642bd98"
+      "sha256": "b057d2f614a62525df2c449f93e53195778d59f84445e2b3ac89ac4fb79281f2"
     },
     {
       "path": "examples/gallery/mail-rail.gif",
@@ -679,20 +615,140 @@
       "sha256": "653c12f3c63d5a07a44e3971a2724bfc7f19a5690bdceb3e2a8bca07c119f3f0"
     },
     {
-      "path": "examples/gallery/paper-handoff.gif",
-      "sha256": "e7434fbfabd180781ea92c4a1113dea8daceab8e1d4a84444b4857ddb84aff18"
+      "path": "examples/originals/ai-beyond-efficiency/README.md",
+      "sha256": "e001ca0def6de54c5975145bdd610b2fd36ec1cd6b1470aa2ab180bc65bc8695"
     },
     {
-      "path": "examples/gallery/paper-handoff.webp",
-      "sha256": "d86a140e376aabeaedce9b69a11fffa9095e782e7516adc168cf605f0bf37ab1"
+      "path": "examples/originals/ai-beyond-efficiency/lettering.py",
+      "sha256": "256d41b51b8b566442532f90e41915cf36b03b0726591abfe1019c8aba88b17d"
+    },
+    {
+      "path": "examples/originals/ai-beyond-efficiency/preview.gif",
+      "sha256": "d2154fab4d8ce8843178ad36e5e6685a77a103f36d6cc4d7450d93fef4ef030a"
+    },
+    {
+      "path": "examples/originals/ai-beyond-efficiency/preview.mp4",
+      "sha256": "01261af4edeb971264280869a92515f68ac846de16648a3a338273fd2f72018f"
+    },
+    {
+      "path": "examples/originals/ai-beyond-efficiency/render.py",
+      "sha256": "55557c019d07a670097c2366c0bf9432bc48834fe83315d2e6434c85c685387e"
+    },
+    {
+      "path": "examples/originals/ai-beyond-efficiency/scene.py",
+      "sha256": "a7ee578b9d201f1e0880ee4e48371f03ce06e28cc1d85964a30a4b90657f1fc1"
+    },
+    {
+      "path": "examples/originals/ai-beyond-efficiency/source/SequenceReviewer.py.txt",
+      "sha256": "74de9e2cbfed92db354acdbda13a7e9331ba6b88cecde65a918249eefa767ba0"
+    },
+    {
+      "path": "examples/originals/ai-beyond-efficiency/title-window.mp4",
+      "sha256": "4d5cc3c605671a217bbdd935994ac3e66ef5a3a57f20ecf48013f0a581aae2e4"
+    },
+    {
+      "path": "examples/originals/ai-beyond-efficiency/title.json",
+      "sha256": "7c16d4887854808f1fe1b7c1755ff98ee22c7877ee5a82633c381133d95d5c91"
+    },
+    {
+      "path": "examples/originals/ai-beyond-efficiency/素材/人物.png",
+      "sha256": "85774db1e2ba9ddb3f4a7f84acfdf45eeb3bbd0163c3761db8bb174d1ef79555"
+    },
+    {
+      "path": "examples/originals/ai-beyond-efficiency/素材/前段.mp4",
+      "sha256": "43a4c73cce2c09191f3b0bbe034b886daed4aa3d3dd24e754c062993880e0bbb"
+    },
+    {
+      "path": "examples/originals/ai-beyond-efficiency/素材/无字背景.mp4",
+      "sha256": "19f1cbc02315af14fd084aca897849d9c1795b575233975c8c943914a64d057a"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/README.md",
+      "sha256": "e90b136a2b37c37562edfa6208e05c5564a8ad77c3d3f8954bc388c16cdf2671"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/preview.gif",
+      "sha256": "d827a6a1cabeb33e0ba926d01f11b66405ca25d181200ede281f3f5c29918430"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/preview.mp4",
+      "sha256": "11df863e4e38bfb7cc56b1f1f9f6e5735395c4fa6704e93c35439b48adc692cc"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/render.py",
+      "sha256": "aa6e3e712e5e3c60295f072b74d18f594e72d12d22e7c731b1a2b9f9c4decbd0"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/共享工程/keynote_kit.py",
+      "sha256": "6a6198877208ab406bb4ec2df81414d85d2fd225a73b37249c3744e8826a309a"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/共享工程/render_package.py",
+      "sha256": "d4f5aa8d48d3bbfbc412470ac060bec5ab42d480b4618d9a58bd83c622b81420"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/分包工程/B16/sound/已混音轨.flac",
+      "sha256": "cd46ce1ff7ef23498aef02936ba0e7d32a2a272d9935c99b55f382d669fbcde3"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/分包工程/B16/template/render.py",
+      "sha256": "f06e407722008494940468144e156c0d167b487f2f5ee722b717b66319ebe0f5"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/字体/IBMPlexMono-Light.ttf",
+      "sha256": "1d1488e07efe5c4619f40bb260d3e286e67c8c369c800fcd33f4eb83a6a63fdd"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/字体/IBMPlexMono-OFL.txt",
+      "sha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/引擎/4k-4x3.patch",
+      "sha256": "ecefab027339194f02cc803de9721ad354c59a34acf3c0f30e839cab8c56eff0"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/引擎/4x3.patch",
+      "sha256": "eb6d99478364a8b639bf5e1a8b398347b7144a3370dfd3b443a136ee8b0f7fd6"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/引擎/ff-tracking/LICENSE",
+      "sha256": "868ccb739a0779a1933dd85f4a24dbece770431be01d8709cc9e11b76976961a"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/引擎/ff-tracking/tools/backend.rs",
+      "sha256": "e0d8d59a80e575f960ee8a88f482069cab62742cdb62947fe1534cfb83a3801c"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/引擎/motion/Cargo.lock",
+      "sha256": "81f1cb2f9a8454ffc39881679e91e37d4e009ca80f6cb17e5c778dbd6ace07e9"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/引擎/motion/Cargo.toml",
+      "sha256": "56329671b37c4fe105b2d4905cdb0dd6169493756199c75f822227e2fca1812c"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/引擎/motion/shaders/plane.sksl",
+      "sha256": "4877c80471cdc240b7f15e325ae92507efec57d628c39b9e7cef55761c54e7b5"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/引擎/motion/src/main.rs",
+      "sha256": "aec9a9f35899111240c7434814df9936a796d3f1f86681061ca76123489fa637"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/引擎/upstream.lock.json",
+      "sha256": "09543fea8e64e75c144f38bf7f70abaabb805f07b5366fb917efea78726d7e48"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/时间线.json",
+      "sha256": "b8fd6a4507493a396e1b194329fdb16e2aedd75a8d133929585d133f7a0efb72"
+    },
+    {
+      "path": "examples/originals/pdsa-cycle/构建运行时.sh",
+      "sha256": "d7603d5b9bb22a38d487d3dcf9b4c84537cdb844de7ac50686c4660dba6981a4"
     },
     {
       "path": "examples/series/README.md",
-      "sha256": "00b05238363d7d2664c761d7315bb44bc742392d8156febca801e40c50fbbea4"
-    },
-    {
-      "path": "examples/series/combined.mp4",
-      "sha256": "c99d5e1ecc16c50d24e8eb75424a851872e27e43ebcbca404c34cbed3b8af7c3"
+      "sha256": "28597d83ab48f769905a47c1c60a45f9be81c919bd7ffd8ee26e37f23392fd69"
     },
     {
       "path": "examples/series/episode.srt",
@@ -704,11 +760,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "e0d6f0f42125efa571131e1e46cd5350ffda245f25e45f244a3cebfb7a2d7cf5"
+      "sha256": "9d4af503e2189e3b40267b7da161739d0129588c32dacb962af5060a003c6a38"
     },
     {
       "path": "package.json",
-      "sha256": "f1b61b7b8e8d8fbd0017114edf119f367a5c897fd320db7eed3e08d388cad3ad"
+      "sha256": "b1214c485c3e80d7a81597cd6e7e7564b2b358ffd2a4a8966f6fe20de2cf2636"
     },
     {
       "path": "reference-library/typography/browser-font-check.json",
@@ -1016,7 +1072,7 @@
     },
     {
       "path": "serve.mjs",
-      "sha256": "73874b86440ae2978c265034313aab9bc27112f92876c4915c75319a815ca5c5"
+      "sha256": "4ae1dbaa36d2fce435690be05d39675ef50c74418ee17f7e0cfad4d8d6494f63"
     },
     {
       "path": "start.bat",

@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/mrsarac/ff-tracking",
+  "commit": "579f5be9e10023164bc2fe7e5b955dea20ddd1c9",
+  "fframes": "1.2.0",
+  "cargo_lock_sha256": "39e43f2feb615363be78a8296d4bc05ed74f8ed1e350b063ed3e2c8cd2750392",
+  "license": "MIT",
+  "workspace": "engine/ff-tracking"
+}

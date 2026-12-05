@@ -18,7 +18,7 @@
 | **生成したカット** | **短編の見本** |
 | [<img width="250" src="../../examples/gallery/meeting.gif" alt="生成したカット">](../../examples/gallery/meeting-17.mp4) | [<img width="250" src="../../examples/gallery/mail-rail.gif" alt="短編の見本">](../../examples/gallery/mail-rail.mp4) |
 
-**文字を替えて試す** · [書類の受け渡し](../../examples/creator/ai-efficiency/README.md) · [4段の引き出し](../../examples/creator/project-practice/README.md) · [作例一覧](../../examples/gallery/README.md)
+**制作アーカイブに保存した完成映像とプロジェクトファイル** · [《AI 带来的不只是提效》](../../examples/originals/ai-beyond-efficiency/README.md) · [《PDSA 循环》](../../examples/originals/pdsa-cycle/README.md) · [作例一覧](../../examples/gallery/README.md)
 
 ## インストールと使い方
 

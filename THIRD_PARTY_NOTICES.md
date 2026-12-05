@@ -13,13 +13,15 @@ The custom Motion Craft Community License 1.0 at the repository root applies to 
 | NumPy / ONNX Runtime | NumPy BSD-3-Clause; ONNX Runtime MIT; transitive packages retain their notices | Installed into the private Python environment |
 | Robust Video Matting (RVM) | [Upstream GPL-3.0 license](https://github.com/PeterL1n/RobustVideoMatting/blob/53d74c6826735f01f4406b5ca9075eee27bec094/LICENSE); no separate permissive weight license was found | Official MobileNetV3 FP32 ONNX download, SHA-256 checked. Model and license cached separately under `.runtime/models`; weights are not shipped in this repository |
 | Font library | SIL Open Font License 1.1; each family's `OFL.txt` | Original font files, source manifest and notices retained under `reference-library/typography` |
+| Renderer used by the two original production shots | Bundled ff-tracking backend under MIT. Cargo dependencies retain their own licenses. | [Renderer source and revision](examples/originals/pdsa-cycle/引擎/upstream.lock.json) · [MIT notice](examples/originals/pdsa-cycle/引擎/ff-tracking/LICENSE) |
+| PDSA font and soundtrack | IBM Plex Mono Light under OFL 1.1. The PDSA mix uses four CC0 sound sources. | [Font notice](examples/originals/pdsa-cycle/字体/IBMPlexMono-OFL.txt) · [Sound credits and scope](examples/originals/pdsa-cycle/README.md) |
 | Gallery previews | [Viewing scope](examples/gallery/README.md) | Selected creator-authorized video excerpts. No license to redistribute the source footage, distinctive characters or third-party marks is granted. |
 | Local production tools | Blender (GPL), Pillow (HPND), FFmpeg and FFprobe (individual build licenses) | Where used these are installed and invoked separately. |
 | Hosted image, voice and video providers | Provider terms apply | Credentials, voices and hosted model weights are supplied separately by each creator. |
 
 The silent greenery comparison MP4 is the same face-blurred file previously approved for public display. Its short GIF preview comes from that file. Both are for viewing under the [demonstration media notice](https://github.com/erduo1998-cell/agent-motion/blob/e7c4271a375792da1bfb98005f1edbe9c5c44280/docs/media/LICENSE.md).
 
-The original font notices accompany the files in `reference-library/typography/fonts`. Project diagrams and editable examples use the project license. Upstream rights in all materials remain with their owners.
+The original font notices accompany the files in `reference-library/typography/fonts`. Project diagrams use the project license. For the production footage, source files and applicable terms, see the project notes for [AI 带来的不只是提效](examples/originals/ai-beyond-efficiency/README.md) and [PDSA 循环](examples/originals/pdsa-cycle/README.md). Upstream rights in all materials remain with their owners.
 
 ## Local matting backend
 

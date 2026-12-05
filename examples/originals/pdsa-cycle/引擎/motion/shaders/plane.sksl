@@ -1,0 +1,65 @@
+uniform shader source;
+uniform float2 imageSize;
+uniform float4 imageBox;
+uniform float4 clipBox;
+uniform float4 sourceCrop;
+uniform float useSourceCrop;
+uniform float2 position;
+uniform float2 scale;
+uniform float2 pan;
+uniform float2 tilt;
+uniform float rotation;
+uniform float roll;
+uniform float depth;
+uniform float zoom;
+uniform float blur;
+uniform float opacity;
+uniform float brightness;
+uniform float grayscale;
+
+float2 rotate(float2 p, float angle) {
+    float s = sin(angle);
+    float c = cos(angle);
+    return float2(c * p.x - s * p.y, s * p.x + c * p.y);
+}
+
+half4 readPlane(float2 scene) {
+    if (useSourceCrop > 0.5 &&
+        (any(lessThan(scene, sourceCrop.xy)) || any(greaterThanEqual(scene, sourceCrop.xy + sourceCrop.zw)))) {
+        return half4(0);
+    }
+    float2 uv = (scene - imageBox.xy) / imageBox.zw;
+    if (any(lessThan(uv, float2(0))) || any(greaterThanEqual(uv, float2(1)))) {
+        return half4(0);
+    }
+    return source.eval(uv * imageSize);
+}
+
+half4 main(float2 pixel) {
+    if (any(lessThan(pixel, clipBox.xy)) || any(greaterThanEqual(pixel, clipBox.xy + clipBox.zw))) {
+        return half4(0);
+    }
+    const float2 center = float2(960.0, 540.0);
+    float parallax = clamp(1.0 + 0.22 * depth, 0.25, 3.0);
+    float2 point = rotate(pixel - center, -roll);
+    float lens = max(0.2, 1.0 + (zoom - 1.0) * parallax);
+    float perspective = max(0.24, 1.0 + dot(point / center, tilt) * parallax);
+    point = point / (lens * perspective) - pan * parallax;
+    point = rotate(point - position, -rotation) / scale + center;
+    half4 color = readPlane(point);
+    if (blur > 0.05) {
+        float2 radius = blur / (lens * scale);
+        color *= 0.2;
+        color += readPlane(point + float2( radius.x, 0.0)) * 0.12;
+        color += readPlane(point + float2(-radius.x, 0.0)) * 0.12;
+        color += readPlane(point + float2(0.0,  radius.y)) * 0.12;
+        color += readPlane(point + float2(0.0, -radius.y)) * 0.12;
+        color += readPlane(point + radius * float2( 0.707,  0.707)) * 0.08;
+        color += readPlane(point + radius * float2(-0.707,  0.707)) * 0.08;
+        color += readPlane(point + radius * float2( 0.707, -0.707)) * 0.08;
+        color += readPlane(point + radius * float2(-0.707, -0.707)) * 0.08;
+    }
+    half luma = dot(color.rgb, half3(0.2126, 0.7152, 0.0722));
+    color.rgb = min(mix(color.rgb, half3(luma), grayscale) * brightness, half3(color.a));
+    return color * opacity;
+}

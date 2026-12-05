@@ -18,14 +18,12 @@
 
 [绿化，看见品质 · 60 秒](greening-compare.mp4) · [混能训练 · 60 秒](https://github.com/erduo1998-cell/agent-motion/blob/e7c4271a375792da1bfb98005f1edbe9c5c44280/docs/media/hybrid-opening.mp4) · [家校沟通 · 60 秒](https://github.com/erduo1998-cell/agent-motion/blob/e7c4271a375792da1bfb98005f1edbe9c5c44280/docs/media/communication.mp4)
 
-**可以自己改的两段动画。** 点动图看镜头，打开工程就能换字。
+**作者的制作归档。** 点动图看节目定稿。左边的原片题字是“AI 带来的不一定只有效率”，从眼部红字飞出起可以换字，前 12.9 秒保留为整段快切。右边的四张 PDSA 卡片和环绕动作都能改。
 
-| 《AI 提效》· 纸张交接 | 《通用智能体项目制·实操》· 四层抽屉 |
+| 《AI 带来的不只是提效》 | 《PDSA 循环》 |
 | --- | --- |
-| [![纸张向右交接](paper-handoff.gif)](../creator/ai-efficiency/preview.mp4) | [![四层抽屉依次推出](drawers.gif)](../creator/project-practice/preview.mp4) |
-
-- 《AI 提效》里的纸张交接。看同样几张纸在不同文案里怎么交到下一位手里。[原版](../creator/ai-efficiency/preview.mp4) · [换字版](../creator/ai-efficiency/replacement.mp4) · [工程](../creator/ai-efficiency/README.md)
-- 《通用智能体项目制·实操》里的四层抽屉。讲到哪一层，就把哪一层拉出来。[原版](../creator/project-practice/preview.mp4) · [换字版](../creator/project-practice/replacement.mp4) · [工程](../creator/project-practice/README.md)
+| [![《AI 带来的不只是提效》定稿画面](../originals/ai-beyond-efficiency/preview.gif)](../originals/ai-beyond-efficiency/preview.mp4) | [![《PDSA 循环》定稿画面](../originals/pdsa-cycle/preview.gif)](../originals/pdsa-cycle/preview.mp4) |
+| [看定稿](../originals/ai-beyond-efficiency/preview.mp4) · [工程文件和用法](../originals/ai-beyond-efficiency/README.md) | [看定稿](../originals/pdsa-cycle/preview.mp4) · [工程文件和用法](../originals/pdsa-cycle/README.md) |
 
 ## 故事短片 · 样片先看
 
@@ -44,4 +42,4 @@
 | 同一张桌子，三个人坐在原来的位置。看一个想法怎样从“要不要说”变成桌上的方案。 | 同一套小人，有时把盒子打开，有时让桌上的东西一点点堆起来。每条镜头都能配在不同的一句话旁边。 |
 | [1. 想开口，又有点犹豫 · 9 秒](meeting-17.mp4) · [2. 另一位把提案递过去 · 7 秒](meeting-18.mp4) · [3. 方案交到谁手上 · 7 秒](meeting-19.mp4) | [1. 打开礼物盒 · 7 秒](model-gift.mp4) · [2. 整理一桌文件 · 10 秒](model-work.mp4) · [3. 大家围着一张白纸 · 8 秒](model-table.mp4) |
 
-这些成片和动图供看效果。可公开修改与复用的工程另见 [纸张交接](../creator/ai-efficiency/README.md) 与 [四层抽屉](../creator/project-practice/README.md)。观看样片不授予其中人物形象、声音或第三方标识的素材再分发权。
+这些成片和动图供看效果。观看样片不授予其中人物形象、声音或第三方标识的素材再分发权。

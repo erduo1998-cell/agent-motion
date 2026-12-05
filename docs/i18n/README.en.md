@@ -18,7 +18,7 @@ Open this whole folder in your coding agent. Tell it what you have, what the vie
 | **Generated cutaway** | **Story film · preview** |
 | [<img width="250" src="../../examples/gallery/meeting.gif" alt="Generated cutaway">](../../examples/gallery/meeting-17.mp4) | [<img width="250" src="../../examples/gallery/mail-rail.gif" alt="Story film · preview">](../../examples/gallery/mail-rail.mp4) |
 
-**Edit the examples** · [Paper handoff](../../examples/creator/ai-efficiency/README.md) · [Four drawers](../../examples/creator/project-practice/README.md) · [Gallery](../../examples/gallery/README.md)
+**Production archive · final footage and project files** · [《AI 带来的不只是提效》](../../examples/originals/ai-beyond-efficiency/README.md) · [《PDSA 循环》](../../examples/originals/pdsa-cycle/README.md) · [All examples](../../examples/gallery/README.md)
 
 ## Installation and quick start
 

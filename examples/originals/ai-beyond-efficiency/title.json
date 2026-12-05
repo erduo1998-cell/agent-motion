@@ -1,0 +1,35 @@
+{
+  "mark": "AI",
+  "brought_by": "带来的",
+  "efficiency": "不一定只有效率",
+  "suffix_ink": [
+    241,
+    237,
+    227
+  ],
+  "second_line_ink": [
+    239,
+    234,
+    223
+  ],
+  "fonts": {
+    "en": [
+      "/System/Library/Fonts/Supplemental/AmericanTypewriter.ttc",
+      3,
+      158
+    ],
+    "zh": [
+      "/System/Library/Fonts/STHeiti Medium.ttc",
+      1,
+      147
+    ],
+    "mixed": [
+      "/System/Library/Fonts/Supplemental/AmericanTypewriter.ttc",
+      3,
+      157
+    ]
+  },
+  "hold_frames": 75,
+  "shrink_frames": 60,
+  "final_scale": 0.77
+}

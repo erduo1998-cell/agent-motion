@@ -23,11 +23,12 @@
 | **AI 镜头生成 · 积木小人开会** | **故事短片 · 折纸邮局** |
 | [<img src="examples/gallery/meeting.gif" width="290" alt="积木小人坐在会议桌前，想开口提议">](examples/gallery/meeting-17.mp4) | [<img src="examples/gallery/mail-rail.gif" width="290" alt="纸做的邮局里，一封信从人手里传到小车上">](examples/gallery/mail-rail.mp4) |
 
-**这两段口播动画可以自己改。** 在《AI 提效》里，一叠纸从写稿人手里交给审稿人。在《通用智能体项目制·实操》里，讲到哪一层，哪一层抽屉就推出来。
+**从定稿回到原工程。** 这两段都取自作者自己的节目。左边可以换掉原片里“AI 带来的不一定只有效率”这组题字，调整它怎样出现、停多久，前面的四职业快切以成片保留。右边可以改 P、D、S、A 四张卡上的字，再把它们排成环。点动图看当期定稿，点下方工程链接自己动手改。
 
-| [《AI 提效》· 打开纸张交接工程](examples/creator/ai-efficiency/README.md) | [《项目制》· 打开四层抽屉工程](examples/creator/project-practice/README.md) |
+| 《AI 带来的不只是提效》 | 《PDSA 循环》 |
 | --- | --- |
-| [<img src="examples/gallery/paper-handoff.gif" width="290" alt="初稿向右递给审稿人">](examples/creator/ai-efficiency/preview.mp4) | [<img src="examples/gallery/drawers.gif" width="290" alt="四层抽屉依次向前推出">](examples/creator/project-practice/preview.mp4) |
+| [<img src="examples/originals/ai-beyond-efficiency/preview.gif" width="290" alt="《AI 带来的不只是提效》定稿画面">](examples/originals/ai-beyond-efficiency/preview.mp4) | [<img src="examples/originals/pdsa-cycle/preview.gif" width="290" alt="《PDSA 循环》定稿画面">](examples/originals/pdsa-cycle/preview.mp4) |
+| [看定稿](examples/originals/ai-beyond-efficiency/preview.mp4) · [工程文件和用法](examples/originals/ai-beyond-efficiency/README.md) | [看定稿](examples/originals/pdsa-cycle/preview.mp4) · [工程文件和用法](examples/originals/pdsa-cycle/README.md) |
 
 ## 安装与快速开始
 
@@ -50,7 +51,7 @@ node scripts/workflows.mjs list
 | 我想做什么 | 在仓库目录里运行 | 接下来怎么做 |
 | --- | --- | --- |
 | 把喜欢的效果存成模板 | `node scripts/workflows.mjs enable template-library` | 用 Python 将模板入库，再换字试播。[入库和渲染命令](01-拆片建库/BACKENDS.md) |
-| 给口播配动画 | `node scripts/workflows.mjs enable talk-motion` | 可以先看下面两个工程。做真人抠像、导出视频时，按下方命令准备工具。 |
+| 给口播配动画 | `node scripts/workflows.mjs enable talk-motion` | 可以先打开上面的定稿和工程说明。做真人抠像、导出视频时，按下方命令准备工具。 |
 | 从故事板生成镜头 | `node scripts/workflows.mjs enable ai-shots` | 先在本地试故事板。决定生成时再接自己的服务账户并确认费用。[配置和试跑命令](03-AI镜头生成/BACKENDS.md) |
 
 **做真人口播**，首次联网运行一次完整安装。它会安装项目依赖、浏览器、视频工具和人物抠像模型，最后用一小段画面检查环境。macOS 也可以双击 `start.command`，Windows 可以双击 `start.bat`。
@@ -59,7 +60,7 @@ node scripts/workflows.mjs list
 npm run onboard
 ```
 
-**手动安装**时，用下面的命令安装项目锁定的 Node.js 依赖。如果电脑已有 Chromium 和 FFmpeg，可以直接照[导出示例](02-口播动效/BACKENDS.md)渲染两套口播动画。
+**手动安装**时，用下面的命令安装项目锁定的 Node.js 依赖。浏览器、视频工具和抠像环境可按[口播工具说明](02-口播动效/BACKENDS.md)准备。
 
 ```sh
 npm ci
@@ -67,7 +68,7 @@ npm ci
 
 [各流程所需工具和配置](docs/getting-started.md)
 
-### 3. 打开样片，试着改一句
+### 3. 打开样片，找到工程
 
 在仓库目录启动预览。
 
@@ -75,15 +76,15 @@ npm ci
 npm run serve
 ```
 
-在浏览器打开 `http://127.0.0.1:8793/examples/gallery/`。想自己换字，打开 `http://127.0.0.1:8793/examples/creator/project-practice/`，点“换材”就能比较。关掉预览时，在终端按 Ctrl+C。
+在浏览器打开 `http://127.0.0.1:8793/examples/gallery/`。在口播动效区选择《AI 带来的不只是提效》或《PDSA 循环》，即可播放定稿。两个工程的用法见上方样片下的链接。关掉预览时，在终端按 Ctrl+C。
 
 要用自己的口播，把视频和对应的字幕（SRT）放在同一文件夹，用 Agent 打开仓库，告诉它素材在哪。比如这样说。
 
-> 保留我的原声。讲到“交给下一位”时，让两张纸从左边递到右边。先给我看这一段，再给我能继续改字的工程。
+> 保留我的原声。讲到“检查结果”时，让这四个字跟着声音出现。先给我看这一段，再给我能继续改的工程。
 
 ## 怎样把两套流程连起来
 
-这周用「拆片建库」存一段圆环标题。下周做口播，把新字幕交给「口播动效」，说“第二句话用上次的圆环，标题换成这期的地名”。模板只渲染这两秒，再放回原声对应的位置。你可以直接比较插入前后的画面。[看插入后的镜段](examples/series/combined.mp4) · [跟做一次](examples/series/README.md)
+这周用「拆片建库」存一段圆环标题。下周做口播，把新字幕交给「口播动效」，说“第二句话用上次的圆环，标题换成这期的地名”。模板只渲染这两秒，再放回原声对应的位置。这份练习用四秒底片演示如何替换第二句话的画面。[跟做一次](examples/series/README.md)
 
 <details>
 <summary>展开四张流程图</summary>

@@ -1,0 +1,71 @@
+class SequenceReviewer(ShortReviewer):
+    def __init__(self, archive, printer, folder):
+        super().__init__(archive, printer, folder, TAIL_COPY, atmosphere=True)
+        self.handoff = SHORT_STOP-START
+        frozen = self.handoff-1
+        camera = self.camera(frozen, None)
+        portrait = self.foreground_box(frozen, 1, RED_X, fixed=True)
+        projected = on_screen(portrait, camera, PORTRAIT_DEPTH)
+        self.grains = wind_frames(self.portrait, projected, folder)
+        self.eye_box = on_screen(self.letter_box(portrait, EYE_HEIGHT), camera, PORTRAIT_DEPTH)
+
+    def scene(self, f, content):
+        if f < self.handoff:
+            return super().scene(f, content)
+
+        offset = f-self.handoff
+        t = offset/FPS
+        layers = []
+        for layer in super().scene(self.handoff-1, content):
+            if layer["id"] in {"body-red", "glowing-red", "ai-lettering-red"}:
+                continue
+            if layer["id"].startswith("room-air-"):
+                layer = self.dust(f/FPS, near=layer["id"].endswith("1"))
+            if layer["id"].startswith("structure_"):
+                layer["opacity"] *= 1-ease(t/.40)
+            layers.append(layer)
+        dark = ease((t-.49)/1.08)
+        if dark:
+            layers.append({"id":"wind-room-falls-to-black", "space":"screen", "opacity":dark,
+                           "svg":self.archive.svg('<rect width="1920" height="1080" fill="#100f10"/>')})
+        gust = ease((t-.08)/.59)*(1-ease((t-1.28)/.88))
+        if gust:
+            flow = ease((t-.09)/2.10)
+            layers.append(pic("low-smoke-in-the-wind", self.plume,
+                              (W*.55-582*flow, H*.42-201*flow, 655+265*flow, 381+79*flow),
+                              blur=4.1, opacity=.79*gust))
+        if offset < PARTICLE_FRAMES:
+            layers.append(pic("portrait-in-the-wind", self.grains[offset], (0, 0, W, H)))
+
+        x, y, w, h = self.eye_box
+        p = ease((t-.05)/1.58)
+        aim_w = w+(333-w)*p
+        aim_h = aim_w/self.ai_aspect
+        suffix_h, bottom_h = 88, 81
+        gap = 34
+        suffix_w = self.ink["brought_by"][1]*suffix_h
+        cx = (x+w/2)*(1-p) + W/2*p
+        cy = (y+h/2)*(1-p) + H/2*p
+        mark_box = cx-aim_w/2, cy-aim_h/2, aim_w, aim_h
+        mark = self.ai["red"][min(f, self.handoff+TITLE_LANDED) % SWEEP_FRAMES]
+        reduction = ease((offset-TITLE_LANDED-TITLE_HOLD)/TITLE_REDUCE)
+        scale = 1-.23*reduction
+
+        def scaled(box):
+            left, top, width, height = box
+            return (W/2+(left-W/2)*scale, H/2+(top-H/2)*scale, width*scale, height*scale)
+
+        layers.append(pic("red-ai-tail-glow", mark, scaled(mark_box), opacity=.78, blur=(8.8+8.6*p)*scale))
+        layers.append(pic("red-ai-tail-lettering", mark, scaled(mark_box), blur=.35))
+
+        # Reveal each caption in place. The red mark is the anchor throughout the hold and shrink.
+        suffix_reveal = ease((t-1.70)/.42)
+        reveal = ease((t-1.94)/.36)
+        suffix_x = W/2 + 333/2 + gap
+        suffix_y = H/2 + (333/self.ai_aspect)/2 - suffix_h - 7
+        sx, sy, _, sh = scaled((suffix_x, suffix_y, suffix_w, suffix_h))
+        self.printed(layers, "brought_by", sx, sy, sh, suffix_reveal)
+        line_w = bottom_h*self.ink["efficiency"][1]
+        lx, ly, _, lh = scaled(((W-line_w)/2, 714, line_w, bottom_h))
+        self.printed(layers, "efficiency", lx, ly, lh, reveal)
+        return layers

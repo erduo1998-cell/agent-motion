@@ -1,0 +1,65 @@
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -14,7 +14,7 @@
+ use std::process::{ExitCode, Stdio};
+ use std::sync::Mutex;
+ 
+-const WIDTH: usize = 1920;
++const WIDTH: usize = 1440;
+ const HEIGHT: usize = 1080;
+ const FPS: usize = 30;
+ type Result<T> = std::result::Result<T, Box<dyn Error>>;
+@@ -104,6 +104,16 @@
+         fonts.load_font_file(path)?;
+     }
+ 
++    let mut image_sources = HashMap::new();
++    if let Some(manifest) = std::env::var_os("CHAT_IMAGE_ASSETS") {
++        let filenames: Vec<String> = serde_json::from_reader(std::fs::File::open(manifest)?)?;
++        for filename in filenames {
++            let bytes = std::fs::read(&filename)?;
++            let image = ImageData::new_from_bytes(&filename, &bytes)
++                .map_err(|error| format!("loading avatar {filename}: {error:?}"))?.href();
++            image_sources.insert(filename, image);
++        }
++    }
+     let raster = SkiaCpuCtx::new(WIDTH, HEIGHT);
+     let mut renderer = SkiaFrameRenderer::new(&raster);
+     for (index, source) in plan.sources.iter().enumerate() {
+@@ -113,6 +123,7 @@
+ 
+         let options = usvgr::Options {
+             resources_dir: source.parent().map(Path::to_owned),
++            image_data: Some(&image_sources),
+             ..Default::default()
+         };
+         let svg = std::fs::read_to_string(source)?;
+@@ -145,7 +156,7 @@
+             plan,
+             sources,
+             images: Mutex::new(HashMap::new()),
+-            reusable: use_count.into_iter().map(|count| count >= 6).collect(),
++            reusable: use_count.into_iter().map(|count| count >= 20).collect(),
+             shader: Shader::sksl(include_str!("../shaders/plane.sksl")),
+         }
+     }
+@@ -291,7 +302,7 @@
+         RenderOptions {
+             video_encoder_options: EncoderOptions {
+                 preferred_encoder: Some("libx264"),
+-                codec_params: Some(&[("crf", "15"), ("preset", "fast")]),
++                codec_params: Some(&[("crf", "0"), ("preset", "veryfast")]),
+                 ..Default::default()
+             },
+             ..Default::default()
+--- a/shaders/plane.sksl
++++ b/shaders/plane.sksl
+@@ -39,7 +39,7 @@
+     if (any(lessThan(pixel, clipBox.xy)) || any(greaterThanEqual(pixel, clipBox.xy + clipBox.zw))) {
+         return half4(0);
+     }
+-    const float2 center = float2(960.0, 540.0);
++    const float2 center = float2(720.0, 540.0);
+     float parallax = clamp(1.0 + 0.22 * depth, 0.25, 3.0);
+     float2 point = rotate(pixel - center, -roll);
+     float lens = max(0.2, 1.0 + (zoom - 1.0) * parallax);

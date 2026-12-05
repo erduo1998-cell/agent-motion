@@ -6,6 +6,8 @@
 | --- | --- |
 | [![圆点沿轨道运动，标题出现又退场](../examples/gallery/orbit-original.gif)](examples/pulse-card/previews/original.mp4) | [![圆环换了标题和颜色](../examples/gallery/orbit-changed.gif)](examples/pulse-card/previews/replacement.mp4) |
 
+作者在 YouTube 视频分析项目里也保存了自己的生产工程。可以从两期定稿对应的工程文件看实际做法：[《AI 带来的不只是提效》](../examples/originals/ai-beyond-efficiency/README.md) · [《PDSA 循环》](../examples/originals/pdsa-cycle/README.md)。
+
 ## 用自己的片段试试
 
 给 Agent 一段有权使用的参考片，指出想留下的效果。它会把入场、停留和退场做成可编辑工程，连同原版和换材预览一起存进你的库。下次给它新字幕和模板名，它会在本期工程里换内容，再把镜头交给剪辑。

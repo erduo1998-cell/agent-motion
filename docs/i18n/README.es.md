@@ -18,7 +18,7 @@ Abre la carpeta completa en tu agente. Dile qué material tienes, qué debe ver 
 | **Plano generado** | **Corto narrativo · muestra** |
 | [<img width="250" src="../../examples/gallery/meeting.gif" alt="Plano generado">](../../examples/gallery/meeting-17.mp4) | [<img width="250" src="../../examples/gallery/mail-rail.gif" alt="Corto narrativo · muestra">](../../examples/gallery/mail-rail.mp4) |
 
-**Editar los ejemplos** · [Entrega de documentos](../../examples/creator/ai-efficiency/README.md) · [Cuatro cajones](../../examples/creator/project-practice/README.md) · [Galería](../../examples/gallery/README.md)
+**Archivo de producción · vídeos finales y archivos del proyecto** · [《AI 带来的不只是提效》](../../examples/originals/ai-beyond-efficiency/README.md) · [《PDSA 循环》](../../examples/originals/pdsa-cycle/README.md) · [Ver la galería](../../examples/gallery/README.md)
 
 ## Instalación e inicio rápido
 

@@ -1,0 +1,18 @@
+[package]
+name = "evelyn-motion"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+fframes = { version = "=1.2.0", features = ["compile-time-svgtree", "cli", "h264", "libav-agree-gpl"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+fframes_skia_renderer = { version = "=1.2.0", features = ["metal"] }
+fframes_native_player = { version = "=1.2.0", default-features = false, features = ["audio", "metal"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+fframes_skia_renderer = { version = "=1.2.0", features = ["vulkan"] }
+fframes_native_player = { version = "=1.2.0", default-features = false, features = ["audio", "vulkan"] }

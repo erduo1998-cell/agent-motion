@@ -20,11 +20,3 @@ python3 examples/series/insert.py --host work/host.mp4 --srt examples/series/epi
 ```
 
 交接材料是同版字幕、宿主底片、模板版本、本期镜号和渲好的镜段。这个示例沿用底片的声音，只替换第二句话的画面。需要场内遮挡或相机穿过模板时，由场景和摄影岗位接收分层素材，在原场景工程里完成。
-
-## 放回口播片里
-
-同一份模板可以直接放进口播动效的“纸张交接”镜头。用上面做出来的包装替换第 1 到 3 秒，其他时间仍播放原画面。练习字幕给出插入窗口，该工程的演示底片为静音。[看放回去的效果](combined.mp4) · [看原版](../creator/ai-efficiency/preview.mp4)
-
-```sh
-python3 examples/series/insert.py --host examples/creator/ai-efficiency/preview.mp4 --srt examples/series/episode.srt --first 2 --last 2 --insert work/title/preview.mp4 --output work/with-talk.mp4
-```

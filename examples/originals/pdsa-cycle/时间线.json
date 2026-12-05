@@ -1,0 +1,17 @@
+{
+  "fps": 30,
+  "source_start_f": 16861,
+  "total_frames": 421,
+  "trim_in_f": 60,
+  "trim_out_f": 361,
+  "shots": [
+    {
+      "id": "B16",
+      "canvas": "B16GoogleCinemaCanvas",
+      "start_f": 16861,
+      "end_f": 17162,
+      "render_in_f": 0,
+      "render_out_f": 421
+    }
+  ]
+}
