@@ -2,7 +2,7 @@
 
 查阅与本地验证：2026-09-17。2026-09-18 按用户要求合入项目正式 Skill，资源与样张沿用该日期的研究。六组样张是本次原创选型样本，不是参考作者的作品，也不证明任何动态片段通过验收。
 
-资源入口：[选型样张](../../../../reference-library/typography/index.html)、[联系表](../../../../reference-library/typography/specimen-contact-sheet.png)、[字体与许可证库](../../../../reference-library/typography/fonts/)、[文件来源清单](../../../../reference-library/typography/font-assets.json)。下文的脚本、验证JSON和样张相对路径均以这个研究资源目录为根；实片仅打包所选字体及许可，不依赖远程加载。
+资源入口：[选型样张](../../../../reference-library/typography/index.html)、[联系表](../../../../reference-library/typography/specimen-contact-sheet.png)、[字体与许可证库](../../../../reference-library/typography/fonts)、[文件来源清单](../../../../reference-library/typography/font-assets.json)。下文的脚本、验证JSON和样张相对路径均以这个研究资源目录为根；实片仅打包所选字体及许可，不依赖远程加载。
 
 ## 先把字体当成设计决策
 

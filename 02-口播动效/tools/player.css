@@ -1,4 +1,4 @@
-@font-face{font-family:Motion;src:url("../../../reference-library/typography/fonts/huninn/jf-openhuninn-2.1.ttf") format("truetype");font-display:swap}
+@font-face{font-family:Motion;src:url("../../reference-library/typography/fonts/huninn/jf-openhuninn-2.1.ttf") format("truetype");font-display:swap}
 *{box-sizing:border-box}body{margin:0;background:#f1f1ef;color:#191c1f;font:16px system-ui,sans-serif}
 main{max-width:min(900px,100vh);margin:1rem auto}canvas{width:100%;height:auto;display:block;background:#ecebe8}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:1rem;padding:.8rem .25rem}.controls label{display:flex;align-items:center;gap:.4rem}

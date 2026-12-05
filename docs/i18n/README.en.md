@@ -1,0 +1,48 @@
+# Agent Motion · Make a video with your agent
+
+Open this whole folder in your coding agent. Tell it what you have, what the viewer should see, and where you want to stop. You can start with a single shot.
+
+## Choose a job
+
+- **[Save an effect](../../01-拆片建库/README.md)** — Study one complete entrance and exit, rebuild it as a template, then test it with different words.
+- **[Animate an explanation](../../02-口播动效/README.md)** — Keep the speaker’s audio and put the drawing or title on the word that needs it.
+- **[Generate a cutaway](../../03-AI镜头生成/README.md)** — Plan who does what, look at the storyboard, then ask the video model to perform it.
+- **Story films · previews only.** The production workflow is being revised.
+
+
+## Examples
+
+| Reusable title | Talking head · before and after |
+| --- | --- |
+| [<img width="250" src="../../examples/gallery/orbit-original.gif" alt="Reusable title">](../../01-拆片建库/examples/pulse-card/previews/original.mp4) | [<img width="250" src="../../examples/gallery/greening-compare.gif" alt="Talking head · before and after">](../../examples/gallery/greening-compare.mp4) |
+| **Generated cutaway** | **Story film · preview** |
+| [<img width="250" src="../../examples/gallery/meeting.gif" alt="Generated cutaway">](../../examples/gallery/meeting-17.mp4) | [<img width="250" src="../../examples/gallery/mail-rail.gif" alt="Story film · preview">](../../examples/gallery/mail-rail.mp4) |
+
+**Edit the examples** · [Paper handoff](../../examples/creator/ai-efficiency/README.md) · [Four drawers](../../examples/creator/project-practice/README.md) · [Gallery](../../examples/gallery/README.md)
+
+## Installation and quick start
+
+Install Node.js 22 or newer. Clone the repository and list the available workflows.
+
+```sh
+git clone https://github.com/erduo1998-cell/agent-motion.git
+cd agent-motion
+node scripts/workflows.mjs list
+```
+
+To add the talking-head skills to your project, run the first command. The second installs the tools for real footage, including person matting. You can also double-click `start.command` on macOS or `start.bat` on Windows.
+
+```sh
+node scripts/workflows.mjs enable talk-motion
+npm run onboard
+```
+
+For the JavaScript dependencies alone, run `npm ci`. To browse the examples, start the local server and open `http://127.0.0.1:8793/examples/gallery/`.
+
+```sh
+npm run serve
+```
+
+[中文首页 · 4 diagrams](../../README.md) · [11 skills](../skills.md) · [License](../../LICENSE)
+
+Commercial use requires separate written permission.

@@ -4,4 +4,4 @@
 
 [看默认画面](preview.mp4) · [看换过内容的画面](replacement.mp4) · [打开可编辑工程](index.html)
 
-下载仓库后，双击本目录的 `index.html`。选择“换材”或拖动时间条就能看变化。打开 [content.js](content.js) 可以改标题、文字和节拍（秒）。[scene.js](scene.js) 里可改位置和动作；[导出方法](../../../workflows/talk-motion/BACKENDS.md)说明怎样保存成新视频。公开版工程和该工程生成的两条预览沿用[项目许可](../../../LICENSE)。
+下载仓库后，双击本目录的 `index.html`。选择“换材”或拖动时间条就能看变化。打开 [content.js](content.js) 可以改标题、文字和节拍（秒）。[scene.js](scene.js) 里可改位置和动作；[导出方法](../../../02-口播动效/BACKENDS.md)说明怎样保存成新视频。公开版工程和该工程生成的两条预览沿用[项目许可](../../../LICENSE)。

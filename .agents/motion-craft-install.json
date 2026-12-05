@@ -8,10 +8,10 @@
   "updatedAt": "2026-12-05",
   "policy": "保留原版完整运动方法；人物保留原背景不描边、换背景才描边；人物卡片必须3D悬浮并二次居中构图；字体扩展真实候选；分阶段读取与完整视听交付。",
   "fileHashes": {
-    "motion-craft/SKILL.md": "2f6e38f132c213a9fa2c2174e82d407fcdc8916709b70c6c81982576b8855674",
+    "motion-craft/SKILL.md": "38062e30a8472cfe1970963acda3f0c6a818f696247f62046ddd7e7c6c79bda2",
     "motion-craft/agents/openai.yaml": "e75841c0bceb255dd8d2479525f92fdf1a2051c6ba9d529b71225b609abdfc8b",
     "motion-craft/references/atlas-notes.md": "e1413ac02cc3a9456a58379c7b39f4ddccb8d3879c65fbfa6270c710699c4daf",
-    "motion-craft/references/author-support.md": "a7f55a8cd5e313901ba11934d6b70a26552ed8195d4e3a0068935d4ede9e568c",
+    "motion-craft/references/author-support.md": "8fa2e77b9983ecea3bdb9d690d551910d4ca44c57412c53286e987ce0e76ceab",
     "motion-craft/references/choreography-patterns.md": "ba6528ac8416d25b33bc71589628ab83cda35a33af22b4b213ce397709fb256d",
     "motion-craft/references/composition-atlas.png": "13e6e69699ba972fd0dd35f73319a91c8aa3a948115ba151604ee1b0abea7897",
     "motion-craft/references/composition-rig.md": "d250d3a09dee6938f99dbf4cca72b8e7003eff6eec2bc07fa0e0692f77485c4e",
@@ -29,7 +29,7 @@
     "motion-craft/references/layout.md": "d387d18a3846fb2d7bb86f9512e7f8e84952ab70e76e1e970f9d6726841668e0",
     "motion-craft/references/motion.md": "c75bda02110aec0e8b7ca67965ede750bdedd7b55d6ba8e510a4273edf7eb6b1",
     "motion-craft/references/planning-examples.md": "921097237c023f3d0be603caf7add261fc8577427685e12303f712f4860bee9b",
-    "motion-craft/references/production-foundations.md": "0d92b10ac64e2a855d6e3cd0668e7d513b0ab44af5219553028d910e3627d738",
+    "motion-craft/references/production-foundations.md": "444b39d7c9f2f10a4311f5ae119405e995ab583e21e8e11623db15d2299a3d4e",
     "motion-craft/references/scene-craft.md": "fbaf5a72ac6d80b7b3e608ebefe7b4c3b0c7d3e1ffc0cf6d852a12cd6baac73e",
     "motion-craft/references/screen-score.md": "9fe4b6ff4b3771174c96c40e4b1d6f8c2328d4d2b5d890ccf34295f4cb182f97",
     "motion-craft/references/sequence-rhythm.md": "0eac4e74a5a09ac29b593c1c9f777298d01731f75b976ef8b58626939739867d",
@@ -45,7 +45,7 @@
     "motion-craft/references/type-time-weight.png": "66206eb359e3b66217fe2cb6e26bed5b039e0c2cc208b5a1a03050d801520150",
     "motion-craft/references/type-visual-examples.md": "6298082ef95cca3db7a7ce2792e501f8ffb812174fd7d7bdae8a6ff2b9e08c1e",
     "motion-craft/references/typography-cjk-latin.md": "d77ca649a3db1dff695fdf68a99006c661fe78a7556b00875de994952a0fb727",
-    "motion-craft/references/typography-poster-pairings.md": "ad5ab35c4d24d92f23e69984cb5bc6a89c28d9b5fb38b49b79cf79817c6dd41d",
+    "motion-craft/references/typography-poster-pairings.md": "1b96cae0d97e2246e4e29a66242538583464568a21f300d39cd5b024958abf12",
     "motion-craft/references/ui-surface-adapter.md": "7d6fc77c9b8aaa363d673bd98ecf3c63218ce82a89ee46c0054b2c3bb6a9a99f",
     "motion-craft/references/verification.md": "cea1c1d87dcf218e198202eb90e1fed687e7c17146aec0f380561c842e3cc7e8",
     "motion-craft/references/visual-decisions.md": "8d7723b1c2c881e4e8b400cd2e3f8bffd9b0df6751eddb32c483ef53fb920abe",
@@ -58,18 +58,18 @@
     "motion-craft/scripts/test-handoff-math.mjs": "c28a7590524795bdd3fe9a851d831191c3582e159d007c2d4378641eae413e7c",
     "motion-craft/scripts/three-frame.mjs": "08deab4997a37899a632f917e9cbaa9d7b851678a526afe4087acd8501642aff",
     "motion-craft/scripts/ui-surface.mjs": "21250cd01bb2a019ebe3e641d5bf5b59997fd78db336d32ad5f127e1645c9fad",
-    "srt-reference-to-three/SKILL.md": "f0938d074fc46a55577963a3f295e544a119664f525b67a226c6b58b2806c478",
+    "srt-reference-to-three/SKILL.md": "8a316ed5f2b7fcad6179ad0dc18c4f0a1f5e68697de24af648a68f65f0a81554",
     "srt-reference-to-three/agents/openai.yaml": "2876973b531c0bd356331a6363eb9a19c260754fcf9fe51e3640c92f8b75b2e0",
     "srt-reference-to-three/references/opening-design.md": "6673d68e38e58161067a502bad7703073d2455147e33d45895b9d2ed58976f34",
     "srt-reference-to-three/references/packaging-pattern-selection.md": "cc0b957cecc5383a13c231c5dc4ff9f4dc2beff580b5f4f9f39fa2db7d9b61a7",
-    "srt-reference-to-three/references/production-foundations.md": "63d739b0e5af1da0b5d18f34df3c3911dcf4017ccb1196186589c89f69add68c",
+    "srt-reference-to-three/references/production-foundations.md": "7c95307b889716b76215362ab3b77032b68321808f36f199beb2df5e851b5693",
     "srt-reference-to-three/references/production.md": "b00753d256289325c15f0cbe87895bc3a720d1f1ded94859689ba89799c0280c",
     "srt-reference-to-three/references/reference-and-assets.md": "b1a1ccca3b4e150ae05db512cc61af46f00993b88e1ae6492a8846e0bf0225eb",
     "srt-reference-to-three/references/semantic-planning.md": "c3e89c06f4e35a1de600841f59ae38f200358bc774eb857467fe5999696eb98b",
     "srt-reference-to-three/references/talking-head-lessons.md": "7473974bb7182a7bd76c923ac9749ea295ddf7b11d5a7b28c407ceebf2c02880"
   },
   "revision": {
-    "version": "2.0.0-rc.1",
+    "version": "2.0.0-rc.2",
     "baseline": "e7c4271a375792da1bfb98005f1edbe9c5c44280"
   }
 }

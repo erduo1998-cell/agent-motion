@@ -4,9 +4,25 @@
 
 ## 拆片建库
 
-同一枚圆环标题，换一套字、颜色和停留时间，再用原工程渲染。[看原版](../../workflows/template-library/examples/pulse-card/previews/original.mp4) · [换内容后](../../workflows/template-library/examples/pulse-card/previews/replacement.mp4)
+同一枚圆环标题，换一套字、颜色和停留时间，再用原工程渲染。[看原版](../../01-拆片建库/examples/pulse-card/previews/original.mp4) · [换内容后](../../01-拆片建库/examples/pulse-card/previews/replacement.mp4)
+
+| 原版 | 换材 |
+| --- | --- |
+| [![圆环原版](orbit-original.gif)](../../01-拆片建库/examples/pulse-card/previews/original.mp4) | [![换标题和颜色](orbit-changed.gif)](../../01-拆片建库/examples/pulse-card/previews/replacement.mp4) |
 
 ## 口播动效
+
+**真人口播的前后对比。** 《绿化，看见品质》左边是原片，右边是相同时间的动效成片。讲解者提到园林时，可以看到画面怎样从人切到模型。点击看 60 秒。以下三段均为此前公开的人脸模糊、静音展示版，仅供观看。[原版演示媒体说明](https://github.com/erduo1998-cell/agent-motion/blob/e7c4271a375792da1bfb98005f1edbe9c5c44280/docs/media/LICENSE.md)
+
+[![绿化，看见品质，左原片、右成片](greening-compare.gif)](greening-compare.mp4)
+
+[绿化，看见品质 · 60 秒](greening-compare.mp4) · [混能训练 · 60 秒](https://github.com/erduo1998-cell/agent-motion/blob/e7c4271a375792da1bfb98005f1edbe9c5c44280/docs/media/hybrid-opening.mp4) · [家校沟通 · 60 秒](https://github.com/erduo1998-cell/agent-motion/blob/e7c4271a375792da1bfb98005f1edbe9c5c44280/docs/media/communication.mp4)
+
+**可以自己改的两段动画。** 点动图看镜头，打开工程就能换字。
+
+| 《AI 提效》· 纸张交接 | 《通用智能体项目制·实操》· 四层抽屉 |
+| --- | --- |
+| [![纸张向右交接](paper-handoff.gif)](../creator/ai-efficiency/preview.mp4) | [![四层抽屉依次推出](drawers.gif)](../creator/project-practice/preview.mp4) |
 
 - 《AI 提效》里的纸张交接。看同样几张纸在不同文案里怎么交到下一位手里。[原版](../creator/ai-efficiency/preview.mp4) · [换字版](../creator/ai-efficiency/replacement.mp4) · [工程](../creator/ai-efficiency/README.md)
 - 《通用智能体项目制·实操》里的四层抽屉。讲到哪一层，就把哪一层拉出来。[原版](../creator/project-practice/preview.mp4) · [换字版](../creator/project-practice/replacement.mp4) · [工程](../creator/project-practice/README.md)

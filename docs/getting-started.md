@@ -4,9 +4,9 @@
 
 | 想做什么 | 第一次需要的工具 |
 |---|---|
-| 保存和查找包装模板 | Python。渲染随仓的圆环例子还需 Pillow、FFmpeg 和 ffprobe。[实际命令](../workflows/template-library/BACKENDS.md) |
-| 做口播动效 | 用浏览器打开示例。要导出视频，使用 Node.js 22+、项目内锁定的依赖、Chromium、FFmpeg。[实际命令](../workflows/talk-motion/BACKENDS.md) |
-| 生成视频镜头 | 把口播拆成场景和故事板可以在本地进行。真正生成视频时，使用你自己的服务账户和预算。[生成接入](../workflows/ai-shots/BACKENDS.md) |
+| 保存和查找包装模板 | Python。渲染随仓的圆环例子还需 Pillow、FFmpeg 和 ffprobe。[实际命令](../01-拆片建库/BACKENDS.md) |
+| 做口播动效 | 用浏览器打开示例。要导出视频，使用 Node.js 22+、项目内锁定的依赖、Chromium、FFmpeg。[实际命令](../02-口播动效/BACKENDS.md) |
+| 生成视频镜头 | 把口播拆成场景和故事板可以在本地进行。真正生成视频时，使用你自己的服务账户和预算。[生成接入](../03-AI镜头生成/BACKENDS.md) |
 
 已有口播工程可继续用旧入口。Node.js 22+ 下运行 `node scripts/bootstrap.mjs --plan` 能先看要装什么。`npm run onboard` 执行旧口播工具链的完整安装，含抠像所需的独立环境。其他流程按上表选择。云端账户、API 凭据与个人素材在你自己的机器上配置。
 

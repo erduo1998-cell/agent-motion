@@ -17,6 +17,8 @@ The custom Motion Craft Community License 1.0 at the repository root applies to 
 | Local production tools | Blender (GPL), Pillow (HPND), FFmpeg and FFprobe (individual build licenses) | Where used these are installed and invoked separately. |
 | Hosted image, voice and video providers | Provider terms apply | Credentials, voices and hosted model weights are supplied separately by each creator. |
 
+The silent greenery comparison MP4 is the same face-blurred file previously approved for public display. Its short GIF preview comes from that file. Both are for viewing under the [demonstration media notice](https://github.com/erduo1998-cell/agent-motion/blob/e7c4271a375792da1bfb98005f1edbe9c5c44280/docs/media/LICENSE.md).
+
 The original font notices accompany the files in `reference-library/typography/fonts`. Project diagrams and editable examples use the project license. Upstream rights in all materials remain with their owners.
 
 ## Local matting backend

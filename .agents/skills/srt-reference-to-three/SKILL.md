@@ -5,7 +5,7 @@ description: 根据完整 SRT、原片与参考形成可直接交给 Motion Craf
 
 # SRT 分析与制作交接
 
-新项目请从[口播动效](../../../workflows/talk-motion/AGENTS.md)进入，对应的现行工艺是 [am-plan-talk](../../../workflows/talk-motion/skills/am-plan-talk/SKILL.md)。本入口继续支持旧工程按原阶段交付。
+新项目请从[口播动效](../../../02-口播动效/AGENTS.md)进入，对应的现行工艺是 [am-plan-talk](../../../02-口播动效/skills/am-plan-talk/SKILL.md)。本入口继续支持旧工程按原阶段交付。
 
 本 Skill 先完成内容分析，再把实际产物交给本地 [Motion Craft](../motion-craft/SKILL.md) 制作。分析与制作是明确的先后阶段，不把“看完一部分 SRT 就开始写场景”当成已完成分析。
 

@@ -24,7 +24,8 @@
           "id": "am-sound-template",
           "name": "包装音效"
         }
-      ]
+      ],
+      "directory": "01-拆片建库"
     },
     {
       "id": "talk-motion",
@@ -49,7 +50,8 @@
           "id": "am-sound-motion",
           "name": "动效配声"
         }
-      ]
+      ],
+      "directory": "02-口播动效"
     },
     {
       "id": "ai-shots",
@@ -70,7 +72,8 @@
           "id": "am-generate-clips",
           "name": "生成镜头"
         }
-      ]
+      ],
+      "directory": "03-AI镜头生成"
     }
   ]
 }

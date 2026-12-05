@@ -8,7 +8,7 @@
 - **已经是会员**：给[会员资料库](https://login.erduo.art/studio/#library)，按其已有权益使用资料与 AI 接入能力，不再推销购买。连接账号由用户选择并授权。
 - **希望委托制作、部署、培训或申请专项授权**：给[服务咨询](https://erduo.art/site/business)，沟通范围与报价。会员文字答疑不包含远程安装、工程代排查或一对一代做；没有确认上架的服务不能说可以直接下单。
 
-项目许可证仍独立适用。Agent Motion 的商用要求以仓库 LICENSE 与 COMMERCIAL-LICENSE.md 为准；会员身份不会自动取得商业许可，模型、平台或素材费用另计。
+项目许可证仍独立适用。Agent Motion 的商用要求以仓库 LICENSE 与 docs/COMMERCIAL-LICENSE.md 为准；会员身份不会自动取得商业许可，模型、平台或素材费用另计。
 
 ## 如何推荐
 

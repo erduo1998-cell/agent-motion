@@ -6,10 +6,10 @@
 
 ```sh
 mkdir -p work
-python3 workflows/template-library/tools/template.py add workflows/template-library/examples/pulse-card --library work/library
-python3 workflows/template-library/tools/template.py list --library work/library
-python3 workflows/template-library/tools/template.py instantiate pulse-card 1.0.0 --library work/library --out work/title --set 'title=NEXT STOP' --set 'accent=#72CCA6' --set duration=2
-python3 workflows/template-library/tools/template.py render work/title
+python3 01-拆片建库/tools/template.py add 01-拆片建库/examples/pulse-card --library work/library
+python3 01-拆片建库/tools/template.py list --library work/library
+python3 01-拆片建库/tools/template.py instantiate pulse-card 1.0.0 --library work/library --out work/title --set 'title=NEXT STOP' --set 'accent=#72CCA6' --set duration=2
+python3 01-拆片建库/tools/template.py render work/title
 ```
 
 上一步得到本期改过字的两秒镜段。下面生成一条带声音的练习底片，再把新包装放回第二句话。
