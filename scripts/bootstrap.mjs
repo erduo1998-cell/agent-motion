@@ -122,7 +122,12 @@ export async function ensureUv(projectRoot, env = privateEnvironment(projectRoot
   const unpacked = mkdtempSync(path.join(downloads, 'uv-unpack-'));
   try {
     if (process.platform === 'win32') {
-      run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Expand-Archive -LiteralPath $env:AGENT_MOTION_UV_ARCHIVE -DestinationPath $env:AGENT_MOTION_UV_DEST -Force'], {
+      const extractZip = [
+        "$ErrorActionPreference = 'Stop'",
+        'Add-Type -AssemblyName System.IO.Compression.FileSystem',
+        '[System.IO.Compression.ZipFile]::ExtractToDirectory($env:AGENT_MOTION_UV_ARCHIVE, $env:AGENT_MOTION_UV_DEST)',
+      ].join('; ');
+      run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', extractZip], {
         env: { ...env, AGENT_MOTION_UV_ARCHIVE: archive, AGENT_MOTION_UV_DEST: unpacked },
       });
     } else run('tar', ['-xzf', archive, '-C', unpacked], { env });

@@ -720,7 +720,7 @@
     },
     {
       "path": "scripts/bootstrap.mjs",
-      "sha256": "fab3ebec89984bbd4636ee59c1b02a7471e275cec97d22d3ed358bc9d020c280"
+      "sha256": "05aec591d509412f54395d9a0bab60d9ae5dd7ed6deefb50a78b8731f262b4c4"
     },
     {
       "path": "scripts/browser.mjs",
