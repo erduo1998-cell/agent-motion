@@ -1,0 +1,23 @@
+{
+  "id": "pulse-card",
+  "version": "1.0.0",
+  "backend": "pulse-card",
+  "slots": [
+    "title",
+    "accent",
+    "duration"
+  ],
+  "defaults": {
+    "title": "FIRST LIGHT",
+    "accent": "#F9B569",
+    "duration": 2
+  },
+  "files": [
+    "source/layout.json"
+  ],
+  "description": "Original animated orbit and title, built from editable geometry.",
+  "previews": {
+    "original": "previews/original.mp4",
+    "replacement": "previews/replacement.mp4"
+  }
+}

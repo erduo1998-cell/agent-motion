@@ -1,8 +1,6 @@
 ---
-description: Canonical project-local video production skills and portable toolchain
+description: Agent Motion workflow routing
 alwaysApply: true
 ---
 
-Read and follow the repository-root `AGENTS.md`. For video creation, revision or review, use the project-local skills it names, and fully read the applicable stage pages before doing that stage. Do not replace these rules with a globally installed skill.
-
-Use `docs/compatibility.md` for setup, browser/FFmpeg configuration and validation scope. Commands run from the repository root. Use the client's own filesystem, terminal and media inspection tools; no Codex connector is required. Follow the user's language and scope. Identify unavailable visual/audio checks instead of declaring an unchecked film complete.
+进入本仓库时先读 [Agent Motion 总入口](../../AGENTS.md)，按本次要做的作品加载对应的流程和岗位。

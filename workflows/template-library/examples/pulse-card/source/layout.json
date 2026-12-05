@@ -1,0 +1,12 @@
+{
+  "width": 640,
+  "height": 360,
+  "fps": 24,
+  "background": "#172C32",
+  "foreground": "#F5EEE1",
+  "orbit_center": [0.71, 0.48],
+  "orbit_radius": 0.21,
+  "title_origin": [0.075, 0.61],
+  "enter_until": 0.32,
+  "exit_from": 0.79
+}

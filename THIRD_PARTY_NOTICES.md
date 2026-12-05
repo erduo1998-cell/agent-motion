@@ -13,18 +13,11 @@ The custom Motion Craft Community License 1.0 at the repository root applies to 
 | NumPy / ONNX Runtime | NumPy BSD-3-Clause; ONNX Runtime MIT; transitive packages retain their notices | Installed into the private Python environment |
 | Robust Video Matting (RVM) | [Upstream GPL-3.0 license](https://github.com/PeterL1n/RobustVideoMatting/blob/53d74c6826735f01f4406b5ca9075eee27bec094/LICENSE); no separate permissive weight license was found | Official MobileNetV3 FP32 ONNX download, SHA-256 checked. Model and license cached separately under `.runtime/models`; weights are not shipped in this repository |
 | Font library | SIL Open Font License 1.1; each family's `OFL.txt` | Original font files, source manifest and notices retained under `reference-library/typography` |
-| Demo media | See [media notice](docs/media/LICENSE.md) and [demo evidence](docs/demo-evidence.md) | Selected before/after excerpts; excluded from the project license grant |
+| Gallery previews | [Viewing scope](examples/gallery/README.md) | Selected creator-authorized video excerpts. No license to redistribute the source footage, distinctive characters or third-party marks is granted. |
+| Local production tools | Blender (GPL), Pillow (HPND), FFmpeg and FFprobe (individual build licenses) | Where used these are installed and invoked separately. |
+| Hosted image, voice and video providers | Provider terms apply | Credentials, voices and hosted model weights are supplied separately by each creator. |
 
-Font families: Noto Sans SC, Noto Serif SC, ZCOOL QingKe HuangYou, ZCOOL KuaiLe, Ma Shan Zheng, Nunito, Barlow Condensed, Bebas Neue, Smiley Sans, and jf open 粉圓. Exact files, origin URLs and SHA-256 values are recorded in `reference-library/typography/font-assets.json`, `font-verification.json`, and family-specific source files. Keep original copyright, license, and reserved-name notices when redistributing fonts. Font modification is outside this release preparation. The huninn license also retains attribution to its Kosugi Maru (Apache-2.0) and Varela predecessors; keep that complete upstream notice.
-
-The Skills cite design research in `.agents/skills/motion-craft/references/sources.md`. Citations are source attribution, not endorsement. Only the project-authored Vane Motion and tutorial analysis, measured parameters, conclusions and source links are distributed under `reference-library/analysis/`. The downloaded source videos, audio, extracted frames, thumbnails, full transcripts, private production history and frozen Impeccable experiments are not distributed. Referenced third-party works are not claimed as project-owned or relicensed. Historical skill snapshots are not runtime dependencies.
-
-The three teaching illustrations bundled in the Motion Craft references (`composition-atlas.png`, `type-tides.png`, `type-time-weight.png`) are identified by their companion text as project-original diagrams and are covered by the project license. This release retains the images; it does not include or promise the historical image-generation scripts.
-
-## README artwork
-
-The cover, production-flow and design-principles images in `docs/images/` are original conceptual illustrations generated with the built-in image tool for this project. They contain no supplied reference-video frames or real-person portraits. They are covered by the project-owned custom noncommercial license; generation prompts and scope are recorded in [the artwork notes](docs/images/PROMPTS.md).
-
+The original font notices accompany the files in `reference-library/typography/fonts`. Project diagrams and editable examples use the project license. Upstream rights in all materials remain with their owners.
 
 ## Local matting backend
 

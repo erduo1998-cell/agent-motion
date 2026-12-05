@@ -1,14 +1,14 @@
 {
   "scope": "project-local",
-  "status": "Project-local open-source preparation; provider-neutral runtime and public analysis references",
+  "status": "Legacy entrypoints for existing projects",
   "entrypoints": [
     ".agents/skills/motion-craft/SKILL.md",
     ".agents/skills/srt-reference-to-three/SKILL.md"
   ],
-  "updatedAt": "2026-10-23",
+  "updatedAt": "2026-12-05",
   "policy": "保留原版完整运动方法；人物保留原背景不描边、换背景才描边；人物卡片必须3D悬浮并二次居中构图；字体扩展真实候选；分阶段读取与完整视听交付。",
   "fileHashes": {
-    "motion-craft/SKILL.md": "2e1905e6b58e5034a3ca2f02cac93823e09d3aeda05bc5fb8df79730226f83be",
+    "motion-craft/SKILL.md": "2f6e38f132c213a9fa2c2174e82d407fcdc8916709b70c6c81982576b8855674",
     "motion-craft/agents/openai.yaml": "e75841c0bceb255dd8d2479525f92fdf1a2051c6ba9d529b71225b609abdfc8b",
     "motion-craft/references/atlas-notes.md": "e1413ac02cc3a9456a58379c7b39f4ddccb8d3879c65fbfa6270c710699c4daf",
     "motion-craft/references/author-support.md": "a7f55a8cd5e313901ba11934d6b70a26552ed8195d4e3a0068935d4ede9e568c",
@@ -26,7 +26,7 @@
     "motion-craft/references/handoff-helper.md": "a23c918e0c861dfc75be22447ce2a4b564453c018f93663f1d24486df9b40339",
     "motion-craft/references/implementation-choices.md": "947cda736dde432f08062853c3da568d01c6b39ac39b767ad039e9d8e1544576",
     "motion-craft/references/implementation-resources.md": "87c75b9fd979a5d7ba381cb9fcbcd693b9cc75d783fb8dd4c9fbd8766642a617",
-    "motion-craft/references/layout.md": "ccd6271aa853ca067a8b04f87c9a7e1ae12febf0126d3c6a2276e4b1395d2c27",
+    "motion-craft/references/layout.md": "d387d18a3846fb2d7bb86f9512e7f8e84952ab70e76e1e970f9d6726841668e0",
     "motion-craft/references/motion.md": "c75bda02110aec0e8b7ca67965ede750bdedd7b55d6ba8e510a4273edf7eb6b1",
     "motion-craft/references/planning-examples.md": "921097237c023f3d0be603caf7add261fc8577427685e12303f712f4860bee9b",
     "motion-craft/references/production-foundations.md": "0d92b10ac64e2a855d6e3cd0668e7d513b0ab44af5219553028d910e3627d738",
@@ -36,7 +36,7 @@
     "motion-craft/references/sources.md": "c4e5705735a8796428f9b2198df208d7cf16b579037aa55177ba6f211ee8870c",
     "motion-craft/references/space-camera.md": "b9d1d11fd50a62910b5f2c1e65875b2947c4c8aab96eed27f82d1daa743c35cf",
     "motion-craft/references/stage-reading.json": "c99009edf432490a115f82611188c0a525e84a044bf6722373630b1c703e75a2",
-    "motion-craft/references/talking-head-motion-patterns.md": "4519dd6e060ad2abe22ce2a27dcc83a008c5e06e7869bd19d40321e716671a8d",
+    "motion-craft/references/talking-head-motion-patterns.md": "0ca27195680b3466ba318bf5b80721228efd8b8ab9e217cf33bf0e7c02146d43",
     "motion-craft/references/three-framing-adapter.md": "f180d8482f51a61fb6d6f2f06793c93a5314b8b9fcff21def1802a1ab7df419d",
     "motion-craft/references/transition-construction.md": "bfa4a901db6525eed3b80a5799e7308478fa17f9a52f0263c37f0093fa27b182",
     "motion-craft/references/transitions.md": "8264e8d9b0319b74d998f35aa6f6702fc001bdf777e0fc7b01ffcde587a3c969",
@@ -58,18 +58,18 @@
     "motion-craft/scripts/test-handoff-math.mjs": "c28a7590524795bdd3fe9a851d831191c3582e159d007c2d4378641eae413e7c",
     "motion-craft/scripts/three-frame.mjs": "08deab4997a37899a632f917e9cbaa9d7b851678a526afe4087acd8501642aff",
     "motion-craft/scripts/ui-surface.mjs": "21250cd01bb2a019ebe3e641d5bf5b59997fd78db336d32ad5f127e1645c9fad",
-    "srt-reference-to-three/SKILL.md": "7731fff73a972d0922dcf987e98d9ba3d162926d85b0dac054deac8f1bf9ff3d",
+    "srt-reference-to-three/SKILL.md": "f0938d074fc46a55577963a3f295e544a119664f525b67a226c6b58b2806c478",
     "srt-reference-to-three/agents/openai.yaml": "2876973b531c0bd356331a6363eb9a19c260754fcf9fe51e3640c92f8b75b2e0",
-    "srt-reference-to-three/references/opening-design.md": "64631e725a6103ea1cfd492e5d823d3aae1067412e37c35ffae20279d324e2ee",
-    "srt-reference-to-three/references/packaging-pattern-selection.md": "dec4e1fa671212ce906d90aee94d1a8a20d0ba64f0d33bd49971fe46920933b0",
-    "srt-reference-to-three/references/production-foundations.md": "30b119d6824faab114d9ad3bedf26fb46cea3c12fc944282d7ac7b8f51b8e5e8",
+    "srt-reference-to-three/references/opening-design.md": "6673d68e38e58161067a502bad7703073d2455147e33d45895b9d2ed58976f34",
+    "srt-reference-to-three/references/packaging-pattern-selection.md": "cc0b957cecc5383a13c231c5dc4ff9f4dc2beff580b5f4f9f39fa2db7d9b61a7",
+    "srt-reference-to-three/references/production-foundations.md": "63d739b0e5af1da0b5d18f34df3c3911dcf4017ccb1196186589c89f69add68c",
     "srt-reference-to-three/references/production.md": "b00753d256289325c15f0cbe87895bc3a720d1f1ded94859689ba89799c0280c",
-    "srt-reference-to-three/references/reference-and-assets.md": "0cec0d5e85b54d1bca6639cceb9b38afed87f783c656ff613fa58525e41c6284",
+    "srt-reference-to-three/references/reference-and-assets.md": "b1a1ccca3b4e150ae05db512cc61af46f00993b88e1ae6492a8846e0bf0225eb",
     "srt-reference-to-three/references/semantic-planning.md": "c3e89c06f4e35a1de600841f59ae38f200358bc774eb857467fe5999696eb98b",
-    "srt-reference-to-three/references/talking-head-lessons.md": "a3518ab1ba57fe34f31b8dca6e06de0bd583a2d3d51b353122294215c19e4c8b"
+    "srt-reference-to-three/references/talking-head-lessons.md": "7473974bb7182a7bd76c923ac9749ea295ddf7b11d5a7b28c407ceebf2c02880"
   },
   "revision": {
-    "version": "20260919-portable-analysis-v2",
-    "baseline": "20260919-original-spatial-type-v1"
+    "version": "2.0.0-rc.1",
+    "baseline": "e7c4271a375792da1bfb98005f1edbe9c5c44280"
   }
 }

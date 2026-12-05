@@ -1,6 +1,6 @@
 {
   "name": "agent-motion",
-  "version": "1.0.0",
+  "version": "2.0.0-rc.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,7 +14,8 @@
     "package:release": "node scripts/package-release.mjs",
     "onboard": "node scripts/bootstrap.mjs",
     "matte": "node scripts/matte.mjs",
-    "matting:smoke": "node scripts/matting-smoke.mjs"
+    "matting:smoke": "node scripts/matting-smoke.mjs",
+    "workflows": "node scripts/workflows.mjs"
   },
   "dependencies": {
     "three": "0.186.0",

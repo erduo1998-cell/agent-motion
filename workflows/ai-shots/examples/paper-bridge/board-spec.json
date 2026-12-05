@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "units": [{
+    "id": "S01",
+    "board_files": ["art/S01-board.png"],
+    "panels": [
+      {"board": 1, "slot": 1, "offset_ms": 0, "action": "纸手在桌上轻压同一张青纸，木块不动。"},
+      {"board": 1, "slot": 2, "offset_ms": 1200, "action": "纸脊立起，纸手从两端托住。"},
+      {"board": 1, "slot": 3, "offset_ms": 2600, "action": "青纸架好。纸手向右上方退开，豆子从右边进入。"},
+      {"board": 1, "slot": 4, "offset_ms": 4800, "action": "豆子停在桥中央，桥脊仍撑在原来的两个木块上。"}
+    ],
+    "anchors": [
+      {"panel": 1, "file": "art/S01-1.png"},
+      {"panel": 2, "file": "art/S01-2.png"},
+      {"panel": 3, "file": "art/S01-3.png"},
+      {"panel": 4, "file": "art/S01-4.png"}
+    ],
+    "prompt": "固定左右两块木头。两只纸手轻压青纸，山脊沿同一张纸立起。约两秒，手把折好的桥两端落在木块上，镜头缓慢推近。约四秒，右侧的豆子轻落中央，桥支撑住它，最后稳住。保持参考帧中的材质、空间和颜色。只听折纸摩擦、纸接触木面和豆子落下的轻响，其余静音。画内无文字，无音乐、旁白或对话。",
+    "sound": "sfx_only"
+  }]
+}

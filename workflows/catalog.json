@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "workflows": [
+    {
+      "id": "template-library",
+      "name": "拆片建库",
+      "purpose": "把参考片里的一个效果存成可换内容的模板。",
+      "input": "参考片段，或自己的旧模板和新一期素材",
+      "output": "可编辑模板、换材预览或本期镜段",
+      "skills": [
+        {
+          "id": "am-study-reference",
+          "name": "参考拆解"
+        },
+        {
+          "id": "am-build-template",
+          "name": "制作模板"
+        },
+        {
+          "id": "am-use-template",
+          "name": "套用模板"
+        },
+        {
+          "id": "am-sound-template",
+          "name": "包装音效"
+        }
+      ]
+    },
+    {
+      "id": "talk-motion",
+      "name": "口播动效",
+      "purpose": "给口播加跟着声音走的文字、图解和动画。",
+      "input": "口播、字幕、可用素材",
+      "output": "配原声的画面和可编辑工程",
+      "skills": [
+        {
+          "id": "am-plan-talk",
+          "name": "口播画面设计"
+        },
+        {
+          "id": "am-build-motion-assets",
+          "name": "动效素材制作"
+        },
+        {
+          "id": "am-animate-talk",
+          "name": "动效制作"
+        },
+        {
+          "id": "am-sound-motion",
+          "name": "动效配声"
+        }
+      ]
+    },
+    {
+      "id": "ai-shots",
+      "name": "AI 镜头生成",
+      "purpose": "把几句讲述演成能剪进视频的镜头。",
+      "input": "字幕、选定的口播时窗与想要的场景",
+      "output": "逐镜头的视频段和时窗",
+      "skills": [
+        {
+          "id": "am-plan-inserts",
+          "name": "补镜设计"
+        },
+        {
+          "id": "am-board-inserts",
+          "name": "绘制故事板"
+        },
+        {
+          "id": "am-generate-clips",
+          "name": "生成镜头"
+        }
+      ]
+    }
+  ]
+}

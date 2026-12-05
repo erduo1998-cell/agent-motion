@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "plan": {
+    "file": "plan.json",
+    "sha256": "d40e0e60f05f9dc3f3baa101eb25e6ed2efc2ba2f349fe1b599d72e1d8fb21f4"
+  },
+  "spec": {
+    "file": "board-spec.json",
+    "sha256": "fa54a66fb229fc04252fd3bb1d8153701010300abcb8e94f0ce00b7483871f96"
+  },
+  "units": [
+    {
+      "id": "S01",
+      "start_ms": 4000,
+      "end_ms": 10000,
+      "cue_ids": [
+        2,
+        3,
+        4
+      ],
+      "board_files": [
+        {
+          "file": "art/S01-board.png",
+          "sha256": "70249644e08fa71447f11ac1f6cb37cd70e115867f027e1ab8465c5cd60ad891"
+        }
+      ],
+      "panels": [
+        {
+          "board": 1,
+          "slot": 1,
+          "offset_ms": 0,
+          "action": "纸手在桌上轻压同一张青纸，木块不动。"
+        },
+        {
+          "board": 1,
+          "slot": 2,
+          "offset_ms": 1200,
+          "action": "纸脊立起，纸手从两端托住。"
+        },
+        {
+          "board": 1,
+          "slot": 3,
+          "offset_ms": 2600,
+          "action": "青纸架好。纸手向右上方退开，豆子从右边进入。"
+        },
+        {
+          "board": 1,
+          "slot": 4,
+          "offset_ms": 4800,
+          "action": "豆子停在桥中央，桥脊仍撑在原来的两个木块上。"
+        }
+      ],
+      "anchors": [
+        {
+          "file": "art/S01-1.png",
+          "sha256": "4b177115382f02c1629b42f942dbe487b8aca3561ac9499b36fba3955bb271f8",
+          "offset_ms": 0
+        },
+        {
+          "file": "art/S01-2.png",
+          "sha256": "c46dcb5b11df4a3db84febba4a4244e040130e0838cd4ac9071d568e0cafa6cf",
+          "offset_ms": 1200
+        },
+        {
+          "file": "art/S01-3.png",
+          "sha256": "de9954e8a358bdea5a13567605f8fb68b99be6c438b8b61ac39874d0b87eb0dc",
+          "offset_ms": 2600
+        },
+        {
+          "file": "art/S01-4.png",
+          "sha256": "421c4c2f7e25838aba64fef1a1992f5070967528ecd017636116165fcc8725ca",
+          "offset_ms": 4800
+        }
+      ],
+      "prompt": "固定左右两块木头。两只纸手轻压青纸，山脊沿同一张纸立起。约两秒，手把折好的桥两端落在木块上，镜头缓慢推近。约四秒，右侧的豆子轻落中央，桥支撑住它，最后稳住。保持参考帧中的材质、空间和颜色。只听折纸摩擦、纸接触木面和豆子落下的轻响，其余静音。画内无文字，无音乐、旁白或对话。",
+      "sound": "sfx_only"
+    }
+  ]
+}

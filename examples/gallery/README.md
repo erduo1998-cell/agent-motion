@@ -1,0 +1,31 @@
+# 样片放映室
+
+下载仓库后，双击同目录的 [index.html](index.html)，就能在浏览器里直接挑片播放。在这里也可以点片名或动图打开视频。这些都是实际做过的镜头，已经压小，方便在手机上看。
+
+## 拆片建库
+
+同一枚圆环标题，换一套字、颜色和停留时间，再用原工程渲染。[看原版](../../workflows/template-library/examples/pulse-card/previews/original.mp4) · [换内容后](../../workflows/template-library/examples/pulse-card/previews/replacement.mp4)
+
+## 口播动效
+
+- 《AI 提效》里的纸张交接。看同样几张纸在不同文案里怎么交到下一位手里。[原版](../creator/ai-efficiency/preview.mp4) · [换字版](../creator/ai-efficiency/replacement.mp4) · [工程](../creator/ai-efficiency/README.md)
+- 《通用智能体项目制·实操》里的四层抽屉。讲到哪一层，就把哪一层拉出来。[原版](../creator/project-practice/preview.mp4) · [换字版](../creator/project-practice/replacement.mp4) · [工程](../creator/project-practice/README.md)
+
+## 故事短片 · 样片先看
+
+| [应县木塔 · 看完整短片](pagoda.mp4) | [伦敦邮政铁路 · 看折纸样片](mail-rail.mp4) |
+| --- | --- |
+| [![镜头从塔外向木塔推进](pagoda.gif)](pagoda.mp4) | [![纸做的邮局里，人物把邮件送向小车](mail-rail.gif)](mail-rail.mp4) |
+| 一座高高的木塔，里面是什么样？镜头走进塔里，让你看到藏在里面的木头。2 分 45 秒，有旁白和字幕。 | 一封信从桌面出发，经过邮车，一路走进地下铁路。这段折纸布景长 17 秒，来自本集第 73 到 90 秒，有旁白和字幕。 |
+
+## AI 镜头生成
+
+两期都用了积木小人。每个链接是一条完整的无声镜头，可以单独看，也可以按顺序看。
+
+| 十月 · 会议桌上的提案 | 十一月 · 模型焦虑与获利者 |
+| --- | --- |
+| [![一个人在桌前拿着笔，犹豫要不要说](meeting.gif)](meeting-17.mp4) | [![小人和助手坐在桌前整理文件](model-work.gif)](model-work.mp4) |
+| 同一张桌子，三个人坐在原来的位置。看一个想法怎样从“要不要说”变成桌上的方案。 | 同一套小人，有时把盒子打开，有时让桌上的东西一点点堆起来。每条镜头都能配在不同的一句话旁边。 |
+| [1. 想开口，又有点犹豫 · 9 秒](meeting-17.mp4) · [2. 另一位把提案递过去 · 7 秒](meeting-18.mp4) · [3. 方案交到谁手上 · 7 秒](meeting-19.mp4) | [1. 打开礼物盒 · 7 秒](model-gift.mp4) · [2. 整理一桌文件 · 10 秒](model-work.mp4) · [3. 大家围着一张白纸 · 8 秒](model-table.mp4) |
+
+这些成片和动图供看效果。可公开修改与复用的工程另见 [纸张交接](../creator/ai-efficiency/README.md) 与 [四层抽屉](../creator/project-practice/README.md)。观看样片不授予其中人物形象、声音或第三方标识的素材再分发权。

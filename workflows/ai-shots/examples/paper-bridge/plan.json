@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "source": {
+    "file": "voice.srt",
+    "sha256": "47bb5bf9819cbf17381d9dfac8ad83305b91a20ea037db90ecd0dc51107e6005",
+    "duration_ms": 12000,
+    "timing": "字幕行，词的落点待按原声确认"
+  },
+  "visual_lock": {
+    "aspect": "16:9",
+    "look": "素色剪纸，浅木桌面，中性日光。",
+    "cast": "一双无脸纸手；桥纸只用同一张青色纸。",
+    "continuity": "两个木块固定在左右两端；豆子从右侧进入。",
+    "reference": "原创文字设定，无外部图片。",
+    "match": "从真人手指指向的桌面切入，最后以豆子静止切回。"
+  },
+  "coverage": [
+    {
+      "cue_ids": [
+        1
+      ],
+      "route": "presenter",
+      "reason": "让提问者先与观众对话。"
+    },
+    {
+      "cue_ids": [
+        2,
+        3,
+        4
+      ],
+      "route": "generate",
+      "unit": "S01",
+      "reason": "让观众一步步看到平纸怎样变成能放豆子的桥。"
+    },
+    {
+      "cue_ids": [
+        5
+      ],
+      "route": "presenter",
+      "reason": "回到创作者，邀请观众动手。"
+    }
+  ],
+  "units": [
+    {
+      "id": "S01",
+      "start_ms": 4000,
+      "end_ms": 10000,
+      "cue_ids": [
+        2,
+        3,
+        4
+      ],
+      "scene": "桌上，一张青纸折出连续山脊，架在左右木块之间；一粒豆子从右边落下并停在桥中间。",
+      "visual_job": "演示折叠、架桥和承重这三个有因果关系的变化。",
+      "camera": "先从稍高的位置看全桌，桥就位后慢慢推近，让桥面和豆子在同一画面内。",
+      "text_strategy": "none",
+      "sound": "纸张折响与豆子轻落，可交静音镜头。",
+      "beats": [
+        {
+          "offset_ms": 0,
+          "action": "纸手按出折线，青纸成形。"
+        },
+        {
+          "offset_ms": 2000,
+          "action": "折好的纸架到两个支点上，手退出。"
+        },
+        {
+          "offset_ms": 4000,
+          "action": "豆子落在桥中央，停稳。"
+        }
+      ]
+    }
+  ]
+}

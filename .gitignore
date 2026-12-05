@@ -12,7 +12,6 @@ __pycache__/
 /skill-versions/
 /reference-library/*
 !/reference-library/typography/
-!/reference-library/analysis/
 /dist/
 /artifacts/
 /playwright-report/
@@ -20,3 +19,8 @@ __pycache__/
 
 /.venv/
 /.runtime/
+
+# Local discovery stubs and user-owned projects are kept outside the release.
+.agents/skills/am-*/
+my-library/
+secrets/

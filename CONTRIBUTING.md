@@ -1,19 +1,8 @@
-# Contributing
+# 增加一种做法
 
-Start with [AGENTS.md](AGENTS.md). The two project-local Skills are the production source of truth; global Skills do not replace them. Creative rules have one canonical Chinese version. README translations explain usage and must not silently alter those rules.
+先写清楚：创作者会给什么、想拿回什么、哪一步给谁接。相同的交付能直接接原来的分镜时，就在原包补后端。对字幕有自己的一套拆法时，把拆法连同它直接服务的下游一起测试。交付和工艺能独立工作时，再新增流程包。
 
-Use Node.js 22 or newer, Python 3.10 or newer, FFmpeg/ffprobe, and Chromium. Run `npm ci`, `npm run setup`, `npm run doctor`, and `npm test`. Changes to rendering require a real browser check and actual output inspection; changes to audio require listening. Report what was checked rather than claiming that file existence proves quality.
-
-Keep changes focused. For a new reference section, update `stage-reading.json` so the reader includes it. Preserve continuous scene authorship: helper agents may research assets, but splitting one film into independent authors is not the default pipeline. Do not add fixed aesthetic templates as universal rules.
-
-Use synthetic or permission-cleared inputs for reproducible bug reports. Include OS, Node/Python versions, agent host, command, expected behavior, and a minimal reproduction. Never include raw user footage, private conversation exports, credentials, caches, or downloaded reference videos.
-
-The CI configuration covers Windows, macOS, and Linux. A workflow file is a plan for checks; only a completed run is evidence. Please state native platform results separately from simulated path tests.
-
-## 中文
-
-先读项目 AGENTS；只改本次范围。Skill 修改须维护分页来源清单和相对引用，保留创作自由与连续作者流程。运行相关检查；涉及画面或音轨时实际查看/试听。提交材料不得带入私人原片、历史对话或下载的参考视频。README 翻译不另立一套制作规则。
-
-## License and study-library contributions
-
-Project-owned contributions are covered by the complete [Motion Craft Community License 1.0](LICENSE), including Section 10 noncommercial restrictions, unless a separate written agreement says otherwise. Preserve third-party licenses. The public reference library accepts project-authored analysis, parameters and source links only; do not submit reference videos, audio, screenshots, thumbnails, full transcripts or embedded media data.
+1. 在 `workflows/` 里选对应的包，维护它自己的岗位规则、实际工具、依赖和样例。新增 Skill 的目录名与其 `SKILL.md` 中的 `name` 一致。登记 `workflows/catalog.json`。
+2. 用可分发的输入从干净目录跑一次。提供可打开的交件、证明可以修改的第二份输出、实测过的后端和仍需人工确认的部分。改变跨包交接时，也验证另一个包能接回去。
+3. 引用第三方依赖时保留来源和许可。把案例研究留在用户工作区，库中各项文件只按作者与素材的实际授权取用。公开演示与可以拿来改的工程分别说明。
+4. 发版前逐件审定相对路径与 SHA-256，在 `release.config.json` 中登记。运行 `npm test`、`npm run package:check`，再运行 `npm run package:release` 生成 ZIP。文件变化时重新审定该文件。把新工程直接覆盖到旧仓库会留下新版清单之外的文件；维护者应以解压后清单与拟发布 Git 树逐项核对。
