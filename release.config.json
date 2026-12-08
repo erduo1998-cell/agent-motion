@@ -1,10 +1,10 @@
 {
-  "version": "2.0.1",
+  "version": "2.1.0",
   "baseline": "e7c4271a375792da1bfb98005f1edbe9c5c44280",
   "files": [
     {
       "path": ".agents/motion-craft-install.json",
-      "sha256": "e4460cc961ca4570a545c0163edbe0408c7df0090d86cdb382fc6729bdb3cfca"
+      "sha256": "5d87b92ef79ad82e405ce71445b2a4910344a168c21d61d9b4c8f97c714a98b2"
     },
     {
       "path": ".agents/skills/motion-craft/SKILL.md",
@@ -460,15 +460,19 @@
     },
     {
       "path": "04-故事短片/AGENTS.md",
-      "sha256": "d7417111ca68329726f3857ac668fdecd89f411762cf2f9a334985a8b6ab1a96"
+      "sha256": "1ec1865d8ca662bdb064241f4f32be461873c57179d9259d4915d9e61102fe2e"
     },
     {
       "path": "04-故事短片/BACKENDS.md",
-      "sha256": "46eb08e4d56dd3eeae37d6ef450982ecf8783f82540842f4212c4d79552337cf"
+      "sha256": "ec078109d36a9e85f91a180f71c0801048bf60c122176ccce5be5467aef4d1d2"
+    },
+    {
+      "path": "04-故事短片/HOSTS.md",
+      "sha256": "ae6280b9d41fc619a56f5e87e136a5407825d8acef2b6ac29a47d9af590b6358"
     },
     {
       "path": "04-故事短片/README.md",
-      "sha256": "7957dc68f0843747a84aa497bd0f2b20209247df755f3f4f780fbfb06e8a46ca"
+      "sha256": "99399027ac5d1bdc0f8f1507d40c45fd2c52041eb6b84fa0525e4389862cdd67"
     },
     {
       "path": "04-故事短片/assets/benchmarks/lookdev-standard-v1/README.md",
@@ -512,7 +516,7 @@
     },
     {
       "path": "04-故事短片/skills/am-direct-story/SKILL.md",
-      "sha256": "606caf44ce59a437c016dd175fdc51be5262572ae30653985572b89dd4f5f64e"
+      "sha256": "b12e0f07e351a57db2ea3be422a9926ecb6c501d383f7beb5e607c54741d7aba"
     },
     {
       "path": "04-故事短片/skills/am-direct-story/references/direction.md",
@@ -528,7 +532,7 @@
     },
     {
       "path": "04-故事短片/skills/am-review-story/SKILL.md",
-      "sha256": "ee856ace47ceb70b68fce96fbd11936dbe7a02a3bd0b6239ff8b1d65920045e0"
+      "sha256": "4eba910940485cdee96e04d5e0eb5363ce0872806062bf3637c7be1bb2bf121e"
     },
     {
       "path": "04-故事短片/skills/am-review-story/references/guide.md",
@@ -536,11 +540,11 @@
     },
     {
       "path": "04-故事短片/skills/am-shoot-story/SKILL.md",
-      "sha256": "548ff5e33ce3f2f4d717cd964febe969758043a9b42cd992cd4d877788f246eb"
+      "sha256": "0a2a885a62ea3c230c1b2ada2a3da83d02412d7c1a2c5ae64f648e9b8d9c894b"
     },
     {
       "path": "04-故事短片/skills/am-shoot-story/references/guide.md",
-      "sha256": "fa5050024341d22d9d1231869a1f1ca0c9cc07f5d0f242f22800dd6cc1960189"
+      "sha256": "a0b2328c421addc29a8a2c0e616456c68aab4054d6e0c5cbdf2295db2bd89e2f"
     },
     {
       "path": "04-故事短片/skills/am-stage-action/SKILL.md",
@@ -584,7 +588,7 @@
     },
     {
       "path": "04-故事短片/templates/production.md",
-      "sha256": "c9b5f91d7bbf484ae2ba40e2cd093daf165767c125fa22ac8c1ad1d5ba9c441c"
+      "sha256": "17fad716c6befc0955ab88d9f2e62c5c6491c7b89f25250948ca24600ea26c7d"
     },
     {
       "path": "04-故事短片/templates/scene-scope.md",
@@ -604,7 +608,7 @@
     },
     {
       "path": "04-故事短片/tools/blender-capability/camera_exposure.py",
-      "sha256": "9c3324bc7d718dc17a79e382b1c985a6aa1090fb930dad1cbda7f85d60410443"
+      "sha256": "cfada3170cfabc2ca7cf1c7b2e1f06c414d432483f1d8298dcd17e6254ea5d4a"
     },
     {
       "path": "04-故事短片/tools/blender-capability/camera_repair.py",
@@ -628,11 +632,11 @@
     },
     {
       "path": "04-故事短片/tools/blender-capability/check_oner.py",
-      "sha256": "952620cd8463b27f80bd494f2f51dce098ae6777ce41b18e84a7ad21a54bdd77"
+      "sha256": "8a4c0552ac3f123dd18c2bb5d11028df1ae56315b7a3af2a912c716ac4c93146"
     },
     {
       "path": "04-故事短片/tools/blender-capability/check_shotlist.py",
-      "sha256": "2dd0bf7822a9d9850d0512b055e5eccd1a2d0031c6408f75d328d0dd67cf4ed7"
+      "sha256": "94648475fb9fe7f5aba9f8a0f5fd4b8a186c5bb0c575728bf3a247de7a100594"
     },
     {
       "path": "04-故事短片/tools/blender-capability/cutout_facing.py",
@@ -656,7 +660,7 @@
     },
     {
       "path": "04-故事短片/tools/blender-capability/production-handoff.md",
-      "sha256": "7efa97511fea5c74879a95ce8dac38ccfdcf0e91bd1ec485c4fa5ec030437ee7"
+      "sha256": "7837f3ac7bb11b8ee479e154618f54d7e1a94ecc99493b85c27872ca9cd8570b"
     },
     {
       "path": "04-故事短片/tools/blender-capability/render_voice.py",
@@ -671,20 +675,56 @@
       "sha256": "e335a49e7779a9db2aeac4a13bf86b3191562ef03fa3502e09808026a42d0e55"
     },
     {
+      "path": "04-故事短片/tools/blender-capability/segment_render.py",
+      "sha256": "2c882c9f3655cdf990bd20c344079704f2341ba422dba6ca95fadd87d5bdc6e4"
+    },
+    {
+      "path": "04-故事短片/tools/blender-capability/segment_timeline.py",
+      "sha256": "68b843ef31b65e660bb27093a0f70921e8511d9307d67a8abedfa40ef19d82c1"
+    },
+    {
       "path": "04-故事短片/tools/blender-capability/stage_contracts.py",
-      "sha256": "04addd64bf84d42cd9c87c3a333772bf851e0e9a2a9aae27d894ff08f06b348e"
+      "sha256": "7423217f2c4fa96ca69b5d08023ff6057791ec57ff966f0ef2b9e2de21ca0076"
     },
     {
       "path": "04-故事短片/tools/blender-capability/stage_handoff.py",
-      "sha256": "7eb27dee169a85229bfb276a11d36b447d0d89c9077df7260c69e205003eac63"
+      "sha256": "3ed6400ff2ba5c0bc0606e680a65ae439782fcae7b88547f67850cbe3e9390bf"
+    },
+    {
+      "path": "04-故事短片/tools/blender-capability/stage_packet.py",
+      "sha256": "2b77dca73b46e003849ee01e01b5b4247eccd1fbb9296670131eb391fadf93cd"
     },
     {
       "path": "04-故事短片/tools/blender-capability/stage_runtime.py",
-      "sha256": "2215f4ae48afffc0c628a6d537a35dfe4090e49eb1ef6971abc2284e837c4355"
+      "sha256": "0b09ef4ffeaa02fe760a6a1e01d07a7c12be375b93e016ba0e17a51e0a5cad9c"
+    },
+    {
+      "path": "04-故事短片/tools/blender-capability/story_host.py",
+      "sha256": "2c5529857be8706102ca23e6d4fb4ab90c055d2e0f3ffa3257b2c7bdfe51eadd"
+    },
+    {
+      "path": "04-故事短片/tools/blender-capability/tests/delivery_fixture.py",
+      "sha256": "e70f5a16b916d306143a14a0bbf2792653a0707a48432dd40fee9c3139e9bf4f"
+    },
+    {
+      "path": "04-故事短片/tools/blender-capability/tests/test_delivery.py",
+      "sha256": "5a3cd6b6e7d7ec84045580f76745176af578e530b298cff9e266d78bf713f457"
+    },
+    {
+      "path": "04-故事短片/tools/blender-capability/tests/test_repair_packet.py",
+      "sha256": "a703455491c1a17166e875fdd6899387013cbb930ed23cc0273c0df6d539c64d"
+    },
+    {
+      "path": "04-故事短片/tools/blender-capability/tests/test_segment_render.py",
+      "sha256": "c8b9904b3519d7a48e767610ab572380205bdac8ef77e4c98b4f26b0dfc91e55"
+    },
+    {
+      "path": "04-故事短片/tools/blender-capability/tests/test_stage_handoff.py",
+      "sha256": "4dc4d5156e72df07a79828fde3c65676cf411f3dda8e4b1cc477479ccd8c7297"
     },
     {
       "path": "AGENTS.md",
-      "sha256": "9f048213f6031eb344b4881ef17669ec799d728e67388c22320cf0e3b5a4c0a5"
+      "sha256": "cdaee8b4f136212c85f2fe0577cda971d8fdfdc24afc5186b6ab1c3765acb590"
     },
     {
       "path": "LICENSE",
@@ -696,7 +736,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "ccc9b9e0688b8647b405b993dac9e8ed330aed2d16265bff9c39f4d59c3415f0"
+      "sha256": "c55f6c803f36461c8cc1f1765b850098911dd197b771ae33fbce3224241e52e6"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -728,23 +768,23 @@
     },
     {
       "path": "docs/getting-started.md",
-      "sha256": "09aafdd52a295a2055e840109848b57fe2f39b24bb6da992ea9bcfe595f38073"
+      "sha256": "2cb6e7200ac672dbb9210821c3c13c96c92ef665d32a3ab18b98a27fcc636df8"
     },
     {
       "path": "docs/i18n/README.en.md",
-      "sha256": "64108d72301ec80f51a858a2d338f1c6f8e5a91c4c077389bb93856e6142e701"
+      "sha256": "03deee989789f549ac6b3ee383d25f11b89c799bfdcd9239648e8be15e46f7f9"
     },
     {
       "path": "docs/i18n/README.es.md",
-      "sha256": "c5397b8acb050e2330b24d7bd184129cdd3316bd038d6b2a9bd8f867d2c3c409"
+      "sha256": "0d257a0ff7a8120804b5ad3fdd113c4955ce47dcb34c99b234a3af8078a8be79"
     },
     {
       "path": "docs/i18n/README.fr.md",
-      "sha256": "f9a74eb34edd43a7b622f29f84d831a59821c571b237cf0d5c49b1565876543d"
+      "sha256": "61bf7722840bd1c08e9af778ab21a20b5c5ef3ef7474161a350a085ad5e92e7c"
     },
     {
       "path": "docs/i18n/README.ja.md",
-      "sha256": "3053e0e08c7fd63caa93fc72bd4c21e15c7954cbb4c302b1e38a6b46896b3c28"
+      "sha256": "6c6457c35650c6857105630cccb4cd5390e6c2d7c7b088f14e4ca2adc8f392ad"
     },
     {
       "path": "docs/i18n/README.zh-CN.md",
@@ -988,11 +1028,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "e74ddb4d40293399909c643dffbc4c9ed6163547dacabbb82af3fd9ba44512b6"
+      "sha256": "c179e8ac6857dcbf0327ef93238f222d674e85ed86848368c8a887933ffdae29"
     },
     {
       "path": "package.json",
-      "sha256": "9e1ff6a2a48fa3a7e1e32d3fe686d327345cca92f5fb52aed3b4767fdbce661f"
+      "sha256": "e32c914905de40c531bc32e36b04afb017cf06981d6cf21906e70af4b4055c02"
     },
     {
       "path": "reference-library/typography/browser-font-check.json",
@@ -1371,8 +1411,12 @@
       "sha256": "bbf7d499032399cd422057368eadcf15c3969af9a3b7b81040d8ac911455c988"
     },
     {
+      "path": "tests/story-hosts.test.mjs",
+      "sha256": "5ae8a5dde6df4df7850d3a0ef55d86930db0d3ff8ae0ff90c097fa47682f83de"
+    },
+    {
       "path": "tests/story-workflow.test.mjs",
-      "sha256": "915dda540c6147aad6a396cdd120e3a53ef08e415d5870f020cbed255fe75a63"
+      "sha256": "534d8f178ec60f0c16c0ff4fe8a60cc018986df89157fd0bf4bb59f5e0c313b6"
     },
     {
       "path": "workflows/ai-shots/tools/clips.py",

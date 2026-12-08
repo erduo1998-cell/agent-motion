@@ -2,6 +2,8 @@
 
 Open this whole folder in your coding agent. Tell it what you have, what the viewer should see, and where you want to stop. You can start with a single shot.
 
+Start a story in Claude Code, WorkBuddy, Cursor, Gemini CLI, Codex or AGY. Follow the host guide to identify the director, author and reviewer in separate chats. [Claude Code · WorkBuddy · Cursor · Gemini CLI](../../04-故事短片/HOSTS.md)
+
 ## Choose a job
 
 - **[Save an effect](../../01-拆片建库/README.md)** — Study one complete entrance and exit, rebuild it as a template, then test it with different words.

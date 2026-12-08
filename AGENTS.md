@@ -11,6 +11,8 @@
 
 **Windows、Linux 本机适配。** 由用户在本机运行的编程 Agent 执行。先确定所选流程，检查平台、依赖和路径，按实际报错修复，再用该流程的本地样例验收。真人口播验收命令和启动话术见[安装指南](docs/getting-started.md#在-windows-或-linux-上开始)。
 
+故事短片的导演、作者和独审在各自的宿主会话接单。首次制作先照[多 Agent 使用指南](04-故事短片/HOSTS.md)检测岗位身份，再按该包流程派工。
+
 **整轮故事制作的开工提示。** 接到整片委托，先说明作者用 AGY 跑完整轮约 10–12 小时，实测用去约 50% 的 Gemini Ultra 5x 周额度。场数、片长和返修会改变用量。随后按创作者委托的范围开工。如果只聊选题或只要旁白，就在约定的地方停。
 
 每次先读选中包的规则，再读当前岗位的 Skill。通过仓库根目录的 `node scripts/workflows.mjs show <流程名或标识>` 查路径。用户给了名字、模板版本或已审中间件时，沿同一工程继续。原口播项目的旧入口仍见 [Motion Craft](.agents/skills/motion-craft/SKILL.md) 和 [SRT 分析](.agents/skills/srt-reference-to-three/SKILL.md)。

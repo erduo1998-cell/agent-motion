@@ -15,6 +15,7 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 from uuid import UUID, uuid4
 
 sys.dont_write_bytecode = True
+from check_shotlist import TASK_PATH
 import stage_contracts as contracts
 from stage_runtime import STATE_DIR, host_thread
 
@@ -36,8 +37,8 @@ def fingerprint(value):
 
 
 def actor_id(value):
-    # Codex or Antigravity supplies the task path or agent UUID. A display role alone is ambiguous.
-    if re.fullmatch(r'/(?:root|agy)(?:/[a-z0-9][a-z0-9_.-]*)+', value):
+    # A host task path or UUID identifies the assignment. bind() separately checks the live session.
+    if TASK_PATH.fullmatch(value):
         return value
     try:
         return str(UUID(value))
@@ -240,12 +241,14 @@ class Ledger:
         self.approved[stage] = record
         return record
 
-    def check_actor(self, actor):
+    def check_actor(self, actor, resume_host=None, stage=None):
         for name, rows in self.stages.items():
             for row in rows:
                 if actor == row.get('reviewer'):
                     raise GateError(f'{actor} 已担任 {name} 的审查者，请另派独立子 Agent')
                 if actor in (row['worker'], *row['contributors'], *row.get('retired_contributors', {})):
+                    if resume_host and name == stage and self.participants(row).get(actor) == resume_host:
+                        continue
                     raise GateError(f'{actor} 已参与 {name} 的制作，请核对派工身份')
 
     @staticmethod
@@ -275,12 +278,17 @@ class Ledger:
         existing = self.participants(row).get(actor)
         if existing and existing != host:
             raise GateError(f'{actor} 已绑定另一实际宿主会话')
+        resumed = row.get('resumed_hosts', {}).get(actor)
+        if resumed and resumed != host:
+            raise GateError('续修须由上一退件轮次的同一实际会话执行')
         for rows in self.stages.values():
             for old in rows:
                 if host in (old.get('director_host'), old.get('review_director_host')):
                     raise GateError('导演宿主不能代为执行或签审')
                 for member, used in self.participants(old, include_retired=True).items():
                     if host == used and (old is not row or member != actor):
+                        if resumed == host and old['stage'] == row['stage'] and member == actor:
+                            continue
                         raise GateError(f'该实际宿主已担任 {old["stage"]} 的 {member}，改名不能兼任')
         if existing:
             return False
@@ -303,16 +311,11 @@ class Ledger:
     def packet(self, stage, row, actor):
         spec = contracts.STAGES[stage]
         worker = actor in (row['worker'], *row['contributors'])
-        packet = dict(row, actor=actor, skill=spec.worker_skill if worker else spec.review_skill,
-                      required_outputs=spec.outputs, episode=str(self.episode))
+        from stage_packet import handoff_packet
+        packet = handoff_packet(self.episode, self.approved, spec, row, actor, worker)
         choices = contracts.visual_choices(self.episode, stage)
         if choices:
             packet['visual_choices'] = choices
-        packet['inputs'] = {p: self.approved[p] for p in spec.dependencies}
-        packet['upstream'] = {
-            name: {key: source[key] for key in ('attempt', 'receipt', 'outputs', 'reviewer', 'report')}
-            for name, source in self.approved.items()
-        }
         return packet
 
     def read_contributor_plan(self, name, contributors):
@@ -352,16 +355,45 @@ class Ledger:
         elif args.attempt:
             raise GateError('只有 --replace 换版时才指定被替换的 --attempt')
         elif old and old['state'] != 'failed':
+            if args.resume_repair and args.resume_repair != old.get('repair', {}).get('attempt'):
+                raise GateError('续修须指定本轮实际退件来源')
             if (old['state'] == 'working' and old['worker'] == worker and old['parents'] == parents
                     and old['contributors'] == contributors and old.get('director_host') == director
                     and old.get('contributor_plan', {}) == plan):
                 return self.packet(stage, old, worker)
             raise GateError(f'{stage} 已有轮次 {old["attempt"]}，需要换版请显式 --replace --attempt 当前ID')
+        if plan and 'direction' in self.approved:
+            from stage_packet import BEATS, rows, select_beats
+            path = self.episode / self.approved['direction']['outputs']['shotlist']
+            beats = rows(path, '逐拍分镜', BEATS)
+            for task in plan.values():
+                select_beats(task, beats)
+        resumed = {}
+        if args.resume_repair:
+            if not old or old['state'] != 'failed' or old['attempt'] != args.resume_repair:
+                raise GateError('只能续接本环节最近一次独审退件，须指定其轮次')
+            if old['parents'] != parents:
+                raise GateError('前置签审已换版，请派新会话')
+            self.verify_files(old['review_files'])
+            previous = self.participants(old)
+            if worker == old['worker']:
+                if worker not in previous:
+                    raise GateError('退件轮次缺少原作者的宿主绑定，请派新会话')
+                resumed[worker] = previous[worker]
+            for member in contributors:
+                past = old.get('contributor_plan', {}).get(member)
+                if past and member in previous and all(plan[member].get(k) == past.get(k)
+                                                       for k in ('scope', 'sets', 'frames')):
+                    resumed[member] = previous[member]
+            if not resumed:
+                raise GateError('没有与退件轮次同职责同范围的制作会话')
         for participant in [worker, *contributors]:
-            self.check_actor(participant)
+            self.check_actor(participant, resumed.get(participant), stage)
         record = {'stage': stage, 'attempt': str(uuid4()), 'worker': worker, 'contributors': contributors,
                   'director_host': director, 'contributor_hosts': {}, 'parents': parents, 'state': 'working',
                   'started_at': now()}
+        if resumed:
+            record['resumed_hosts'] = resumed
         if plan:
             record.update(contributor_plan=plan, contributor_results={})
         if old and old['state'] == 'failed':
@@ -632,16 +664,17 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('episode', type=Path)
     commands = parser.add_subparsers(dest='command', required=True)
-    for name in ('start', 'submit', 'review', 'decide', 'run', 'replace-contributor', 'check', 'status'):
+    for name in ('start', 'submit', 'review', 'decide', 'run', 'replace-contributor', 'packet', 'check', 'status'):
         sub = commands.add_parser(name)
         sub.add_argument('stage', choices=contracts.STAGES, nargs='?' if name == 'status' else None)
-        if name in ('start', 'submit', 'review', 'decide', 'run', 'replace-contributor'):
+        if name in ('start', 'submit', 'review', 'decide', 'run', 'replace-contributor', 'packet'):
             sub.add_argument('--actor', required=True)
             sub.add_argument('--attempt', required=name != 'start')
         if name == 'start':
             sub.add_argument('--contributor', action='append', default=[])
             sub.add_argument('--contributor-plan')
             sub.add_argument('--replace', action='store_true')
+            sub.add_argument('--resume-repair', metavar='FAILED_ATTEMPT')
         if name == 'run':
             sub.add_argument('--complete', action='store_true')
         if name == 'replace-contributor':
@@ -669,9 +702,17 @@ def main(argv=None):
                     with locked(args.episode, write=True) as ledger:
                         ledger.finish_run(args, returncode)
                 return returncode
-        with locked(args.episode, write=args.command not in ('check', 'status')) as ledger:
+        with locked(args.episode, write=args.command not in ('check', 'status', 'packet')) as ledger:
             if args.command == 'check':
                 result = ledger.check(args.stage)
+            elif args.command == 'packet':
+                row = ledger.authorized(args)
+                if args.actor not in (row['worker'], *row['contributors'], row.get('reviewer')):
+                    raise GateError('须指定本轮已派岗位')
+                host = host_thread()
+                if host != row.get('director_host') and host != ledger.participants(row).get(args.actor):
+                    raise GateError('精简工作单只能由本轮导演或已绑定的本人领取')
+                result = ledger.packet(args.stage, row, args.actor)
             elif args.command == 'status':
                 result = ledger.status(args.stage) if args.stage else {s: ledger.status(s) for s in contracts.STAGES}
             else:

@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from uuid import UUID
 
 from check_camera_handoff import TAKES, check_scene_reviews, preview_clock, read_packages, visible_detail
 from check_shotlist import PERFORMANCE, check as check_shotlist, material_source, rows, scope_requirements
@@ -207,7 +208,20 @@ def evidence_paths(episode, stage, outputs, parents=None):
     if stage == "acting":
         return takes_paths(episode, paths["takes"])
     if stage == "camera" and "caption_preview" in outputs:
-        return [outputs["preview"] + ".source.json"]
+        receipt = outputs["preview"] + ".source.json"
+        record = read_json(local(episode, receipt))
+        from segment_render import segmented, validate_record
+        if segmented(record):
+            validate_record(record)
+            inputs = {}
+            for shot in record["segments"]:
+                for name, expected in shot["files"].items():
+                    if name not in inputs:
+                        inputs[name] = digest(local(episode, name))
+                    if inputs[name] != expected:
+                        raise ValueError(f"场段输入与摄影回执不符：{name}")
+            return [receipt, *inputs]
+        return [receipt]
     if stage == "assembly" and "clean" in outputs:
         return [outputs["clean"] + ".source.json"]
     return []
@@ -236,6 +250,14 @@ def verify_camera(episode, paths, parents):
             or any(source.get(key) != report[key] for key in ("scene", "camera", "blender_frames_inclusive"))):
         raise ValueError("干净预演与所交工程、主相机、正式帧窗不符")
     verify_reuse_files(source, paths["preview"], episode)
+    from segment_render import segmented
+    if segmented(source) or "segments" in report:
+        actual = [[str(local(episode, s['blend']).relative_to(episode)), s['scene'], s['frames']]
+                  for s in source.get('segments', [])]
+        timeline = [[str((paths['blend'].parent / p).resolve().relative_to(episode)), name, window]
+                    for p, name, window in report.get('segments', [])]
+        if not actual or actual != timeline:
+            raise ValueError("预演与主工程实际链接的分场轨道不符")
     receipt = read_json(paths["burn"])
     inputs = {"clean_video": paths["preview"], "captioned_video": paths["caption_preview"],
               "display_srt": paths["captions"], **{k: local(episode, p) for k, p in parents["alignment"].items()}}
@@ -257,8 +279,10 @@ def verify_photography(episode, blend, report):
                    "--python-exit-code", "1", "-P", str(TOOLS / "check_oner.py"), "--",
                    "--scene", report["scene"], "--camera", report["camera"],
                    "--scope", str(episode / "SCOPE.md"), "--out", str(actual)])
-        if read_json(actual) != report:
-            raise ValueError("摄影报告与独立打开本次工程所得的主相机轨迹、布景或快门不符")
+        reproduced = read_json(actual)
+        if reproduced != report:
+            different = sorted(k for k in reproduced.keys() | report.keys() if reproduced.get(k) != report.get(k))
+            raise ValueError("摄影报告与独立打开工程的实测不符：" + "、".join(different))
 
 
 def verify_alignment(episode, paths, parents):
@@ -299,6 +323,10 @@ def verify_assembly(episode, paths, parents):
     _, _, preview_fps, preview_duration = probe(camera["preview"])
     preflight = read_json(Path(str(camera["preview"]) + ".source.json"))
     master = read_json(Path(str(paths["clean"]) + ".source.json"))
+    from segment_render import compare_sources, segmented
+    compare_sources(preflight, master)
+    if segmented(preflight) and digest(paths["blend"]) != preflight["blend_sha256"]:
+        raise ValueError("分段交付的主工程须与已签审摄影工程逐字节一致")
     if (master["clean_sha256"] != digest(paths["clean"])
             or any(master[k] != preflight[k] for k in ("blend_sha256", "scene", "camera", "blender_frames_inclusive"))):
         raise ValueError("正式底片来源与已审摄影工程、主相机或完整帧窗不符")
@@ -625,7 +653,15 @@ def validate_assignment(episode, stage, worker, approved=None):
         user_lookdev_stills_confirmation(episode, approved["look-dev"])
     if stage == "camera":
         director, actor = camera_assignment(episode)
-        if actor != worker or director.startswith(("/root/", "/agy/")) and director != actor:
+        try:
+            director_id = str(UUID(director))
+        except ValueError:
+            director_id = director if director.startswith("/") else None
+        try:
+            actor = str(UUID(actor))
+        except ValueError:
+            pass
+        if actor != worker or (director_id is not None and director_id != actor):
             raise ValueError("摄影执行者与 PRODUCTION 的运镜导演不一致，保留中文署名时须填「运镜导演 Agent」实际标识")
 
 

@@ -1,6 +1,6 @@
 # 一环怎样交给下一环
 
-导演先为本轮执行和独审各取一个未用过的子任务名称。运行下表阶段的 `start`，成功才创建同名的新执行子 Agent，把返回的整张工作单交给它。单上有本轮 ID、应加载的 Skill、前置回执以及各文件的路径和指纹。失败就停在报错的岗位。项目调度使用真实子任务的完整路径或 UUID，导演核对运行时返回的身份；执行者和审者各自在自己的任务中交件、签审。工具记录 Codex 或 Antigravity 运行环境给出的会话 ID，并核对导演、执行和审查确为不同会话；沿用同一个会话改名会被拦住。导演不能替两方填写结论。
+导演先开独立的岗位会话。作者、协作者和每轮独审分别在自己的会话里运行 `python3 tools/blender-capability/story_host.py whoami`，把返回的 actor 值报给导演。导演在自己的会话登记岗位，派发阶段、轮次、交件位置和上游材料；作者在自己的会话交件，审者在自己的会话签审。同一岗位被退回后可按[退回哪一步](#退回哪一步)续修。各宿主如何开独立会话、如何检验身份，见[宿主接入](../../HOSTS.md)。
 
 工作单里的阶段、执行 Skill、独审 Skill、要看的文件和接手人，对照项目的[唯一流程表](../../AGENTS.md#一集由谁接手)。命令校验的前置阶段和交件键来自[岗位交件定义](stage_contracts.py)。旁白原稿 `script` 独审通过后，须先发创作者确认并在当集 `PRODUCTION.md` 写明 `### 旁白原稿创作者确认`（绑定本版 `script` 轮次或回执）后，`start voice` 才放行。分场与分镜收件时，导演依[内容判断方法](../../skills/am-direct-story/SKILL.md)核全篇，把当集制作记录中的意见定位随独审任务发出。
 
@@ -10,46 +10,81 @@
 
 ## 实际派工
 
-以下以摄影为例，从项目根运行。先用未使用过的名字登记拟派子 Agent，得到工作单后才创建该子任务。运行时给出的名字须与工作单一致。并行执行时，为每位 `--contributor` 在本集的 JSON 计划中指定 `scope`（SET、拍号或全片帧窗）和 `outputs`（相对于本集的必交文件清单）。按轮次分目录，文件路径各自独占。统筹单独写合并工程或清单。协作者同样不能担任审者。
+以下命令从本流程根目录运行。把 `SLUG` 换成本集目录名。`$CAMERA`、`$S1_AUTHOR` 和 `$S2_AUTHOR` 分别取摄影统筹和两位场段作者实际返回的 actor 值，`$ATTEMPT` 取 `start` 输出的本环轮次。每位场段作者只负责本场和分给自己的接点。统筹负责合并和全片衔接。
 
-```sh
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG start camera --actor /root/camera_v1
-```
-
-例如 Antigravity 的 `camera/v1/contributors.json`：
+导演先在集内保存 `camera/v1/contributors.json`。下例的两个键分别换成两位作者的实际 actor 值。`scope` 写人能读懂的分工，`sets` 填分镜已有的场号，`outputs` 列此人独自负责的集内交件。按时间派工可填 `"frames": [420, 840]`，第一个数从 0 起算，最后一个数不含在内。场号与时间同时填写时只取两者的交集。示例中的输出路径换成本集真实制作文件。
 
 ```json
 {
-  "/agy/camera_s1": {"scope": "S1 与首接点 f1–420", "outputs": ["camera/v1/parts/s1.py"]},
-  "/agy/camera_s2": {"scope": "S2 f421–840", "outputs": ["camera/v1/parts/s2.py"]}
+  "第一位作者的实际 actor 值": {"scope": "第一场和接点", "sets": ["S1"], "outputs": ["camera/v1/shots/S1.blend", "camera/v1/shots/S1-S2.blend"]},
+  "第二位作者的实际 actor 值": {"scope": "第二场内的机位", "sets": ["S2"], "outputs": ["camera/v1/shots/S2.blend"]}
 }
 ```
 
 ```sh
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG start camera --actor /agy/camera_v1 --contributor /agy/camera_s1 --contributor /agy/camera_s2 --contributor-plan camera/v1/contributors.json
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor /agy/camera_s1 --attempt ATTEMPT --complete -- python3 src/build_camera_s1.py
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG start camera --actor "$CAMERA" --contributor "$S1_AUTHOR" --contributor "$S2_AUTHOR" --contributor-plan camera/v1/contributors.json
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG packet camera --actor "$S2_AUTHOR" --attempt "$ATTEMPT"
+```
+
+导演用 `packet` 把对应岗位的开工包发给本人。场段作者能看见命中范围的分镜、实声字幕、相关接点及交件路径；实演和摄影还会收到本场已有的构图、动作、实演资料。需要查原件时按包内路径打开。独审收到本轮候选文件与必要的上游来源。`run` 在本集目录运行命令，给子进程的 `XVIDEO_STAGE_PACKET` 指向本人工作包；绑定后本人也可用 `packet` 读取。下面的搭建脚本由本集摄影作者提供，文件名换成本集已有脚本。
+
+```sh
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor "$S1_AUTHOR" --attempt "$ATTEMPT" --complete -- python3 src/build_camera_s1.py
 ```
 
 协作者在自己的实际会话里，用 `run --complete` 执行产出或验收本份交件的最后一条命令。命令成功且必交文件齐全才登记文件指纹，之后再次运行须重新完成本份交件。统筹完成实际合并后用 `submit` 交件。阶段门禁会重核所有协作者完成状态和文件指纹。失败可由原会话重试；原会话无法恢复时，导演运行 `replace-contributor STAGE --actor 旧协作者 --replacement 新协作者 --attempt 当前轮次`，然后派发返回的同一份工作，其他已完成的份额继续沿用。已签的历史轮次可继续核验，旧式多协作者工作单仍在制作时须按新计划换轮次。
 
-摄影作者先按已审路线搭主相机，生成全片 1× 静音预演。两份预演用同一机位、灯光、材质、快门和实声时钟。预演入口会自动以轻量非光追模式快速出 540×960 预演（保留 `master.blend` 原封不动的全光追设置供最终 1080p 合装）。局部返修时可传 `--reuse-preview camera/vPrev/preview.mp4 --changed-ranges "起帧-终帧,..."` 申请复用。同一份工程可直接复用。改主机位的位置或旋转关键帧时，从上轮原件生成新版，按下面的返修命令走。工程里的任意其他手改照常全渲。下面的 ATTEMPT、场景名、工程和字幕输入路径换为工作单与本集实际值。`run` 的工作目录是本集目录；任何下游命令严禁写入上游目录文件。实演提交时由 `check_acting_motion.py` 自动拦截可见 `CONSTANT` 阶梯跳变关键帧。
+## 分场工程与局部重渲
+
+新集把每场和连接两场的过渡，各存成一个可编辑的 `.blend`。所有段链接同一个主相机对象；某段需要单独运镜时，对链接相机建立 Blender 库覆盖，在该段编辑动画。主工程用 Blender 的剪辑轨按原速直拼，淡变、变速、快门和接点动作都留在段内。各段用全片的帧号，`frame_start` 和 `frame_end` 包含两端，前后接紧，帧率和画幅一致。
+
+接点工程必须在 Blender 内实际链接前后两段的源工程，公共灯光、材质等按使用情况链接。外部素材放在本集内或打进工程，外部文件序列和模拟缓存先烘焙并封存。`camera/v1/segments.json` 按成片顺序写源文件和场景名，文件路径相对于这张清单。下例中 `shots/` 位于 `camera/v1/` 里面。
+
+```json
+[
+  {"blend": "shots/S1.blend", "scene": "S1"},
+  {"blend": "shots/S1-S2.blend", "scene": "Fold", "join": true},
+  {"blend": "shots/S2.blend", "scene": "S2"}
+]
+```
+
+摄影作者在本轮工作单中组装主工程，输出全片静音预演。
 
 ```sh
 studio="$PWD"
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor /root/camera_v1 --attempt ATTEMPT -- blender -b -P src/build_camera.py
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor /root/camera_v1 --attempt ATTEMPT -- blender -b camera/master.blend -S 主摄影 --python-exit-code 1 -P "$studio/tools/blender-capability/camera_exposure.py" -- --render-preview "$studio/episodes/SLUG/camera/preview.mp4"
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor /root/camera_v1 --attempt ATTEMPT -- python3 "$studio/tools/blender-capability/bilingual_captions.py" --camera-preview --srt sound/alignment/narration.srt --alignment sound/alignment/alignment.json --beats captions/beats.json --video camera/preview.mp4 --output camera/preview-bilingual.mp4 --srt-out camera/display.srt --receipt camera/preview-burn.json
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG submit camera --actor /root/camera_v1 --attempt ATTEMPT --output blend=camera/master.blend --output preview=camera/preview.mp4 --output caption_preview=camera/preview-bilingual.mp4 --output captions=camera/display.srt --output burn=camera/preview-burn.json --output oner=camera/oner.json
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG review camera --actor /root/camera_review_v1 --attempt ATTEMPT
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor "$CAMERA" --attempt "$ATTEMPT" -- blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$studio/tools/blender-capability/segment_timeline.py" -- camera/v1/segments.json camera/v1/master.blend
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor "$CAMERA" --attempt "$ATTEMPT" -- blender -b --factory-startup --disable-autoexec camera/v1/master.blend -S XVIDEO_MAIN --python-exit-code 1 -P "$studio/tools/blender-capability/camera_exposure.py" -- --render-preview camera/v1/preview.mp4
+```
+
+摄影独审通过后，合装作者用本人的 `$ASSEMBLY` 和合装轮次 `$ASSEMBLY_ATTEMPT`，从原样签审的主工程出正式无字幕底片。
+
+```sh
+studio="$PWD"
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run assembly --actor "$ASSEMBLY" --attempt "$ASSEMBLY_ATTEMPT" -- blender -b --factory-startup --disable-autoexec camera/v1/master.blend -S XVIDEO_MAIN --python-exit-code 1 -P "$studio/tools/blender-capability/camera_exposure.py" -- --render-clean assembly/v1/clean.mp4
+```
+
+返修时将改过的源文件和新主工程另存到新目录，保留旧目录里的已审文件。预演和正式曝光各存自己编码前的 PNG。工具从本集同岗位上次已签审或已退件的工作单找这些帧，核对源文件、主相机、实际引用的素材、渲染设置和帧内容，按结果重新画图。改某一场、引用这场的接点也要重画；改共用天光，所有引用这份天光的段都会重画。分场工程由工具自己算范围，直接运行上面的预演或底片命令即可。摄影另交同一时钟的双语预演与校验资料，具体交件键和双语命令见下方示例，路径换成本轮文件。
+
+### 已有单体工程
+
+摄影作者先按已审路线搭主相机，生成全片 1× 静音预演。两份预演用同一机位、灯光、材质、快门和实声时钟。预演入口会自动以轻量非光追模式快速出 540×960 预演（保留 `master.blend` 原封不动的全光追设置供最终 1080p 合装）。局部返修时可传 `--reuse-preview camera/vPrev/preview.mp4 --changed-ranges "起帧-终帧,..."` 申请复用。同一份工程可直接复用。改主机位的位置或旋转关键帧时，从上轮原件生成新版，按下面的返修命令走。工程里的任意其他手改照常全渲。下面的 `$ATTEMPT` 取本轮工作单号。`$CAMERA_REVIEWER` 取本轮新开独审会话的实际 actor 值。场景名、工程和字幕路径换成本集实际值。`run` 的工作目录是本集目录；任何下游命令严禁写入上游目录文件。实演提交时由 `check_acting_motion.py` 自动拦截可见 `CONSTANT` 阶梯跳变关键帧。
+
+```sh
+studio="$PWD"
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor "$CAMERA" --attempt "$ATTEMPT" -- blender -b -P src/build_camera.py
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor "$CAMERA" --attempt "$ATTEMPT" -- blender -b camera/master.blend -S 主摄影 --python-exit-code 1 -P "$studio/tools/blender-capability/camera_exposure.py" -- --render-preview "$studio/episodes/SLUG/camera/preview.mp4"
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor "$CAMERA" --attempt "$ATTEMPT" -- python3 "$studio/tools/blender-capability/bilingual_captions.py" --camera-preview --srt sound/alignment/narration.srt --alignment sound/alignment/alignment.json --beats captions/beats.json --video camera/preview.mp4 --output camera/preview-bilingual.mp4 --srt-out camera/display.srt --receipt camera/preview-burn.json
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG submit camera --actor "$CAMERA" --attempt "$ATTEMPT" --output blend=camera/master.blend --output preview=camera/preview.mp4 --output caption_preview=camera/preview-bilingual.mp4 --output captions=camera/display.srt --output burn=camera/preview-burn.json --output oner=camera/oner.json
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG review camera --actor "$CAMERA_REVIEWER" --attempt "$ATTEMPT"
 ```
 
 ### 返修一个摄影关键帧
 
-假设上一轮已保存于 `camera/v1/`，要修主机位在第 80 帧的横向位置，分量 0 表示 X 轴，值按 Blender 工程单位填写。先把示例场景、帧号和值换为本轮任务。命令会保留旧工程，并保存新的可编辑工程和全片预演。
+`$CAMERA_REPAIR` 为本轮返修作者的实际 actor 值。假设上一轮已保存于 `camera/v1/`，要修主机位在第 80 帧的横向位置，分量 0 表示 X 轴，值按 Blender 工程单位填写。先把示例场景、帧号和值换为本轮任务。命令会保留旧工程，并保存新的可编辑工程和全片预演。
 
 ```sh
 studio="$PWD"
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor /root/camera_v2 --attempt ATTEMPT -- blender -b --factory-startup --disable-autoexec camera/v1/master.blend -S 主摄影 --python-exit-code 1 -P "$studio/tools/blender-capability/camera_exposure.py" -- --render-preview camera/v2/preview.mp4 --reuse-preview camera/v1/preview.mp4 --changed-ranges 80 --repair-key location,0,80,3.0 --save-revision camera/v2/master.blend
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor "$CAMERA_REPAIR" --attempt "$ATTEMPT" -- blender -b --factory-startup --disable-autoexec camera/v1/master.blend -S 主摄影 --python-exit-code 1 -P "$studio/tools/blender-capability/camera_exposure.py" -- --render-preview camera/v2/preview.mp4 --reuse-preview camera/v1/preview.mp4 --changed-ranges 80 --repair-key location,0,80,3.0 --save-revision camera/v2/master.blend
 ```
 
 使用已有的位置、欧拉旋转或四元数旋转关键帧，依次填写 `location`、`rotation_euler` 或 `rotation_quaternion`、分量序号、帧号、新值。工具比对改前改后的整条曲线，把相邻插值、变化的自动手柄和快门两侧都计入实际补渲段。旧预演、回执和基线工程要保存在本集里直到交付。工作单从新版工程重新测主相机、重新烧录双语预演。独审会重新解码新旧两片，核对所有沿用帧的画面指纹。共享动作、时序驱动、旧版回执或来源对不上时，全片重渲并登记原因。`src/build_camera*.py` 是各集作者创作的搭建脚本，只有已经交付这类脚本的集才运行相应示例，直接搭景的集打开现有摄影工程即可。
@@ -60,10 +95,10 @@ python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --act
 {
   "stage": "camera",
   "attempt": "工作单本轮 ID",
-  "reviewer": "/root/camera_review_v1",
+  "reviewer": "本轮摄影独审的实际 actor 值",
   "decision": "pass",
   "worker_host": "审查工作单上的 worker_host",
-  "reviewer_host": "当前独审子任务的 CODEX_THREAD_ID",
+  "reviewer_host": "独审本人首次通过 run 绑定后工作包中的 reviewer_host",
   "submission_sha256": "审查工作单上的 submission_sha256",
   "preview_review": {
     "viewed_frames": [0, 3600],
@@ -84,11 +119,11 @@ python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --act
 ```
 
 ```sh
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG decide camera --actor /root/camera_review_v1 --attempt ATTEMPT --result pass --report review/camera-v1.json
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG start assembly --actor /root/assembly_v1
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG decide camera --actor "$CAMERA_REVIEWER" --attempt "$ATTEMPT" --result pass --report review/camera-v1.json
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG start assembly --actor "$ASSEMBLY"
 ```
 
-合装作者用自己的新 ATTEMPT 从已审工程[正式曝光与烧录](../../templates/production.md#摄影运动模糊和双语字幕)。交件键为 `blend`、`clean`（正式无字幕底片）、`video`、`captions`、`burn`。正式底片须由同一个已签审的 .blend 曝光，按帧段渲染时，每段都交该工程的曝光凭证，合起来覆盖整片。摄影工程换版后，先重新签审该版预演，再从这份新工程曝光正式全片。前文的跨版局部返修只用于摄影预演。最终独审连看实际交付文件，核渲染和合成引入的差异、失帧、错版、字幕及轨道。
+合装作者用自己的新 ATTEMPT 从已审工程[正式曝光与烧录](../../templates/production.md#摄影运动模糊和双语字幕)。交件键为 `blend`、`clean`（正式无字幕底片）、`video`、`captions`、`burn`。正式底片须由同一个已签审的 .blend 曝光，按帧段渲染时，每段都交该工程的曝光凭证，合起来覆盖整片。摄影工程换版后，先重新签审该版预演，再从这份新工程曝光正式全片。分场工程的预演和正式底片各自检查可沿用的帧。已有单体工程的关键帧返修入口用于摄影预演，正式曝光用 `--render-exposed` 与 `--pack-exposed`。最终独审连看实际交付文件，核渲染和合成引入的差异、失帧、错版、字幕及轨道。
 
 合装审者在自己这轮的审查 JSON 里填各交件的 `observations` 和 `final_review`。后者用 `viewed_frames` 记实际连续看完的全片区间，如 `[0,3600]`；`picture_match` 写正式片与预演同帧的主体、动作或接点，`exposure` 写正式快门与光影的清晰程度，`captions` 写烧录字幕与场面同框时的所见。各给具体帧号。只要正式片仍有看不清或表意不成立处，此轮退件。
 
@@ -98,6 +133,6 @@ python3 tools/blender-capability/stage_handoff.py episodes/SLUG start assembly -
 
 ## 退回哪一步
 
-用 `status` 看各环或指定阶段。退件后另派执行者修最早出错的岗位，再起一位新的独立审者。重开已有轮次用 `start STAGE --actor 新执行者 --replace --attempt 被替换轮次`。下游回执会随已审文件或前置回执变化失效。独立的另一资产分支仍可沿用。没有历史回执的旧片可只读诊断；要继续正式制作，先从缺少有效回执的前置环节交真实材料，不能凭现存下游工程补签。
+用 `status` 看各环或指定阶段。退件后先找到最早出错的岗位。导演确认仍是最近一次独审退回的同一环、上游签审一致、原作者仍能在原会话接着处理，才用 `start STAGE --actor 原作者 --resume-repair 被退轮次` 给原作者开新轮，并发送新工作单。多人协作照常列出 `--contributor` 和 `--contributor-plan`，要沿用的协作者须是同一会话、同一工作范围。换了工种、上游换版或原会话不适合继续，就开新的作者会话。每轮重审都另开独立会话。重开已有轮次用 `start STAGE --actor 新执行者 --replace --attempt 被替换轮次`。下游回执会随已审文件或前置回执变化失效。独立的另一资产分支仍可沿用。没有历史回执的旧片可只读诊断；要继续正式制作，先从缺少有效回执的前置环节交真实材料，不能凭现存下游工程补签。
 
 退件时按[项目退回规则](../../AGENTS.md#交接与退回)选最早能修正问题的岗位，给该岗原句、拍号、所见和受影响的接点。

@@ -1,6 +1,7 @@
 """Read a Blender scene at its delivery frames. Run in Blender background mode."""
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -115,16 +116,20 @@ def set_signature(collection):
                      for ident, matrix in placements)
 
 
-def check_scope(scene, path):
-    collections = stage_collections(scene)
+def check_scope(scene, path, shots=()):
+    collections = {}
+    for current in shots or [scene]:
+        for name, matches in stage_collections(current).items():
+            collections.setdefault(name, set()).update(matches)
     sets = {}
     contents = {}
     for set_id, name in scope_sets(path):
         matches = collections.get(name, [])
-        if len(matches) != 1:
+        if not matches or (not shots and len(matches) != 1):
             raise ValueError(f"{set_id}: 拍摄场景中须有唯一可用于渲染的集合 {name!r}，找到 {len(matches)} 个")
-        signature = set_signature(matches[0])
-        if not signature:
+        signatures = [set_signature(group) for group in matches]
+        signature = frozenset().union(*signatures)
+        if not all(signatures):
             raise ValueError(f"{set_id}: 集合 {name!r} 没有可渲染实体")
         if signature in contents:
             raise ValueError(f"{set_id}: 集合 {name!r} 与 {contents[signature]} 引用了整套相同的布景")
@@ -133,7 +138,7 @@ def check_scope(scene, path):
     return sets
 
 
-def inspect(scene, expected, *, historical=False, face_windows=(), require_dof=False):
+def inspect(scene, expected, *, historical=False, face_windows=(), require_dof=False, shots=()):
     camera = scene.camera
     if not camera or camera.name != expected:
         raise ValueError(f"场景主相机应为 {expected}，实际为 {camera.name if camera else None}")
@@ -167,19 +172,31 @@ def inspect(scene, expected, *, historical=False, face_windows=(), require_dof=F
     faces, face_stats = [], {}
     if face_windows:
         from cutout_facing import check_face_frame
-        for first, stop, point, mesh, ids in face_windows:
-            obj = scene.objects.get(mesh)
-            if obj is None or obj.type != 'MESH' or stop > end-start+1:
-                raise ValueError(f"{point} 的脸面网格 {mesh} 或在镜范围与实际拍摄工程不符")
-            faces.append((first, stop, point, obj, ids))
+        if any(not 0 <= first < stop <= end-start+1 for first, stop, *_ in face_windows):
+            raise ValueError("脸面观察窗越出全片范围")
+    shot_starts = {s.frame_start: s for s in shots}
+    current = scene
+    original_scene = bpy.context.window.scene
+    saved_shots = [(s, s.frame_current, s.frame_subframe) for s in shots]
     try:
         for frame in range(start, end + 1):
-            scene.frame_set(frame)
-            evaluated = camera.evaluated_get(depsgraph)
+            if frame == start or frame in shot_starts:
+                current = shot_starts.get(frame, scene)
+                bpy.context.window.scene = current
+                depsgraph = bpy.context.evaluated_depsgraph_get()
+                faces = []
+                for first, stop, point, mesh, ids in face_windows:
+                    if stop <= current.frame_start-start or first > current.frame_end-start:
+                        continue
+                    obj = current.objects.get(mesh)
+                    if obj is None or obj.type != 'MESH' or stop > end-start+1:
+                        raise ValueError(f"{point} 的脸面网格 {mesh} 或在镜范围与实际拍摄工程不符")
+                    faces.append((first, stop, point, obj, ids))
+            current.frame_set(frame)
+            evaluated = current.camera.evaluated_get(depsgraph)
             for first, stop, point, obj, ids in faces:
                 if first <= frame-start < stop:
-                    check_face_frame(scene, evaluated, obj.evaluated_get(depsgraph), ids,
-                                     point, frame-start, face_stats)
+                    check_face_frame(current, evaluated, obj.evaluated_get(depsgraph), ids, point, frame-start, face_stats)
             matrix = evaluated.matrix_world
             position = matrix.translation.copy()
             rotation = matrix.to_quaternion().normalized()
@@ -195,7 +212,7 @@ def inspect(scene, expected, *, historical=False, face_windows=(), require_dof=F
                     min_fstop = fstop if min_fstop is None else min(min_fstop, fstop)
                     max_fstop = fstop if max_fstop is None else max(max_fstop, fstop)
             projection = (lens.ortho_scale if lens.type == 'ORTHO' else lens.lens, lens.shift_x, lens.shift_y)
-            exposure = (exposure_problem(scene), scene.render.motion_blur_shutter)
+            exposure = (exposure_problem(current), current.render.motion_blur_shutter)
             if previous:
                 old_position, old_rotation, old_projection, old_exposure = previous
                 distance = (position - old_position).length
@@ -223,16 +240,20 @@ def inspect(scene, expected, *, historical=False, face_windows=(), require_dof=F
         if still_start is not None:
             static_runs.append([still_start, end])
     finally:
+        for shot, f, sub in saved_shots:
+            shot.frame_set(f, subframe=sub)
+        bpy.context.window.scene = original_scene
         scene.frame_set(last_frame, subframe=last_subframe)
     if require_dof and not historical and persp_frames > 0 and dof_frames == 0:
         raise ValueError("主相机全程未启用真实景深（DOF），请按分镜景别配置焦段、对焦目标与光圈层次")
+    engines = {s.render.engine for s in shots or [scene]}
     return {"scene": scene.name, "camera": expected, "blender_frames_inclusive": [start, end],
             "cutout_face_worst_frames": face_stats,
             "static_ranges_inclusive": static_runs, "largest_position_step": largest_step[0],
             "largest_step_ending_frame": largest_step[1],
             "optics": {"lens_mm_range": [min_lens, max_lens], "dof_enabled_frames": dof_frames,
                        "fstop_range": [min_fstop, max_fstop]},
-            "motion_blur": {"mode": "historical" if historical else "production", "engine": scene.render.engine,
+            "motion_blur": {"mode": "historical" if historical else "production", "engine": next(iter(engines)) if len(engines) == 1 else "per-segment",
                             "moving_frame_pairs": moving_steps, "shutter_range_frames": [min_shutter, max_shutter],
                             "first_issue": first_exposure_issue},
             "review": "按原速看移动带出的信息、稳定区间的观看任务及换景连续性。无信息空摇和无任务空等均退回。"}
@@ -256,7 +277,9 @@ def main():
                         if (d / "SCOPE.md").is_file() and (d / "PRODUCTION.md").is_file()), None)
         if episode and visual_spec_version(episode) >= 3:
             scope = episode / "SCOPE.md"
-    sets = check_scope(scene, scope) if scope else None
+    from segment_timeline import timeline, library_path
+    shots = timeline(scene)
+    sets = check_scope(scene, scope, shots) if scope else None
     windows = []
     if scope and not args.historical and (scope.parent / "PRODUCTION.md").is_file() and visual_spec_version(scope.parent) >= 3:
         from check_shotlist import check as check_shotlist
@@ -268,7 +291,10 @@ def main():
             raise ValueError("主摄影帧率或全片时间轴与当版分镜不符")
         windows = face_windows(scope.parent / "PRODUCTION.md", beats)
     report = inspect(scene, args.camera, historical=args.historical, face_windows=windows,
-                     require_dof=bool(scope and not args.historical))
+                     require_dof=bool(scope and not args.historical), shots=shots)
+    if shots:
+        report["segments"] = [[os.path.relpath(library_path(s.library), Path(bpy.data.filepath).resolve().parent),
+                               s.name,[s.frame_start,s.frame_end]] for s in shots]
     if sets is not None:
         report["scope_sets"] = sets
     result = json.dumps(report, indent=2, ensure_ascii=False)

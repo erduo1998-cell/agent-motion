@@ -44,7 +44,7 @@
 
 总导演定调核阅通过后、启动 `acting` 动画与镜头运动前，须将本集每个 SET 精选的 1–2 张 1080p 定帧图放入 `review/stills/`，发可点击文件夹与图片链接请创作者审看，收到创作者明确确认（或本集明确免停授权原话）后在此登记（须注明本版 `look-dev` 轮次 ID 或通过回执及创作者确认原话；未放齐定帧或未填写确认时系统将拦截 `start acting`）。
 
-填本集 SCOPE、shotlist 和主工程的实际路径及版本。拍号、作者和接点窗口沿用 [shotlist 模板](shotlist.md)。导演向接手者交同版原稿／音轨／SRT、所领场号拍号、两侧动作、资产版本、可写的集合源文件或脚本、要返回的媒体。已收到的包按下面记录；计划行和作者自报各自不能充当审片结论。
+填本集 SCOPE、shotlist 和主工程的实际路径及版本。拍号、作者和接点窗口沿用 [shotlist 模板](shotlist.md)。导演按岗位和本场段发开工包，记下对应原声、字幕和分镜的版本、本场拍号、两侧动作、资产版本、可写的源文件与必交媒体。返修记录被退轮次、原意见与本轮改画的场段。已收到的包按下面记录；计划行和作者自报各自不能充当审片结论。
 
 | 拍号或接点 | 实际作者及 Skill | 已交的源文件/集合、版本及预览 | 谁接收，试用后还缺什么 |
 | --- | --- | --- | --- |
@@ -121,13 +121,15 @@ python3 tools/blender-capability/check_camera_handoff.py episodes/SLUG
 
 运镜导演先在摄影工作单生成全片干净预演与双语预演。两版均来自同一主相机，保留实际时钟、镜头运动模糊、灯光、场内标注与最终字幕布局。快移时查观众能否追踪同一目标，落稳时查人物、接触点和文字有没有同时读清。见[预演命令与签审](../tools/blender-capability/production-handoff.md#实际派工)。摄影独立通过后，合装作者从已审摄影工程正式曝光，保存干净底片、曝光证据、烧字成片及回执。
 
-例如在项目根启动合装工作单的正式渲染。工程路径和场景须与已审摄影工程对应，帧段换成本集实际值。布景切换须照已审预演在同帧发生，分段渲染仍调用同一 `render_exposed_animation(scene)`。`--pack-exposed` 核验全片各帧的摄影来源与曝光凭据后，输出正式底片及其来源记录。
+分场工程按[分场工程与局部重渲](../tools/blender-capability/production-handoff.md#分场工程与局部重渲)从同一份已审主时间线执行 `--render-clean`。记录本轮重画的场段、关联接点，以及复用原始帧的区间。
+
+已有单体工程用下列命令启动正式渲染。`$ASSEMBLY` 取合装作者的实际 actor 值，`$ASSEMBLY_ATTEMPT` 取本环工作单号。工程路径和场景须与已审摄影工程对应，帧段换成本集实际值。布景切换须照已审预演在同帧发生，分段渲染仍调用同一 `render_exposed_animation(scene)`。`--pack-exposed` 核验全片各帧的摄影来源与曝光凭据后，输出正式底片及其来源记录。
 
 ```sh
 studio="$PWD"
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG run assembly --actor /root/assembly_v1 --attempt ATTEMPT -- blender -b camera/master.blend -S 主摄影 -o //frames/frame- -F JPEG -s 1 -e 3600 \
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run assembly --actor "$ASSEMBLY" --attempt "$ASSEMBLY_ATTEMPT" -- blender -b camera/master.blend -S 主摄影 -o //frames/frame- -F JPEG -s 1 -e 3600 \
   --python-exit-code 1 -P "$studio/tools/blender-capability/camera_exposure.py" -- --render-exposed
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG run assembly --actor /root/assembly_v1 --attempt ATTEMPT -- python3 "$studio/tools/blender-capability/camera_exposure.py" --pack-exposed camera/frames --output review/clean.mp4
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run assembly --actor "$ASSEMBLY" --attempt "$ASSEMBLY_ATTEMPT" -- python3 "$studio/tools/blender-capability/camera_exposure.py" --pack-exposed camera/frames --output review/clean.mp4
 ```
 
 上屏样式由项目的双语字幕工具统一生成。以 1080 × 1920 为基准，其余竖屏尺寸等比缩放。
@@ -146,7 +148,7 @@ python3 tools/blender-capability/stage_handoff.py episodes/SLUG run assembly --a
 
 ```sh
 studio="$PWD"
-python3 tools/blender-capability/stage_handoff.py episodes/SLUG run assembly --actor /root/assembly_v1 --attempt ATTEMPT -- python3 "$studio/tools/blender-capability/bilingual_captions.py" \
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run assembly --actor "$ASSEMBLY" --attempt "$ASSEMBLY_ATTEMPT" -- python3 "$studio/tools/blender-capability/bilingual_captions.py" \
   --srt sound/alignment/narration.srt \
   --alignment sound/alignment/alignment.json \
   --observations sound/voice/token-observations.json \

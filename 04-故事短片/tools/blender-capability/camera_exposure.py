@@ -102,22 +102,29 @@ def _parse_frame_ranges(spec, start, stop):
     return merged
 
 
-def preview_render_inputs(bpy, source_sha, scene, size, fps):
-    """Return a comparable snapshot only for renders with identifiable inputs."""
+def identifiable_scene(bpy):
+    """State read outside the saved scene needs a fresh render."""
     if (bpy.data.is_dirty or any(s.rigidbody_world for s in bpy.data.scenes)
             or any(image.source in {'SEQUENCE', 'TILED'} for image in bpy.data.images)
             or any(getattr(bpy.app.handlers, name) for name in
                    ('frame_change_pre', 'frame_change_post', 'depsgraph_update_pre', 'depsgraph_update_post',
                     'render_pre', 'render_post', 'render_write'))):
-        return None
+        return False
     for item in bpy.data.scenes:
         editor = item.sequence_editor
         if editor and len(getattr(editor, 'strips_all', getattr(editor, 'sequences_all', ()))):
-            return None
+            return False
     cache_modifiers = {'CLOTH', 'DYNAMIC_PAINT', 'FLUID', 'MESH_CACHE', 'MESH_SEQUENCE_CACHE',
                        'NODES', 'OCEAN', 'SOFT_BODY'}
     if any(obj.particle_systems or any(mod.type in cache_modifiers for mod in obj.modifiers)
            for obj in bpy.data.objects):
+        return False
+    return True
+
+
+def preview_render_inputs(bpy, source_sha, scene, size, fps):
+    """Return a comparable snapshot only for renders with identifiable inputs."""
+    if not identifiable_scene(bpy):
         return None
     dependencies = {}
     try:
@@ -167,6 +174,12 @@ def environment(inputs):
 
 def verify_preview_frame_sources(record):
     """Accept historical V2 evidence only under its original same-source semantics."""
+    from segment_render import segmented, validate_record
+    if segmented(record):
+        validate_record(record)
+        if record['segment_profile'] != 'preview':
+            raise ValueError('预演须使用预演规格的逐段回执')
+        return
     version = record.get('source_version')
     if version not in (2, PREVIEW_SOURCE_VERSION):
         raise ValueError('摄影预演缺逐段来源，请用现行预演入口重新生成')
@@ -326,6 +339,12 @@ def render_camera_preview(scene, destination, *, reuse_preview=None, changed_ran
     import bpy
     from stage_runtime import require_stage_job
 
+    from segment_timeline import TAG
+    if scene.get(TAG):
+        from segment_render import render_timeline
+        if changed_ranges or repair_key or save_revision:
+            raise ValueError('分段主工程按场段依赖返修，请在场段源内修改后重出预演')
+        return render_timeline(scene, destination, 'preview', reuse_preview)
     output = Path(destination).resolve()
     master = Path(bpy.data.filepath)
     require_stage_job('camera', output, master)
@@ -456,6 +475,9 @@ def render_exposed_animation(scene):
         sys.path.insert(0, tools)
     from stage_runtime import require_stage_job
 
+    from segment_timeline import TAG
+    if scene.get(TAG):
+        raise ValueError('分段主工程的正式曝光请用 --render-clean 输出完整底片')
     first_output = bpy.path.abspath(scene.render.frame_path(frame=scene.frame_start))
     packet = require_stage_job('assembly', first_output, bpy.data.filepath or None)
     camera_name = scene.camera.name if scene.camera else None
@@ -541,6 +563,9 @@ def package_exposed_video(directory, output, pattern):
     camera = packet['inputs']['camera']
     outputs = camera['outputs']
     episode = Path(packet['episode'])
+    from segment_render import segmented
+    if 'caption_preview' in outputs and segmented(json.loads((episode / (outputs['preview'] + '.source.json')).read_bytes())):
+        raise ValueError('分段主工程须通过 --render-clean 打包本版正式帧')
     if 'caption_preview' not in outputs:
         raise ValueError('先取本版已审的全片摄影预演')
     report = json.loads((episode / outputs['oner']).read_bytes())
@@ -590,6 +615,16 @@ if __name__ == "__main__":
         render_camera_preview(bpy.context.scene, options.render_preview,
                               reuse_preview=options.reuse_preview, changed_ranges=options.changed_ranges,
                               repair_key=options.repair_key, save_revision=options.save_revision)
+    elif args[:1] == ['--render-clean']:
+        from segment_timeline import TAG
+        from segment_render import render_timeline
+        parser = argparse.ArgumentParser()
+        parser.add_argument('--render-clean', required=True)
+        parser.add_argument('--reuse-clean')
+        options = parser.parse_args(args)
+        if not bpy.context.scene.get(TAG):
+            parser.error('旧单体工程请沿用 --render-exposed 与 --pack-exposed')
+        render_timeline(bpy.context.scene, options.render_clean, 'formal', options.reuse_clean)
     elif '--render-exposed' in args:
         render_exposed_animation(bpy.context.scene)
     else:

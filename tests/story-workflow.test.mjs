@@ -27,7 +27,7 @@ test('the first story work order preserves JSON output and shows the estimate', 
   t.after(() => rmSync(episode, { recursive: true, force: true }));
   const result = spawnSync('python3', [dispatch, episode, 'start', 'brief', '--actor', '/root/brief-author'], {
     encoding: 'utf8',
-    env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', CODEX_THREAD_ID: '1e43ba12-4a46-4351-b500-93f4af1cd168' },
+    env: { PATH: process.env.PATH, PYTHONUTF8: '1', PYTHONDONTWRITEBYTECODE: '1', CODEX_THREAD_ID: '1e43ba12-4a46-4351-b500-93f4af1cd168' },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.ok(JSON.parse(result.stdout).attempt);

@@ -5,30 +5,11 @@ import hmac
 import json
 import os
 from pathlib import Path
-from uuid import UUID
+from story_host import host_thread
 
 
 STATE_DIR = '.stage-handoff'
 EPISODES = Path(__file__).resolve().parents[2] / 'episodes'
-
-
-def host_thread():
-    if 'CODEX_THREAD_ID' in os.environ:
-        raw = os.environ.get('CODEX_THREAD_ID', '')
-    else:
-        raw = os.environ.get('ANTIGRAVITY_CONVERSATION_ID', '')
-        if not raw and 'ANTIGRAVITY_SOURCE_METADATA' in os.environ:
-            try:
-                raw = json.loads(os.environ['ANTIGRAVITY_SOURCE_METADATA'])['tool']['conversationId']
-            except (KeyError, TypeError, json.JSONDecodeError):
-                raw = ''
-    try:
-        value = UUID(raw or '')
-        if not value.int:
-            raise ValueError
-        return str(value)
-    except ValueError:
-        raise ValueError('缺少有效的宿主 CODEX_THREAD_ID 或 ANTIGRAVITY_CONVERSATION_ID，须由实际 Codex 或 Antigravity 会话执行') from None
 
 
 def managed_episode(destination):

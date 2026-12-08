@@ -2,6 +2,8 @@
 
 Abre la carpeta completa en tu agente. Dile qué material tienes, qué debe ver el público y hasta dónde quieres llegar. Puedes pedir un solo plano.
 
+Para hacer un corto con Claude Code, WorkBuddy, Cursor, Gemini CLI, Codex o AGY, abre conversaciones distintas para la dirección, la producción y la revisión. [Claude Code · WorkBuddy · Cursor · Gemini CLI](../../04-故事短片/HOSTS.md)
+
 ## Elige una tarea
 
 - **[Guardar un efecto](../../01-拆片建库/README.md)** — Estudia su entrada y salida, crea una plantilla y pruébala con otras palabras.
