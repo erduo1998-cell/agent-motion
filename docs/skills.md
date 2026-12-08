@@ -1,4 +1,4 @@
-# 四条可用流程里的 21 项本领
+# 五条可用流程里的 22 项本领
 
 直接点一个名字可以看它接什么、怎么做、把什么交给下一位。两个旧口播入口继续支持过去的工程。
 
@@ -42,3 +42,7 @@
 - 19 [镜内实演](../04-故事短片/skills/am-stage-action/SKILL.md) · `am-stage-action`
 - 20 [全片摄影](../04-故事短片/skills/am-shoot-story/SKILL.md) · `am-shoot-story`
 - 21 [原速审片](../04-故事短片/skills/am-review-story/SKILL.md) · `am-review-story`
+
+## 纸艺长镜头
+
+[Paperstage](../05-纸艺长镜头/skills/paperstage/SKILL.md) 从同版原声、SRT 编排并渲染连续纸艺长镜头。导演可调用随包的美术、排字和场景制作岗位。

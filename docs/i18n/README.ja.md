@@ -59,3 +59,9 @@ npm run serve
 [中文首页 · 4 diagrams](../../README.md) · [21 のスキル](../skills.md) · [License](../../LICENSE)
 
 商用利用には別途書面による許可が必要です。
+
+## Paperstage
+
+Paperstage は、既存の音声と同じ版の SRT から、一続きのカメラで進む紙細工アニメーションを制作します。内蔵の画像生成、ブラウザーからのダウンロード、ユーザーが用意した画像に対応します。 [Paperstage](../../05-纸艺长镜头/README.md) · [Examples](../../05-纸艺长镜头/examples/README.md)
+
+`node scripts/workflows.mjs enable paperstage`

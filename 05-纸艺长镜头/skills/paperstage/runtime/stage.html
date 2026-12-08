@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Paperstage</title>
+<link rel="icon" href="data:,">
+<style>html,body{height:100%;margin:0;background:#201c19}body{display:grid;place-items:center}canvas{display:block;max-width:100%;max-height:100vh;object-fit:contain}</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<body><script type="module">
+import { start } from './stage.js';
+window.paperStageReady = start(new URLSearchParams(location.search)).then(stage => {
+  window.paperStage = stage;
+  return true;
+}).catch(error => { console.error(error); document.body.append(document.createTextNode(error.message)); throw error; });
+</script></body>
+</html>

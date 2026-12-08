@@ -1,6 +1,6 @@
 # Agent Motion
 
-给口播加动画，把一个好效果存成模板，让一句旁白变成一个镜头，或从一个问题拍出整部故事短片。四套流程可以单独用，也可以把做好的模板、声音或镜段交给下一套。用能读本地文件的 AI 助手打开仓库，告诉它你想改哪段画面就能开始。
+给口播加动画，把一个好效果存成模板，让一句旁白变成一个镜头，或从一个问题拍出整部故事短片。五套流程可以单独用，也可以把做好的模板、声音或镜段交给下一套。用能读本地文件的 AI 助手打开仓库，告诉它你想改哪段画面就能开始。
 
 [安装与快速开始](#安装与快速开始) · [看实际效果](#效果预览) · [全部样片](examples/gallery/README.md) · [English](docs/i18n/README.en.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [日本語](docs/i18n/README.ja.md)
 
@@ -12,6 +12,7 @@
 | [02 · 口播动效](02-口播动效/README.md) | 希望讲到哪个词，相应的字和画面就动起来 | 对上原声的镜段和可编辑工程 |
 | [03 · AI 镜头生成](03-AI镜头生成/README.md) | 想把旁白中的一个动作演给观众看 | 先看故事板，再生成能剪进视频的镜头 |
 | [04 · 故事短片](04-故事短片/README.md) | 想用一部竖屏短片，把一个问题从头讲清楚 | 你确认旁白和每场定帧，团队在 Blender 里搭景、演戏、拍摄，交付带声音和字幕的影片 |
+| [05 · 纸艺长镜头](05-纸艺长镜头/README.md) | 已有原声和 SRT，想让镜头连续穿过纸艺微缩场景 | 配原声的长镜头和可编辑三维片根 |
 
 **做整部故事短片前，请先预留时间和额度。** 作者用 AGY 实测，一轮约 **10–12 小时**，约用去 **Gemini Ultra 5x 周额度的 50%**。这是整轮制作的实测用量，具体消耗随片长、场数和返修而变。你也可以先只做选题或旁白。
 
@@ -26,6 +27,8 @@
 | [<img src="examples/gallery/orbit-original.gif" width="290" alt="圆点沿轨道转动，标题进场再退场">](01-拆片建库/examples/pulse-card/previews/original.mp4) | [<img src="examples/gallery/greening-compare.gif" width="290" alt="左边是真人讲解，右边跟着讲解展示立体园林">](examples/gallery/greening-compare.mp4) |
 | **AI 镜头生成 · 积木小人开会** | **故事短片 · 布达拉宫的“草墙”和“甜墙”** |
 | [<img src="examples/gallery/meeting.gif" width="290" alt="积木小人坐在会议桌前，想开口提议">](examples/gallery/meeting-17.mp4) | [<img src="examples/gallery/potala.gif" width="170" alt="从布达拉宫全景走近工匠工作的墙面">](examples/gallery/potala.mp4) |
+
+**纸艺长镜头。** [黄仁勋事件](05-纸艺长镜头/examples/jensen-huang.mp4) · [比特币与 AI 加密风险](05-纸艺长镜头/examples/bitcoin.mp4) · [艾斯曼播客](05-纸艺长镜头/examples/podcast.mp4)。[同款制作](05-纸艺长镜头/README.md)
 
 **从定稿回到原工程。** 这两段都取自作者自己的节目。左边可以换掉原片里“AI 带来的不一定只有效率”这组题字，调整它怎样出现、停多久，前面的四职业快切以成片保留。右边可以改 P、D、S、A 四张卡上的字，再把它们排成环。点动图看当期定稿，点下方工程链接自己动手改。
 
@@ -48,7 +51,7 @@ cd agent-motion
 node scripts/workflows.mjs list
 ```
 
-看到“拆片建库、口播动效、AI 镜头生成、故事短片”就说明打开了正确的目录。只想看样片，解压后直接双击 `examples/gallery/index.html` 即可。
+看到“拆片建库、口播动效、AI 镜头生成、故事短片、纸艺长镜头”就说明打开了正确的目录。只想看样片，解压后直接双击 `examples/gallery/index.html` 即可。
 
 ### 2. 选择流程，准备工具
 
@@ -60,6 +63,7 @@ node scripts/workflows.mjs list
 | 给口播配动画 | `node scripts/workflows.mjs enable talk-motion` | 可以先打开上面的定稿和工程说明。做真人抠像、导出视频时，按下方命令准备工具。 |
 | 从故事板生成镜头 | `node scripts/workflows.mjs enable ai-shots` | 先在本地试故事板。决定生成时再接自己的服务账户并确认费用。[配置和试跑命令](03-AI镜头生成/BACKENDS.md) |
 | 从一个选题做整部短片 | `node scripts/workflows.mjs enable story-film` | 告诉 Agent 你想讲清哪个问题，先看选题与稿子。[故事短片用法](04-故事短片/README.md) |
+| 把一段配音做成纸艺长镜头 | `node scripts/workflows.mjs enable paperstage` | 用当前 Agent 可用的生图方式，按完整 SRT 安排翻页。[纸艺长镜头用法](05-纸艺长镜头/README.md) |
 
 **做真人口播**，首次联网运行一次完整安装。它会安装项目依赖、浏览器、视频工具和人物抠像模型，最后用一小段画面检查环境，并启用本项目的四个口播岗位。在新的 Agent 会话里打开原视频和同版字幕即可开始。macOS 也可以双击 `start.command`，Windows 可以双击 `start.bat`。
 
@@ -114,6 +118,6 @@ npm run serve
 
 </details>
 
-[21 个 Skill 和各自的分工](docs/skills.md) · [添加新流程](.github/CONTRIBUTING.md) · [项目许可](LICENSE) · [商用说明](docs/COMMERCIAL-LICENSE.md)
+[22 个 Skill 和各自的分工](docs/skills.md) · [添加新流程](.github/CONTRIBUTING.md) · [项目许可](LICENSE) · [商用说明](docs/COMMERCIAL-LICENSE.md)
 
 项目自有代码、文档和指定模板按非商业许可开放，商用需另行授权。放映室里的影片供观看，字体等第三方材料按各自的许可使用。[材料说明](THIRD_PARTY_NOTICES.md)

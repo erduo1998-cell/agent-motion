@@ -1,0 +1,327 @@
+{
+  "story": {
+    "genre": "news",
+    "subject": "从看穿次贷的投资人，到公开播客里的受访者",
+    "sources": [
+      {
+        "id": "episode",
+        "publisher": "The Diary Of A CEO",
+        "title": "Steve Eisman on the AI boom, recession risk and investing for everyone",
+        "date": "2026-12-07 查阅",
+        "locator": "https://stevenbartlett.com/doac/episodes/steve-eisman-ai-bubble-recession/",
+        "observation": "节目页说明嘉宾身份、次贷经历和访谈主题；桌面设备的型号与布置仅作道具设计。"
+      }
+    ],
+    "structure": [
+      {
+        "cues": [
+          1,
+          1
+        ],
+        "purpose": "用时间钩子吊起问题：最近发生了什么？",
+        "sourceUse": "scene"
+      },
+      {
+        "cues": [
+          2,
+          4
+        ],
+        "purpose": "借先前看出次贷风险的经历揭示来宾是谁，为他的判断建立背景。",
+        "sourceUse": "context"
+      },
+      {
+        "cues": [
+          5,
+          5
+        ],
+        "purpose": "接回开头的问题，把人物带到这次公开谈话的现场。",
+        "sourceUse": "scene"
+      }
+    ]
+  },
+  "hook": {
+    "cues": [
+      1,
+      1
+    ],
+    "text": "就在一周前",
+    "figures": {
+      "asset": "newsReaders",
+      "motif": "两个读者俯身交换报纸，无脸剪影",
+      "slot": "right",
+      "cue": 1,
+      "word": "就在",
+      "offset": 0
+    },
+    "overview": {
+      "summary": "以看穿次贷的经历建立艾斯曼的身份，再引到他在公开播客里讲投资和 AI。",
+      "title": "华尔街老空头谈 AI",
+      "subtitle": "从次贷到 AI",
+      "keywords": [
+        {
+          "text": "次贷风险",
+          "cue": 2
+        },
+        {
+          "text": "艾斯曼",
+          "cue": 4
+        },
+        {
+          "text": "公开访谈",
+          "cue": 5
+        }
+      ],
+      "lead": {
+        "asset": "openingInvestorPrint",
+        "motif": "旧报纸半调印刷风格的投资人剪影，供俯瞰的超大淡印，无字"
+      },
+      "details": [
+        {
+          "asset": "cityPress",
+          "motif": "与金融播客相关的折纸报刊线稿，印在底部作为补充线索"
+        }
+      ]
+    }
+  },
+  "stops": [
+    {
+      "cues": [
+        2,
+        2
+      ],
+      "meaning": "他辨认出了次贷风险",
+      "action": "抵押档案掀起，露出贷款账目",
+      "subject": {
+        "motif": "有内页的贷款档案",
+        "asset": "creditSchedule",
+        "form": "document",
+        "motion": "open"
+      },
+      "near": {
+        "motif": "美元防伪底纹",
+        "asset": "dollar"
+      },
+      "side": {
+        "motif": "街树的墨印剪影",
+        "asset": "trees"
+      },
+      "far": {
+        "motif": "金融区天际线",
+        "asset": "city"
+      },
+      "caption": "2008",
+      "evidence": {
+        "use": "context",
+        "sources": [
+          "episode"
+        ],
+        "visual": "次贷档案是风险分析的视觉比喻，避免虚构一份艾斯曼亲笔原件。"
+      },
+      "entrances": [
+        {
+          "target": "subject",
+          "cue": 2,
+          "offset": 0
+        }
+      ],
+      "setting": "landscape",
+      "print": {
+        "heading": "2008 年次贷危机",
+        "kicker": "CREDIT FILE",
+        "footer": "抵押贷款档案  /  WALL STREET",
+        "source": "user"
+      },
+      "performance": [
+        {
+          "kind": "reveal",
+          "target": "subject",
+          "cue": 2,
+          "word": "当年",
+          "offset": 0
+        }
+      ],
+      "identity": "抵押贷款折档",
+      "figures": {
+        "asset": "loanClerks",
+        "motif": "两名职员指着案卷核算贷款，无脸剪影",
+        "slot": "right",
+        "cue": 2,
+        "word": "当年",
+        "offset": 0
+      }
+    },
+    {
+      "cues": [
+        3,
+        4
+      ],
+      "meaning": "揭示大空头原型的身份",
+      "action": "镜头到桌边时肖像起折，点名时姓名牌沿折痕打开",
+      "actionCue": 4,
+      "subject": {
+        "motif": "艾斯曼的雕版肖像",
+        "asset": "portrait",
+        "form": "cutout",
+        "motion": "turn"
+      },
+      "near": {
+        "motif": "信用账页刻度",
+        "asset": "ledgerTicks"
+      },
+      "side": {
+        "motif": "研究员批注",
+        "asset": "risk"
+      },
+      "far": {
+        "motif": "研究室玻璃格窗的远处轮廓",
+        "asset": "officeWindows"
+      },
+      "caption": "史蒂夫·艾斯曼",
+      "evidence": {
+        "use": "context",
+        "sources": [
+          "episode"
+        ],
+        "visual": "以投资人嘉宾的样貌和眼镜为肖像参考，名字等口播点名再起。"
+      },
+      "entrances": [
+        {
+          "target": "subject",
+          "cue": 3,
+          "offset": 0
+        },
+        {
+          "target": "caption",
+          "cue": 4,
+          "offset": 0
+        }
+      ],
+      "setting": "desk",
+      "print": {
+        "heading": "投资人  /  STEVE EISMAN",
+        "source": "episode"
+      },
+      "performance": [
+        {
+          "kind": "reveal",
+          "target": "subject",
+          "cue": 3,
+          "word": "电影",
+          "offset": 0
+        },
+        {
+          "kind": "reveal",
+          "target": "caption",
+          "cue": 4,
+          "word": "史蒂夫",
+          "offset": 0
+        }
+      ],
+      "identity": "投资人肖像",
+      "figures": {
+        "asset": "analystPair",
+        "motif": "两名分析师举手交换意见，无脸剪影",
+        "slot": "left",
+        "cue": 3,
+        "word": "电影",
+        "offset": 0
+      }
+    },
+    {
+      "cues": [
+        5,
+        5
+      ],
+      "meaning": "投资人来到播客现场",
+      "action": "镜头抵达拾音台，主话筒随页起折，节目名牌与小录音设备依次折起",
+      "subject": {
+        "motif": "低机位可识别的独立播客话筒及支座",
+        "asset": "mic",
+        "form": "cutout",
+        "motion": "turn"
+      },
+      "near": {
+        "motif": "贴在台面的空白记录格线",
+        "asset": "studioLog"
+      },
+      "side": {
+        "motif": "侧后衬纸的稀疏曲线印花",
+        "asset": "cablePrint"
+      },
+      "far": {
+        "asset": "studio",
+        "motif": "远处录音棚的竖向吸音板与观察窗"
+      },
+      "caption": "The Diary Of A CEO",
+      "props": [
+        {
+          "asset": "vu",
+          "motif": "带电平表的小录音设备",
+          "slot": "right"
+        }
+      ],
+      "evidence": {
+        "use": "event",
+        "sources": [
+          "episode"
+        ],
+        "visual": "节目页确认艾斯曼作客。话筒与录音设备为纸艺转译，具体摆位按本机位设计。"
+      },
+      "entrances": [
+        {
+          "target": "subject",
+          "cue": 5,
+          "offset": 0
+        },
+        {
+          "target": "caption",
+          "cue": 5,
+          "offset": 1.0
+        },
+        {
+          "target": "vu",
+          "cue": 5,
+          "offset": 1.94
+        }
+      ],
+      "setting": "room",
+      "print": {
+        "heading": "PODCAST",
+        "source": "episode"
+      },
+      "performance": [
+        {
+          "kind": "reveal",
+          "target": "subject",
+          "cue": 5,
+          "word": "坐到",
+          "offset": 0
+        },
+        {
+          "kind": "reveal",
+          "target": "caption",
+          "cue": 5,
+          "word": "The Diary",
+          "offset": 1
+        },
+        {
+          "kind": "reveal",
+          "target": "vu",
+          "cue": 5,
+          "word": "镜头",
+          "offset": 1.94
+        }
+      ],
+      "identity": "播客话筒",
+      "figures": {
+        "asset": "soundCrew",
+        "motif": "一名录音师抬手示意开录，无脸剪影",
+        "slot": "left",
+        "cue": 5,
+        "word": "坐到",
+        "offset": 0
+      }
+    }
+  ],
+  "atmosphere": "particles"
+}
