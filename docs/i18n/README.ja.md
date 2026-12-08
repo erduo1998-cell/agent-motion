@@ -64,4 +64,10 @@ npm run serve
 
 Paperstage は、既存の音声と同じ版の SRT から、一続きのカメラで進む紙細工アニメーションを制作します。内蔵の画像生成、ブラウザーからのダウンロード、ユーザーが用意した画像に対応します。 [Paperstage](../../05-纸艺长镜头/README.md) · [Examples](../../05-纸艺长镜头/examples/README.md)
 
+プレビューから音声付きの完全版をダウンロードできます。
+
+| ジェンスン・フアンの一件 · 48秒 | ビットコインとAIの暗号リスク · 46.67秒 | アイスマンのポッドキャスト · 16秒 |
+| --- | --- | --- |
+| [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="280" alt="紙のページが立ち上がり、ジェンスン・フアンの話が始まる">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="280" alt="ビットコインの紙細工の中をカメラが進む">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="280" alt="融資資料とポッドキャストの小道具が順に立ち上がる">](../../05-纸艺长镜头/examples/podcast.mp4) |
+
 `node scripts/workflows.mjs enable paperstage`

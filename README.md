@@ -2,7 +2,7 @@
 
 给口播加动画，把一个好效果存成模板，让一句旁白变成一个镜头，或从一个问题拍出整部故事短片。五套流程可以单独用，也可以把做好的模板、声音或镜段交给下一套。用能读本地文件的 AI 助手打开仓库，告诉它你想改哪段画面就能开始。
 
-[安装与快速开始](#安装与快速开始) · [看实际效果](#效果预览) · [全部样片](examples/gallery/README.md) · [English](docs/i18n/README.en.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [日本語](docs/i18n/README.ja.md)
+[安装与快速开始](#安装与快速开始) · [看实际效果](#效果预览) · [纸艺样片](#纸艺长镜头样片) · [全部样片](examples/gallery/README.md) · [English](docs/i18n/README.en.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [日本語](docs/i18n/README.ja.md)
 
 ## 选一个项目
 
@@ -20,6 +20,18 @@
 
 ## 效果预览
 
+### 纸艺长镜头样片
+
+点开动图可下载完整有声版。
+
+| 黄仁勋事件 · 48 秒 | 比特币与 AI 加密风险 · 46.67 秒 | 艾斯曼播客 · 16 秒 |
+| --- | --- | --- |
+| [<img src="05-纸艺长镜头/examples/jensen-huang-preview.gif" width="280" alt="纸页翻起，镜头进入黄仁勋事件">](05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="05-纸艺长镜头/examples/bitcoin-preview.gif" width="280" alt="镜头穿过比特币与加密风险的纸艺场景">](05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="05-纸艺长镜头/examples/podcast-preview.gif" width="280" alt="次贷档案、人物与播客道具依序翻起">](05-纸艺长镜头/examples/podcast.mp4) |
+
+[看制作流程](05-纸艺长镜头/README.md)
+
+### 其他样片
+
 点动图看视频。《绿化，看见品质》左边是原片，右边是同一刻加上动效后的画面。
 
 | 拆片建库 · 圆环标题 | 口播动效 · 真人原片与成片 |
@@ -27,8 +39,6 @@
 | [<img src="examples/gallery/orbit-original.gif" width="290" alt="圆点沿轨道转动，标题进场再退场">](01-拆片建库/examples/pulse-card/previews/original.mp4) | [<img src="examples/gallery/greening-compare.gif" width="290" alt="左边是真人讲解，右边跟着讲解展示立体园林">](examples/gallery/greening-compare.mp4) |
 | **AI 镜头生成 · 积木小人开会** | **故事短片 · 布达拉宫的“草墙”和“甜墙”** |
 | [<img src="examples/gallery/meeting.gif" width="290" alt="积木小人坐在会议桌前，想开口提议">](examples/gallery/meeting-17.mp4) | [<img src="examples/gallery/potala.gif" width="170" alt="从布达拉宫全景走近工匠工作的墙面">](examples/gallery/potala.mp4) |
-
-**纸艺长镜头。** [黄仁勋事件](05-纸艺长镜头/examples/jensen-huang.mp4) · [比特币与 AI 加密风险](05-纸艺长镜头/examples/bitcoin.mp4) · [艾斯曼播客](05-纸艺长镜头/examples/podcast.mp4)。[同款制作](05-纸艺长镜头/README.md)
 
 **从定稿回到原工程。** 这两段都取自作者自己的节目。左边可以换掉原片里“AI 带来的不一定只有效率”这组题字，调整它怎样出现、停多久，前面的四职业快切以成片保留。右边可以改 P、D、S、A 四张卡上的字，再把它们排成环。点动图看当期定稿，点下方工程链接自己动手改。
 

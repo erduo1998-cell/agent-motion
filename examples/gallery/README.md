@@ -48,7 +48,13 @@
 
 ## 纸艺长镜头
 
-[黄仁勋事件 · 48 秒](../../05-纸艺长镜头/examples/jensen-huang.mp4) · [比特币与 AI 加密风险 · 46.67 秒](../../05-纸艺长镜头/examples/bitcoin.mp4) · [艾斯曼播客 · 16 秒](../../05-纸艺长镜头/examples/podcast.mp4) · [制作](../../05-纸艺长镜头/README.md)
+点开动图可下载完整有声版。
+
+| 黄仁勋事件 · 48 秒 | 比特币与 AI 加密风险 · 46.67 秒 | 艾斯曼播客 · 16 秒 |
+| --- | --- | --- |
+| [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="280" alt="纸页翻起，镜头进入黄仁勋事件">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="280" alt="镜头穿过比特币与加密风险的纸艺场景">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="280" alt="次贷档案、人物与播客道具依序翻起">](../../05-纸艺长镜头/examples/podcast.mp4) |
+
+[看制作流程](../../05-纸艺长镜头/README.md)
 
 三条纸艺长镜头均保留原声和中文字幕轨。
 
