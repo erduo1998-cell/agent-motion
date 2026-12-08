@@ -267,16 +267,10 @@ def verify_art(root,board,require_origin=False):
             if not raw.is_file() or digest(raw)!=raw.stem: raise ValueError('生成原图缺失或已变化：'+asset)
             seen.add(raw)
         image=root/'art'/(asset+'.png')
-        if not image.is_file() or digest(image)!=rec['sha256']: raise ValueError('登记后素材发生变化：'+asset)
-        if rec.get('crop') is None and rec.get('key') is None and raw.suffix=='.png':
-            expected=raw.stem
-        else:
-            with tempfile.TemporaryDirectory() as tmp:
-                derived=Path(tmp)/'print.png'
-                derive(raw,derived,rec.get('crop'),rec.get('key'))
-                expected=digest(derived)
-        if expected!=rec['sha256']: raise ValueError('交付素材不能从登记的生图原图得到：'+asset)
-        records[asset]=rec
+        # The archive records how the asset arrived. The final PNG remains editable.
+        if not image.is_file() or signature(image)!='png':
+            raise ValueError('缺少可用的最终 PNG：'+asset)
+        records[asset]={**rec,'sha256':digest(image)}
     if board['format'] in ('paperstage-5.2','paperstage-5.3'):
         groups=[list(records)]
         if len({rec['sha256'] for rec in records.values()})!=len(records):

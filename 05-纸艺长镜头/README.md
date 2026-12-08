@@ -35,7 +35,7 @@ ffprobe -version
 | 有电脑或浏览器控制，可登录现有生图网站并下载 | 委派美术岗通过网页出图。Google Flow 是已实测的接入。 |
 | 当前会话无法生图或下载原件 | Agent 整理每件提示词、风格参考、生成清单和回传文件名。你生图并把原件交回，Agent 接着制作。 |
 
-依此适配能读本地工程的 Codex、豆包、WorkBuddy、Claude Code、Gemini／AGY 及云端 Agent。云端需要可以交接文件，正式渲染可由具备依赖的本地机器完成。是否有原生生图或浏览器权限，以当前会话实际工具为准。[三条路径的交接命令](skills/paperstage/references/asset-direction.md)
+依此适配能读本地工程的 Codex、豆包、WorkBuddy、Claude Code、Gemini／AGY 及云端 Agent。云端需要可以交接文件，正式渲染可由具备依赖的本地机器完成。 素材登记后可直接精修最终 PNG，原来的导出命令继续使用。是否有原生生图或浏览器权限，以当前会话实际工具为准。[三条路径的交接命令](skills/paperstage/references/asset-direction.md)
 
 ## 在剪辑中使用
 
