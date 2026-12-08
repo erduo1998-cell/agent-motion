@@ -14,7 +14,7 @@ description: 给已经确定的口播动效设计并混入整片音效，按可�
 **出独立音轨。** 两套工作流共用[按帧生成音效 WAV 的工具与清单格式](../../../01-拆片建库/skills/am-sound-template/references/render.md)。从当前 Skill 目录运行下列命令；cue 表在本期工程内，用本期素材的相对路径。把每个画面落点换算为清单中本段从零起算的帧号。
 
 ```sh
-python3 ../../../template-library/skills/am-sound-template/scripts/render_stem.py "$CUE_SHEET" "$STEM_WAV"
+python3 ../../../01-拆片建库/skills/am-sound-template/scripts/render_stem.py "$CUE_SHEET" "$STEM_WAV"
 python3 scripts/mix_picture.py "$PICTURE_MP4" "$STEM_WAV" "$OUTPUT_MP4"
 ```
 

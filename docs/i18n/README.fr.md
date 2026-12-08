@@ -39,6 +39,8 @@ node scripts/workflows.mjs show story-film
 node scripts/workflows.mjs enable story-film
 ```
 
+Sous Windows et Linux, ouvrez ce dépôt avec votre propre agent de programmation. Demandez-lui d’installer les outils du parcours choisi, de corriger les erreurs propres à votre machine et de lancer un exemple fourni.
+
 La première commande ajoute au projet les outils pour la vidéo face caméra. La seconde installe de quoi travailler sur une prise de vues réelle et détourer la personne. Vous pouvez aussi ouvrir `start.command` sur macOS ou `start.bat` sur Windows.
 
 ```sh

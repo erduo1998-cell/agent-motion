@@ -1,10 +1,10 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.1",
   "baseline": "e7c4271a375792da1bfb98005f1edbe9c5c44280",
   "files": [
     {
       "path": ".agents/motion-craft-install.json",
-      "sha256": "e73584638db72e0ec4dda0527cf9f137a3fe8a4c4761e2aff8211c244877ee5d"
+      "sha256": "e4460cc961ca4570a545c0163edbe0408c7df0090d86cdb382fc6729bdb3cfca"
     },
     {
       "path": ".agents/skills/motion-craft/SKILL.md",
@@ -228,7 +228,7 @@
     },
     {
       "path": ".agents/skills/srt-reference-to-three/references/production.md",
-      "sha256": "b00753d256289325c15f0cbe87895bc3a720d1f1ded94859689ba89799c0280c"
+      "sha256": "a6ee8d8a9a8c27863bd11e26c14f032b4d791566f68b42adc2ffcb246a872ec5"
     },
     {
       "path": ".agents/skills/srt-reference-to-three/references/reference-and-assets.md",
@@ -316,11 +316,11 @@
     },
     {
       "path": "01-拆片建库/skills/am-sound-template/references/render.md",
-      "sha256": "2eab0aa1909565689a8541eb9cb2295d62db108d8db3a70def2de4ddbebbdf24"
+      "sha256": "be507a6b84488538faf947b18e175c24b14b3328bd6a4603fbef82ccf36cc7ac"
     },
     {
       "path": "01-拆片建库/skills/am-sound-template/scripts/render_stem.py",
-      "sha256": "f9527adc07feeaf8d6f7f1ee27b053013b0858022c197d2ac8dc38f07095e88e"
+      "sha256": "8d75a50c338d1e7f50ff6ce38454114519c65fb215a0a4839f1922b045e7b22c"
     },
     {
       "path": "01-拆片建库/skills/am-study-reference/SKILL.md",
@@ -344,11 +344,11 @@
     },
     {
       "path": "02-口播动效/AGENTS.md",
-      "sha256": "45d44788c5cc3d332198ca29fd2f936eee412ed1dc85e448968adf478f3de385"
+      "sha256": "954de81926e83848fb96abe59fcad0c7adb88fa04e2c41291a74ee1baf372fa5"
     },
     {
       "path": "02-口播动效/BACKENDS.md",
-      "sha256": "f1937fda833d87ce3be872de5f4b1b40d11a6a5e3c030972d0878167ea4825ec"
+      "sha256": "fad359819909a3e87358bff6907f6bc8a0b9b563ae8783e6a3c0cea0b2a8be22"
     },
     {
       "path": "02-口播动效/README.md",
@@ -356,11 +356,11 @@
     },
     {
       "path": "02-口播动效/skills/am-animate-talk/SKILL.md",
-      "sha256": "42f54e179cd02a4dbab91fb6816179c235140932b7795a87d8adb172844f59f2"
+      "sha256": "ee86e338ac7f343acde4754e0ea23fbef6dd917002df0e39a295968783dc8bc9"
     },
     {
       "path": "02-口播动效/skills/am-build-motion-assets/SKILL.md",
-      "sha256": "f037bb646866327ced8a99158a6475416e2f494161f06fdcec147c04b200bc78"
+      "sha256": "9ae5961a6bbdbc38ab51b382a6b2d1692d1ce83a282101584892e00e79ab230d"
     },
     {
       "path": "02-口播动效/skills/am-build-motion-assets/scripts/snapshot.py",
@@ -368,11 +368,11 @@
     },
     {
       "path": "02-口播动效/skills/am-plan-talk/SKILL.md",
-      "sha256": "20d0fc148aedfacd92a531c10b0a6f5901d04bcb736f4fb6a5b2c10ff4ad05c3"
+      "sha256": "2e56a1f709ca2ffe74b0aa612ade59d37555e7bd353d9ceb96e5219045dc16b1"
     },
     {
       "path": "02-口播动效/skills/am-sound-motion/SKILL.md",
-      "sha256": "626c2cc7a8949df85eb8e3ea7918bbfbc6afd97844227a10ac1be90b78889a48"
+      "sha256": "68ff7f4adc7bd514665e291af629dcfeaadfcb10ca700ef8eef5906d8b84a2b0"
     },
     {
       "path": "02-口播动效/skills/am-sound-motion/scripts/mix_picture.py",
@@ -380,7 +380,7 @@
     },
     {
       "path": "02-口播动效/tools/render.mjs",
-      "sha256": "ff4a0c5cdc0c2d8e25b38b5a402a8790e61bdbc966f65331d47f435d5d5ec05d"
+      "sha256": "8cc1bb62d61ec3538de87ca59c87d3c5b4edcd98f17df0f7bc3fb62af6976021"
     },
     {
       "path": "03-AI镜头生成/AGENTS.md",
@@ -388,7 +388,7 @@
     },
     {
       "path": "03-AI镜头生成/BACKENDS.md",
-      "sha256": "5571a27e2406bd86c25031e947bf6bf1ed9382fe09733fcc0e59f1b289a1c73d"
+      "sha256": "169d8884eb280c273fb2e8af97a0eb135913244d8a31f101bfe468de69dc5a9d"
     },
     {
       "path": "03-AI镜头生成/README.md",
@@ -452,11 +452,11 @@
     },
     {
       "path": "03-AI镜头生成/tools/clips.py",
-      "sha256": "8216c5cb73290058de269392ee0f54a834f15746023116d85563606bde8c5aff"
+      "sha256": "9572402046cb169ec4c0e1150d74253932213a7afe7846927fb702722f083f38"
     },
     {
       "path": "03-AI镜头生成/tools/h3_service.py",
-      "sha256": "9ce979a1f1bdcfda84620909c3726a166b77cf8823a16a7dc65b5072ae826680"
+      "sha256": "b471b7c1d68a24593a187454f9ab85f9fa8c1cbf6a616c31fb137fa878e75d9b"
     },
     {
       "path": "04-故事短片/AGENTS.md",
@@ -464,7 +464,7 @@
     },
     {
       "path": "04-故事短片/BACKENDS.md",
-      "sha256": "f1cc220dc725c8e96ee22a429ecdba0f9cfa5ef6a70a87089f0afed036c0ccc3"
+      "sha256": "46eb08e4d56dd3eeae37d6ef450982ecf8783f82540842f4212c4d79552337cf"
     },
     {
       "path": "04-故事短片/README.md",
@@ -540,7 +540,7 @@
     },
     {
       "path": "04-故事短片/skills/am-shoot-story/references/guide.md",
-      "sha256": "f1d9570fccd718ddfc8c47d0868d6f600e529368d39d36384cf1484add31ad79"
+      "sha256": "fa5050024341d22d9d1231869a1f1ca0c9cc07f5d0f242f22800dd6cc1960189"
     },
     {
       "path": "04-故事短片/skills/am-stage-action/SKILL.md",
@@ -584,7 +584,7 @@
     },
     {
       "path": "04-故事短片/templates/production.md",
-      "sha256": "15fc8314da9c8d3fc8e2f3b58efb123e1d7b08b8a0d0114fb16082cfcd196b13"
+      "sha256": "c9b5f91d7bbf484ae2ba40e2cd093daf165767c125fa22ac8c1ad1d5ba9c441c"
     },
     {
       "path": "04-故事短片/templates/scene-scope.md",
@@ -604,7 +604,11 @@
     },
     {
       "path": "04-故事短片/tools/blender-capability/camera_exposure.py",
-      "sha256": "9fc4c615f43646ffa01f4c58cb0f25e3862883f51700c827f6ec36e00fd150e9"
+      "sha256": "9c3324bc7d718dc17a79e382b1c985a6aa1090fb930dad1cbda7f85d60410443"
+    },
+    {
+      "path": "04-故事短片/tools/blender-capability/camera_repair.py",
+      "sha256": "095eee1cdbac9333e5c6cf0f6ac2844d406c072e4161188ee8ddc7935ec41cab"
     },
     {
       "path": "04-故事短片/tools/blender-capability/check_acting_motion.py",
@@ -639,6 +643,10 @@
       "sha256": "4c67d93bd66be60126a2108de625bd03b045f0c0a8fe206ad1f2cc1c95550e8a"
     },
     {
+      "path": "04-故事短片/tools/blender-capability/init_episode.py",
+      "sha256": "59c701e45cee25c4f460f299f819d83cc3ff90c619548dd117a9f7fb1f81210c"
+    },
+    {
       "path": "04-故事短片/tools/blender-capability/inspect_contact.py",
       "sha256": "6ff184297b5e9a831ae1b187411ad0d95030ae729518cdf3701ef2e9f98bc9d6"
     },
@@ -648,7 +656,7 @@
     },
     {
       "path": "04-故事短片/tools/blender-capability/production-handoff.md",
-      "sha256": "90f40d127e4942bdbbd025cdd29ceba9c45b79f4369a245d8e3520f79bd668f7"
+      "sha256": "7efa97511fea5c74879a95ce8dac38ccfdcf0e91bd1ec485c4fa5ec030437ee7"
     },
     {
       "path": "04-故事短片/tools/blender-capability/render_voice.py",
@@ -664,7 +672,7 @@
     },
     {
       "path": "04-故事短片/tools/blender-capability/stage_contracts.py",
-      "sha256": "5638c9e95c6ea0eb07765f3cede5b95687bfc5f348a1df9536730e29fec3149b"
+      "sha256": "04addd64bf84d42cd9c87c3a333772bf851e0e9a2a9aae27d894ff08f06b348e"
     },
     {
       "path": "04-故事短片/tools/blender-capability/stage_handoff.py",
@@ -676,7 +684,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "0f78a3d2979b4522dfc0850d1db42e958378ec815b9b9198b7cdd6aaed2e0158"
+      "sha256": "9f048213f6031eb344b4881ef17669ec799d728e67388c22320cf0e3b5a4c0a5"
     },
     {
       "path": "LICENSE",
@@ -688,7 +696,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "4929ce2f41e9e6efa05f9dad6382a180f8073bef3f119990975f5a1d2d317601"
+      "sha256": "ccc9b9e0688b8647b405b993dac9e8ed330aed2d16265bff9c39f4d59c3415f0"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -720,23 +728,23 @@
     },
     {
       "path": "docs/getting-started.md",
-      "sha256": "6c802719642498b6a031af589eda9939ce1b80a302c8dcbfb1c0fb229b6679f1"
+      "sha256": "09aafdd52a295a2055e840109848b57fe2f39b24bb6da992ea9bcfe595f38073"
     },
     {
       "path": "docs/i18n/README.en.md",
-      "sha256": "a21b258b080b381fd2fe43d7905dfba0cdd4b40d4765d5abccfc96c3fd878b21"
+      "sha256": "64108d72301ec80f51a858a2d338f1c6f8e5a91c4c077389bb93856e6142e701"
     },
     {
       "path": "docs/i18n/README.es.md",
-      "sha256": "8446f514732ee052d3498ef4dc2f65bf77818727cf8ea47ba1d85993cb625b35"
+      "sha256": "c5397b8acb050e2330b24d7bd184129cdd3316bd038d6b2a9bd8f867d2c3c409"
     },
     {
       "path": "docs/i18n/README.fr.md",
-      "sha256": "59368a908dfeeafe226f60e7fca44138d8333b4d0bb31ef7e842caf202e9a45c"
+      "sha256": "f9a74eb34edd43a7b622f29f84d831a59821c571b237cf0d5c49b1565876543d"
     },
     {
       "path": "docs/i18n/README.ja.md",
-      "sha256": "11396da088aa82f286a180af605d4451ec50e5abc5d684a3cfadbf586e97b855"
+      "sha256": "3053e0e08c7fd63caa93fc72bd4c21e15c7954cbb4c302b1e38a6b46896b3c28"
     },
     {
       "path": "docs/i18n/README.zh-CN.md",
@@ -980,11 +988,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "e1dd04a261a975220244247e99158cae3d0c2979aa3541ff37ebac087b960b20"
+      "sha256": "e74ddb4d40293399909c643dffbc4c9ed6163547dacabbb82af3fd9ba44512b6"
     },
     {
       "path": "package.json",
-      "sha256": "81a96f0e35f05d1c9b467d2797158eb3dca530b0c2e494036de387983b9c356c"
+      "sha256": "9e1ff6a2a48fa3a7e1e32d3fe686d327345cca92f5fb52aed3b4767fdbce661f"
     },
     {
       "path": "reference-library/typography/browser-font-check.json",
@@ -1212,7 +1220,7 @@
     },
     {
       "path": "scripts/bootstrap.mjs",
-      "sha256": "05aec591d509412f54395d9a0bab60d9ae5dd7ed6deefb50a78b8731f262b4c4"
+      "sha256": "b051a49c348a125367892c3105117ee8a7972ec356f926dab624824a5b321e36"
     },
     {
       "path": "scripts/browser.mjs",
@@ -1304,27 +1312,63 @@
     },
     {
       "path": "tests/bootstrap.test.mjs",
-      "sha256": "7de8b581fc5a3cbedd0802e313436d3134de94d7bb722933945e33674bbaba9d"
+      "sha256": "6d93426ea15de444d1ae29d405fd2938e4e35adfec90ee4535b40539fb828247"
     },
     {
       "path": "tests/download.test.mjs",
       "sha256": "2746d174666910c6e8222f34c3e571f913ee2f73853ddef39d573c71a5cab1ce"
     },
     {
+      "path": "tests/fixtures/render-clock.html",
+      "sha256": "7d2cb917606d9ad495309dd5e9e08db23a73192f725de4f851c9f617fa3fcfd6"
+    },
+    {
+      "path": "tests/fixtures/render-window.srt",
+      "sha256": "8698870d71313f5f401130ac11f1ec8bd8783bcb740a1b89c2c571f59fa4611d"
+    },
+    {
       "path": "tests/fixtures/smoke.html",
       "sha256": "20a60cc97f9c264f4f6261a6eeea85efb33944e88b3787f13eef3fc40f933cdc"
+    },
+    {
+      "path": "tests/fixtures/story-camera-blender.py",
+      "sha256": "e19ace88f5dcaaa7d34f2bf1ee96fbb57ceca2f37f70c5e6773195b3b5ee83a7"
+    },
+    {
+      "path": "tests/fixtures/story-camera-checks.py",
+      "sha256": "d156672f3de7ce89dcf35352053eec9bc3cf7048cc69dd58d47de8b2a4506b94"
+    },
+    {
+      "path": "tests/h3-recovery.test.mjs",
+      "sha256": "44465fe77c381d1c9e20cf3993a04a506911ce11d862dca9212b16132b176ce4"
+    },
+    {
+      "path": "tests/h3_cli_cases.py",
+      "sha256": "a885260a95a8ec987f9b3ed4eab36f830d590829fd96ef3a9ade13db1e1fac16"
     },
     {
       "path": "tests/math.test.mjs",
       "sha256": "3a42254c45711be8734b3531548a34f697f52f2f9a128c6c0847068fa546604e"
     },
     {
+      "path": "tests/render-window.test.mjs",
+      "sha256": "0db15ca074ba99edb830bc9e877124ada917eacbd520e5e857cefe1f75228bee"
+    },
+    {
       "path": "tests/server.test.mjs",
       "sha256": "be58b321986f3c6f8178dbb8c2867ca3100c7839c0fc06524843ee89bcc8a4d4"
     },
     {
+      "path": "tests/sound-stem.test.mjs",
+      "sha256": "1b008aa7f8bcf18f2b969647511893d71b22231cc8cb9e567a0060f789375cd9"
+    },
+    {
       "path": "tests/stages.test.mjs",
       "sha256": "dbb5ec80db947cea8c946f0f9fc1c12aa54da84e363a6073e86ce22a5e05b474"
+    },
+    {
+      "path": "tests/story-camera.test.mjs",
+      "sha256": "bbf7d499032399cd422057368eadcf15c3969af9a3b7b81040d8ac911455c988"
     },
     {
       "path": "tests/story-workflow.test.mjs",

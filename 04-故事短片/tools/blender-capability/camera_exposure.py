@@ -17,7 +17,7 @@ import sys
 import tempfile
 
 EEVEE_ENGINES = {"BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"}
-PREVIEW_SOURCE_VERSION = 2
+PREVIEW_SOURCE_VERSION = 3
 
 
 def exposure_problem(scene):
@@ -139,6 +139,7 @@ def preview_render_inputs(bpy, source_sha, scene, size, fps):
     return {'blend_sha256': source_sha, 'dependencies': dependencies,
             'blender_build': bpy.app.build_hash.decode(), 'renderer_sha256': file_sha(__file__),
             'scene': scene.name, 'camera': scene.camera.name, 'engine': scene.render.engine,
+            'repairer_sha256': file_sha(Path(__file__).with_name('camera_repair.py')),
             'preview_size': size, 'fps': fps, 'frames': [scene.frame_start, scene.frame_end]}
 
 
@@ -155,53 +156,172 @@ def _frame_sources(start, stop, rendered):
     return sources
 
 
+def _digest(value):
+    return isinstance(value, str) and len(value) == 64 and all(c in '0123456789abcdef' for c in value)
+
+
+def environment(inputs):
+    from camera_repair import checksum
+    return checksum({key: value for key, value in inputs.items() if key != 'blend_sha256'})
+
+
 def verify_preview_frame_sources(record):
-    """Check the span coverage and that any reused frames name this exact source."""
-    if record.get('source_version') != PREVIEW_SOURCE_VERSION:
+    """Accept historical V2 evidence only under its original same-source semantics."""
+    version = record.get('source_version')
+    if version not in (2, PREVIEW_SOURCE_VERSION):
         raise ValueError('摄影预演缺逐段来源，请用现行预演入口重新生成')
     start, stop = record['blender_frames_inclusive']
-    ranges = record.get('frame_sources', [])
-    reused = record.get('reused_from')
+    rows = record.get('frame_sources', [])
+    old = record.get('reused_from')
     cursor = start
-    for row in ranges:
+    for row in rows:
         lo, hi = row['frames']
         if lo != cursor or not lo <= hi <= stop or row['source'] not in {'rendered', 'reused'}:
             raise ValueError('摄影预演来源须按序无缝覆盖全片帧窗')
         cursor = hi + 1
-    if not ranges or cursor != stop + 1:
+    if not rows or cursor != stop + 1:
         raise ValueError('摄影预演来源未覆盖全片帧窗')
-    if any(row['source'] == 'reused' for row in ranges):
-        if (not isinstance(reused, dict) or not isinstance(record.get('render_inputs'), dict)
-                or reused.get('blend_sha256') != record.get('blend_sha256')
-                or record['render_inputs'].get('blend_sha256') != record.get('blend_sha256')
-                or not all(len(reused.get(key, '')) == 64 for key in ('preview_sha256', 'receipt_sha256'))):
-            raise ValueError('复用帧缺少同源工程、旧预演或其回执指纹')
-    elif reused is not None:
-        raise ValueError('整条重出的预演不得登记旧帧复用')
+    reused = [row for row in rows if row['source'] == 'reused']
+    if not reused:
+        if old is not None:
+            raise ValueError('整条重出的预演不得登记旧帧复用')
+        return
+    inputs = record.get('render_inputs')
+    if (not isinstance(old, dict) or not isinstance(inputs, dict)
+            or inputs.get('blend_sha256') != record.get('blend_sha256')
+            or not all(_digest(old.get(key)) for key in ('blend_sha256', 'preview_sha256', 'receipt_sha256'))):
+        raise ValueError('复用帧缺少工程、旧预演或其回执指纹')
+    same = old['blend_sha256'] == record['blend_sha256']
+    if version == 2:
+        if not same or any(k in old for k in ('repair', 'environment_sha256', 'base_file', 'preview_file')):
+            raise ValueError('旧版回执仅能证明同一工程')
+        return
+    if (environment(inputs) != old.get('environment_sha256') or not old.get('preview_file')
+            or any(not _digest(row.get('old_pixels_sha256')) or row['old_pixels_sha256'] != row.get('new_pixels_sha256')
+                   for row in reused)):
+        raise ValueError('复用帧缺少一致的渲染环境或新旧逐帧画面指纹')
+    dirty = []
+    if same:
+        if old.get('repair') is not None:
+            raise ValueError('同源复用不可另列换版修正')
+    else:
+        from camera_repair import verify
+        if not old.get('base_file'):
+            raise ValueError('缺返修基线工程')
+        dirty = verify(old.get('repair'), old['blend_sha256'], record['blend_sha256'], [start, stop])
+    requested = record.get('requested_ranges')
+    if not isinstance(requested, list) or not requested:
+        raise ValueError('缺摄影申请补渲帧窗')
+    actual = _parse_frame_ranges(','.join(f'{lo}-{hi}' for lo, hi in requested + dirty), start, stop)
+    if actual != [tuple(row['frames']) for row in rows if row['source'] == 'rendered']:
+        raise ValueError('复用帧窗与申请范围、真实插值或快门影响不符')
 
 
-def _prior_preview(path, inputs):
+
+def _prior_preview(path, inputs, repair=None):
     if inputs is None:
         return None, '当前工程含未能核定的外部依赖或时序状态'
     try:
         payload = Path(str(path) + '.source.json').read_bytes()
         prior = json.loads(payload)
         verify_preview_frame_sources(prior)
-        if prior['render_inputs'] != inputs or prior['blend_sha256'] != inputs['blend_sha256']:
-            return None, '旧预演与本轮工程或渲染输入不同，无法证明申请范围外的帧未变化'
+        if prior.get('source_version') != PREVIEW_SOURCE_VERSION:
+            return None, '旧版逐段回执缺画面核对，本版先重出全片'
+        if (not isinstance(prior['render_inputs'], dict)
+                or prior['render_inputs'].get('blend_sha256') != prior['blend_sha256']
+                or environment(prior['render_inputs']) != environment(inputs)
+                or prior['blend_sha256'] != (repair['base_sha256'] if repair else inputs['blend_sha256'])):
+            return None, '旧预演与本轮基线工程或渲染输入不符'
         if prior['preview_sha256'] != file_sha(path):
             return None, '旧预演文件与来源回执不符'
         return {'preview_sha256': prior['preview_sha256'], 'blend_sha256': prior['blend_sha256'],
-                'receipt_sha256': hashlib.sha256(payload).hexdigest()}, None
+                'environment_sha256': environment(inputs), 'receipt_sha256': hashlib.sha256(payload).hexdigest()}, None
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return None, '缺可核验的旧预演和逐段来源回执'
 
 
-def render_camera_preview(scene, destination, *, reuse_preview=None, changed_ranges=None):
+def pixel_hashes(video):
+    result = subprocess.check_output(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(video), '-map', '0:v:0',
+                                      '-pix_fmt', 'yuv420p', '-f', 'framehash', '-hash', 'sha256', '-'], text=True)
+    values = [line.rsplit(',', 1)[-1].strip() for line in result.splitlines() if line and not line.startswith('#')]
+    if not values or not all(_digest(value) for value in values):
+        raise ValueError('预演解码后缺逐帧指纹')
+    return values
+
+
+def compare_pixels(old_path, new_path, clock, rows, *, record=False):
+    old, new = pixel_hashes(old_path), pixel_hashes(new_path)
+    start, stop = clock
+    if len(old) != stop - start + 1 or len(new) != len(old):
+        raise ValueError('新旧预演解码帧数与全片不符')
+    for row in rows:
+        if row['source'] != 'reused':
+            continue
+        lo, hi = row['frames']
+        for label, frames in [('old_pixels_sha256', old), ('new_pixels_sha256', new)]:
+            digest = hashlib.sha256(''.join(frames[lo-start:hi-start+1]).encode()).hexdigest()
+            if record:
+                row[label] = digest
+            elif row.get(label) != digest:
+                raise ValueError('旧帧复用证据与实际交付影片不符')
+        if row['old_pixels_sha256'] != row['new_pixels_sha256']:
+            raise ValueError('复用段的实际新旧画面不同')
+
+
+def verify_reuse_files(record, preview, episode):
+    """Camera handoff reopens both actual clips, parent receipt and saved base within the episode."""
+    verify_preview_frame_sources(record)
+    old = record.get('reused_from')
+    if not old or record['source_version'] == 2:
+        return
+    def asset(name):
+        name = Path(name)
+        path = (preview.parent / name).resolve()
+        if name.is_absolute() or not path.is_relative_to(episode.resolve()) or not path.is_file():
+            raise ValueError('摄影复用源文件缺失或超出本集')
+        return path
+    previous = asset(old['preview_file'])
+    receipt = asset(old['preview_file'] + '.source.json')
+    if (previous == preview.resolve() or file_sha(previous) != old['preview_sha256']
+            or file_sha(receipt) != old['receipt_sha256']):
+        raise ValueError('旧预演或来源回执已被替换')
+    parent = json.loads(receipt.read_bytes())
+    verify_preview_frame_sources(parent)
+    if (parent.get('source_version') != PREVIEW_SOURCE_VERSION or parent['preview_sha256'] != old['preview_sha256']
+            or parent['blend_sha256'] != old['blend_sha256'] or not isinstance(parent['render_inputs'], dict)
+            or parent['render_inputs'].get('blend_sha256') != old['blend_sha256']
+            or environment(parent['render_inputs']) != old['environment_sha256']
+            or ('repair' in old and file_sha(asset(old['base_file'])) != old['blend_sha256'])):
+        raise ValueError('旧工程、预演或渲染环境与复用依据不符')
+    compare_pixels(previous, preview, record['blender_frames_inclusive'], record['frame_sources'])
+
+
+def splice_preview(old, clip, directory, rows, start, size, fps):
+    """Stream native decoded YUV to a lossless preview; reused pixels never pass through JPEG."""
+    args = ['ffmpeg', '-nostdin', '-v', 'error']
+    with subprocess.Popen([*args, '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', f'{size[0]}x{size[1]}',
+                           '-r', str(fps), '-i', '-', '-an', '-c:v', 'libx264', '-qp', '0', '-preset',
+                           'veryfast', '-movie_timescale', str(fps * 1000), str(clip)], stdin=subprocess.PIPE) as enc:
+        try:
+            for row in rows:
+                lo, hi = row['frames']
+                if row['source'] == 'reused':
+                    source = ['-i', str(old), '-vf', f'trim=start_frame={lo-start}:end_frame={hi-start+1}']
+                else:
+                    source = ['-framerate', str(fps), '-start_number', str(lo), '-i', str(directory / 'frame-%04d.jpg')]
+                subprocess.run([*args, *source, '-map', '0:v:0', '-frames:v', str(hi-lo+1), '-fps_mode', 'passthrough',
+                                '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-'], stdout=enc.stdin, check=True)
+        finally:
+            enc.stdin.close()
+        if enc.wait():
+            raise ValueError('摄影预演无损拼接失败')
+
+
+def render_camera_preview(scene, destination, *, reuse_preview=None, changed_ranges=None, repair_key=None, save_revision=None):
     """Make the full-speed camera rehearsal and identify its actual editable source.
 
-    A requested repair window only permits splicing when the old receipt proves
-    that the same saved scene and its render inputs produced the cached frames.
+    Reuse a verified parent or apply a bounded camera key change to its actual saved scene.
+    Each reused output span matches the decoded pixels of the parent clip.
     """
     import bpy
     from stage_runtime import require_stage_job
@@ -213,6 +333,16 @@ def render_camera_preview(scene, destination, *, reuse_preview=None, changed_ran
         raise ValueError('预演须使用已保存的主摄影工程、实际相机和 MP4 输出')
     if bool(reuse_preview) != bool(changed_ranges):
         raise ValueError('--reuse-preview 与 --changed-ranges 须成对使用')
+    if bool(repair_key) != bool(save_revision) or (repair_key and not reuse_preview):
+        raise ValueError('--repair-key 与 --save-revision 须和旧预演及返修帧窗一起指定')
+    base = master.resolve()
+    repair = None
+    if reuse_preview and Path(reuse_preview).resolve() == output:
+        raise ValueError('新旧预演须分别保存，供独审核对')
+    if repair_key:
+        from camera_repair import apply_key
+        scene, repair = apply_key(scene, repair_key, save_revision)
+        master = Path(bpy.data.filepath)
     source_sha = file_sha(master)
     render = scene.render
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -246,18 +376,25 @@ def render_camera_preview(scene, destination, *, reuse_preview=None, changed_ran
     reused, fallback = None, None
     if requested and requested != [(start, stop)]:
         reused_path = Path(reuse_preview).resolve()
-        reused, fallback = _prior_preview(reused_path, inputs)
+        reused, fallback = _prior_preview(reused_path, inputs, repair)
+        if reused:
+            reused['preview_file'] = os.path.relpath(reused_path, output.parent)
+            if repair:
+                reused['repair'] = repair
+                reused['base_file'] = os.path.relpath(base, output.parent)
+                # Include neighboring Bezier segments, automatic handles and both shutter edges.
+                requested_spec = [*requested, *repair['affected']]
+                actual = _parse_frame_ranges(','.join(f'{a}-{b}' for a, b in requested_spec), start, stop)
+                if actual == [(start, stop)]:
+                    reused, fallback = None, '变更或未能核定的时序状态涉及整条预演'
+            else:
+                actual = requested
         if fallback:
             print(f'预演全段重出：{fallback}', flush=True)
-    rendered = requested if reused else [(start, stop)]
+    rendered = actual if reused else [(start, stop)]
+    rows = _frame_sources(start, stop, rendered)
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         directory = Path(temp)
-        if reused:
-            subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', str(reused_path),
-                            '-q:v', '2', '-start_number', str(start), str(directory / 'frame-%04d.jpg')], check=True)
-            if (file_sha(reused_path) != reused['preview_sha256']
-                    or len(list(directory.glob('frame-*.jpg'))) != total_frames):
-                raise ValueError('复用期间旧预演发生变化或解码帧数不符')
         settings.append((render, 'filepath', str(directory / 'frame-####.jpg')))
         saved = [(item, key, getattr(item, key)) for item, key, value in settings]
         saved_frame = (scene.frame_current, scene.frame_subframe)
@@ -279,18 +416,24 @@ def render_camera_preview(scene, destination, *, reuse_preview=None, changed_ran
             for item, key, value in reversed(saved):
                 setattr(item, key, value)
         clip = directory / 'preview.mp4'
-        subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-framerate', str(int(fps)),
-                        '-start_number', str(start), '-i', str(directory / 'frame-%04d.jpg'),
-                        '-frames:v', str(total_frames), '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
-                        '-preset', 'veryfast', '-crf', '18',
-                        '-movie_timescale', str(int(fps) * 1000), str(clip)], check=True)
+        if reused:
+            splice_preview(reused_path, clip, directory, rows, start, preview_size, int(fps))
+            compare_pixels(reused_path, clip, [start, stop], rows, record=True)
+            if file_sha(reused_path) != reused['preview_sha256']:
+                raise ValueError('复用期间旧预演已变化')
+        else:
+            subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-framerate', str(int(fps)),
+                            '-start_number', str(start), '-i', str(directory / 'frame-%04d.jpg'),
+                            '-frames:v', str(total_frames), '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+                            '-preset', 'veryfast', '-crf', '18',
+                            '-movie_timescale', str(int(fps) * 1000), str(clip)], check=True)
         if file_sha(master) != source_sha:
             raise ValueError('预演期间摄影工程已变化')
         if inputs is not None and any(file_sha(path) != digest for path, digest in inputs['dependencies'].items()):
             raise ValueError('预演期间摄影工程的外部依赖已变化')
         record = dict(source_version=PREVIEW_SOURCE_VERSION, blend_sha256=source_sha, preview_sha256=file_sha(clip),
                       scene=scene.name, camera=scene.camera.name, blender_frames_inclusive=[start, stop],
-                      final_size=final_size, render_inputs=inputs, frame_sources=_frame_sources(start, stop, rendered))
+                      final_size=final_size, render_inputs=inputs, frame_sources=rows)
         if requested:
             record['requested_ranges'] = [list(r) for r in requested]
         if reused:
@@ -441,9 +584,12 @@ if __name__ == "__main__":
         parser.add_argument('--render-preview', required=True)
         parser.add_argument('--reuse-preview')
         parser.add_argument('--changed-ranges')
+        parser.add_argument('--repair-key', metavar='CHANNEL,AXIS,FRAME,VALUE')
+        parser.add_argument('--save-revision', type=Path)
         options = parser.parse_args(args)
         render_camera_preview(bpy.context.scene, options.render_preview,
-                              reuse_preview=options.reuse_preview, changed_ranges=options.changed_ranges)
+                              reuse_preview=options.reuse_preview, changed_ranges=options.changed_ranges,
+                              repair_key=options.repair_key, save_revision=options.save_revision)
     elif '--render-exposed' in args:
         render_exposed_animation(bpy.context.scene)
     else:

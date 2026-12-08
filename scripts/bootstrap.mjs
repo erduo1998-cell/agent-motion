@@ -63,6 +63,7 @@ export function bootstrapPlan() {
     '在 .venv 安装 scripts/requirements-matting.txt 中的抠像依赖。',
     '运行 setup：准备 FFmpeg / ffprobe、Chromium 和抠像模型。',
     '运行 doctor --matting 与 matting-smoke：检查环境并实际推理、编码。',
+    '启用本仓内的新版口播动效四个岗位。',
   ];
 }
 
@@ -193,6 +194,11 @@ export function npmCliPath(env = process.env) {
   return found;
 }
 
+export function finishTalkSetup(projectRoot, env) {
+  run(process.execPath, [path.join(projectRoot, 'scripts', 'workflows.mjs'), 'enable', 'talk-motion'], { cwd: projectRoot, env });
+  console.log('\n安装与抠像工具链检查通过，已启用口播动效四个岗位。\n下一步：将原视频与完整 SRT 放在同一文件夹，用智能体在本项目开启新会话，发送：\n“按 02-口播动效/AGENTS.md 开始，用我提供的原视频与字幕先做口播画面方案，再按方案准备素材、制作动效和配声。交付 MP4 和可编辑工程。”');
+}
+
 export async function main(args = process.argv.slice(2)) {
   if (args.includes('--help')) {
     console.log('用法：node scripts/bootstrap.mjs [--plan]\n首次完整准备环境与本地抠像。--plan 只显示计划，不下载、不写入。\n需要 Node.js 22+：https://nodejs.org/zh-cn/download');
@@ -212,7 +218,7 @@ export async function main(args = process.argv.slice(2)) {
   for (const [script, ...flags] of [['setup.mjs'], ['doctor.mjs', '--matting'], ['matting-smoke.mjs']]) {
     run(process.execPath, [path.join(root, 'scripts', script), ...flags], { cwd: root, env });
   }
-  console.log('\n安装与抠像工具链检查通过！\n下一步：将原视频与完整 SRT 放入 inputs/，用智能体打开本项目，发送：\n“先读 AGENTS.md 和两个项目 Skill，用 inputs/ 中的原视频与字幕制作完整口播动效，必须完成真实人物抠像，检查实际画面与声音，交付 MP4 和可编辑工程。”');
+  finishTalkSetup(root, env);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

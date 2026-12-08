@@ -23,10 +23,7 @@ python tools/blender-capability/render_voice.py --list-voices
 把下面的新集名替换成自己选的名字。第二次继续同一集时直接查看状态，保留原制作记录和回执。模板用于填写本期的实际内容。
 
 ```sh
-mkdir -p episodes/my-story/writing/v1
-cp -n templates/production.md episodes/my-story/PRODUCTION.md
-cp -n templates/scene-scope.md episodes/my-story/SCOPE.md
-cp -n templates/shotlist.md episodes/my-story/shotlist.md
+python tools/blender-capability/init_episode.py episodes/my-story
 python tools/blender-capability/stage_handoff.py episodes/my-story status
 ```
 

@@ -1,6 +1,7 @@
 """Compile a frozen board; submit once; resume the original provider job."""
 import argparse
 import base64
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -77,62 +78,170 @@ def compile_board(db,board_file):
             result.append(summarize(get(db,name)))
     return result
 
-def submit(db,a):
-    row=get(db,a.shot)
-    if row['fingerprint']!=a.approve:
-        raise ValueError('Approval must match this compiled shot fingerprint.')
-    if row['state']!='ready':
-        return summarize(row)
-    cost=service.estimate(json.loads(row['payload']))
-    if cost>service.amount(a.max_cost):
-        raise ValueError(f'Live estimate {cost} exceeds the approved maximum.')
-    # Commit the reservation before the only POST. A crash here leaves an unknown
-    # result, even if the server had not yet received the request.
-    with db:
-        db.execute('BEGIN IMMEDIATE')
-        if get(db,a.shot)['state']!='ready':
-            return summarize(get(db,a.shot))
-        active=db.execute("SELECT COUNT(*) FROM jobs WHERE state IN ('submission_unknown','submitted','queued','pending','running','processing')").fetchone()[0]
-        if active>=2:
-            raise ValueError('Two jobs are in flight. Poll or reconcile their original receipts before submitting more.')
-        won=db.execute("UPDATE jobs SET state='submission_unknown' WHERE shot=? AND state='ready'",(a.shot,)).rowcount
-    if not won:
-        return summarize(get(db,a.shot))
-    response=service.api('POST','/v2/video_generation',row['payload'])
-    remote=service.remote_id(response)
-    if not remote:
-        raise ValueError('Submission outcome unknown. Reconcile the original job at the provider.')
-    with db:
-        db.execute("UPDATE jobs SET remote=?,state='submitted' WHERE shot=? AND remote IS NULL",(remote,a.shot))
-        if get(db,a.shot)['remote']!=remote:
-            raise ValueError('Provider receipt conflicts with the recorded recovery ID.')
-    return summarize(get(db,a.shot))
+PROVIDER_ACTIVE = ('queued', 'pending', 'running', 'processing')
+ACTIVE = ('submission_unknown', 'submitted') + PROVIDER_ACTIVE
+FINISHED = ('succeeded', 'failed', 'canceled', 'cancelled', 'expired')
 
-def poll(db,a):
-    row=get(db,a.shot)
+
+def receipt(db, shot):
+    # Read state and history at the same ledger revision even while another
+    # command is returning from the provider.
+    owns_snapshot = not db.in_transaction
+    if owns_snapshot:
+        db.execute('BEGIN')
+    try:
+        row = db.execute('SELECT shot,fingerprint,provider,state,remote,start_ms,end_ms,file_sha256 '
+                         'FROM jobs WHERE shot=?', (shot,)).fetchone()
+        if row is None:
+            raise ValueError('Compile this shot in the same work directory first.')
+        attempts = db.execute('SELECT id, outcome, remote, note, created_at, updated_at FROM attempts '
+                              'WHERE shot=? ORDER BY id', (shot,)).fetchall()
+        return dict(row, history=[dict(attempt) for attempt in attempts],
+                    attempt=attempts[-1]['id'] if attempts else 0)
+    finally:
+        if owns_snapshot:
+            db.rollback()
+
+
+@contextmanager
+def shot_lock(work, shot):
+    # A process-owned SQLite lock spans the network call without holding the
+    # main ledger's write lock. A crashed process automatically drops this lock.
+    folder = work / '.shot-locks'
+    folder.mkdir(mode=0o700, exist_ok=True)
+    lock = sqlite3.connect(folder / (sha(shot.encode()) + '.sqlite3'), timeout=0)
+    try:
+        try:
+            lock.execute('BEGIN IMMEDIATE')
+        except sqlite3.OperationalError as error:
+            if 'locked' not in str(error).lower():
+                raise
+            raise ValueError('This shot has an active submission or recovery. Check its receipt afterwards.') from None
+        yield
+    finally:
+        lock.close()
+
+
+def record_outcome(db, shot, attempt, outcome, *, remote=None, note=None):
+    if attempt:
+        db.execute('UPDATE attempts SET outcome=?, remote=?, note=?, updated_at=CURRENT_TIMESTAMP '
+                   'WHERE id=? AND shot=?', (outcome, remote, note, attempt, shot))
+    else:
+        db.execute('INSERT INTO attempts (shot, outcome, remote, note) VALUES (?,?,?,?)',
+                   (shot, outcome, remote, note))
+
+
+def can_submit(row, retry):
+    if row['state'] == 'released':
+        if retry != row['attempt']:
+            raise ValueError('This attempt was released. Use --retry-attempt with its current receipt number for a new submission.')
+        return True
+    if row['state'] != 'ready':
+        return False
+    if retry is not None:
+        raise ValueError('--retry-attempt applies only to a manually released attempt.')
+    return True
+
+
+def submit(db, a):
+    row = get(db, a.shot)
+    if row['fingerprint'] != a.approve:
+        raise ValueError('Approval must match this compiled shot fingerprint.')
+    previous = receipt(db, a.shot)
+    if not can_submit(previous, a.retry_attempt):
+        return previous
+    maximum = service.amount(a.max_cost)
+    cost = service.estimate(json.loads(row['payload']))
+    if cost > maximum:
+        raise ValueError(f'Live estimate {cost} exceeds the approved maximum.')
+    with shot_lock(a.work, a.shot):
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            current = receipt(db, a.shot)
+            if current['attempt'] != previous['attempt'] or not can_submit(current, a.retry_attempt):
+                return current
+            placeholders = ','.join('?' for _ in ACTIVE)
+            active = db.execute(f'SELECT COUNT(*) FROM jobs WHERE state IN ({placeholders})', ACTIVE).fetchone()[0]
+            if active >= 2:
+                raise ValueError('Two jobs are in flight. Poll or reconcile their original receipts before submitting more.')
+            attempt = db.execute("INSERT INTO attempts (shot, outcome) VALUES (?, 'unknown')", (a.shot,)).lastrowid
+            db.execute("UPDATE jobs SET state='submission_unknown' WHERE shot=?", (a.shot,))
+        try:
+            response = service.api('POST', '/v2/video_generation', row['payload'])
+        except service.SubmissionNotSent as error:
+            with db:
+                record_outcome(db, a.shot, attempt, 'not_sent', note=str(error))
+                db.execute('UPDATE jobs SET state=? WHERE shot=?', (previous['state'], a.shot))
+            raise
+        except (OSError, ValueError) as error:
+            raise ValueError(f'Submission outcome unknown. Inspect the receipt and check the provider account. {error}') from None
+        remote = service.remote_id(response)
+        if not remote:
+            raise ValueError('Submission outcome unknown. Reconcile the original job at the provider.')
+        with db:
+            db.execute("UPDATE jobs SET remote=?,state='submitted' WHERE shot=?", (remote, a.shot))
+            record_outcome(db, a.shot, attempt, 'accepted', remote=remote)
+        return receipt(db, a.shot)
+
+
+def checked_task(remote):
+    task = service.status(remote)
+    state = str(task.get('status', '')).lower()
+    if state not in PROVIDER_ACTIVE + FINISHED:
+        raise ValueError('Unrecognized provider status; preserve the job and check again later.')
+    return dict(task, status=state)
+
+
+def poll(db, a):
+    row = get(db, a.shot)
     if not row['remote']:
         raise ValueError('No original task ID. Check the provider account, then recover the matching ID.')
-    task=service.status(row['remote'])
-    state=str(task.get('status','')).lower()
-    task['status']=state
-    if state not in ('queued','pending','running','processing','succeeded','failed','canceled','cancelled','expired'):
-        raise ValueError('Unrecognized provider status; preserve the job and check again later.')
+    task = checked_task(row['remote'])
     with db:
-        db.execute("UPDATE jobs SET state=? WHERE shot=? AND state!='downloaded'",(state,a.shot))
+        db.execute('BEGIN IMMEDIATE')
+        current = get(db, a.shot)['state']
+        if current not in FINISHED + ('downloaded',):
+            db.execute('UPDATE jobs SET state=? WHERE shot=?', (task['status'], a.shot))
+        elif current != task['status'] and current != 'downloaded':
+            raise ValueError('Provider response conflicts with the stored terminal status. Kept the original receipt.')
     return task
 
-def recover(db,a):
-    row=get(db,a.shot)
-    if row['fingerprint']!=a.approve or not a.task_id.strip():
-        raise ValueError('Confirm the shot fingerprint and the original provider ID.')
-    if row['remote'] and row['remote']!=a.task_id:
-        raise ValueError('This shot already has a different provider ID.')
-    service.status(a.task_id)
-    with db:
-        db.execute("UPDATE jobs SET remote=?,state='submitted' WHERE shot=? AND remote IS NULL",(a.task_id,a.shot))
-        if get(db,a.shot)['remote']!=a.task_id:
-            raise ValueError('Concurrent recovery supplied a different ID.')
-    return summarize(get(db,a.shot))
+
+def recover(db, a):
+    original = receipt(db, a.shot)
+    if original['fingerprint'] != a.approve:
+        raise ValueError('Approval must match this compiled shot fingerprint.')
+    if a.confirm_not_accepted and (a.attempt is None or not (a.reason or '').strip()):
+        raise ValueError('Confirm the attempt number and provide the account reconciliation reason.')
+    if a.task_id is not None and not a.task_id.strip():
+        raise ValueError('Supply the original provider task ID.')
+    with shot_lock(a.work, a.shot):
+        row = receipt(db, a.shot)
+        if row['attempt'] != original['attempt'] or a.attempt is not None and row['attempt'] != a.attempt:
+            raise ValueError('Attempt changed. Inspect the current receipt before recovery.')
+        if a.confirm_not_accepted:
+            if row['state'] == 'released':
+                return row
+            if row['state'] != 'submission_unknown' or row['remote']:
+                raise ValueError('Only an unknown submission without a remote ID can be released.')
+            with db:
+                record_outcome(db, a.shot, row['attempt'], 'confirmed_not_accepted', note=a.reason.strip())
+                db.execute("UPDATE jobs SET state='released' WHERE shot=?", (a.shot,))
+        else:
+            remote = a.task_id.strip()
+            if row['remote']:
+                if row['remote'] != remote:
+                    raise ValueError('This shot already has a different provider ID.')
+                return row
+            if len(row['history']) > 1 and a.attempt is None:
+                raise ValueError('Specify --attempt from the receipt when recovering a shot with multiple attempts.')
+            task = checked_task(remote)
+            with db:
+                db.execute('UPDATE jobs SET remote=?,state=? WHERE shot=?', (remote, task['status'], a.shot))
+                unknown_attempt = row['attempt'] if row['state'] == 'submission_unknown' else None
+                record_outcome(db, a.shot, unknown_attempt, 'recovered', remote=remote)
+        return receipt(db, a.shot)
+
 
 def media_info(path):
     cmd=['ffprobe','-v','error','-protocol_whitelist','file','-format_whitelist','mov',
@@ -208,9 +317,14 @@ def main(argv=None):
         if name in ('recover','submit'):
             cmd.add_argument('--approve',required=True)
         if name=='recover':
-            cmd.add_argument('--task-id',required=True)
+            options = cmd.add_mutually_exclusive_group(required=True)
+            options.add_argument('--task-id')
+            options.add_argument('--confirm-not-accepted', action='store_true')
+            cmd.add_argument('--attempt', type=int)
+            cmd.add_argument('--reason')
         if name=='submit':
             cmd.add_argument('--max-cost',required=True)
+            cmd.add_argument('--retry-attempt',type=int)
     a=parser.parse_args(argv)
     a.work.mkdir(mode=0o700,parents=True,exist_ok=True)
     db=sqlite3.connect(a.work/'jobs.sqlite3',timeout=30)
@@ -219,6 +333,16 @@ def main(argv=None):
         db.execute('''CREATE TABLE IF NOT EXISTS jobs (shot TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, provider TEXT,
                    state TEXT NOT NULL, remote TEXT UNIQUE, start_ms INTEGER, end_ms INTEGER, payload BLOB NOT NULL,
                    file_sha256 TEXT)''')
+        with db:
+            db.execute('BEGIN IMMEDIATE')
+            if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='attempts'").fetchone():
+                db.execute('''CREATE TABLE attempts (id INTEGER PRIMARY KEY, shot TEXT NOT NULL,
+                           outcome TEXT NOT NULL, remote TEXT, note TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                           updated_at TEXT DEFAULT CURRENT_TIMESTAMP)''')
+                db.execute('''INSERT INTO attempts (shot, outcome, remote, note)
+                           SELECT shot, CASE WHEN remote IS NULL THEN 'unknown' ELSE 'accepted' END,
+                                  remote, 'Imported from the previous ledger.'
+                           FROM jobs WHERE state != 'ready' ''')
         if a.action=='compile':
             result=compile_board(db,a.board)
         elif a.action=='quote':
@@ -237,7 +361,7 @@ def main(argv=None):
             if result['is_final']:
                 result['actual_cost']=str(service.amount(bill.get('cost')))
         elif a.action=='receipt':
-            result=summarize(get(db,a.shot))
+            result=receipt(db,a.shot)
         else:
             result={'submit':submit,'recover':recover,'fetch':fetch}[a.action](db,a)
         print(json.dumps(result,ensure_ascii=False,indent=2))

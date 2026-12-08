@@ -39,6 +39,8 @@ node scripts/workflows.mjs show story-film
 node scripts/workflows.mjs enable story-film
 ```
 
+On Windows and Linux, open this repository in your own coding agent. Have it set up the tools for your chosen workflow, fix any local installation errors and run a bundled example.
+
 To add the talking-head skills to your project, run the first command. The second installs the tools for real footage, including person matting. You can also double-click `start.command` on macOS or `start.bat` on Windows.
 
 ```sh

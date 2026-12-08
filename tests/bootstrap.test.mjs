@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { uvAsset, UV_ASSETS, checkMattingPlatform, privateEnvironment, venvPython, verifyDigest, ensurePython, npmCliPath } from '../scripts/bootstrap.mjs';
 
 const script = fileURLToPath(new URL('../scripts/bootstrap.mjs', import.meta.url));
@@ -92,5 +92,34 @@ test('unsupported Windows ARM matting stops before installation', () => {
   assert.throws(() => checkMattingPlatform('win32', 'arm64'), /onnxruntime 1\.22\.1.*x64.*Node\.js/);
   for (const [platform, arch] of [['win32','x64'],['darwin','x64'],['darwin','arm64'],['linux','x64'],['linux','arm64']]) {
     assert.doesNotThrow(() => checkMattingPlatform(platform, arch));
+  }
+});
+
+
+test('one-click setup activates the four current talk skills in a fresh project', t => {
+  const project = temporary(t);
+  const source = path.resolve(path.dirname(script), '..');
+  const expected = ['am-animate-talk', 'am-build-motion-assets', 'am-plan-talk', 'am-sound-motion'];
+  for (const name of ['scripts/workflows.mjs', 'workflows/catalog.json', '02-口播动效/AGENTS.md',
+    ...expected.map(id => '02-口播动效/skills/' + id + '/SKILL.md')]) {
+    const target = path.join(project, name);
+    mkdirSync(path.dirname(target), { recursive: true });
+    copyFileSync(path.join(source, name), target);
+  }
+  // Run the real post-install step with a terminal-like child process. Its own
+  // CLI inherits these pipes, not the test worker's internal reporting channel.
+  const result = spawnSync(process.execPath, ['--input-type=module', '--eval',
+    'const { finishTalkSetup } = await import(process.argv[1]); finishTalkSetup(process.cwd(), process.env);',
+    pathToFileURL(script).href], { cwd: project, encoding: 'utf8', windowsHide: true });
+  assert.equal(result.status, 0, result.error?.message ?? result.stderr);
+  assert.match(result.stdout, /02-口播动效[/\\]AGENTS\.md/);
+  const skills = path.join(project, '.agents', 'skills');
+  assert.deepEqual(readdirSync(skills).sort(), expected);
+  for (const id of expected) {
+    const proxy = readFileSync(path.join(skills, id, 'SKILL.md'), 'utf8');
+    const local = proxy.match(/\[本流程岗位\]\(([^)]+)\)/)[1];
+    const target = path.resolve(skills, id, local);
+    assert.equal(target, path.join(project, '02-口播动效', 'skills', id, 'SKILL.md'));
+    assert.match(readFileSync(target, 'utf8'), new RegExp('^name: ' + id + '$', 'm'));
   }
 });

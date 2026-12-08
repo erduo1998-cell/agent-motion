@@ -30,7 +30,7 @@
 
 每个新片在 `work/<本片目录>/` 保存输入、素材、场景、时间线、渲染入口与输出；用户要求续作或局部修订时承接指定工程。明确的独立复测使用全新目录，只承接本次制作各阶段的产物，不读取其他任务工程或上一轮分析、抠像、布局和时间线。
 
-新工程可提供 `window.film.ready`、`duration`、`fps` 与 `renderAt(seconds)`，通过本地服务、Playwright/Chrome 取帧并用 FFmpeg 编码。根目录只保留通用依赖和静态服务，没有默认成片或通用成片渲染命令；在本次任务内创建对应页面、渲染入口与输出路径。浏览器启动可复用根目录 `scripts/browser.mjs` 的 `launchBrowser()`；它支持 Playwright 安装的 Chromium、`BROWSER_CHANNEL` 或 `BROWSER_EXECUTABLE`，不写死某台机器的 Chrome 路径。FFmpeg/FFprobe 通过 PATH 或 `FFMPEG_PATH` / `FFPROBE_PATH` 选择；进程参数用数组传递，路径通过 Node/Python 标准库拼接。
+新工程可提供 `window.film.ready`、`duration`、`fps` 与 `renderAt(seconds)`，通过本地服务、Playwright/Chrome 取帧并用 FFmpeg 编码。项目页面实现这些接口后，可以从[口播动效的画面后端](../../../../02-口播动效/BACKENDS.md)导出整段或指定字幕句。沿用已有任务的页面、渲染入口与输出路径。浏览器启动可复用根目录 `scripts/browser.mjs` 的 `launchBrowser()`；它支持 Playwright 安装的 Chromium、`BROWSER_CHANNEL` 或 `BROWSER_EXECUTABLE`，不写死某台机器的 Chrome 路径。FFmpeg/FFprobe 通过 PATH 或 `FFMPEG_PATH` / `FFPROBE_PATH` 选择；进程参数用数组传递，路径通过 Node/Python 标准库拼接。
 
 场景与媒体由绝对时间驱动，等待纹理、字体和视频目标帧就绪后捕获。交互预览和导出共用状态计算，检查跳转、顺序播放与重复渲染的关键状态是否一致；避免依赖墙上时间或上一次 seek 留下的累积状态。
 
