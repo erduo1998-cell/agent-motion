@@ -1312,7 +1312,7 @@
     },
     {
       "path": "tests/bootstrap.test.mjs",
-      "sha256": "c48df8a05517e9e64cb8c611d974ef4cd7a44e3a47297e1ed6ff3df6e40d936a"
+      "sha256": "6d93426ea15de444d1ae29d405fd2938e4e35adfec90ee4535b40539fb828247"
     },
     {
       "path": "tests/download.test.mjs",
