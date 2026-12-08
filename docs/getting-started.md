@@ -9,7 +9,7 @@
 | 保存和查找包装模板 | Python。渲染随仓的圆环例子还需 Pillow、FFmpeg 和 ffprobe。[实际命令](../01-拆片建库/BACKENDS.md) |
 | 做口播动效 | 用浏览器打开放映室即可看定稿。做自己的真人口播时，用 Node.js 22+ 准备 Chromium、FFmpeg 和抠像工具。[安装和检查命令](../02-口播动效/BACKENDS.md) |
 | 生成视频镜头 | 把口播拆成场景和故事板可以在本地进行。真正生成视频时，使用你自己的服务账户和预算。[生成接入](../03-AI镜头生成/BACKENDS.md) |
-| 从一个问题做故事短片 | 让支持多 Agent 的助手打开仓库。用 Blender 搭景拍摄，FFmpeg 合装。声音用本人有权使用的整轨录音，或接自己的 MiniMax 语音服务。[准备制作工具](../04-故事短片/BACKENDS.md) |
+| 从一个问题做故事短片 | 先按[Claude Code、WorkBuddy 等工具的开工说明](../04-故事短片/HOSTS.md)建立独立岗位会话。用 Blender 搭景拍摄，FFmpeg 合装。声音用本人有权使用的整轨录音，或接自己的 MiniMax 语音服务。[准备制作工具](../04-故事短片/BACKENDS.md) |
 
 已有口播工程可继续用旧入口。Node.js 22+ 下运行 `node scripts/bootstrap.mjs --plan` 能先看要装什么。`npm run onboard` 安装口播、抠像和渲染所需的工具，并启用口播画面设计、动效素材制作、动效制作、动效配声四个岗位。其他流程按上表选择。云端账户、API 凭据与个人素材在你自己的机器上配置。
 

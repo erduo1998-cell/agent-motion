@@ -2,6 +2,8 @@
 
 Ouvrez tout le dossier dans votre agent. Expliquez ce que vous avez, ce que le public doit voir et à quel moment vous souhaitez vous arrêter. Un seul plan suffit pour commencer.
 
+Pour réaliser un court métrage avec Claude Code, WorkBuddy, Cursor, Gemini CLI, Codex ou AGY, ouvrez des conversations distinctes pour la direction, la production et la relecture. [Claude Code · WorkBuddy · Cursor · Gemini CLI](../../04-故事短片/HOSTS.md)
+
 ## Choisir une tâche
 
 - **[Garder un effet](../../01-拆片建库/README.md)** — Observez son entrée et sa sortie, faites-en un modèle et essayez de changer le texte.

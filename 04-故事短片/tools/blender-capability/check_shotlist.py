@@ -39,9 +39,13 @@ def cue_span(value):
     return int(match[1]), int(match[2] or match[1])
 
 
+# A full task path is namespaced by its host. Display names cannot contain slashes.
+TASK_PATH = re.compile(r"/[A-Za-z0-9][A-Za-z0-9_.-]*(?:/[A-Za-z0-9][A-Za-z0-9_.-]*)+")
+
+
 def owner(value):
     name = " ".join(value.split())
-    if re.fullmatch(r"/(?:root|agy)(?:/[a-z0-9][a-z0-9_.-]*)*", name):
+    if name in {"/root", "/agy"} or TASK_PATH.fullmatch(name):
         return name
     placeholders = {"导演", "动画作者", "接点负责人", "动画甲", "动画乙", "待定", "待填", "待派", "待派工", "tbd"}
     # A display name can contain spaces (or a middle dot); slashes belong to

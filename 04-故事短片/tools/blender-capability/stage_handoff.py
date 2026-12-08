@@ -15,6 +15,7 @@ from tempfile import NamedTemporaryFile, TemporaryDirectory
 from uuid import UUID, uuid4
 
 sys.dont_write_bytecode = True
+from check_shotlist import TASK_PATH
 import stage_contracts as contracts
 from stage_runtime import STATE_DIR, host_thread
 
@@ -36,8 +37,8 @@ def fingerprint(value):
 
 
 def actor_id(value):
-    # Codex or Antigravity supplies the task path or agent UUID. A display role alone is ambiguous.
-    if re.fullmatch(r'/(?:root|agy)(?:/[a-z0-9][a-z0-9_.-]*)+', value):
+    # A host task path or UUID identifies the assignment. bind() separately checks the live session.
+    if TASK_PATH.fullmatch(value):
         return value
     try:
         return str(UUID(value))
@@ -55,6 +56,17 @@ def locked(episode, *, write=False):
         yield Ledger(episode)
     finally:
         os.close(fd)
+
+
+def stage_ancestors(stage):
+    found = set()
+    pending = list(contracts.STAGES[stage].dependencies)
+    while pending:
+        parent = pending.pop()
+        if parent not in found:
+            found.add(parent)
+            pending.extend(contracts.STAGES[parent].dependencies)
+    return found
 
 
 class Ledger:
@@ -162,16 +174,7 @@ class Ledger:
         return versions
 
     def ancestor_outputs(self, stage):
-        found = {}
-
-        def collect(name):
-            for parent in contracts.STAGES[name].dependencies:
-                if parent not in found:
-                    found[parent] = self.approved[parent]['outputs']
-                    collect(parent)
-
-        collect(stage)
-        return found
+        return {p: self.approved[p]['outputs'] for p in sorted(stage_ancestors(stage))}
 
     def work_files(self, stage, outputs, record):
         evidence = contracts.evidence_paths(self.episode, stage, outputs, self.ancestor_outputs(stage))
@@ -195,8 +198,11 @@ class Ledger:
         paths = contracts.review_evidence_paths(self.episode, stage, record['outputs'], report)
         return self.files([report, *paths])
 
-    def inspect_report(self, record, report, decision):
-        data = json.loads((self.episode / report).read_text(encoding='utf-8-sig'))
+    def inspect_report(self, record, report, decision, expected_sha=None):
+        raw = (self.episode / report).read_bytes()
+        if expected_sha and hashlib.sha256(raw).hexdigest() != expected_sha:
+            raise GateError('独审退件报告的内容已改变')
+        data = json.loads(raw)
         expected = {key: record[key] for key in ('stage', 'attempt', 'reviewer', 'submission_sha256',
                                                  'reviewer_host', 'worker_host')}
         expected['decision'] = decision
@@ -216,9 +222,21 @@ class Ledger:
                     raise GateError(f'每条审查意见须填写具体的 {field}')
             if decision == 'pass' and re.search(r'待复核|待核实|未通过|待审查|待返工|未审查|未复核|未核实', item['observed']):
                 raise GateError('仍有待定或未通过的观察，本轮不能签通过')
+            if 'return_to' in item and (decision != 'fail' or not isinstance(item['return_to'], str) or item['return_to'] not in
+                                        {record['stage'], *stage_ancestors(record['stage'])}):
+                raise GateError('return_to 须指向本轮或实际签审的上游岗位')
+            if 'sets' in item and (not isinstance(item['sets'], list) or not item['sets'] or
+                                   any(not isinstance(v, str) or not re.fullmatch(r'S[0-9]+', v) for v in item['sets'])):
+                raise GateError('退件 sets 须为场号数组，如 ["S2"]')
+            if 'frames' in item:
+                window = item['frames']
+                if (not isinstance(window, list) or len(window) != 2 or any(type(n) is not int for n in window)
+                        or not 0 <= window[0] < window[1]):
+                    raise GateError('退件 frames 须为零起半开帧窗')
             seen.add(item['file'])
         if decision == 'pass' and not set(record['outputs'].values()) <= seen:
             raise GateError('独立审查尚未覆盖本轮每份交件')
+        return observations
 
     def check(self, stage):
         if stage in self.approved:
@@ -240,12 +258,14 @@ class Ledger:
         self.approved[stage] = record
         return record
 
-    def check_actor(self, actor):
+    def check_actor(self, actor, resume_host=None, stage=None):
         for name, rows in self.stages.items():
             for row in rows:
                 if actor == row.get('reviewer'):
                     raise GateError(f'{actor} 已担任 {name} 的审查者，请另派独立子 Agent')
                 if actor in (row['worker'], *row['contributors'], *row.get('retired_contributors', {})):
+                    if resume_host and name == stage and self.participants(row).get(actor) == resume_host:
+                        continue
                     raise GateError(f'{actor} 已参与 {name} 的制作，请核对派工身份')
 
     @staticmethod
@@ -275,12 +295,17 @@ class Ledger:
         existing = self.participants(row).get(actor)
         if existing and existing != host:
             raise GateError(f'{actor} 已绑定另一实际宿主会话')
+        resumed = row.get('resumed_hosts', {}).get(actor)
+        if resumed and resumed != host:
+            raise GateError('续修须由上一退件轮次的同一实际会话执行')
         for rows in self.stages.values():
             for old in rows:
                 if host in (old.get('director_host'), old.get('review_director_host')):
                     raise GateError('导演宿主不能代为执行或签审')
                 for member, used in self.participants(old, include_retired=True).items():
                     if host == used and (old is not row or member != actor):
+                        if resumed == host and old['stage'] == row['stage'] and member == actor:
+                            continue
                         raise GateError(f'该实际宿主已担任 {old["stage"]} 的 {member}，改名不能兼任')
         if existing:
             return False
@@ -303,16 +328,11 @@ class Ledger:
     def packet(self, stage, row, actor):
         spec = contracts.STAGES[stage]
         worker = actor in (row['worker'], *row['contributors'])
-        packet = dict(row, actor=actor, skill=spec.worker_skill if worker else spec.review_skill,
-                      required_outputs=spec.outputs, episode=str(self.episode))
+        from stage_packet import handoff_packet
+        packet = handoff_packet(self.episode, self.approved, spec, row, actor, worker)
         choices = contracts.visual_choices(self.episode, stage)
         if choices:
             packet['visual_choices'] = choices
-        packet['inputs'] = {p: self.approved[p] for p in spec.dependencies}
-        packet['upstream'] = {
-            name: {key: source[key] for key in ('attempt', 'receipt', 'outputs', 'reviewer', 'report')}
-            for name, source in self.approved.items()
-        }
         return packet
 
     def read_contributor_plan(self, name, contributors):
@@ -335,6 +355,34 @@ class Ledger:
             reserved.update(outputs)
         return plan
 
+    def repair_source(self, stage, old, failed_attempt):
+        # A separate verifier keeps downstream records out of the new worker packet.
+        verifier = Ledger(self.episode)
+        failed = next((rows[-1] for rows in verifier.stages.values() if rows and
+                       rows[-1]['attempt'] == failed_attempt and rows[-1]['state'] == 'failed'), None)
+        if not failed or not old:
+            raise GateError('须指定当前有效的独审退件轮次')
+        origin = failed['stage']
+        verifier.check_identity_record(failed)
+        if origin != stage:
+            if stage not in stage_ancestors(origin) or old['state'] != 'passed':
+                raise GateError('退件须来自以本轮签审版本为依据的下游')
+            verifier.parents(origin, failed)
+            if verifier.approved[stage]['attempt'] != old['attempt']:
+                raise GateError('下游采用的签审轮次与当前版本不同')
+        verifier.verify_files(failed['review_files'])
+        findings = verifier.inspect_report(failed, failed['report'], 'fail', failed['review_files'][failed['report']])
+        if origin != stage:
+            targets = {item['return_to'] for item in findings if 'return_to' in item}
+            if targets and stage not in targets:
+                raise GateError('所选岗位没有对应的签审退件意见')
+            findings = [item for item in findings if item.get('return_to', stage) == stage]
+            verifier.verify_files({i['file']: failed['files'][i['file']] for i in findings})
+        from stage_packet import locate_return
+        findings = locate_return(findings, failed.get('contributor_plan', {}))
+        return dict(stage=origin, attempt=failed_attempt, report=failed['report'],
+                    reviewer=failed['reviewer'], review_files=failed['review_files'], findings=findings)
+
     def start(self, args):
         stage = args.stage
         worker = actor_id(args.actor)
@@ -352,20 +400,51 @@ class Ledger:
         elif args.attempt:
             raise GateError('只有 --replace 换版时才指定被替换的 --attempt')
         elif old and old['state'] != 'failed':
+            requested_source = args.resume_repair or args.return_from
+            if requested_source and requested_source != old.get('repair', {}).get('attempt'):
+                raise GateError('续修须指定本轮实际退件来源')
             if (old['state'] == 'working' and old['worker'] == worker and old['parents'] == parents
                     and old['contributors'] == contributors and old.get('director_host') == director
                     and old.get('contributor_plan', {}) == plan):
                 return self.packet(stage, old, worker)
             raise GateError(f'{stage} 已有轮次 {old["attempt"]}，需要换版请显式 --replace --attempt 当前ID')
+        if plan and 'direction' in self.approved:
+            from stage_packet import BEATS, rows, select_beats
+            path = self.episode / self.approved['direction']['outputs']['shotlist']
+            beats = rows(path, '逐拍分镜', BEATS)
+            for task in plan.values():
+                select_beats(task, beats)
+        failed_attempt = args.resume_repair or args.return_from
+        if not failed_attempt and old and old['state'] == 'failed':
+            failed_attempt = old['attempt']
+        repair = self.repair_source(stage, old, failed_attempt) if failed_attempt else None
+        resumed = {}
+        if args.resume_repair:
+            if old['parents'] != parents:
+                raise GateError('前置签审已换版，请派新会话')
+            previous = self.participants(old)
+            if worker == old['worker']:
+                if worker not in previous:
+                    raise GateError('退件轮次缺少原作者的宿主绑定，请派新会话')
+                resumed[worker] = previous[worker]
+            for member in contributors:
+                past = old.get('contributor_plan', {}).get(member)
+                if past and member in previous and all(plan[member].get(k) == past.get(k)
+                                                       for k in ('scope', 'sets', 'frames')):
+                    resumed[member] = previous[member]
+            if not resumed:
+                raise GateError('没有与退件轮次同职责同范围的制作会话')
         for participant in [worker, *contributors]:
-            self.check_actor(participant)
+            self.check_actor(participant, resumed.get(participant), stage)
         record = {'stage': stage, 'attempt': str(uuid4()), 'worker': worker, 'contributors': contributors,
                   'director_host': director, 'contributor_hosts': {}, 'parents': parents, 'state': 'working',
                   'started_at': now()}
+        if resumed:
+            record['resumed_hosts'] = resumed
         if plan:
             record.update(contributor_plan=plan, contributor_results={})
-        if old and old['state'] == 'failed':
-            record['repair'] = {k: old[k] for k in ('attempt', 'reviewer', 'report', 'review_files', 'findings')}
+        if repair:
+            record['repair'] = repair
         packet = self.packet(stage, record, worker)
         versions.append(record)
         self.save(stage)
@@ -492,7 +571,7 @@ class Ledger:
         if report in row['files']:
             raise GateError('请另交本轮独立审查记录')
         digest = self.digest(report)
-        self.inspect_report(row, report, args.result)
+        findings = self.inspect_report(row, report, args.result, digest)
         if state == 'passed':
             self.validate_work(args.stage, row)
             files = self.review_files(args.stage, row, report)
@@ -502,7 +581,7 @@ class Ledger:
                 raise GateError('独立审查的依据在签审期间已变化')
         else:
             files = {report: digest}
-            row['findings'] = json.loads((self.episode / report).read_text(encoding='utf-8-sig'))['observations']
+            row['findings'] = findings
         if self.digest(report) != digest:
             raise GateError('独立审查报告在签审期间已变化')
         row.update(report=report, review_files=files, state=state, decided_at=now())
@@ -632,16 +711,19 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('episode', type=Path)
     commands = parser.add_subparsers(dest='command', required=True)
-    for name in ('start', 'submit', 'review', 'decide', 'run', 'replace-contributor', 'check', 'status'):
+    for name in ('start', 'submit', 'review', 'decide', 'run', 'replace-contributor', 'packet', 'check', 'status'):
         sub = commands.add_parser(name)
         sub.add_argument('stage', choices=contracts.STAGES, nargs='?' if name == 'status' else None)
-        if name in ('start', 'submit', 'review', 'decide', 'run', 'replace-contributor'):
+        if name in ('start', 'submit', 'review', 'decide', 'run', 'replace-contributor', 'packet'):
             sub.add_argument('--actor', required=True)
             sub.add_argument('--attempt', required=name != 'start')
         if name == 'start':
             sub.add_argument('--contributor', action='append', default=[])
             sub.add_argument('--contributor-plan')
             sub.add_argument('--replace', action='store_true')
+            repair_group = sub.add_mutually_exclusive_group()
+            repair_group.add_argument('--resume-repair', metavar='FAILED_ATTEMPT')
+            repair_group.add_argument('--return-from', metavar='FAILED_ATTEMPT')
         if name == 'run':
             sub.add_argument('--complete', action='store_true')
         if name == 'replace-contributor':
@@ -669,9 +751,17 @@ def main(argv=None):
                     with locked(args.episode, write=True) as ledger:
                         ledger.finish_run(args, returncode)
                 return returncode
-        with locked(args.episode, write=args.command not in ('check', 'status')) as ledger:
+        with locked(args.episode, write=args.command not in ('check', 'status', 'packet')) as ledger:
             if args.command == 'check':
                 result = ledger.check(args.stage)
+            elif args.command == 'packet':
+                row = ledger.authorized(args)
+                if args.actor not in (row['worker'], *row['contributors'], row.get('reviewer')):
+                    raise GateError('须指定本轮已派岗位')
+                host = host_thread()
+                if host != row.get('director_host') and host != ledger.participants(row).get(args.actor):
+                    raise GateError('精简工作单只能由本轮导演或已绑定的本人领取')
+                result = ledger.packet(args.stage, row, args.actor)
             elif args.command == 'status':
                 result = ledger.status(args.stage) if args.stage else {s: ledger.status(s) for s in contracts.STAGES}
             else:
