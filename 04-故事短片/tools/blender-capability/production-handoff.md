@@ -38,12 +38,14 @@ python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --act
 
 新集把每场和连接两场的过渡，各存成一个可编辑的 `.blend`。所有段链接同一个主相机对象；某段需要单独运镜时，对链接相机建立 Blender 库覆盖，在该段编辑动画。主工程用 Blender 的剪辑轨按原速直拼，淡变、变速、快门和接点动作都留在段内。各段用全片的帧号，`frame_start` 和 `frame_end` 包含两端，前后接紧，帧率和画幅一致。
 
-接点工程必须在 Blender 内实际链接前后两段的源工程，公共灯光、材质等按使用情况链接。外部素材放在本集内或打进工程，外部文件序列和模拟缓存先烘焙并封存。`camera/v1/segments.json` 按成片顺序写源文件和场景名，文件路径相对于这张清单。下例中 `shots/` 位于 `camera/v1/` 里面。
+给接点指定两个集合名。`join.left` 是前场交出的集合，`join.right` 是后场接入的集合。换景工程挂载两者，前场和后场也各自挂载与它同源的对应集合。集合可来自独立的 Blender 库，通过子集合或集合实例挂载。名称在每个使用它的场景内须唯一。折缝、交换的几何、材质和动作放进集合。灯光、探针、主相机、扬声器留在各场自身。检查也会进入嵌套集合实例。已有 `"join": true` 的主工程继续按前后两场完整源文件的链接校验。
+
+外部素材放在本集内或打进工程。`camera/v1/segments.json` 按成片顺序写源文件和场景名，文件路径相对于这张清单。下例中 `shots/` 位于 `camera/v1/` 里面。
 
 ```json
 [
   {"blend": "shots/S1.blend", "scene": "S1"},
-  {"blend": "shots/S1-S2.blend", "scene": "Fold", "join": true},
+  {"blend": "shots/S1-S2.blend", "scene": "Fold", "join": {"left": "S1_FoldOut", "right": "S2_FoldIn"}},
   {"blend": "shots/S2.blend", "scene": "S2"}
 ]
 ```
@@ -63,7 +65,17 @@ studio="$PWD"
 python3 tools/blender-capability/stage_handoff.py episodes/SLUG run assembly --actor "$ASSEMBLY" --attempt "$ASSEMBLY_ATTEMPT" -- blender -b --factory-startup --disable-autoexec camera/v1/master.blend -S XVIDEO_MAIN --python-exit-code 1 -P "$studio/tools/blender-capability/camera_exposure.py" -- --render-clean assembly/v1/clean.mp4
 ```
 
-返修时将改过的源文件和新主工程另存到新目录，保留旧目录里的已审文件。预演和正式曝光各存自己编码前的 PNG。工具从本集同岗位上次已签审或已退件的工作单找这些帧，核对源文件、主相机、实际引用的素材、渲染设置和帧内容，按结果重新画图。改某一场、引用这场的接点也要重画；改共用天光，所有引用这份天光的段都会重画。分场工程由工具自己算范围，直接运行上面的预演或底片命令即可。摄影另交同一时钟的双语预演与校验资料，具体交件键和双语命令见下方示例，路径换成本轮文件。
+返修时将改过的源文件和新主工程另存到本轮目录，保留旧版本。工具从本集同岗位已签审或已退件的工作单找原始 PNG，预演与正式底片各用各的规格。每一段分别打开源工程，记录嵌套库、外链贴图和主相机等输入，重新打开核验，编码后再核输入和每一帧。工具按源文件和实际依赖文件的指纹校验。把接点集合另存成独立库，本场灯光另存，本场单独改灯时就能保住接点的缓存。如果灯光和共用几何仍在同一个库，改这个库会使引用它的场和接点都重画。丢了某段缓存，也会重画这一段。摄影另交同一时钟的双语预演、字幕与回执。下方单体示例列有相同的交件键。
+
+| 场里用了什么 | 本轮怎样处理 |
+| --- | --- |
+| 常规几何节点、本地生成的体积雾、已经内嵌并保存了烘焙结果的节点、静态毛发、无动力粒子、具有有效内嵌烘焙的粒子 | 其他输入和渲染环境一致，原始帧核对通过后可沿用。 |
+| 没有有效内嵌烘焙的粒子动力学 | 这段重新计算并出片。在控制台和场段回执的 `reuse_blockers` 可查原因。 |
+| 外部磁盘模拟缓存、节点声明了烘焙但工程里缺实际数据、未封存的外部序列 | 先把所需结果烘焙并实际封存到工程，或改成已封存的普通素材，再交件。 |
+
+### 已有预演的集怎样升级
+
+分场预演已通过独审、尚待正式曝光时，先用原来的工具完成本集交付，下一集再升级。已经中途升级的集，请用新工具从摄影环重新出预演并独审，通过后再合装。渲染脚本的文件指纹属于渲染环境，升级后的首次预演和首次正式曝光都要分别重建原始帧缓存。
 
 ### 已有单体工程
 
@@ -133,6 +145,26 @@ python3 tools/blender-capability/stage_handoff.py episodes/SLUG start assembly -
 
 ## 退回哪一步
 
-用 `status` 看各环或指定阶段。退件后先找到最早出错的岗位。导演确认仍是最近一次独审退回的同一环、上游签审一致、原作者仍能在原会话接着处理，才用 `start STAGE --actor 原作者 --resume-repair 被退轮次` 给原作者开新轮，并发送新工作单。多人协作照常列出 `--contributor` 和 `--contributor-plan`，要沿用的协作者须是同一会话、同一工作范围。换了工种、上游换版或原会话不适合继续，就开新的作者会话。每轮重审都另开独立会话。重开已有轮次用 `start STAGE --actor 新执行者 --replace --attempt 被替换轮次`。下游回执会随已审文件或前置回执变化失效。独立的另一资产分支仍可沿用。没有历史回执的旧片可只读诊断；要继续正式制作，先从缺少有效回执的前置环节交真实材料，不能凭现存下游工程补签。
+用 `status` 查看各环及对应轮次。找到最早能修好问题的岗位。
+
+**本岗位被独审退回。** 原作者继续同一份工作、前置签审未变且导演判断原会话仍适合续修，导演可用 `start STAGE --actor 原作者 --resume-repair 本岗位退件轮次` 开新轮次。多人工作单照常列出 `--contributor` 和 `--contributor-plan`。每位续用的协作者保持原会话、同一职责和场段范围。每轮重审都开新会话。
+
+**后面的独审发现前面漏做了。** 例如摄影独审看见第二场的手没有落到闸槽，复核固定机位也缺这个动作，就退回镜内实演。独审在本轮退件报告的 `observations` 中记录实际打开的文件、所见、要退回的岗位以及影响范围。以下是其中一条观察，示例帧窗从 0 起算，包含 54 和 55。
+
+```json
+{"file":"camera/v1/preview.mp4","at":"S2 第 55 帧","observed":"手仍停在闸槽上方，固定机位也没有演到接触。","return_to":"acting","sets":["S2"],"frames":[54,56]}
+```
+
+导演核对退件发生时实际使用的已审实演版本。在下面两种做法中选一种。`$ACTING_APPROVED` 是那版实演的已审轮次，`$CAMERA_FAILED` 是摄影独审退件轮次。`$ACTING_AUTHOR` 与 `$NEW_AUTHOR` 分别取原实演作者与新作者在各自会话检测出的 actor 值。示例演示统筹的参数，需要分场派工时把本轮协作者和计划一起列入命令。
+
+```sh
+# 原实演作者继续修，给原会话发新工作单
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG start acting --actor "$ACTING_AUTHOR" --replace --attempt "$ACTING_APPROVED" --resume-repair "$CAMERA_FAILED"
+
+# 改派新作者，将同一条退件定位交给新会话
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG start acting --actor "$NEW_AUTHOR" --replace --attempt "$ACTING_APPROVED" --return-from "$CAMERA_FAILED"
+```
+
+工具核对真实退件报告、作者身份及下游实际采用的上游签审版本。旧报告若没填 `return_to`，导演可在 `start` 里选实际涉及的上游岗位。`packet` 会按场号、帧窗或原工作单的文件分工转交意见。未标范围的旧观察作为共有意见保留，整片预演上的观察同样可以送达。上游签审或交件换版后，受影响的下游重新走签审。独立的另一资产分支可继续沿用。没有历史回执的旧片可先只读诊断，正式续作从缺少有效回执的前置环节交真实材料。
 
 退件时按[项目退回规则](../../AGENTS.md#交接与退回)选最早能修正问题的岗位，给该岗原句、拍号、所见和受影响的接点。

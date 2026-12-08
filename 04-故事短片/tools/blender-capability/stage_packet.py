@@ -20,8 +20,12 @@ READ = {
 }
 
 
+def assigned_sets(task):
+    return task['sets'] if 'sets' in task else re.findall(r'(?<![A-Za-z0-9_])S\d+(?![A-Za-z0-9_])', task['scope'])
+
+
 def select_beats(task, beats, *, legacy=False):
-    sets = task['sets'] if 'sets' in task else re.findall(r'(?<![A-Za-z0-9_])S\d+(?![A-Za-z0-9_])', task['scope'])
+    sets = assigned_sets(task)
     bounds = task.get('frames')
     if bounds is not None and (not isinstance(bounds, list) or len(bounds) != 2
                                or any(type(n) is not int for n in bounds) or not 0 <= bounds[0] < bounds[1]):
@@ -43,6 +47,43 @@ def select_beats(task, beats, *, legacy=False):
     return selected
 
 
+def locate_return(findings, previous_plan):
+    # Map an old contributor filename through its signed assignment. New-version
+    # paths and actor names may differ. A whole-film file has no single owner.
+    owners = {name: task for task in previous_plan.values() for name in task['outputs']}
+    located = []
+    for finding in findings:
+        item = dict(finding)
+        task = owners.get(item['file'])
+        if task and 'sets' not in item and 'frames' not in item:
+            sets = assigned_sets(task)
+            if sets:
+                item['sets'] = sets
+            if task.get('frames'):
+                item['frames'] = task['frames']
+        located.append(item)
+    return located
+
+
+def repair_locations(findings, beats=None, window=None):
+    locations = []
+    for item in findings:
+        # Older reports and whole-film observations stay visible to all potentially affected crew.
+        if beats:
+            if item.get('sets') and not any(b[1] in item['sets'] for b in beats):
+                continue
+            if item.get('frames'):
+                lo, hi = item['frames']
+                if window:
+                    lo, hi = max(lo, window[0]), min(hi, window[1])
+                if lo >= hi or not any(frames(b[4])[0] < hi and frames(b[4])[1] > lo and
+                                       (not item.get('sets') or b[1] in item['sets']) for b in beats):
+                    continue
+        locations.append(dict(file=item['file'], at=item['at'], excerpt=item['observed'],
+                              **{k: item[k] for k in ('sets', 'frames', 'return_to') if k in item}))
+    return locations
+
+
 def handoff_packet(episode, approved, spec, row, actor, worker):
     stage = row['stage']
     member = actor in row['contributors']
@@ -56,14 +97,9 @@ def handoff_packet(episode, approved, spec, row, actor, worker):
     packet['read'] = {stage_name: {k: approved[stage_name]['outputs'][k] for k in names}
                       for stage_name, names in READ.get(stage, {}).items() if stage_name in approved}
     if 'repair' in row:
-        packet['repair'] = {k: row['repair'][k] for k in ('attempt', 'report')}
+        packet['repair'] = {k: row['repair'][k] for k in ('stage', 'attempt', 'report') if k in row['repair']}
         if worker:
-            observations = row['repair'].get('findings', [])
-            packet['repair']['locations'] = [
-                dict(file=item['file'], at=item['at'], excerpt=item['observed'][:200])
-                for item in observations if re.search(r'未通过|退件|返修|穿模|待复核|须修', item['observed'])
-                and (not member or item['file'] in row['contributor_plan'][actor]['outputs'])
-            ]
+            packet['repair']['locations'] = repair_locations(row['repair'].get('findings', []))
 
     if not member:
         if worker:
@@ -84,6 +120,8 @@ def handoff_packet(episode, approved, spec, row, actor, worker):
     if not selected:
         # Previously dispatched free-text assignments remain usable.
         return packet
+    if worker and 'repair' in row:
+        packet['repair']['locations'] = repair_locations(row['repair'].get('findings', []), selected, task.get('frames'))
     ids = {r[0] for r in selected}
     packet['beats'] = [dict(zip(BEATS, r)) for r in selected]
     version = visual_spec_version(episode)

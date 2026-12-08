@@ -121,9 +121,9 @@ python3 tools/blender-capability/check_camera_handoff.py episodes/SLUG
 
 运镜导演先在摄影工作单生成全片干净预演与双语预演。两版均来自同一主相机，保留实际时钟、镜头运动模糊、灯光、场内标注与最终字幕布局。快移时查观众能否追踪同一目标，落稳时查人物、接触点和文字有没有同时读清。见[预演命令与签审](../tools/blender-capability/production-handoff.md#实际派工)。摄影独立通过后，合装作者从已审摄影工程正式曝光，保存干净底片、曝光证据、烧字成片及回执。
 
-分场工程按[分场工程与局部重渲](../tools/blender-capability/production-handoff.md#分场工程与局部重渲)从同一份已审主时间线执行 `--render-clean`。记录本轮重画的场段、关联接点，以及复用原始帧的区间。
+分场工程按[分场工程与局部重渲](../tools/blender-capability/production-handoff.md#分场工程与局部重渲)从同一份已审主时间线执行 `--render-clean`。记录本轮重画的场段、关联接点、复用原始帧的区间，以及回执给出的重画原因。分场预演已审通过、正在等合装的集，先用当前工具完成交片再升级。中途已换渲染脚本时，用新版重新出预演并独审，通过后再出正式底片。
 
-已有单体工程用下列命令启动正式渲染。`$ASSEMBLY` 取合装作者的实际 actor 值，`$ASSEMBLY_ATTEMPT` 取本环工作单号。工程路径和场景须与已审摄影工程对应，帧段换成本集实际值。布景切换须照已审预演在同帧发生，分段渲染仍调用同一 `render_exposed_animation(scene)`。`--pack-exposed` 核验全片各帧的摄影来源与曝光凭据后，输出正式底片及其来源记录。
+已有单体工程用下列命令启动正式渲染。`$ASSEMBLY` 取合装作者的实际 actor 值，`$ASSEMBLY_ATTEMPT` 取本环工作单号。工程路径和场景须与已审摄影工程对应，帧段换成本集实际值。布景切换须照已审预演在同帧发生。单体工程补渲各帧的曝光由 `render_exposed_animation(scene)` 记录。`--pack-exposed` 核验全片各帧的摄影来源与曝光凭据后，输出正式底片及其来源记录。
 
 ```sh
 studio="$PWD"

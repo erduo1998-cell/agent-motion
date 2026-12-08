@@ -33,7 +33,7 @@
 
 ## 交摄影版本
 
-按[派工手册](../../../tools/blender-capability/production-handoff.md)交主相机工程、实测报告、同机位全帧率干净与双语叠字预演、双语 SRT 和烧录回执。`camera_exposure.py --render-preview` 会自动在 540×960 预演时关闭高开销光追并降至 4 采样（保留真实灯光、贴图、景深与快门，同时保持 `master.blend` 原封不动的全光追配置供最终 1080p 合装）。新集采用分场工程时，程序核本段依赖、渲染规格和缓存原始帧，变化的场和引用它的接点重新渲染。合装用同一已审时间线按正式规格另出干净底片。独审在重画段与沿用段的交界处连看前后动作。[场段渲染命令](../../../tools/blender-capability/production-handoff.md#分场工程与局部重渲)
+按[派工手册](../../../tools/blender-capability/production-handoff.md)交主相机工程、实测报告、同机位全帧率干净与双语叠字预演、双语 SRT 和烧录回执。`camera_exposure.py --render-preview` 会自动在 540×960 预演时关闭高开销光追并降至 4 采样（保留真实灯光、贴图、景深与快门，同时保持 `master.blend` 原封不动的全光追配置供最终 1080p 合装）。新集给接点填写 `join.left`、`join.right` 两个集合名。前后场和换景工程分别挂载同源的对应集合，把折缝、几何和交接动作放进去。灯光、探针、相机和扬声器由各场自行安排。逐段回执可查嵌套库、外链贴图及 `reuse_blockers`，后者说明该段为什么需要重新画。合装用同一已审时间线按正式规格另出干净底片。独审在重画段与沿用段的交界处连看前后动作。[场段渲染命令](../../../tools/blender-capability/production-handoff.md#分场工程与局部重渲)
 
 已有单体工程的预演返修可用 `--reuse-preview camera/vPrev/preview.mp4 --changed-ranges "起帧-终帧,..."` 申请复用，范围须含受影响的相邻接点。调整主机位已有的位置或旋转关键帧时，用[返修命令](../../../tools/blender-capability/production-handoff.md#返修一个摄影关键帧)从旧版保存新工程。脚本补齐插值、手柄和快门实际影响的区间，独审用旧片与新片逐帧核对窗外画面。其他改动无法证明窗外一致时全片重渲。所有临时单帧试拍一律放进 `camera/vN/` 或 `/tmp/`，严禁触碰上游目录。小字、景深或快门难以判断的窗口，局部按正式尺寸出试样。
 

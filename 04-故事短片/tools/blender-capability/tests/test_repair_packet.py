@@ -9,11 +9,92 @@ from test_stage_handoff import BRIEF, fixture_host
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(TOOLS))
-from stage_packet import handoff_packet
+from stage_packet import handoff_packet, locate_return
 from stage_contracts import STAGES
 
 
 class RepairPackets(unittest.TestCase):
+    def downstream_review(self):
+        harness = fixture.StageHandoffTests()
+        harness.setUp()
+        self.addCleanup(harness.doCleanups)
+        upstream = harness.review_job('brief', BRIEF)
+        harness.accepted(*harness.decide_args('brief', upstream['actor'], upstream['attempt'], 'pass',
+                                              harness.write_report(upstream)))
+        outputs = {key: f'writing/v1/{key}.md' for key in ('script', 'sources', 'handoff')}
+        for path in outputs.values():
+            (harness.episode / path).write_text('纸轮转动一格。', encoding='utf-8')
+        downstream = harness.review_job('script', outputs)
+        report = harness.write_report(downstream, 'fail')
+        return harness, upstream, downstream, report
+
+    def test_downstream_return_verifies_report_and_routed_evidence(self):
+        harness, upstream, downstream, report = self.downstream_review()
+        path = harness.episode / report
+        data = json.loads(path.read_bytes())
+        finding = data['observations'][0]
+        decision = harness.decide_args('script', downstream['actor'], downstream['attempt'], 'fail', report)
+        for field, value in [('return_to', 'camera'), ('sets', []), ('frames', [True, 4]), ('frames', [4, 4])]:
+            with self.subTest(field=field, value=value):
+                finding[field] = value
+                path.write_text(json.dumps(data), encoding='utf-8')
+                harness.refused(*decision)
+                del finding[field]
+        finding.update(return_to='brief', at='S2 第 6 帧', observed='纸轮形状与简报不符',
+                       sets=['S2'], frames=[5, 7])
+        data['observations'][1].update(return_to='script', observed='另一句需要修改')
+        path.write_text(json.dumps(data), encoding='utf-8')
+        harness.accepted(*decision)
+        start = ['start', 'brief', '--actor', upstream['worker'], '--replace', '--attempt', upstream['attempt']]
+        harness.refused(*start, '--resume-repair', upstream['attempt'])
+        for file in (report, finding['file']):
+            with self.subTest(file=str(file)):
+                material = harness.episode / file
+                old_bytes = material.read_bytes()
+                material.write_bytes(old_bytes + b' ')
+                harness.refused(*start, '--resume-repair', downstream['attempt'])
+                material.write_bytes(old_bytes)
+        repaired = harness.accepted(*start, '--resume-repair', downstream['attempt'])
+        self.assertEqual(repaired['repair']['stage'], 'script')
+        self.assertNotEqual(repaired['attempt'], upstream['attempt'])
+        locations = repaired['repair']['locations']
+        self.assertEqual([entry['file'] for entry in locations],
+                         [finding['file'], data['observations'][2]['file']])
+        self.assertEqual(locations[0]['frames'], [5, 7])
+        self.assertNotIn('script', repaired['inputs'])
+        harness.refused(*harness.worker_cmd('brief', upstream['worker'], repaired['attempt']),
+                        host=fixture_host(downstream['worker']))
+        harness.submit('brief', upstream['worker'], repaired['attempt'], BRIEF)
+        reviewer = '/claude/new-review'
+        job = harness.review('brief', reviewer, repaired['attempt'])
+        harness.accepted(*harness.decide_args('brief', reviewer, job['attempt'], 'pass', harness.write_report(job)))
+        harness.refused('start', 'brief', '--actor', upstream['worker'], '--replace', '--attempt', job['attempt'],
+                        '--resume-repair', downstream['attempt'])
+
+    def test_return_from_with_new_author_and_legacy_report(self):
+        harness, upstream, downstream, report = self.downstream_review()
+        harness.accepted(*harness.decide_args('script', downstream['actor'], downstream['attempt'], 'fail', report))
+        start = ['start', 'brief', '--replace', '--attempt', upstream['attempt'],
+                 '--return-from', downstream['attempt']]
+        harness.refused(*start, '--actor', upstream['worker'])
+        author = '/workbuddy/new-author'
+        job = harness.accepted(*start, '--actor', author)
+        self.assertEqual(len(job['repair']['locations']), 3)
+        harness.refused(*harness.worker_cmd('brief', author, job['attempt']), host=fixture_host(upstream['worker']))
+        harness.submit('brief', author, job['attempt'], BRIEF)
+
+    def test_return_to_only_the_stage_named_by_the_reviewer(self):
+        harness, upstream, downstream, report = self.downstream_review()
+        path = harness.episode / report
+        data = json.loads(path.read_bytes())
+        for item in data['observations']:
+            item['return_to'] = 'script'
+        path.write_text(json.dumps(data), encoding='utf-8')
+        harness.accepted(*harness.decide_args('script', downstream['actor'], downstream['attempt'], 'fail', report))
+        result = harness.refused('start', 'brief', '--actor', upstream['worker'], '--replace', '--attempt',
+                                 upstream['attempt'], '--resume-repair', downstream['attempt'])
+        self.assertIn('没有对应的签审退件意见', result.stderr)
+
     def test_reuse_only_after_independent_return(self):
         harness = fixture.StageHandoffTests()
         with tempfile.TemporaryDirectory() as tmp:
@@ -114,7 +195,18 @@ class RepairPackets(unittest.TestCase):
             approved = {k: dict(attempt='a',receipt='r',state='passed',worker='w',reviewer='q',outputs=outputs)
                         for k,outputs in [('direction',{'shotlist':'shotlist.md'}),('alignment',{'srt':'t.srt'})]}
             row = dict(stage='set-art',worker='w',contributors=['a'],contributor_plan={'a':dict(scope='S2',outputs=['s2.blend'])})
+            row['repair'] = dict(attempt='failed', report='review.json', findings=locate_return([
+                dict(file='v1/full.mp4', at='B2 手部', observed='镜头裁了手', sets=['S2']),
+                dict(file='v1/full.mp4', at='字幕下缘', observed='字幕撞亮斑'),
+                dict(file='v1/frame.blend', at='第一帧', observed='纸面有重影', frames=[0, 1]),
+                dict(file='v1/full.mp4', at='S2 后一帧', observed='异场帧窗', sets=['S2'], frames=[2, 3]),
+                dict(file='v1/S1-old.blend', at='左边缘', observed='折缝发白'),
+                dict(file='v1/S2-old.blend', at='前景', observed='扶手挡住手腕')], {
+                    'old1': dict(scope='S1', outputs=['v1/S1-old.blend']),
+                    'old2': dict(scope='S2', outputs=['v1/S2-old.blend'])}))
             packet = handoff_packet(p,approved,STAGES['set-art'],row,'a',True)
+            self.assertEqual([item['excerpt'] for item in packet['repair']['locations']],
+                             ['镜头裁了手', '字幕撞亮斑', '扶手挡住手腕'])
             beats = [[f'B{i}', f'S{i}', str(i), '词', f'[{i-1},{i})'] for i in (1, 2, 3)]
             self.assertEqual(select_beats({'scope': 'S1', 'sets': [], 'frames': [1, 2]}, beats), [beats[1]])
             for invalid_sets in ('S2', [None], [['S2']]):

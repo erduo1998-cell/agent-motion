@@ -55,7 +55,7 @@ python tools/blender-capability/stage_handoff.py episodes/my-story submit brief 
 
 - **声音**可以用获准的真人录音。选择合成时，由使用者在本机配置 `MINIMAX_API_KEY`，实际合成按服务账户计费。入口采用 MiniMax Speech `speech-2.8-hd`，每集锁定同一音色并支持分段情绪与局部复用。获取机器上可用的参数用 `python tools/blender-capability/render_voice.py --help`。
 - **字幕**用 `align.py` 将冻结原稿对齐真实整轨，第一次传入 `--model`，保留这一版的音轨、识别依据与对齐记录。仅换同版的双语排版时可复用这些词窗。
-- **画面**在 Blender 里实际搭建、排戏、接摄影机。制作岗位按本集分镜写本集的建景、表演与相机文件。仓内工具负责核对和运行它们。新集按场段保存源工程，跨场接点链接两侧的场段，所有段共享主相机。摄影预演和正式底片分开保存原始帧，改动后可按实际依赖分别复用。[建分场工程与正式出片](tools/blender-capability/production-handoff.md#分场工程与局部重渲)
+- **画面**在 Blender 里实际搭建、排戏、接摄影机。制作岗位按本集分镜写本集的建景、表演与相机文件。仓内工具负责核对和运行它们。新集按场段保存源工程，跨场接点分别链接前后场用于换景的几何集合。所有段共享主相机。摄影预演和正式底片分开保存原始帧，改动后可按实际依赖分别复用。[建分场工程与正式出片](tools/blender-capability/production-handoff.md#分场工程与局部重渲)
 - **最终合装**由 `camera_exposure.py` 绑定摄影源与正式干净底片，用 `bilingual_captions.py` 烧入双语字幕并合上原声。全片独审通过后，用 `deliver_reviewed_cut.py` 交付真实 MP4 和版本回执。[完整渲染与交付命令](templates/production.md#摄影运动模糊和双语字幕)
 
 声音与对齐各自在对应岗位的有效工作单下运行。以下命令在本包根目录执行，请把 `$VOICE_AUTHOR`、`$ALIGN_AUTHOR` 设为两位作者实际返回的 actor 值。`$ATTEMPT` 分别取对应环节的工作单号，`$WHISPER_MODEL` 指向本机已有的多语言识别模型。

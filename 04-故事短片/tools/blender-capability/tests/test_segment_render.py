@@ -39,7 +39,7 @@ class Segments(unittest.TestCase):
             def run(*args):
                 proc = subprocess.run([blender, '-b','--factory-startup','--disable-autoexec', *map(str,args)],
                                       cwd=root, capture_output=True, text=True, timeout=100)
-                self.assertEqual(proc.returncode, 0, proc.stdout[-3800:] + proc.stderr[-1800:])
+                self.assertEqual(proc.returncode, 0, proc.stdout[-3800:] + proc.stderr)
             def script(name, body):
                 file = root / name
                 file.write_text(body)
@@ -51,10 +51,46 @@ p=Path.cwd()
 bpy.context.scene.camera.name='CAM_MAIN'
 bpy.context.scene.world.name='SKY'
 bpy.ops.wm.save_as_mainfile(filepath=str(p/'rig.blend'))
+# A material library owns the relative external texture. The two interface
+# libraries own geometry, while the lighting and camera stay in their shots.
+materials=p/'materials'
+interfaces=p/'interfaces'
+materials.mkdir()
+interfaces.mkdir()
+bpy.ops.wm.read_factory_settings(use_empty=True)
+tex=bpy.data.images.new('Paper',width=4,height=4)
+tex.filepath_raw=str(materials/'grain.png')
+tex.file_format='PNG'
+tex.save()
+tex=bpy.data.images.load(str(materials/'grain.png'))
+tex.filepath='//grain.png'
+mat=bpy.data.materials.new('Edge paper')
+mat.use_nodes=True
+mat.use_fake_user=True
+node=mat.node_tree.nodes.new('ShaderNodeTexImage')
+node.image=tex
+mat.node_tree.links.new(node.outputs['Color'],mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
+bpy.ops.wm.save_as_mainfile(filepath=str(materials/'paper.blend'))
+for n in (1,3):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    c=bpy.data.collections.new(f'Edge{n}')
+    bpy.context.scene.collection.children.link(c)
+    bpy.ops.mesh.primitive_ico_sphere_add(radius=.6)
+    obj=bpy.context.object
+    obj.name=f'Fold{n}'
+    bpy.context.scene.collection.objects.unlink(obj)
+    c.objects.link(obj)
+    if n==1:
+        with bpy.data.libraries.load(str(materials/'paper.blend'),link=True,relative=True) as (_,dst):
+            dst.materials=['Edge paper']
+        obj.data.materials.append(dst.materials[0])
+    bpy.ops.wm.save_as_mainfile(filepath=str(interfaces/f'edge{n}.blend'))
 for n in (1,2,3):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s=bpy.context.scene
     s.name=f'S{n}'
+    # Establish the base before authoring relative links and an empty VDB path.
+    bpy.ops.wm.save_as_mainfile(filepath=str(p/f'S{n}.blend'))
     with bpy.data.libraries.load(str(p/'rig.blend'), link=True) as (_,dst):
         dst.objects=['CAM_MAIN']
         dst.worlds=['SKY']
@@ -69,6 +105,56 @@ for n in (1,2,3):
     s.frame_start=2*n-1
     s.frame_end=2*n
     bpy.ops.mesh.primitive_cube_add(size=n)
+    obj=bpy.context.object
+    if n in (1,3):
+        with bpy.data.libraries.load(str(interfaces/f'edge{n}.blend'),link=True,relative=True) as (_,dst):
+            dst.collections=[f'Edge{n}']
+        s.collection.children.link(dst.collections[0])
+        lamp=bpy.data.objects.new(f'ShotOnly{n}',bpy.data.lights.new('Key','AREA'))
+        s.collection.objects.link(lamp)
+    if n==1:
+        # This saved source-only ID is not pulled into the VSE master's linked scene.
+        extra=bpy.data.images.new('EditableSwatch',width=4,height=4)
+        extra.filepath_raw=str(p/'swatch.png')
+        extra.save()
+        extra=bpy.data.images.load(str(p/'swatch.png'))
+        extra.use_fake_user=True
+        mod=obj.modifiers.new('Fold surface','NODES')
+        tree=bpy.data.node_groups.new('Fold detail','GeometryNodeTree')
+        mod.node_group=tree
+        for io in ['INPUT','OUTPUT']:
+            tree.interface.new_socket(name='Geometry',in_out=io,socket_type='NodeSocketGeometry')
+        src=tree.nodes.new('NodeGroupInput')
+        dst=tree.nodes.new('NodeGroupOutput')
+        bevel=tree.nodes.new('GeometryNodeSubdivideMesh')
+        bake=tree.nodes.new('GeometryNodeBake')
+        tree.links.new(src.outputs[0],bevel.inputs['Mesh'])
+        tree.links.new(bevel.outputs['Mesh'],bake.inputs[0])
+        tree.links.new(bake.outputs[0],dst.inputs[0])
+        mod.bake_target='PACKED'
+        bpy.context.view_layer.update()
+        assert bpy.ops.object.geometry_node_bake_single(session_uid=obj.session_uid,modifier_name=mod.name,
+                                                       bake_id=mod.bakes[0].bake_id)=={'FINISHED'}
+    if n==3:
+        bpy.ops.object.particle_system_add()
+        settings=obj.particle_systems[0].settings
+        settings.type='HAIR'
+        settings.count=8
+        settings.hair_length=.4
+        obj.particle_systems[0].seed=31
+        # Procedural fog has a local volume data block but no external VDB.
+        fog=bpy.data.objects.new('Haze',bpy.data.volumes.new('Fog volume'))
+        s.collection.objects.link(fog)
+        fog_mod=fog.modifiers.new('Haze density','NODES')
+        fog_tree=bpy.data.node_groups.new('Distant haze','GeometryNodeTree')
+        fog_mod.node_group=fog_tree
+        fog_tree.interface.new_socket(name='Geometry',in_out='OUTPUT',socket_type='NodeSocketGeometry')
+        fog_output=fog_tree.nodes.new('NodeGroupOutput')
+        volume=fog_tree.nodes.new('GeometryNodeVolumeCube')
+        for axis in ('X','Y','Z'):
+            volume.inputs[f'Resolution {axis}'].default_value=8
+        volume.inputs['Density'].default_value=.05
+        fog_tree.links.new(volume.outputs[0],fog_output.inputs[0])
     bpy.ops.wm.save_as_mainfile(filepath=str(p/f'S{n}.blend'))
 ''')
             plan = root / 'plan.json'
@@ -88,6 +174,10 @@ for n in (1,2,3):
             def modes(doc):
                 return [s['source'] for s in doc['segments']]
             a=render('preview1')
+            self.assertTrue(all(shot['reusable'] for shot in a['segments']), a['segments'])
+            self.assertIn('swatch.png',a['segments'][0]['files'])
+            self.assertIn('materials/grain.png',a['segments'][0]['files'])
+            self.assertIn('materials/paper.blend',a['segments'][0]['files'])
             first_formal=render('formal1',True)
             compare_sources(a,first_formal)
             script('repair.py', """
@@ -140,6 +230,7 @@ bpy.ops.wm.save_as_mainfile(filepath=str(p))
                                        str(root/'bad-join.mp4')], capture_output=True,text=True)
             self.assertNotEqual(bad_join.returncode,0)
             self.assertIn('实际链接两端',bad_join.stderr+bad_join.stdout)
+            shutil.copyfile(root/'S2.blend',root/'plain-S2.blend')
             script('link-join.py', """
 import bpy
 from pathlib import Path
@@ -162,3 +253,111 @@ bpy.data.objects['Cube'].scale.y=2
 bpy.ops.wm.save_as_mainfile(filepath=str(p))
 """)
             self.assertEqual(modes(render('changed-edge',prior='joined')),['rendered','rendered','reused'])
+
+
+            shutil.copyfile(root/'plain-S2.blend',root/'S2.blend')
+            script('mount-interfaces.py', """
+import bpy
+from pathlib import Path
+p=Path.cwd()
+bpy.ops.wm.open_mainfile(filepath=str(p/'S2.blend'))
+for n in (1,3):
+    with bpy.data.libraries.load(str(p/'interfaces'/f'edge{n}.blend'),link=True,relative=True) as (_,dst):
+        dst.collections=[f'Edge{n}']
+    bpy.context.scene.collection.children.link(dst.collections[0])
+assert not any(o.type=='LIGHT' for o in bpy.context.scene.objects)
+bpy.ops.wm.save_as_mainfile(filepath=str(p/'S2.blend'))
+""")
+            edit[1]['join'] = dict(left='Edge1',right='Edge3')
+            plan.write_text(json.dumps(edit))
+            run('--python-exit-code','1','-P',TOOLS/'segment_timeline.py','--',plan,master)
+            mounted = render('interfaces',prior='changed-edge')
+            join_files = mounted['segments'][1]['files']
+            self.assertIn('materials/grain.png',join_files)
+            self.assertNotIn('S1.blend',join_files)
+            self.assertNotIn('S3.blend',join_files)
+            # Shot-owned light and fog must not invalidate the bridging collection.
+            script('lighting.py', """
+import bpy
+from pathlib import Path
+p=Path.cwd()/'S1.blend'
+bpy.ops.wm.open_mainfile(filepath=str(p))
+bpy.data.objects['ShotOnly1'].data.energy += 25
+bpy.ops.wm.save_as_mainfile(filepath=str(p))
+""")
+            self.assertEqual(modes(render('lit',prior='interfaces')),['rendered','reused','reused'])
+            script('fog.py', """
+import bpy
+from pathlib import Path
+p=Path.cwd()/'S3.blend'
+bpy.ops.wm.open_mainfile(filepath=str(p))
+density = bpy.data.node_groups['Distant haze'].nodes.get('Volume Cube').inputs['Density']
+density.default_value = .12
+bpy.ops.wm.save_as_mainfile(filepath=str(p))
+""")
+            self.assertEqual(modes(render('mist',prior='lit')),['reused','reused','rendered'])
+            from PIL import Image
+            Image.new('RGB',(4,4),'yellow').save(root/'materials/grain.png')
+            revised = render('texture-repair',prior='mist')
+            self.assertEqual(modes(revised),['rendered','rendered','reused'])
+            script('moving-particles.py', """
+import bpy
+from pathlib import Path
+p=Path.cwd()/'S3.blend'
+bpy.ops.wm.open_mainfile(filepath=str(p))
+system=bpy.data.objects['Cube'].particle_systems[0]
+system.settings.type='EMITTER'
+system.settings.physics_type='NEWTON'
+bpy.ops.wm.save_as_mainfile(filepath=str(p))
+""")
+            live = render('live-particles',prior='texture-repair')
+            fresh = render('live-again',prior='live-particles')
+            self.assertEqual(modes(fresh),['reused','reused','rendered'])
+            self.assertTrue(any('粒子动力学' in reason for reason in live['segments'][2]['reuse_blockers']))
+
+            script('bake-particles.py', """
+import bpy
+from pathlib import Path
+p=Path.cwd()/'S3.blend'
+bpy.ops.wm.open_mainfile(filepath=str(p))
+system=bpy.data.objects['Cube'].particle_systems[0]
+system.settings.count=8
+system.settings.frame_end=2
+bpy.ops.ptcache.bake_all(bake=True)
+assert system.point_cache.is_baked and not system.point_cache.use_disk_cache
+bpy.ops.wm.save_as_mainfile(filepath=str(p))
+""")
+            baked=render('baked-particles',prior='live-again')
+            self.assertTrue(baked['segments'][2]['reusable'], baked['segments'][2]['reuse_blockers'])
+            self.assertEqual(modes(render('baked-again',prior='baked-particles')),['reused']*3)
+
+            def reject(*args, message):
+                proc = subprocess.run([blender,'-b','--factory-startup','--disable-autoexec',*map(str,args)],
+                                      cwd=root,capture_output=True,text=True,timeout=100)
+                self.assertNotEqual(proc.returncode,0)
+                self.assertIn(message,proc.stderr+proc.stdout)
+            script('missing-bake.py', """
+import bpy
+from pathlib import Path
+p=Path.cwd()/'S1.blend'
+bpy.ops.wm.open_mainfile(filepath=str(p))
+obj=bpy.data.objects['Cube']
+mod=obj.modifiers['Fold surface']
+bpy.ops.object.geometry_node_bake_delete_single(session_uid=obj.session_uid,modifier_name=mod.name,
+                                                bake_id=mod.bakes[0].bake_id)
+bpy.ops.wm.save_as_mainfile(filepath=str(p))
+""")
+            reject(master,'--python-exit-code','1','-P',TOOLS/'camera_exposure.py','--','--render-preview',
+                   root/'missing-bake.mp4',message='缺已保存的内嵌烘焙')
+            script('bad-interface.py', """
+import bpy
+from pathlib import Path
+p=Path.cwd()/'interfaces/edge1.blend'
+bpy.ops.wm.open_mainfile(filepath=str(p))
+nested=bpy.data.collections.new('FoldDetails')
+bpy.data.collections['Edge1'].children.link(nested)
+nested.objects.link(bpy.data.objects.new('Duplicate key',bpy.data.lights.new('Key','AREA')))
+bpy.ops.wm.save_as_mainfile(filepath=str(p))
+""")
+            reject('--python-exit-code','1','-P',TOOLS/'segment_timeline.py','--',plan,master,
+                   message='请将机位与灯光留在场段')

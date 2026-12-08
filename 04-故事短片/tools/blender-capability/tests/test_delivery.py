@@ -48,7 +48,10 @@ class DeliveryTests(unittest.TestCase):
     def test_segmented_camera_to_reviewed_delivery(self):
         self.exercise_release(True)
 
-    def exercise_release(self, segmented):
+    def test_camera_returns_approved_acting(self):
+        self.exercise_release(True, return_to_acting=True)
+
+    def exercise_release(self, segmented, return_to_acting=False):
         blender = os.environ.get('AGENT_MOTION_BLENDER') or shutil.which('blender')
         if not blender or not Path(blender).is_file():
             self.skipTest('Blender 未安装')
@@ -363,6 +366,40 @@ for name, start, stop in [('one',1,42),('two',43,90)]:
                 '--output',episode/'phone.mp4','--receipt',episode/'preview-burn.json')
         camera_review = submit(camera, dict(blend=photo.name, oner='oner.json', preview='preview.mp4',
                                             caption_preview='phone.mp4', captions='preview.srt', burn='preview-burn.json'))
+        if return_to_acting:
+            failed = {k: camera_review[k] for k in ('stage', 'attempt', 'reviewer', 'submission_sha256', 'worker_host')}
+            failed.update(reviewer_host=host_id(camera_review['reviewer']), decision='fail',
+                          observations=[dict(file='preview.mp4', at='S2 第 55 帧', observed='手没有落到闸槽',
+                                             return_to='acting', sets=['S2'], frames=[54,56])])
+            report = episode / 'return-acting.json'
+            report.write_text(json.dumps(failed))
+            stage('decide', 'camera', '--actor', camera_review['reviewer'], '--attempt', camera['attempt'],
+                  '--result', 'fail', '--report', report.name)
+            def rework(name, old, actor):
+                return command(sys.executable, gate, episode, 'start', name, '--actor', actor,
+                               '--replace', '--attempt', old, '--resume-repair', camera['attempt'])
+            self.assertNotEqual(rework('acting', acting['attempt'], camera['worker']).returncode, 0)
+            scope = stage('status', 'scope')
+            wrong = rework('scope', scope['attempt'], scope['worker'])
+            self.assertNotEqual(wrong.returncode, 0)
+            report.write_bytes(report.read_bytes() + b' ')
+            self.assertNotEqual(rework('acting', acting['attempt'], acting['worker']).returncode, 0)
+            report.write_text(json.dumps(failed))
+            preview = episode / 'preview.mp4'
+            original_preview = preview.read_bytes()
+            preview.write_bytes(original_preview + b'replacement')
+            self.assertNotEqual(rework('acting', acting['attempt'], acting['worker']).returncode, 0)
+            preview.write_bytes(original_preview)
+            repaired = rework('acting', acting['attempt'], acting['worker'])
+            self.assertEqual(repaired.returncode, 0, repaired.stderr)
+            work = json.loads(repaired.stdout)
+            self.assertEqual(work['repair']['locations'][0]['excerpt'], '手没有落到闸槽')
+            self.assertEqual(work['repair']['stage'], 'camera')
+            self.assertNotEqual(work['attempt'], acting['attempt'])
+            run_job(work, sys.executable, '-c', 'pass')
+            self.assertNotEqual(rework('acting', work['attempt'], acting['worker']).returncode, 0)
+            self.assertNotEqual(command(sys.executable, gate, episode, 'check','acting').returncode, 0)
+            return
         not_approved = command(sys.executable, gate, episode, 'start','assembly','--actor','/root/assembly_worker')
         self.assertIn('尚未独立审查通过', not_approved.stderr)
         versions, tasks = snapshot(episode, episode/'preview.mp4')

@@ -8,7 +8,8 @@ TAG = 'xvideo_segment_timeline_v1'
 
 def library_path(lib):
     import bpy
-    return Path(bpy.path.abspath(lib.filepath, library=lib.parent)).resolve(strict=True)
+    # Blender rebases even indirect Library.filepath to the open main file.
+    return Path(bpy.path.abspath(lib.filepath)).resolve(strict=True)
 
 
 def rig(camera):
@@ -65,14 +66,55 @@ def timeline(scene):
     return result
 
 
+def mounted_collections(root):
+    pending = [root]
+    seen = set()
+    while pending:
+        collection = pending.pop()
+        if collection in seen:
+            continue
+        seen.add(collection)
+        yield collection
+        pending.extend(collection.children)
+        pending.extend(o.instance_collection for o in collection.objects
+                       if o.instance_type == 'COLLECTION' and o.instance_collection)
+
+
+def interface_source(scene, name):
+    matches = [c for c in mounted_collections(scene.collection) if c.name == name]
+    if len(matches) != 1 or not matches[0].library:
+        raise ValueError(f'{scene.name} 须挂载唯一的接点集合 {name}')
+    collection = matches[0]
+    objects = {o for c in mounted_collections(collection) for o in c.objects}
+    if not objects or any(o.type in {'CAMERA', 'LIGHT', 'LIGHT_PROBE', 'SPEAKER'} for o in objects):
+        raise ValueError(f'接点集合 {name} 只交几何、材质、动作和控制器，请将机位与灯光留在场段')
+    return library_path(collection.library)
+
+
+def validate_interfaces(scene, interfaces):
+    for item in interfaces:
+        if interface_source(scene, item['collection']) != Path(item['library']):
+            raise ValueError(f"{scene.name} 接点集合 {item['collection']} 与相邻场段的来源不同")
+
+
 def join_sources(scene, shots):
     strips = sorted(scene.sequence_editor.strips, key=lambda strip: strip.frame_final_start)
     result = {}
     for index, strip in enumerate(strips):
-        if strip.get('xvideo_join'):
-            if not 0 < index < len(shots) - 1:
-                raise ValueError('跨场接点须有前后两个相邻场段')
-            result[index] = [library_path(shots[n].library) for n in (index-1, index+1)]
+        if not strip.get('xvideo_join'):
+            continue
+        if not 0 < index < len(shots) - 1:
+            raise ValueError('跨场接点须有前后两个相邻场段')
+        adjacent = [shots[index-1], shots[index+1]]
+        if 'xvideo_join_interfaces' in strip:
+            names = json.loads(strip['xvideo_join_interfaces'])
+            interfaces = [dict(collection=name, library=str(interface_source(shot, name)))
+                          for shot, name in zip(adjacent, names, strict=True)]
+            validate_interfaces(shots[index], interfaces)
+            result[index] = dict(interfaces=interfaces)
+        else:
+            # Existing signed masters link the two complete endpoint libraries.
+            result[index] = dict(neighbors=[str(library_path(s.library)) for s in adjacent])
     return result
 
 
@@ -110,9 +152,15 @@ def build(plan_path, output):
         strip = editor.strips.new_scene(f'{n+1:03d}_{shot.name}', shot, 1, shot.frame_start)
         strip.use_annotations = False
         if 'join' in item:
-            if type(item['join']) is not bool:
-                raise ValueError('join 须为布尔值')
-            strip['xvideo_join'] = item['join']
+            join = item['join']
+            if isinstance(join, dict) and set(join) == {'left', 'right'} and all(
+                    isinstance(name, str) and name.strip() for name in join.values()):
+                strip['xvideo_join_interfaces'] = json.dumps([join['left'], join['right']])
+                strip['xvideo_join'] = True
+            elif type(join) is bool:
+                strip['xvideo_join'] = join
+            else:
+                raise ValueError('join 须指定 left 和 right 两端的集合名')
         master.frame_end = shot.frame_end
     master[TAG] = True
     join_sources(master, timeline(master))
