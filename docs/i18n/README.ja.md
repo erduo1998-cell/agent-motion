@@ -39,6 +39,8 @@ node scripts/workflows.mjs show story-film
 node scripts/workflows.mjs enable story-film
 ```
 
+Windows・Linux では、お使いの PC のコーディングエージェントでこのリポジトリを開いてください。選んだ工程に必要なツールの導入、環境に応じた修正、同梱サンプルの動作確認をエージェントに依頼します。
+
 1 行目でトーク動画用のスキルをこのプロジェクトに追加します。2 行目は人物の切り抜きなど、実写を扱う道具のインストールです。macOS では `start.command`、Windows では `start.bat` をダブルクリックしてもインストールできます。
 
 ```sh

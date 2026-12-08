@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { uvAsset, UV_ASSETS, checkMattingPlatform, privateEnvironment, venvPython, verifyDigest, ensurePython, npmCliPath } from '../scripts/bootstrap.mjs';
+import { uvAsset, UV_ASSETS, checkMattingPlatform, privateEnvironment, venvPython, finishTalkSetup, verifyDigest, ensurePython, npmCliPath } from '../scripts/bootstrap.mjs';
 
 const script = fileURLToPath(new URL('../scripts/bootstrap.mjs', import.meta.url));
 function temporary(t) {
@@ -92,5 +92,27 @@ test('unsupported Windows ARM matting stops before installation', () => {
   assert.throws(() => checkMattingPlatform('win32', 'arm64'), /onnxruntime 1\.22\.1.*x64.*Node\.js/);
   for (const [platform, arch] of [['win32','x64'],['darwin','x64'],['darwin','arm64'],['linux','x64'],['linux','arm64']]) {
     assert.doesNotThrow(() => checkMattingPlatform(platform, arch));
+  }
+});
+
+
+test('one-click setup activates the four current talk skills in a fresh project', t => {
+  const project = temporary(t);
+  const source = path.resolve(path.dirname(script), '..');
+  for (const name of ['scripts/workflows.mjs', 'workflows/catalog.json', '02-口播动效']) {
+    const target = path.join(project, name);
+    mkdirSync(path.dirname(target), { recursive: true });
+    cpSync(path.join(source, name), target, { recursive: true });
+  }
+  finishTalkSetup(project, process.env);
+  const skills = path.join(project, '.agents', 'skills');
+  const expected = ['am-animate-talk', 'am-build-motion-assets', 'am-plan-talk', 'am-sound-motion'];
+  assert.deepEqual(readdirSync(skills).sort(), expected);
+  for (const id of expected) {
+    const proxy = readFileSync(path.join(skills, id, 'SKILL.md'), 'utf8');
+    const local = proxy.match(/\[本流程岗位\]\(([^)]+)\)/)[1];
+    const target = path.resolve(skills, id, local);
+    assert.equal(target, path.join(project, '02-口播动效', 'skills', id, 'SKILL.md'));
+    assert.match(readFileSync(target, 'utf8'), new RegExp('^name: ' + id + '$', 'm'));
   }
 });

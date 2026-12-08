@@ -221,7 +221,7 @@ def run_check(command):
 
 def verify_camera(episode, paths, parents):
     from bilingual_captions import STYLE_ID, probe
-    from camera_exposure import verify_preview_frame_sources
+    from camera_exposure import verify_reuse_files
     if paths["blend"].suffix.lower() != ".blend":
         raise ValueError("摄影作者须交独立 .blend")
     fps, beats, _ = plan_clock(episode)
@@ -235,7 +235,7 @@ def verify_camera(episode, paths, parents):
             or source.get("preview_sha256") != digest(paths["preview"])
             or any(source.get(key) != report[key] for key in ("scene", "camera", "blender_frames_inclusive"))):
         raise ValueError("干净预演与所交工程、主相机、正式帧窗不符")
-    verify_preview_frame_sources(source)
+    verify_reuse_files(source, paths["preview"], episode)
     receipt = read_json(paths["burn"])
     inputs = {"clean_video": paths["preview"], "captioned_video": paths["caption_preview"],
               "display_srt": paths["captions"], **{k: local(episode, p) for k, p in parents["alignment"].items()}}

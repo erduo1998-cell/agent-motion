@@ -5,7 +5,7 @@
     ".agents/skills/motion-craft/SKILL.md",
     ".agents/skills/srt-reference-to-three/SKILL.md"
   ],
-  "updatedAt": "2026-12-05",
+  "updatedAt": "2026-12-08",
   "policy": "保留原版完整运动方法；人物保留原背景不描边、换背景才描边；人物卡片必须3D悬浮并二次居中构图；字体扩展真实候选；分阶段读取与完整视听交付。",
   "fileHashes": {
     "motion-craft/SKILL.md": "38062e30a8472cfe1970963acda3f0c6a818f696247f62046ddd7e7c6c79bda2",
@@ -63,13 +63,13 @@
     "srt-reference-to-three/references/opening-design.md": "6673d68e38e58161067a502bad7703073d2455147e33d45895b9d2ed58976f34",
     "srt-reference-to-three/references/packaging-pattern-selection.md": "cc0b957cecc5383a13c231c5dc4ff9f4dc2beff580b5f4f9f39fa2db7d9b61a7",
     "srt-reference-to-three/references/production-foundations.md": "7c95307b889716b76215362ab3b77032b68321808f36f199beb2df5e851b5693",
-    "srt-reference-to-three/references/production.md": "b00753d256289325c15f0cbe87895bc3a720d1f1ded94859689ba89799c0280c",
+    "srt-reference-to-three/references/production.md": "a6ee8d8a9a8c27863bd11e26c14f032b4d791566f68b42adc2ffcb246a872ec5",
     "srt-reference-to-three/references/reference-and-assets.md": "b1a1ccca3b4e150ae05db512cc61af46f00993b88e1ae6492a8846e0bf0225eb",
     "srt-reference-to-three/references/semantic-planning.md": "c3e89c06f4e35a1de600841f59ae38f200358bc774eb857467fe5999696eb98b",
     "srt-reference-to-three/references/talking-head-lessons.md": "7473974bb7182a7bd76c923ac9749ea295ddf7b11d5a7b28c407ceebf2c02880"
   },
   "revision": {
-    "version": "2.0.0",
+    "version": "2.0.1",
     "baseline": "e7c4271a375792da1bfb98005f1edbe9c5c44280"
   }
 }

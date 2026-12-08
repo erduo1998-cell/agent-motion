@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Absolute frame clock for renderer tests</title>
+<canvas width="48" height="32"></canvas>
+<script>
+const context = document.querySelector('canvas').getContext('2d');
+let limited = false;
+let nextFrame = 6;
+window.film = {
+  duration: 1.01, fps: 25, ready: Promise.resolve(),
+  setVariant(mode) { limited = mode === 'replacement'; },
+  async renderAt(seconds) {
+    const frame = Math.round(seconds * 25);
+    if (limited && (frame !== nextFrame++ || frame > 8 || Math.abs(seconds * 25 - frame) > 1e-8)) {
+      throw Error('The partial render sought outside frames 6–8 or repeated/skipped a frame');
+    }
+    // A capture taken before renderAt resolves will contain the previous shade.
+    await new Promise(resolve => setTimeout(resolve, 5));
+    const shade = 15 + frame * 9;
+    context.fillStyle = 'rgb(' + [shade, shade, shade].join(',') + ')';
+    context.fillRect(0, 0, 48, 32);
+  },
+};
+</script>

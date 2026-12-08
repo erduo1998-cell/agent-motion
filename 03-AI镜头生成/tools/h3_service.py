@@ -7,7 +7,8 @@ import os
 import socket
 import ssl
 from urllib.parse import quote, urljoin, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.error import HTTPError
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 BASE = 'https://api.lk888.ai'
 MAX_VIDEO = 512 * 1024 * 1024
@@ -16,6 +17,25 @@ MAX_VIDEO = 512 * 1024 * 1024
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
+
+
+class SubmissionNotSent(ValueError):
+    """The paid HTTP request could not have reached the service."""
+
+
+class SubmissionConnection(http.client.HTTPSConnection):
+    def connect(self):
+        # DNS, TCP, a proxy CONNECT and TLS all finish before http.client sends
+        # our POST headers or body. A subsequent write/read error is ambiguous.
+        try:
+            super().connect()
+        except (OSError, http.client.HTTPException):
+            raise SubmissionNotSent('Connection setup failed before the H3 submission was sent.') from None
+
+
+class SubmissionHTTPSHandler(HTTPSHandler):
+    def https_open(self, request):
+        return self.do_open(SubmissionConnection, request, context=self._context)
 
 
 def amount(value):
@@ -30,14 +50,20 @@ def amount(value):
 
 def api(method, path, body=None):
     key = os.environ.get('AGENT_MOTION_H3_KEY')
-    if not key:
-        raise ValueError('Set AGENT_MOTION_H3_KEY in your local environment.')
+    if not key or not key.isascii() or any(c.isspace() or not c.isprintable() for c in key):
+        error = SubmissionNotSent if method == 'POST' else ValueError
+        raise error('Set a valid AGENT_MOTION_H3_KEY in your local environment.')
     request = Request(BASE + path, data=body, method=method, headers={
         'Authorization': 'Bearer '+key, 'Accept': 'application/json', 'Content-Type': 'application/json'})
+    handlers = [NoRedirect()]
+    if method == 'POST':
+        handlers.append(SubmissionHTTPSHandler())
     try:
-        with build_opener(NoRedirect()).open(request, timeout=90) as stream:
+        with build_opener(*handlers).open(request, timeout=90) as stream:
             raw = stream.read(5*1024*1024+1)
-    except OSError as error:
+    except (OSError, http.client.HTTPException) as error:
+        if isinstance(error, HTTPError):
+            error.close()
         raise ValueError(f'H3 {method} did not finish (HTTP {getattr(error,"code","unavailable")}).') from None
     if len(raw) > 5*1024*1024:
         raise ValueError('H3 response is too large.')
@@ -75,7 +101,7 @@ def task(result):
     if not isinstance(item,dict):
         data=result.get('data',result)
         item=data.get('task',data) if isinstance(data,dict) else result
-    return item
+    return item if isinstance(item,dict) else {}
 
 
 def remote_id(result):

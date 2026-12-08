@@ -33,7 +33,7 @@
 
 ## 交摄影版本
 
-按[派工手册](../../../tools/blender-capability/production-handoff.md)交主相机工程、实测报告、同机位全帧率干净与双语叠字预演、双语 SRT 和烧录回执。`camera_exposure.py --render-preview` 会自动在 540×960 预演时关闭高开销光追并降至 4 采样（保留真实灯光、贴图、景深与快门，同时保持 `master.blend` 原封不动的全光追配置供最终 1080p 合装）。局部返修可用 `--reuse-preview camera/vPrev/preview.mp4 --changed-ranges "起帧-终帧,..."` 申请复用，范围须含受影响的相邻接点。脚本核验工程与渲染输入相同才复用旧帧，无法证明窗外一致则从本版工程重出整条轻量预演。独审核对回执中的实际渲染段与复用段。所有临时单帧试拍一律放进 `camera/vN/` 或 `/tmp/`，严禁触碰上游目录。小字、景深或快门难以判断的窗口，局部按正式尺寸出试样。
+按[派工手册](../../../tools/blender-capability/production-handoff.md)交主相机工程、实测报告、同机位全帧率干净与双语叠字预演、双语 SRT 和烧录回执。`camera_exposure.py --render-preview` 会自动在 540×960 预演时关闭高开销光追并降至 4 采样（保留真实灯光、贴图、景深与快门，同时保持 `master.blend` 原封不动的全光追配置供最终 1080p 合装）。局部返修可用 `--reuse-preview camera/vPrev/preview.mp4 --changed-ranges "起帧-终帧,..."` 申请复用，范围须含受影响的相邻接点。调整主机位已有的位置或旋转关键帧时，用[返修命令](../../../tools/blender-capability/production-handoff.md#返修一个摄影关键帧)从旧版保存新工程。脚本补齐插值、手柄和快门实际影响的区间，独审用旧片与新片逐帧核对窗外画面。其他改动无法证明窗外一致时全片重渲。所有临时单帧试拍一律放进 `camera/vN/` 或 `/tmp/`，严禁触碰上游目录。小字、景深或快门难以判断的窗口，局部按正式尺寸出试样。
 
 审者在手机尺寸按 1× 静音看干净预演，再按全片逐帧扫描。用 `check_acting_motion.py --scan-video` 导出突变点各前后 5 帧，逐个查看是否硬切、灯光骤变、走路或滚轮卡顿。原句、要求号、全局帧窗、线索、动作和结果登记进同版动作表。`preview_review.motion_and_transitions` 对应这一条预演。再看同版双语预演，核对镜头移动途中和抵达后的字幕遮挡、焦点和裁切。
 

@@ -34,6 +34,8 @@
 
 ## 安装与快速开始
 
+**Windows 和 Linux 用户**请用自己电脑上的编程 Agent 打开本仓库，由它完成本机适配。它会按你选的流程检查软件、处理安装报错，再跑一个小样验证。可以直接复制[给编程 Agent 的开工说明](docs/getting-started.md#在-windows-或-linux-上开始)。
+
 ### 1. 获取项目
 
 先装好 [Node.js](https://nodejs.org/) 22 或更新版本。有 Git 可以在终端复制下面三行。如果从仓库页面选 **Code → Download ZIP**，解压后在文件夹里打开终端，直接运行第三行。
@@ -57,7 +59,7 @@ node scripts/workflows.mjs list
 | 从故事板生成镜头 | `node scripts/workflows.mjs enable ai-shots` | 先在本地试故事板。决定生成时再接自己的服务账户并确认费用。[配置和试跑命令](03-AI镜头生成/BACKENDS.md) |
 | 从一个选题做整部短片 | `node scripts/workflows.mjs enable story-film` | 告诉 Agent 你想讲清哪个问题，先看选题与稿子。[故事短片用法](04-故事短片/README.md) |
 
-**做真人口播**，首次联网运行一次完整安装。它会安装项目依赖、浏览器、视频工具和人物抠像模型，最后用一小段画面检查环境。macOS 也可以双击 `start.command`，Windows 可以双击 `start.bat`。
+**做真人口播**，首次联网运行一次完整安装。它会安装项目依赖、浏览器、视频工具和人物抠像模型，最后用一小段画面检查环境，并启用本项目的四个口播岗位。在新的 Agent 会话里打开原视频和同版字幕即可开始。macOS 也可以双击 `start.command`，Windows 可以双击 `start.bat`。
 
 ```sh
 npm run onboard

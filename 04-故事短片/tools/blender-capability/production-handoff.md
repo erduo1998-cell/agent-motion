@@ -32,7 +32,7 @@ python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --act
 
 协作者在自己的实际会话里，用 `run --complete` 执行产出或验收本份交件的最后一条命令。命令成功且必交文件齐全才登记文件指纹，之后再次运行须重新完成本份交件。统筹完成实际合并后用 `submit` 交件。阶段门禁会重核所有协作者完成状态和文件指纹。失败可由原会话重试；原会话无法恢复时，导演运行 `replace-contributor STAGE --actor 旧协作者 --replacement 新协作者 --attempt 当前轮次`，然后派发返回的同一份工作，其他已完成的份额继续沿用。已签的历史轮次可继续核验，旧式多协作者工作单仍在制作时须按新计划换轮次。
 
-摄影作者先按已审路线搭主相机，生成全片 1× 静音预演。两份预演用同一机位、灯光、材质、快门和实声时钟。预演入口会自动以轻量非光追模式快速出 540×960 预演（保留 `master.blend` 原封不动的全光追设置供最终 1080p 合装）。局部返修时可传 `--reuse-preview camera/vPrev/preview.mp4 --changed-ranges "起帧-终帧,..."` 申请复用。当前入口只在保存的摄影工程、可核渲染输入和旧预演来源回执一致时复用旧帧。工程换版或无法证明窗口外未变化时，会自动从本版工程重出全条轻量预演，并在回执记录实际覆盖及原因。下面的 ATTEMPT、场景名、工程和字幕输入路径换为工作单与本集实际值。`run` 的工作目录是本集目录；任何下游命令严禁写入上游目录文件。实演提交时由 `check_acting_motion.py` 自动拦截可见 `CONSTANT` 阶梯跳变关键帧。
+摄影作者先按已审路线搭主相机，生成全片 1× 静音预演。两份预演用同一机位、灯光、材质、快门和实声时钟。预演入口会自动以轻量非光追模式快速出 540×960 预演（保留 `master.blend` 原封不动的全光追设置供最终 1080p 合装）。局部返修时可传 `--reuse-preview camera/vPrev/preview.mp4 --changed-ranges "起帧-终帧,..."` 申请复用。同一份工程可直接复用。改主机位的位置或旋转关键帧时，从上轮原件生成新版，按下面的返修命令走。工程里的任意其他手改照常全渲。下面的 ATTEMPT、场景名、工程和字幕输入路径换为工作单与本集实际值。`run` 的工作目录是本集目录；任何下游命令严禁写入上游目录文件。实演提交时由 `check_acting_motion.py` 自动拦截可见 `CONSTANT` 阶梯跳变关键帧。
 
 ```sh
 studio="$PWD"
@@ -42,6 +42,17 @@ python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --act
 python3 tools/blender-capability/stage_handoff.py episodes/SLUG submit camera --actor /root/camera_v1 --attempt ATTEMPT --output blend=camera/master.blend --output preview=camera/preview.mp4 --output caption_preview=camera/preview-bilingual.mp4 --output captions=camera/display.srt --output burn=camera/preview-burn.json --output oner=camera/oner.json
 python3 tools/blender-capability/stage_handoff.py episodes/SLUG review camera --actor /root/camera_review_v1 --attempt ATTEMPT
 ```
+
+### 返修一个摄影关键帧
+
+假设上一轮已保存于 `camera/v1/`，要修主机位在第 80 帧的横向位置，分量 0 表示 X 轴，值按 Blender 工程单位填写。先把示例场景、帧号和值换为本轮任务。命令会保留旧工程，并保存新的可编辑工程和全片预演。
+
+```sh
+studio="$PWD"
+python3 tools/blender-capability/stage_handoff.py episodes/SLUG run camera --actor /root/camera_v2 --attempt ATTEMPT -- blender -b --factory-startup --disable-autoexec camera/v1/master.blend -S 主摄影 --python-exit-code 1 -P "$studio/tools/blender-capability/camera_exposure.py" -- --render-preview camera/v2/preview.mp4 --reuse-preview camera/v1/preview.mp4 --changed-ranges 80 --repair-key location,0,80,3.0 --save-revision camera/v2/master.blend
+```
+
+使用已有的位置、欧拉旋转或四元数旋转关键帧，依次填写 `location`、`rotation_euler` 或 `rotation_quaternion`、分量序号、帧号、新值。工具比对改前改后的整条曲线，把相邻插值、变化的自动手柄和快门两侧都计入实际补渲段。旧预演、回执和基线工程要保存在本集里直到交付。工作单从新版工程重新测主相机、重新烧录双语预演。独审会重新解码新旧两片，核对所有沿用帧的画面指纹。共享动作、时序驱动、旧版回执或来源对不上时，全片重渲并登记原因。`src/build_camera*.py` 是各集作者创作的搭建脚本，只有已经交付这类脚本的集才运行相应示例，直接搭景的集打开现有摄影工程即可。
 
 字幕需要句内拆拍时，预演和正式烧录传同一份 `--observations` 实声词窗。运行 `review` 成功后，独立摄影审者按[全片交接](../../templates/production.md#全片交接)用干净预演建立并封存全量动作表，再用双语预演核叠字效果。将以下示意值换成本版帧号和所见。示例假设全片 3600 帧。发现迷向、漏演、规模失真或字幕裁挡时以 `fail` 退回对应岗位；通过后才开放正式曝光。
 
@@ -77,7 +88,7 @@ python3 tools/blender-capability/stage_handoff.py episodes/SLUG decide camera --
 python3 tools/blender-capability/stage_handoff.py episodes/SLUG start assembly --actor /root/assembly_v1
 ```
 
-合装作者用自己的新 ATTEMPT 从已审工程[正式曝光与烧录](../../templates/production.md#摄影运动模糊和双语字幕)。交件键为 `blend`、`clean`（正式无字幕底片）、`video`、`captions`、`burn`。局部返修先圈出变化的帧和相邻接点，能证实相同的帧沿用已审缓存，变化扩及全片才整片重渲。最终独审连看实际交付文件，核渲染和合成引入的差异、失帧、错版、字幕及轨道。
+合装作者用自己的新 ATTEMPT 从已审工程[正式曝光与烧录](../../templates/production.md#摄影运动模糊和双语字幕)。交件键为 `blend`、`clean`（正式无字幕底片）、`video`、`captions`、`burn`。正式底片须由同一个已签审的 .blend 曝光，按帧段渲染时，每段都交该工程的曝光凭证，合起来覆盖整片。摄影工程换版后，先重新签审该版预演，再从这份新工程曝光正式全片。前文的跨版局部返修只用于摄影预演。最终独审连看实际交付文件，核渲染和合成引入的差异、失帧、错版、字幕及轨道。
 
 合装审者在自己这轮的审查 JSON 里填各交件的 `observations` 和 `final_review`。后者用 `viewed_frames` 记实际连续看完的全片区间，如 `[0,3600]`；`picture_match` 写正式片与预演同帧的主体、动作或接点，`exposure` 写正式快门与光影的清晰程度，`captions` 写烧录字幕与场面同框时的所见。各给具体帧号。只要正式片仍有看不清或表意不成立处，此轮退件。
 

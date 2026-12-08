@@ -4,8 +4,10 @@ import argparse
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from fractions import Fraction
 from pathlib import Path
@@ -45,7 +47,7 @@ def render(spec_path, output):
     length = round(frames * RATE / fps)
     if length < 1:
         raise ValueError("Timeline is shorter than one sample")
-    args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin"]
+    args = ["ffmpeg", "-hide_banner", "-loglevel", "info", "-nostats", "-nostdin"]
     streams = []
     filters = []
     root = spec_path.resolve().parent
@@ -59,6 +61,9 @@ def render(spec_path, output):
         fade_in = ms_to_samples(cue, "fade_in_ms")
         fade_out = ms_to_samples(cue, "fade_out_ms")
         gain = finite_number(cue.get("gain_db", 0), "gain_db")
+        pan = finite_number(cue.get("pan", 0), "pan")
+        if not -1 <= pan <= 1:
+            raise ValueError(f"cue {row}: pan must be between -1 and 1")
         if not (0 <= anchor < frames and offset >= 0 and 0 <= attack < take):
             raise ValueError(f"cue {row}: frame or source interval out of range")
         if min(fade_in, fade_out) < 0 or fade_in + fade_out > take:
@@ -82,6 +87,12 @@ def render(spec_path, output):
             "asetpts=PTS-STARTPTS",
             f"volume={gain}dB",
         ]
+        # Move the stereo image toward a mono fold-down on the selected side.
+        # Leaving pan at zero preserves the source's existing stereo image.
+        if pan > 0:
+            chain.append(f"pan=stereo|c0={1-pan:.12f}*c0|c1={pan/2:.12f}*c0+{1-pan/2:.12f}*c1")
+        elif pan < 0:
+            chain.append(f"pan=stereo|c0={1+pan/2:.12f}*c0+{-pan/2:.12f}*c1|c1={1+pan:.12f}*c1")
         if fade_in:
             chain.append(f"afade=t=in:ss=0:ns={fade_in}")
         if fade_out:
@@ -97,14 +108,22 @@ def render(spec_path, output):
         mix = "".join(streams) + f"amix=inputs={len(streams)}:normalize=0,"
     else:
         mix = f"anullsrc=r={RATE}:cl=stereo,"
-    filters.append(mix + f"apad=whole_len={length},atrim=end_sample={length}[out]")
+    filters.append(mix + f"apad=whole_len={length},atrim=end_sample={length},"
+                   "aformat=sample_fmts=flt,astats=measure_perchannel=none:measure_overall=Peak_level[out]")
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         wav = Path(tmp, "stem.wav")
-        subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", "[out]",
-                               "-map_metadata", "-1", "-ar", str(RATE), "-c:a", "pcm_s24le",
-                               str(wav)], check=True)
+        process = subprocess.run(args + ["-filter_complex", ";".join(filters), "-map", "[out]",
+                                         "-map_metadata", "-1", "-ar", str(RATE), "-c:a", "pcm_s24le",
+                                         str(wav)], stderr=subprocess.PIPE, text=True, errors="replace")
+        if process.returncode:
+            raise ValueError(process.stderr.strip())
+        peak = re.search(r"\[Parsed_astats_[^\]]+\]\s+Peak level dB:\s+(-?inf|[-+\d.]+)\s*$",
+                         process.stderr, re.MULTILINE)
+        if peak is None:
+            raise ValueError("FFmpeg did not report the mix sample peak")
         # Exclusive creation prevents concurrent deliveries from overwriting a reviewed stem.
         os.link(wav, output)
+        return float(peak[1])
 
 
 def main():
@@ -113,7 +132,10 @@ def main():
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
-        render(args.sheet, args.output)
+        peak = render(args.sheet, args.output)
+        print(f"Mix sample peak: {peak:.6f} dBFS")
+        if peak >= 0:
+            print("Mix reached full scale; reduce cue gain to leave headroom.", file=sys.stderr)
     except (KeyError, TypeError, OSError, ValueError, ZeroDivisionError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"Cannot render stem: {exc}\n")
 

@@ -39,6 +39,8 @@ node scripts/workflows.mjs show story-film
 node scripts/workflows.mjs enable story-film
 ```
 
+En Windows y Linux, abre el repositorio con tu propio agente de programación. Pídele que instale las herramientas del flujo elegido, resuelva los problemas de tu equipo y ejecute uno de los ejemplos incluidos.
+
 El primer comando añade las herramientas de animación para vídeos hablados al proyecto. El segundo instala lo necesario para trabajar con grabaciones reales y separar a la persona del fondo. En macOS también puedes abrir `start.command` y en Windows, `start.bat`.
 
 ```sh
