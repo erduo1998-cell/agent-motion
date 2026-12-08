@@ -64,4 +64,10 @@ Un usage commercial exige une autorisation écrite distincte.
 
 Paperstage transforme une voix et son SRT en animation de papier réalisée en plan-séquence. Il accepte la génération intégrée, les téléchargements Web et les images fournies par l’utilisateur. [Paperstage](../../05-纸艺长镜头/README.md) · [Examples](../../05-纸艺长镜头/examples/README.md)
 
+Cliquez sur un aperçu pour télécharger la vidéo complète avec le son.
+
+| L’affaire Jensen Huang · 48 s | Bitcoin et risques cryptographiques liés à l’IA · 46,67 s | Le podcast d’Eisman · 16 s |
+| --- | --- | --- |
+| [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="280" alt="Des pages en papier se déplient sur l’affaire Jensen Huang">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="280" alt="La caméra traverse un décor Bitcoin en papier">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="280" alt="Un dossier de crédit et les éléments du podcast se déplient">](../../05-纸艺长镜头/examples/podcast.mp4) |
+
 `node scripts/workflows.mjs enable paperstage`

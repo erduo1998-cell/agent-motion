@@ -732,7 +732,11 @@
     },
     {
       "path": "05-纸艺长镜头/examples/README.md",
-      "sha256": "db42cbde78f5894f16363c01556700746001bbe5860b3778fb7c55cfe2aa8aa0"
+      "sha256": "eeeb98a210fca65ddca3a759bd5b48147901ee0fe8a5b7a044c8edb470641dec"
+    },
+    {
+      "path": "05-纸艺长镜头/examples/bitcoin-preview.gif",
+      "sha256": "2aacfb79dab0902290728c07c291092b5a1e20611d91adde073a8c2fd1ad4464"
     },
     {
       "path": "05-纸艺长镜头/examples/bitcoin.jpg",
@@ -743,12 +747,20 @@
       "sha256": "cc8c2f716f9d6e3ad77eb7af88428e62d884f24cafe6f45e216d80a59df8dde8"
     },
     {
+      "path": "05-纸艺长镜头/examples/jensen-huang-preview.gif",
+      "sha256": "d1e3bb0f9d7e173f7b40c5349cbc91e7d9f8d9d7993e93b90420a3de3aec300c"
+    },
+    {
       "path": "05-纸艺长镜头/examples/jensen-huang.jpg",
       "sha256": "13851b124eb9ad21cd5880d4850b8ea80015c8fbb3050324e04fb59529b2fded"
     },
     {
       "path": "05-纸艺长镜头/examples/jensen-huang.mp4",
       "sha256": "25d3369edf02248396f05fca609e2b83ded9f9ec15bfc8bdead3200ec6ad8f6b"
+    },
+    {
+      "path": "05-纸艺长镜头/examples/podcast-preview.gif",
+      "sha256": "6270bee2e3a4912a6d0e3d4acdefc62e86d8a928b9fa9d0cae7b41e24116733e"
     },
     {
       "path": "05-纸艺长镜头/examples/podcast.jpg",
@@ -1064,7 +1076,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "fcc9f7c7f25d2da42ffe5f1b4c244b0418fb1ec1de9b33b1298ea0084ac6098e"
+      "sha256": "ac085451d99a938a7d58c5914c3f33bbc1d2052807a0b98d5ece603339506afb"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -1100,19 +1112,19 @@
     },
     {
       "path": "docs/i18n/README.en.md",
-      "sha256": "d4c3b2704c426438013191075aff2bdb579d305c00389b14c9df3c02e6695157"
+      "sha256": "6fd72d0ac8b0098a53bd2a0cee86f8633991ee39eb1f477ae01bd77e394c4820"
     },
     {
       "path": "docs/i18n/README.es.md",
-      "sha256": "a690254d5dc3fb97f44c52c0ec079eaefa38ab37791dcb7a0d99d167f181eaaa"
+      "sha256": "040558948bc33ecf981da0439cf6f7ed510e6f64e0428e66fa8b055f286167fc"
     },
     {
       "path": "docs/i18n/README.fr.md",
-      "sha256": "9958919343e5759c1cc15587179e6a5b2dfb0f23d3c95e664e69c140c8121a90"
+      "sha256": "d06834c96cd375d948d484465e4294dca30a371c28ab188ef46ffcbfc5f57edf"
     },
     {
       "path": "docs/i18n/README.ja.md",
-      "sha256": "c6b61b0f9b5e5b95d47fdcfc55b3fb3eac40aefd70d3082deddda97a4327f748"
+      "sha256": "98f4f77406ec66e330c1afd50a8e16acc3ff4afa64fd27a730c313c5d1e46402"
     },
     {
       "path": "docs/i18n/README.zh-CN.md",
@@ -1124,7 +1136,7 @@
     },
     {
       "path": "examples/gallery/README.md",
-      "sha256": "e9d170c781f7de6833c76e2f46378a53d7217a63fa6d0ec6713003b76ad312b0"
+      "sha256": "387c0a6fba1a8e4a615f9d8b90e363ab01c63603fcef1d9ce40f5df27b9e37f2"
     },
     {
       "path": "examples/gallery/greening-compare.gif",
