@@ -59,6 +59,14 @@ class ImageSourceTests(unittest.TestCase):
                 accept_art.verify_art(root,board,require_origin=True)
                 receipt=root/'direction/art-receipts/metric.json'
                 rec=accept_art.read_json(receipt)
+                finished=root/'art/metric.png'
+                shutil.copyfile(SKILL/'references/examples/opening-layout-approved.png',finished)
+                with patch.object(accept_art,'derive',side_effect=AssertionError('export must keep edits')):
+                    accept_art.verify_art(root,board,require_origin=True)
+                shutil.copyfile(root/'art/object.png',finished)
+                with self.assertRaisesRegex(ValueError,'相同的成图'):
+                    accept_art.verify_art(root,board,require_origin=True)
+                shutil.copyfile(SKILL/'references/examples/opening-layout-approved.png',finished)
                 self.assertEqual(rec['promptKind'],'requested')
                 self.assertEqual(rec['styleReference']['kind'],'requested-image-input')
                 (root/'direction/generated'/rec['original']).write_bytes(b'changed')

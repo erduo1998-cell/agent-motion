@@ -1,6 +1,6 @@
 {
-  "version": "2.2.0",
-  "baseline": "93476cafbab093bda5a1b56c2b592a9f71a17261",
+  "version": "2.2.1",
+  "baseline": "9b3aabab14f86672c08c294c3bb6a93fcc2b213c",
   "files": [
     {
       "path": ".agents/motion-craft-install.json",
@@ -728,7 +728,7 @@
     },
     {
       "path": "05-纸艺长镜头/README.md",
-      "sha256": "bb91885dd9de547a3ab2af159b8eacb0ad9db1fd23581a64eec7099403a78de2"
+      "sha256": "155150da628b7b776bfb9693681110b49612da9121b9f85aac76b271a8365937"
     },
     {
       "path": "05-纸艺长镜头/examples/README.md",
@@ -760,19 +760,19 @@
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/MANIFEST.sha256",
-      "sha256": "cb33d931a560a1c2d829f1df3a1218f6a3833d0f4553d50c2eb98805765b8c5f"
+      "sha256": "1843a8bf2e2780ee6271ae8d8acb537370127a2ec898ee52a8793ebd614b9e32"
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/SKILL.md",
-      "sha256": "1872fdda1f37cb2c6d7d2fa503bda46d537263bd991c0f142870ec991bf9642a"
+      "sha256": "f9c91f632bccab80bccdb092217f0162eaecd2fa99bc78b465ee165053ad4b80"
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/VERSION",
-      "sha256": "299be6bed159ae2783b200cd9d3cd8111b8133367dbee8d6b2c1a227a053f860"
+      "sha256": "d54a58a0fc0604d2701749790f0ada722fa103a560ab269f8f3af8eef4a4dd72"
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/references/asset-direction.md",
-      "sha256": "5b30fda9f1c10f9ce7890f8f4a034d4ea0eb04a2484feef77919f91a42315916"
+      "sha256": "67b0bb029d797c29e0e07a89ebc79ec7d672c394be9a2f7b8584625761d7f07d"
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/references/cinematography.md",
@@ -992,7 +992,7 @@
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/scripts/accept_art.py",
-      "sha256": "1b636584d66728d4d610d622068d749fc1e873fdb02a36ed7919b49db50ad312"
+      "sha256": "c16efed39962f14fcc4825cbffd72e991fd93a72b26567110e3b2ea35081e5d0"
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/scripts/art_handoff.py",
@@ -1048,7 +1048,7 @@
     },
     {
       "path": "05-纸艺长镜头/tests/test_art_ports.py",
-      "sha256": "ad16e82d74352ba0d07ee0916edb9085415000e8a52522d7a41ade0cbf2a4d1f"
+      "sha256": "99c83516dcc78fcc2591527776423f0d839447595d907b734a24214bf648019b"
     },
     {
       "path": "AGENTS.md",
@@ -1356,11 +1356,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "920e51b0dc08ad1c0acd23cd90efd3711d4ff54ccec9fff6edce56b5ae89c091"
+      "sha256": "d3162dc705983b55df31e67e10bd92ab2e0022edbc44fb8d08c18824e3fc708e"
     },
     {
       "path": "package.json",
-      "sha256": "eced18810b96975d9eda34071c36a5e2a4e2e17d76366c95d945ec3a2371faaf"
+      "sha256": "190430d73bc54d47a401047f2f8c2360fac82414ade8d069ccf2f25491404e13"
     },
     {
       "path": "reference-library/typography/browser-font-check.json",
