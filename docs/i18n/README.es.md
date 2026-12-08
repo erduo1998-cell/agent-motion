@@ -59,3 +59,9 @@ npm run serve
 [中文首页 · 4 diagrams](../../README.md) · [21 habilidades](../skills.md) · [License](../../LICENSE)
 
 El uso comercial requiere una autorización escrita por separado.
+
+## Paperstage
+
+Paperstage convierte una locución con su SRT en una animación de papel en plano secuencia. Admite herramientas de generación integradas, descargas web e imágenes entregadas por el usuario. [Paperstage](../../05-纸艺长镜头/README.md) · [Examples](../../05-纸艺长镜头/examples/README.md)
+
+`node scripts/workflows.mjs enable paperstage`

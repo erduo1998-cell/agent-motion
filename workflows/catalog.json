@@ -125,6 +125,20 @@
         }
       ],
       "directory": "04-故事短片"
+    },
+    {
+      "id": "paperstage",
+      "name": "纸艺长镜头",
+      "purpose": "把一段解说演成连续穿行的三维纸艺微缩场景。",
+      "input": "最长一分钟的原配音和同版 SRT",
+      "output": "同版有声 MP4 和可编辑的 Paperstage 三维片根",
+      "skills": [
+        {
+          "id": "paperstage",
+          "name": "Paperstage · 纸艺长镜头"
+        }
+      ],
+      "directory": "05-纸艺长镜头"
     }
   ]
 }

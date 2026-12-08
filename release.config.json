@@ -1,6 +1,6 @@
 {
-  "version": "2.1.0",
-  "baseline": "e7c4271a375792da1bfb98005f1edbe9c5c44280",
+  "version": "2.2.0",
+  "baseline": "93476cafbab093bda5a1b56c2b592a9f71a17261",
   "files": [
     {
       "path": ".agents/motion-craft-install.json",
@@ -723,8 +723,336 @@
       "sha256": "4dc4d5156e72df07a79828fde3c65676cf411f3dda8e4b1cc477479ccd8c7297"
     },
     {
+      "path": "05-纸艺长镜头/AGENTS.md",
+      "sha256": "63bb75ccda03ba58ba959b288a2790de5a121cb6053e7682ce4d5c7ac8028626"
+    },
+    {
+      "path": "05-纸艺长镜头/README.md",
+      "sha256": "bb91885dd9de547a3ab2af159b8eacb0ad9db1fd23581a64eec7099403a78de2"
+    },
+    {
+      "path": "05-纸艺长镜头/examples/README.md",
+      "sha256": "db42cbde78f5894f16363c01556700746001bbe5860b3778fb7c55cfe2aa8aa0"
+    },
+    {
+      "path": "05-纸艺长镜头/examples/bitcoin.jpg",
+      "sha256": "bb5d136babc78b5aa75f9ca3e2c5ca914bd8a56173817a85e03cdd40135916c9"
+    },
+    {
+      "path": "05-纸艺长镜头/examples/bitcoin.mp4",
+      "sha256": "f5d1040ec8ae22329fe66a38fc3ef84b1077cb679088d26e587cce3a8beb3ad1"
+    },
+    {
+      "path": "05-纸艺长镜头/examples/jensen-huang.jpg",
+      "sha256": "13851b124eb9ad21cd5880d4850b8ea80015c8fbb3050324e04fb59529b2fded"
+    },
+    {
+      "path": "05-纸艺长镜头/examples/jensen-huang.mp4",
+      "sha256": "25d3369edf02248396f05fca609e2b83ded9f9ec15bfc8bdead3200ec6ad8f6b"
+    },
+    {
+      "path": "05-纸艺长镜头/examples/podcast.jpg",
+      "sha256": "3bf6eb500dac1654b9a9311f8b7873259cf6aef39a9d060b9c658f9ee56c2dfa"
+    },
+    {
+      "path": "05-纸艺长镜头/examples/podcast.mp4",
+      "sha256": "f19fcfe301ccc868d0f18eff8bb7146beaeb17e4c3faea2de111762a2b879daa"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/MANIFEST.sha256",
+      "sha256": "cb33d931a560a1c2d829f1df3a1218f6a3833d0f4553d50c2eb98805765b8c5f"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/SKILL.md",
+      "sha256": "1872fdda1f37cb2c6d7d2fa503bda46d537263bd991c0f142870ec991bf9642a"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/VERSION",
+      "sha256": "299be6bed159ae2783b200cd9d3cd8111b8133367dbee8d6b2c1a227a053f860"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/asset-direction.md",
+      "sha256": "5b30fda9f1c10f9ce7890f8f4a034d4ea0eb04a2484feef77919f91a42315916"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/cinematography.md",
+      "sha256": "1acaecf094b529c3a3650819f6032dcbdac9415b4b1b6d841396be5437a5c6bb"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/content-example.json",
+      "sha256": "27d51b5a15e4825e9fd4d08dc86fd39e438adecf7bf46c3ad5adbe0cc5d58c4e"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/examples/asset-sheet-prompt.txt",
+      "sha256": "76f85893166bb3b44747dc0734167cd9fb3679e4f01b25fa6a4844f63a7b2c9b"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/examples/asset-sheet.png",
+      "sha256": "9e04232b5f19da067a370c203de1caf33523a58cebcca18bd023a48165841908"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/examples/credit-folder.jpg",
+      "sha256": "2ac2c7d86b9fe00019887b90b60aeec7c2d0129a5c3cf61de0c1ba173bbd037d"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/examples/microphone-prompt.txt",
+      "sha256": "8549b4875d24a61d285d3ee6afc9da8a55f25947cd0051d56716dfb040337b3f"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/examples/microphone.png",
+      "sha256": "a3febca949cf908ed01e8e643e8e07738b22a29102c23356c5ea3671819c4e97"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/examples/opening-layout-approved.png",
+      "sha256": "bdc8063299574edc46a1761f8763add8dbe99098d0c7e39b5ff5c49f49d2819c"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/examples/spatial-readings.jpg",
+      "sha256": "70c18a709efd7365ae8d91a4d3598795a72c3b687e315ecb454998dc1b18beb0"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/narration-performance.md",
+      "sha256": "194133e523d65fe37fa0d05a8777fe9da40bc9b289476f13a10e683d9bd0aae0"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/opening-layout.md",
+      "sha256": "99d67715e48f5b2111645a7cbd05369d4314603880a17a9c0e9c01ba4ddd2618"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/paper-design.md",
+      "sha256": "6dbff8ff003f552753d4d4a68679687846222a8ee0f4a7185513dd1e8da361c5"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/paperstage-style.png",
+      "sha256": "70e9af25cde2b270aa3aa3806cdb7ac3b355d62e326e950171cf0eb6b2c9159a"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/production-contract.md",
+      "sha256": "112d50e23f6deec7a2a56ddbe03f9d4a668c9bafec65de0965028b8ad5de9475"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/runtime.md",
+      "sha256": "0762d5b6541a982594abf1c057c89e28ec04ec0d15d79b2b10d76df1e9fbfb60"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/source-display.md",
+      "sha256": "7019cf93bbdd3ea9d51b69f60f4ea3759011822cc155682b16b8475f287a4c80"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/references/spoken-beats.md",
+      "sha256": "fbecd9b48edea7abc379efc2f7e80458958e953c7c2bb9c9856671283eb23aca"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/requirements.txt",
+      "sha256": "188bb6c8bd77d45a7ec9f54e1f19abef8cc92729327926d0d22470121aae4f47"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/roles/art/SKILL.md",
+      "sha256": "ed0959446e8f1a476ad671d43a5dce11226f1c3004cea09a9fa1039ec81d4458"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/roles/stage/SKILL.md",
+      "sha256": "e36225b1ecf0546c614b3daab4c8778b3f79200c15f7191800985cd44b9814a2"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/roles/type/SKILL.md",
+      "sha256": "e21ffd20b1986964e25b64d53d92b435dcbde746353b4359c8a75967e04a5bb5"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/air.js",
+      "sha256": "c9f83f545bac849ff0395342643e46babeac2f7ec185e7b44cd72a1de8344173"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/blocking.js",
+      "sha256": "e78f16e797b1bf428d94dd4a1e71200b73d11e38f9e803e2880e8ebd4e5fa1ad"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/camera-clearance.js",
+      "sha256": "9c9a09a04a3563f00feab6e9c012561fce62312e14680fb79e1740849174b6a4"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/cast-layout.js",
+      "sha256": "f337c3c2c3ebc82457f50919ac6b0472f8bf710060c5458a0cfbbdb5da08ad60"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/composition.js",
+      "sha256": "1dd8a0e4f4dd992f58d8acad950f279a931b236ebc13d26b583a8cc4e59a3f2f"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/episode-route.js",
+      "sha256": "ab0311886b0a3d39e7285ac507e6cbe4cae762949f9b5a03156a51505a60f816"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/episode.js",
+      "sha256": "6bbf42a9f0f9a15036467a4cfff42ec9b4e4a2a64ef2e82ce4ace9da79dd56ab"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/exposure.js",
+      "sha256": "d95e51f119da4f30cfc1592ae9a12cac81356ff05a130280a5fe0ccf032ae60e"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/figures.js",
+      "sha256": "356dd7735c9f579bbb46b3f35073c43b3fb98257df3c84930f19c394c3074b91"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/metric-insert.js",
+      "sha256": "2ae4b920173a4783020ebd55d62d944b53cb886d5ac80d31ba788c87341dadc0"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/motion.js",
+      "sha256": "9892ada7e077b4e8faf3734d878f01f7b3b2b7bbf23b77a250889adeb8e99040"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/opening-print.js",
+      "sha256": "1d3e606b28f19736ec7650696897535a08941ef331ceff7ac7dc9747adb45b17"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/page-lighting.js",
+      "sha256": "570b9fc45c5d270a4072210401c9568d3f3b82d11234f4ad63684a43b4d4859c"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/paper-depth.js",
+      "sha256": "715f66f7cdaf45fa2d44951e4c5d56a85f19aec78ac824077fee010152cf6547"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/paper-space.js",
+      "sha256": "60214b81128cfb0f9168cfc16efe6b4cb849e3beb9fbf450bccfb96189f365e5"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/paper-type.js",
+      "sha256": "d2837e7ba0ab286124b048982411286bcb116a4b6e13b41078ed25ea06e1bb16"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/performance.js",
+      "sha256": "ed720163b84e2728c404b870c2d840caf2b76bb56ab189dbe70c0a791da2d952"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/reference-camera.js",
+      "sha256": "969fb92a98f6ac0d8354061ed03b975d790a4dff27948f42a1b2f5d37ca303ff"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/reference-set.js",
+      "sha256": "555a881c9da58b77c27924c13467dd1a9b1532dd5800b41fdf26f4a9d05cbf88"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/reference-type.js",
+      "sha256": "e7e3f20327491be071abd7e8b52ab7c96ba6798bb8f5d916d8968b44e466dcdc"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/reference-year.mjs",
+      "sha256": "6013a9b60d09f5e7101fcfae30c0726b6a6e85bb692241c58bc185e43a7e6dc9"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/screen-grid.js",
+      "sha256": "e10995132d9188b1a9840592361bfa13ef3ff29c647441bbf466360fa9f60b78"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/source-sheet.js",
+      "sha256": "9a4fd8f21e86d4893ad84787037064c25a2f41cf9ccc922544d5cb4651e15b23"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/stage.html",
+      "sha256": "7e7b5cf6bd0123c56394d5a576f33d998a5cb44b4aca698d91a9e40896e40093"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/stage.js",
+      "sha256": "32a8fd919f3ba8323c0f1419c4891286920cbe8011166f653ed5541b228fd72a"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/vendor/SOURCES.md",
+      "sha256": "c3c63ee06294cb4c1693eca81a5064fc0d3e30704e39c1602279c6ef1a373092"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/vendor/THREE-LICENSE.txt",
+      "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/vendor/papercraft/LICENSE",
+      "sha256": "af6de1c2f8b64543f158327a80eb008c195825b4400331296b51e1f9f686506c"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/vendor/papercraft/paper-motion.js",
+      "sha256": "84f18bbae23a47123f823d76fe6f58de1b83fd8dcece6477015fa03c95a0e6c6"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/vendor/papercraft/paperkit-2d.js",
+      "sha256": "877df515aa0a284d0af8c8b7b3f11bf778343732e00d921b5f7deb6fddd98bf1"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/vendor/papercraft/paperkit-3d.js",
+      "sha256": "e210f0f50bbb727574e9cd5a3634aa733be7234f3c5132158d3ae5e19a70bd3d"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/vendor/three.core.js",
+      "sha256": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/runtime/vendor/three.module.js",
+      "sha256": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/accept_art.py",
+      "sha256": "1b636584d66728d4d610d622068d749fc1e873fdb02a36ed7919b49db50ad312"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/art_handoff.py",
+      "sha256": "1f990da192523ad0fca6c252c63fc19ec6b5ff005eb71fa9d48a33d5c681d312"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/art_style.py",
+      "sha256": "2f92d23e581be570e2e63f66f3455a8d2f0e365475c71434790b14df0794eee5"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/capture_evidence.py",
+      "sha256": "f8278c71f31b5b45a50c2273f909d6649145662a163b42de371f309ca7926410"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/check-route.mjs",
+      "sha256": "761748f0185a8e166eef6da10fb8e35782414e9d27da7a4c0b71e1b2b5ac5107"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/editorial.py",
+      "sha256": "da458bf9b91ebbc467724298b9792ade9e063237d0ebbe3d0afcc547652cb11c"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/evidence.py",
+      "sha256": "09c70353d0104cf48269a66ffdc8b27df04f5a8501e515c928ad9720c0c0aba1"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/excerpt.py",
+      "sha256": "84b0c31f59c46263cad82c269d456a8e11ca70cf0a5509e1b6acb0834aa8fbf1"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/flight.py",
+      "sha256": "e0caf6a661720b4197b79f1273d45336b4c7160860cd8937b76a1328aef8ab09"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/performance.py",
+      "sha256": "ad3bce2f0b84752577819b061b4b3046262f37a9421523b9bb230e08af1aafa5"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/prepare.py",
+      "sha256": "009157b9df95cf078482963598b39c98e95c2b5399e3fddc6e1f03abe614de24"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/render.py",
+      "sha256": "e0804b703c95a4d4498a7eee5ec158aed873e296d53d2cb5520963ea9d16ee96"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/scripts/scene_layout.py",
+      "sha256": "e31cceb2ab2b98dbbcf545d4a24e22ce814e4c07d79bb690b2bebf8fdf3dd4cc"
+    },
+    {
+      "path": "05-纸艺长镜头/skills/paperstage/templates/scene.mjs",
+      "sha256": "0d2fff455e3c2b520540dc9787c93b8d73be259f11a62d8e092f22e4b79bcfcc"
+    },
+    {
+      "path": "05-纸艺长镜头/tests/test_art_ports.py",
+      "sha256": "ad16e82d74352ba0d07ee0916edb9085415000e8a52522d7a41ade0cbf2a4d1f"
+    },
+    {
       "path": "AGENTS.md",
-      "sha256": "cdaee8b4f136212c85f2fe0577cda971d8fdfdc24afc5186b6ab1c3765acb590"
+      "sha256": "73d2091be3697370da2612d645634727f9c4e948016788cd5cee58c12c2622c3"
     },
     {
       "path": "LICENSE",
@@ -736,11 +1064,11 @@
     },
     {
       "path": "README.md",
-      "sha256": "31f53d2a1f72b8ce3b074c38c53534a9e4bdb222a098fc0fc46443a76fe88533"
+      "sha256": "fcc9f7c7f25d2da42ffe5f1b4c244b0418fb1ec1de9b33b1298ea0084ac6098e"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
-      "sha256": "f262a74968887b23b21ebace235b1d945411287138f27e2078f32515c853fe33"
+      "sha256": "96387fa0f5ac43ea23faa09553208743ba8f17c2bca35947c5f0eac48e0dee8f"
     },
     {
       "path": "docs/COMMERCIAL-LICENSE.md",
@@ -768,23 +1096,23 @@
     },
     {
       "path": "docs/getting-started.md",
-      "sha256": "2cb6e7200ac672dbb9210821c3c13c96c92ef665d32a3ab18b98a27fcc636df8"
+      "sha256": "cf0144c93cd6dfe8bd3e227528dfb6578e9544844ba49cabd9bc5af6ebe15af8"
     },
     {
       "path": "docs/i18n/README.en.md",
-      "sha256": "03deee989789f549ac6b3ee383d25f11b89c799bfdcd9239648e8be15e46f7f9"
+      "sha256": "d4c3b2704c426438013191075aff2bdb579d305c00389b14c9df3c02e6695157"
     },
     {
       "path": "docs/i18n/README.es.md",
-      "sha256": "0d257a0ff7a8120804b5ad3fdd113c4955ce47dcb34c99b234a3af8078a8be79"
+      "sha256": "a690254d5dc3fb97f44c52c0ec079eaefa38ab37791dcb7a0d99d167f181eaaa"
     },
     {
       "path": "docs/i18n/README.fr.md",
-      "sha256": "61bf7722840bd1c08e9af778ab21a20b5c5ef3ef7474161a350a085ad5e92e7c"
+      "sha256": "9958919343e5759c1cc15587179e6a5b2dfb0f23d3c95e664e69c140c8121a90"
     },
     {
       "path": "docs/i18n/README.ja.md",
-      "sha256": "6c6457c35650c6857105630cccb4cd5390e6c2d7c7b088f14e4ca2adc8f392ad"
+      "sha256": "c6b61b0f9b5e5b95d47fdcfc55b3fb3eac40aefd70d3082deddda97a4327f748"
     },
     {
       "path": "docs/i18n/README.zh-CN.md",
@@ -792,11 +1120,11 @@
     },
     {
       "path": "docs/skills.md",
-      "sha256": "a4d42f56b8f17b0f784ced95f0ad459a7d55dc54b3bec35776e713b6572cbda8"
+      "sha256": "6cfb7f3148949a169c62bac549031d88dcdbb7e4f8cbb6b10d453e9ff89f52be"
     },
     {
       "path": "examples/gallery/README.md",
-      "sha256": "3569a7b33c8c7f125ab67bf7b1fa50245a152918fa66ed299962c01f3617f51a"
+      "sha256": "e9d170c781f7de6833c76e2f46378a53d7217a63fa6d0ec6713003b76ad312b0"
     },
     {
       "path": "examples/gallery/greening-compare.gif",
@@ -808,7 +1136,7 @@
     },
     {
       "path": "examples/gallery/index.html",
-      "sha256": "21b437b2a484c096e94fd0f0febd395ee7bc9f45d8c66ac9b5e074f7de92be96"
+      "sha256": "a6dae892a6d1cfe09b4c4cef56fb867cc8a07e74cda3032badb533c7b4d30ced"
     },
     {
       "path": "examples/gallery/mail-rail.gif",
@@ -1028,11 +1356,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "c179e8ac6857dcbf0327ef93238f222d674e85ed86848368c8a887933ffdae29"
+      "sha256": "920e51b0dc08ad1c0acd23cd90efd3711d4ff54ccec9fff6edce56b5ae89c091"
     },
     {
       "path": "package.json",
-      "sha256": "e32c914905de40c531bc32e36b04afb017cf06981d6cf21906e70af4b4055c02"
+      "sha256": "eced18810b96975d9eda34071c36a5e2a4e2e17d76366c95d945ec3a2371faaf"
     },
     {
       "path": "reference-library/typography/browser-font-check.json",
@@ -1424,7 +1752,7 @@
     },
     {
       "path": "workflows/catalog.json",
-      "sha256": "5d720cdbf532d38f63b0875f4a1b173189a6075acb8ce99deedbbd9adff05bba"
+      "sha256": "f494c61e2e1e983812e97d760259657ec5cfd9b20af44b3a6d6e035312c1093a"
     },
     {
       "path": "workflows/talk-motion/tools/render.mjs",

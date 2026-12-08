@@ -30,3 +30,7 @@ The original production workflow used RVM MobileNetV3 FP32 through ONNX Runtime 
 The project license does not impose noncommercial terms on RVM, FFmpeg or other upstream software. No upstream RVM implementation files or pretrained weights are bundled. The local adapter invokes the model with its documented ONNX inputs and outputs. Downloading separately does not by itself settle every combined-work licensing question; any later combined binary/model distribution requires its own license review. Source distribution excludes `.runtime/`, `.venv/`, and `node_modules/`.
 
 FFmpeg fallback installation uses only the conda-forge GPL build, through an isolated micromamba prefix. Package-manager and environment licenses remain in the installed packages. The source repository does not redistribute those binary packages. Rejected third-party static builds are not installation defaults.
+
+## Paperstage
+
+三维纸艺底层使用 Shikhar 的 [Papercraft](https://github.com/xikhar/papercraft/tree/30e9aaff8aa244e2237f3ea8921952dcd2e8cda8) 与 [Three.js](https://threejs.org/)。相应版本、改动和 MIT 许可见[随包运行时说明](05-纸艺长镜头/skills/paperstage/runtime/vendor/SOURCES.md)。[三期样片](05-纸艺长镜头/examples/README.md)供观看，技术依赖的许可适用于其各自文件。
