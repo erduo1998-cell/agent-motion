@@ -7,7 +7,9 @@ Open this whole folder in your coding agent. Tell it what you have, what the vie
 - **[Save an effect](../../01-拆片建库/README.md)** — Study one complete entrance and exit, rebuild it as a template, then test it with different words.
 - **[Animate an explanation](../../02-口播动效/README.md)** — Keep the speaker’s audio and put the drawing or title on the word that needs it.
 - **[Generate a cutaway](../../03-AI镜头生成/README.md)** — Plan who does what, look at the storyboard, then ask the video model to perform it.
-- **Story films · previews only.** The production workflow is being revised.
+- **[Make a story film](../../04-故事短片/README.md)** — Start with a question. Approve the narration and a still from each scene, then follow the crew through animation and filming in Blender.
+
+**Before a full production**　In the author’s AGY tests, one full run took about 10–12 hours and used roughly 50% of the Gemini Ultra 5x weekly quota. Length and revisions affect usage. You can start with just the topic or script.
 
 
 ## Examples
@@ -15,8 +17,8 @@ Open this whole folder in your coding agent. Tell it what you have, what the vie
 | Reusable title | Talking head · before and after |
 | --- | --- |
 | [<img width="250" src="../../examples/gallery/orbit-original.gif" alt="Reusable title">](../../01-拆片建库/examples/pulse-card/previews/original.mp4) | [<img width="250" src="../../examples/gallery/greening-compare.gif" alt="Talking head · before and after">](../../examples/gallery/greening-compare.mp4) |
-| **Generated cutaway** | **Story film · preview** |
-| [<img width="250" src="../../examples/gallery/meeting.gif" alt="Generated cutaway">](../../examples/gallery/meeting-17.mp4) | [<img width="250" src="../../examples/gallery/mail-rail.gif" alt="Story film · preview">](../../examples/gallery/mail-rail.mp4) |
+| **Generated cutaway** | **Story film · Potala Palace** |
+| [<img width="250" src="../../examples/gallery/meeting.gif" alt="Generated cutaway">](../../examples/gallery/meeting-17.mp4) | [<img width="145" src="../../examples/gallery/potala.gif" alt="Story film · Potala Palace">](../../examples/gallery/potala.mp4) |
 
 **Production archive · final footage and project files** · [《AI 带来的不只是提效》](../../examples/originals/ai-beyond-efficiency/README.md) · [《PDSA 循环》](../../examples/originals/pdsa-cycle/README.md) · [All examples](../../examples/gallery/README.md)
 
@@ -28,6 +30,13 @@ Install Node.js 22 or newer. Clone the repository and list the available workflo
 git clone https://github.com/erduo1998-cell/agent-motion.git
 cd agent-motion
 node scripts/workflows.mjs list
+```
+
+See the story-film roles and enable them in this project.
+
+```sh
+node scripts/workflows.mjs show story-film
+node scripts/workflows.mjs enable story-film
 ```
 
 To add the talking-head skills to your project, run the first command. The second installs the tools for real footage, including person matting. You can also double-click `start.command` on macOS or `start.bat` on Windows.
@@ -43,6 +52,6 @@ For the JavaScript dependencies alone, run `npm ci`. To browse the examples, sta
 npm run serve
 ```
 
-[中文首页 · 4 diagrams](../../README.md) · [11 skills](../skills.md) · [License](../../LICENSE)
+[中文首页 · 4 diagrams](../../README.md) · [21 skills](../skills.md) · [License](../../LICENSE)
 
 Commercial use requires separate written permission.

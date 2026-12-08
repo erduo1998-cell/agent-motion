@@ -74,6 +74,57 @@
         }
       ],
       "directory": "03-AI镜头生成"
+    },
+    {
+      "id": "story-film",
+      "name": "故事短片",
+      "purpose": "从选题到有旁白和双语字幕的竖屏故事短片。",
+      "input": "想讲的主题、已有证据或本集已确认的稿件与素材",
+      "output": "有声成片、字幕、可编辑的 Blender 工程和审片记录",
+      "beforeStart": "开整集前先看用量。作者实测完整制作一集约需 10–12 小时，约用掉 Gemini Ultra 5x 每周额度的 50%。这是该制作环境的实测值，单集实际用量随时长和返工而变。",
+      "skills": [
+        {
+          "id": "am-direct-story",
+          "name": "总导演"
+        },
+        {
+          "id": "am-write-narration",
+          "name": "选题写稿"
+        },
+        {
+          "id": "am-time-voice",
+          "name": "配音与实声对齐"
+        },
+        {
+          "id": "am-plan-story",
+          "name": "分场分镜"
+        },
+        {
+          "id": "am-build-sets",
+          "name": "搭建布景"
+        },
+        {
+          "id": "am-style-sets",
+          "name": "材质与氛围"
+        },
+        {
+          "id": "am-build-cast",
+          "name": "人物制作"
+        },
+        {
+          "id": "am-stage-action",
+          "name": "镜内实演"
+        },
+        {
+          "id": "am-shoot-story",
+          "name": "全片摄影"
+        },
+        {
+          "id": "am-review-story",
+          "name": "原速审片"
+        }
+      ],
+      "directory": "04-故事短片"
     }
   ]
 }

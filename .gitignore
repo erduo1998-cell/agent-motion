@@ -24,3 +24,5 @@ __pycache__/
 .agents/skills/am-*/
 my-library/
 secrets/
+/04-故事短片/episodes/
+/04-故事短片/.venv/

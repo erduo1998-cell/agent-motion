@@ -25,7 +25,11 @@
 | [![《AI 带来的不只是提效》定稿画面](../originals/ai-beyond-efficiency/preview.gif)](../originals/ai-beyond-efficiency/preview.mp4) | [![《PDSA 循环》定稿画面](../originals/pdsa-cycle/preview.gif)](../originals/pdsa-cycle/preview.mp4) |
 | [看定稿](../originals/ai-beyond-efficiency/preview.mp4) · [工程文件和用法](../originals/ai-beyond-efficiency/README.md) | [看定稿](../originals/pdsa-cycle/preview.mp4) · [工程文件和用法](../originals/pdsa-cycle/README.md) |
 
-## 故事短片 · 样片先看
+## 故事短片
+
+[![镜头从布达拉宫全景进入工匠工作的墙面](potala.gif)](potala.mp4)
+
+**[《布达拉宫的“草墙”和“甜墙”》· 2 分 54 秒](potala.mp4)**　跟着工匠走近红宫的草墙与白墙的施工现场。全片为竖屏，带中文旁白和中英字幕。[同款制作流程](../../04-故事短片/README.md)
 
 | [应县木塔 · 看完整短片](pagoda.mp4) | [伦敦邮政铁路 · 看折纸样片](mail-rail.mp4) |
 | --- | --- |

@@ -25,6 +25,7 @@ function run() {
   const flow = workflows.find(({ id, name }) => id === key || name === key);
   if (!flow) throw new Error('找不到该流程。运行 list 查看可用流程。');
   const folder = flow.directory;
+  if (flow.beforeStart) console.log(flow.beforeStart + '\n');
   console.log(`${flow.name}\n输入: ${flow.input}\n交付: ${flow.output}\n入口: ${folder}/AGENTS.md`);
   const changes = [];
   for (const skill of flow.skills) {

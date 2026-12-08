@@ -1,4 +1,4 @@
-# 三条可用流程里的 11 项本领
+# 四条可用流程里的 21 项本领
 
 直接点一个名字可以看它接什么、怎么做、把什么交给下一位。两个旧口播入口继续支持过去的工程。
 
@@ -27,3 +27,18 @@
 - 09 [补镜设计](../03-AI镜头生成/skills/am-plan-inserts/SKILL.md) · `am-plan-inserts`
 - 10 [绘制故事板](../03-AI镜头生成/skills/am-board-inserts/SKILL.md) · `am-board-inserts`
 - 11 [生成镜头](../03-AI镜头生成/skills/am-generate-clips/SKILL.md) · `am-generate-clips`
+
+## 故事短片
+
+从选题到最终影片有 12 道工序。总导演贯穿全片，配音和对齐、分场和分镜分别由同一岗位接手。布景、材质、表演和摄影可按场分工，每道工序另有人复核。[包内分工](../04-故事短片/AGENTS.md)
+
+- 12 [总导演](../04-故事短片/skills/am-direct-story/SKILL.md) · `am-direct-story`
+- 13 [选题写稿](../04-故事短片/skills/am-write-narration/SKILL.md) · `am-write-narration`
+- 14 [配音与实声对齐](../04-故事短片/skills/am-time-voice/SKILL.md) · `am-time-voice`
+- 15 [分场分镜](../04-故事短片/skills/am-plan-story/SKILL.md) · `am-plan-story`
+- 16 [搭建布景](../04-故事短片/skills/am-build-sets/SKILL.md) · `am-build-sets`
+- 17 [材质与氛围](../04-故事短片/skills/am-style-sets/SKILL.md) · `am-style-sets`
+- 18 [人物制作](../04-故事短片/skills/am-build-cast/SKILL.md) · `am-build-cast`
+- 19 [镜内实演](../04-故事短片/skills/am-stage-action/SKILL.md) · `am-stage-action`
+- 20 [全片摄影](../04-故事短片/skills/am-shoot-story/SKILL.md) · `am-shoot-story`
+- 21 [原速审片](../04-故事短片/skills/am-review-story/SKILL.md) · `am-review-story`
