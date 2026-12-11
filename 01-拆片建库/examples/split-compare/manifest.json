@@ -1,0 +1,103 @@
+{
+  "id": "split-compare",
+  "version": "1.0.0",
+  "backend": "split-compare",
+  "slots": [
+    "left",
+    "right",
+    "dimension",
+    "accent",
+    "duration"
+  ],
+  "defaults": {
+    "left": "WALK IS SLOWER",
+    "right": "BIKE IS FASTER",
+    "dimension": "SAME ROUTE",
+    "accent": "#986D3D",
+    "duration": 4
+  },
+  "files": [
+    "source/layout.json"
+  ],
+  "description": "Editable side-by-side comparison under a shared criterion.",
+  "match": {
+    "schema_version": 1,
+    "evidence": {
+      "kind": "authored_demo",
+      "visibility": "public",
+      "reference": "examples/series/episode.srt",
+      "source_version": "v2.3.0",
+      "cue_ids": [
+        2
+      ],
+      "spoken_text": "同一条路线，步行更慢，骑车更快。",
+      "start_ms": 2200,
+      "end_ms": 6200,
+      "observed_structure": {
+        "object_count": 2,
+        "relation": "same_axis",
+        "values": []
+      }
+    },
+    "profiles": [
+      {
+        "id": "two-on-one-axis",
+        "task": "comparison",
+        "method": "两张并列卡共用上方比较维度和同一条基线。",
+        "events": [
+          {
+            "cue_phrase": "步行更慢，骑车更快",
+            "event": "两项对照同时留在屏幕。",
+            "evidence_precision": "cue_window"
+          }
+        ],
+        "why": "同一屏保留两个对象和共同维度，观众可以来回看差别。",
+        "conditions": {
+          "objects": [
+            2,
+            2
+          ],
+          "relation": "same_axis",
+          "value_count": [
+            0,
+            0
+          ],
+          "unit": "none",
+          "slot_max_chars": {
+            "left": 12,
+            "right": 12,
+            "dimension": 14
+          },
+          "tones": [
+            "neutral",
+            "energetic"
+          ],
+          "aspects": [
+            "16:9"
+          ],
+          "duration_ms": [
+            3200,
+            6500
+          ],
+          "preferred_duration_ms": 4000
+        },
+        "slot_mapping": {
+          "left": "left_text",
+          "right": "right_text",
+          "dimension": "dimension"
+        },
+        "capabilities": [
+          "editable_text"
+        ],
+        "avoid_when": [
+          "三项以上比较",
+          "需要按比例呈现数值差或逐项精确对词"
+        ]
+      }
+    ]
+  },
+  "previews": {
+    "original": "previews/original.mp4",
+    "replacement": "previews/replacement.mp4"
+  }
+}

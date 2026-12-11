@@ -21,7 +21,16 @@ def render(renderer, output, sample):
     length = shot["end_f"] - shot["start_f"]
     frames = range(8 * fps, 9 * fps) if sample else range(length)
     package = ROOT / "分包工程" / shot["id"]
-    scene = runpy.run_path(str(package / "template/render.py"))[shot["canvas"]]
+    scene_source = runpy.run_path(str(package / "template/render.py"))
+    instance = ROOT / "instance.json"
+    if instance.is_file():
+        labels = json.loads(instance.read_text(encoding="utf-8"))
+        for slot, spec in zip(("plan", "do", "study", "act"), scene_source["PDSA_SPECS"]):
+            value = labels.get(slot)
+            if not isinstance(value, str) or not value.strip() or len(value) > 4:
+                raise ValueError(f"{slot} 需要 1–4 个可读字符。")
+            spec["zh"] = value
+    scene = scene_source[shot["canvas"]]
     if output.exists():
         raise FileExistsError(f"请选择新的输出文件名：{output}")
     if output.suffix.lower() != ".mp4":

@@ -4,6 +4,8 @@ Abre la carpeta completa en tu agente. Dile qué material tienes, qué debe ver 
 
 Para hacer un corto con Claude Code, WorkBuddy, Cursor, Gemini CLI, Codex o AGY, abre conversaciones distintas para la dirección, la producción y la revisión. [Claude Code · WorkBuddy · Cursor · Gemini CLI](../../04-故事短片/HOSTS.md)
 
+Una plantilla editable ahorra trabajo de animación. Aún queda decidir qué imagen acompaña cada frase. La biblioteca guarda lo que se dijo, por qué funcionó la imagen y cuándo sirve. El agente consulta la biblioteca en cada tramo. Adapta una plantilla, envía una acción a la planificación de tomas con IA o crea un gráfico a medida, por ejemplo para cifras o citas exactas. [Prueba con cinco frases](../../examples/series/README.md).
+
 ## Elige una tarea
 
 - **[Guardar un efecto](../../01-拆片建库/README.md)** — Estudia su entrada y salida, crea una plantilla y pruébala con otras palabras.

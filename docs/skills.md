@@ -4,7 +4,7 @@
 
 ## 拆片建库
 
-把参考片里的一个效果存成可换内容的模板。 [包内分工](../01-拆片建库/AGENTS.md)
+拆清楚原话想讲什么、画面为什么管用，一起存成按口播可检索的模板。 [包内分工](../01-拆片建库/AGENTS.md)
 
 - 01 [参考拆解](../01-拆片建库/skills/am-study-reference/SKILL.md) · `am-study-reference`
 - 02 [制作模板](../01-拆片建库/skills/am-build-template/SKILL.md) · `am-build-template`
@@ -13,7 +13,7 @@
 
 ## 口播动效
 
-给口播加跟着声音走的文字、图解和动画。 [包内分工](../02-口播动效/AGENTS.md)
+逐段按原话查搭配库，再套模板、交生成规划或现做。让画面跟着原声。 [包内分工](../02-口播动效/AGENTS.md)
 
 - 05 [口播画面设计](../02-口播动效/skills/am-plan-talk/SKILL.md) · `am-plan-talk`
 - 06 [动效素材制作](../02-口播动效/skills/am-build-motion-assets/SKILL.md) · `am-build-motion-assets`

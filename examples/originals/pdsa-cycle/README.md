@@ -12,6 +12,18 @@
 
 字母的排位、弧线运镜、合环动作和素材绘制都在同一份源码里。[渲染入口](render.py)会读取镜头、生成每帧画面，再合入这一段原有的音效轨。由此可以直接改做自己的版本。
 
+## 从字幕库套用
+
+这个模板对准作者第 291–294 句。念到英文四步时画面依次推近四张卡，念中文时合成一个环。[获准分发的四句原话](source-cues.srt) · [话画搭配记录](manifest.json) · [实际改字重渲版](previews/replacement.mp4)
+
+它适用于 PDSA 四步闭环、4:3 画面和约 10 秒的字幕窗。仅在 Apple Silicon 原生运行时已准备好时才给匹配命令传 `--runtime apple-silicon`。查询的 `content.framework` 填 `PDSA`，四个中文词对应 `stage_one` 到 `stage_four`。固定的英文词继续准确显示 PDSA。创建实例后，沿下面的方法在实例中构建和出片。
+
+```sh
+python3 01-拆片建库/tools/template.py instantiate pdsa-cycle 1.0.0 --bundled --out work/pdsa --set 'plan=试做'
+```
+
+上面一行在仓库根目录运行。实例 `render.py` 会从 `instance.json` 读取四个中文槽。直接打开原工程渲染时会沿用定稿配置。
+
 ## 在 Mac 上重新导出
 
 在这个样例文件夹里打开终端。以下步骤适用于装有 Apple Silicon、Homebrew 和 Xcode Command Line Tools 的 Mac。Python 使用 ARM64 的 3.11 或更新版本。首次构建会下载 Rust 依赖。

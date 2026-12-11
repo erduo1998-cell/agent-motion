@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "tasks": {
+    "comparison": ["对比", "按同一维度看两个对象或前后状态"],
+    "quantity": ["数字／数据", "让观众读懂数值、单位、比例或趋势"],
+    "process": ["步骤／流程", "展示有先后依赖、分支或循环的步骤"],
+    "cause_effect": ["因果", "说明哪种原因或动作带来结果"],
+    "reversal": ["转折／反常识", "先建立预期，再显出修正"],
+    "enumeration": ["列举", "展示可换序的并列成员"],
+    "definition": ["概念定义", "说明概念的意思、组成或边界"],
+    "example": ["举例", "以具体对象或动作说明抽象判断"],
+    "emphasis": ["强调／情绪", "把注意力收束到已讲清的重点或情绪"],
+    "citation": ["引用／证据", "让出处、原文和它支持的论点可核对"],
+    "question": ["提问／悬念", "让观众期待一个答案或冲突的解决"],
+    "orientation": ["人物／场景／章节定位", "说明谁、何时、何地或本段主题"],
+    "transition": ["承接／回扣", "用前句的对象或状态引到下一层意思"]
+  },
+  "relations": ["single", "parallel", "same_axis", "change", "ordered", "cycle", "causal", "contrast", "instance_of", "attribution"],
+  "tones": ["neutral", "restrained", "energetic", "solemn"],
+  "capabilities": ["editable_text", "literal_number", "literal_source", "word_anchored_event"],
+  "runtimes": ["portable", "apple-silicon", "private-external"]
+}

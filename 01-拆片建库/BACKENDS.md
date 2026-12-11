@@ -9,7 +9,7 @@
 ```sh
 python3 tools/template.py add examples/pulse-card --library ./my-library
 python3 tools/template.py list --library ./my-library
-python3 tools/template.py instantiate pulse-card 1.0.0 --library ./my-library --out ./my-episode --set 'title=BLUE HOUR' --set 'accent=#71D7DF' --set duration=2.5
+python3 tools/template.py instantiate pulse-card 1.1.0 --library ./my-library --out ./my-episode --set 'title=BLUE HOUR' --set 'accent=#71D7DF' --set duration=2.5
 python3 tools/template.py render ./my-episode
 ```
 
@@ -21,7 +21,7 @@ python3 tools/template.py render ./my-episode
 
 复制 [样例清单](examples/pulse-card/manifest.json) 的结构。为每种设计取一个 `id`，用三段数字标注版本。清单列出以下内容。
 
-- `backend` 可选 `pulse-card` 或 `external`。前者驱动上面的原创几何效果，后者容纳由独立工具驱动的可编辑源工程。
+- `backend` 可以用内置圆环 `pulse-card`、对照 `split-compare`、数字 `number-card` 或现有外部工程 `external`。新增工程须提供 [`match` 话画搭配记录](MATCHING.md)。
 - `files` 逐个列出 `source/` 内的工程入口、资产及其授权记录。登记由用户确认可使用的文件，排除凭证、机器配置、原参考片和缺乏转授权的分析材料。目录遍历、隐藏文件及符号链接会被拒绝。
 - `slots` 是允许本期替换的参数名，`defaults` 给出基线值。外部工程的作者在工程适配层把这些参数接回自己的内容配置。几何模板支持 `title`、`accent` 和秒数 `duration`。
 - `previews.original` 和 `previews.replacement` 是同一版本完整出片的两个相对路径，放在 `previews/`。已验收的案例连同经过权利核对的两条预览一起登记。未够公开条件的片段可在创作者自己的本地库使用。`description` 可记录适用场合。库内保留输入的文件名和布局。

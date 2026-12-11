@@ -1,0 +1,136 @@
+{
+  "id": "pdsa-cycle",
+  "version": "1.0.0",
+  "backend": "external",
+  "project_layout": "root",
+  "slots": [
+    "plan",
+    "do",
+    "study",
+    "act"
+  ],
+  "defaults": {
+    "plan": "计划",
+    "do": "执行",
+    "study": "研究",
+    "act": "处置"
+  },
+  "files": [
+    "README.md",
+    "render.py",
+    "source-cues.srt",
+    "共享工程/keynote_kit.py",
+    "共享工程/render_package.py",
+    "分包工程/B16/sound/已混音轨.flac",
+    "分包工程/B16/template/render.py",
+    "字体/IBMPlexMono-Light.ttf",
+    "字体/IBMPlexMono-OFL.txt",
+    "引擎/4k-4x3.patch",
+    "引擎/4x3.patch",
+    "引擎/ff-tracking/LICENSE",
+    "引擎/ff-tracking/tools/backend.rs",
+    "引擎/motion/Cargo.lock",
+    "引擎/motion/Cargo.toml",
+    "引擎/motion/shaders/plane.sksl",
+    "引擎/motion/src/main.rs",
+    "引擎/upstream.lock.json",
+    "时间线.json",
+    "构建运行时.sh"
+  ],
+  "description": "作者实拍口播配套的四阶段戴明环原工程。需 Apple Silicon Mac 与本文档所列原生运行时。",
+  "match": {
+    "schema_version": 1,
+    "evidence": {
+      "kind": "author_final",
+      "visibility": "public",
+      "reference": "examples/originals/pdsa-cycle/source-cues.srt",
+      "source_version": "《通用智能体项目制·实操》第12段 B16 定稿",
+      "cue_ids": [
+        291,
+        292,
+        293,
+        294
+      ],
+      "spoken_text": "在日常实测的调优过程里\n我自己采用的核心方法是戴明环的 PDSA\n也就是 Plan Do Study Act\n计划 执行 研究 处置",
+      "start_ms": 562040,
+      "end_ms": 572060,
+      "observed_structure": {
+        "object_count": 4,
+        "relation": "cycle",
+        "values": []
+      }
+    },
+    "profiles": [
+      {
+        "id": "four-stage-cycle",
+        "task": "process",
+        "runtime": "apple-silicon",
+        "method": "画面先列四张字母卡，再按顺序推进，最后把卡收成同一个环。",
+        "events": [
+          {
+            "cue_phrase": "Plan Do Study Act",
+            "event": "近景依次掠过四张英文卡。",
+            "evidence_precision": "cue_window"
+          },
+          {
+            "cue_phrase": "计划 执行 研究 处置",
+            "event": "四个汉字标签随卡片聚成闭环。",
+            "evidence_precision": "cue_window"
+          }
+        ],
+        "why": "先按口播次序把四项分开给读，再让它们回到同一闭环，既区分步骤又显示周而复始的关系。",
+        "conditions": {
+          "objects": [
+            4,
+            4
+          ],
+          "relation": "cycle",
+          "value_count": [
+            0,
+            0
+          ],
+          "unit": "none",
+          "slot_max_chars": {
+            "plan": 4,
+            "do": 4,
+            "study": 4,
+            "act": 4
+          },
+          "tones": [
+            "neutral",
+            "restrained"
+          ],
+          "aspects": [
+            "4:3"
+          ],
+          "duration_ms": [
+            10000,
+            10033
+          ],
+          "preferred_duration_ms": 10020,
+          "fixed_content": {
+            "framework": "PDSA"
+          }
+        },
+        "slot_mapping": {
+          "plan": "stage_one",
+          "do": "stage_two",
+          "study": "stage_three",
+          "act": "stage_four"
+        },
+        "capabilities": [
+          "editable_text"
+        ],
+        "avoid_when": [
+          "有分支或并列，不能读成一个环",
+          "需要改英文四项或精确逐词重排",
+          "画幅不是 4:3 或当前没有原生运行条件"
+        ]
+      }
+    ]
+  },
+  "previews": {
+    "original": "previews/original.mp4",
+    "replacement": "previews/replacement.mp4"
+  }
+}
