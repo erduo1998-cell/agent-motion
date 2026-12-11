@@ -2,8 +2,18 @@ import { readdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { root } from './runtime.mjs';
-// Expand tests in Node, not in a POSIX shell: npm uses cmd.exe on Windows.
-const tests = readdirSync(path.join(root, 'tests')).filter(name => name.endsWith('.test.mjs')).sort().map(name => path.join(root, 'tests', name));
-const result = spawnSync(process.execPath, ['--test', ...tests], { cwd: root, stdio: 'inherit', windowsHide: true });
-if (result.error) console.error(result.error.message);
-process.exitCode = result.status ?? 1;
+
+const testRoot = path.join(root, 'tests');
+// Run subprocess-heavy suites directly to keep their pipes out of the Node
+// test worker reporting channel on Windows.
+const direct = ['render-window.test.mjs', 'template-match.test.mjs'];
+const tests = readdirSync(testRoot)
+  .filter(name => name.endsWith('.test.mjs') && !direct.includes(name))
+  .sort()
+  .map(name => path.join(testRoot, name));
+const commands = [['--test', ...tests], ...direct.map(name => [path.join(testRoot, name)])];
+for (const args of commands) {
+  const result = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit', windowsHide: true });
+  if (result.error) console.error(result.error.message);
+  if (result.status !== 0) process.exitCode = result.status ?? 1;
+}

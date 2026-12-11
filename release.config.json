@@ -1736,7 +1736,7 @@
     },
     {
       "path": "scripts/test.mjs",
-      "sha256": "82a10fd5786235bdc417e2b9dd716f6d09f067720de550416dbac159e410f023"
+      "sha256": "3965796e28e1d7edb92b099334149fce785bde058287786e3ba99b93f613c6cd"
     },
     {
       "path": "scripts/workflows.mjs",
