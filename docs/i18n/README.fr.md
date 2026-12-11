@@ -4,6 +4,8 @@ Ouvrez tout le dossier dans votre agent. Expliquez ce que vous avez, ce que le p
 
 Pour réaliser un court métrage avec Claude Code, WorkBuddy, Cursor, Gemini CLI, Codex ou AGY, ouvrez des conversations distinctes pour la direction, la production et la relecture. [Claude Code · WorkBuddy · Cursor · Gemini CLI](../../04-故事短片/HOSTS.md)
 
+Un modèle modifiable fait gagner du temps. Encore faut-il savoir quelle image va avec chaque phrase. La bibliothèque garde la phrase, le rôle de l’image et les situations où elle fonctionne. Votre agent la consulte pour chaque passage. Il adapte un modèle, transmet une action à la préparation d’un plan IA ou crée une image sur mesure, par exemple pour des chiffres exacts ou une citation. [Essayer les cinq phrases](../../examples/series/README.md).
+
 ## Choisir une tâche
 
 - **[Garder un effet](../../01-拆片建库/README.md)** — Observez son entrée et sa sortie, faites-en un modèle et essayez de changer le texte.

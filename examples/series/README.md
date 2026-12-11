@@ -1,22 +1,33 @@
-# 用同一个包装做下一期
+# 给五句原话选画面
 
-这段字幕是为练习新写的。一条四秒的小片中，第二句话从 1 秒到 3 秒。练习把做好的包装放在这两秒，前后回到原画面，声音接着走。真实栏目用自己的剪辑底片和原声替换底片即可。
+这份练习的五句字幕是为项目自写的。把新的一段口播交给你的 Agent 时，它也会先问每句要让人看懂什么，然后查库。你可以看它选了哪一版、为什么合适，以及下一个段落打算自己做还是交给生成。
 
-从仓库根目录运行，下面的文件都放在自己的工作目录中。需要 Python、Pillow、FFmpeg 和 ffprobe。若系统使用 `python` 或 `py -3`，替换命令里的 `python3`。
+## 从字幕直接跑一次
 
-```sh
-mkdir -p work
-python3 01-拆片建库/tools/template.py add 01-拆片建库/examples/pulse-card --library work/library
-python3 01-拆片建库/tools/template.py list --library work/library
-python3 01-拆片建库/tools/template.py instantiate pulse-card 1.0.0 --library work/library --out work/title --set 'title=NEXT STOP' --set 'accent=#72CCA6' --set duration=2
-python3 01-拆片建库/tools/template.py render work/title
-```
-
-上一步得到本期改过字的两秒镜段。下面生成一条带声音的练习底片，再把新包装放回第二句话。
+从仓库根目录运行。查询只用 Python 标准库，无需预先安装流程或渲染工具。
 
 ```sh
-ffmpeg -f lavfi -i color=c=navy:s=640x360:r=24:d=4 -f lavfi -i sine=frequency=220:duration=4 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest work/host.mp4
-python3 examples/series/insert.py --host work/host.mp4 --srt examples/series/episode.srt --first 2 --last 2 --insert work/title/preview.mp4 --output work/episode.mp4
+python3 01-拆片建库/tools/template.py route --bundled --srt examples/series/episode.srt --aspect 16:9
 ```
 
-交接材料是同版字幕、宿主底片、模板版本、本期镜号和渲好的镜段。这个示例沿用底片的声音，只替换第二句话的画面。需要场内遮挡或相机穿过模板时，由场景和摄影岗位接收分层素材，在原场景工程里完成。
+| 字幕 | 画面决定 |
+| --- | --- |
+| 1 · 请记住「下一站」。 | 圆环引出一个短标题。 |
+| 2 · 同一条路线，步行更慢，骑车更快。 | 对照卡在同一屏保留两项和共同维度。 |
+| 3 · 计时结果是 6 分钟。 | 数字卡在一起显示数值和单位。 |
+| 4 · 举例说一张车票被风吹起。 | 给 AI 镜头规划。用票从起飞到落进水洼的动作演给观众看。 |
+| 5 · 要显示那张路线图的来源和页码。 | 本期现做，把出处和页码按原文排在可编辑的图层中。 |
+
+第四条只交生成规划，可以在 [03 的镜头单](../../03-AI镜头生成/README.md) 继续安排。自己材料中说法没有这么直接时，Agent 要读相邻句和全文，然后用 [同一套查库条件](../../01-拆片建库/MATCHING.md) 补标后再跑。
+
+## 换字并放回原声
+
+下面用第 1 条的版本和时窗重渲。把 `work/host.mp4` 换成与 SRT 同版的口播底片。需要 Pillow、FFmpeg 和 ffprobe。路径确保指向你有权使用的底片和字体。
+
+```sh
+python3 01-拆片建库/tools/template.py instantiate pulse-card 1.1.0 --bundled --out work/next-stop --set 'title=下一站' --set duration=2.2
+python3 01-拆片建库/tools/template.py render work/next-stop --font 'reference-library/typography/fonts/notosanssc/NotoSansSC[wght].ttf'
+python3 examples/series/insert.py --host work/host.mp4 --srt examples/series/episode.srt --first 1 --last 1 --insert work/next-stop/preview.mp4 --output work/episode.mp4
+```
+
+按同样的命令对第 2、3 句分别用自己的实例目录、输出文件和实际版本。用无声模板画面覆盖选中时窗，再回到宿主画面，原音轨始终从宿主取。工作区里保留实例、换材值和渲染回执。只有字幕时可以先查看分配结果，拿到原声再核实词点。

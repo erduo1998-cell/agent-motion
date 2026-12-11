@@ -4,6 +4,8 @@ Open this whole folder in your coding agent. Tell it what you have, what the vie
 
 Start a story in Claude Code, WorkBuddy, Cursor, Gemini CLI, Codex or AGY. Follow the host guide to identify the director, author and reviewer in separate chats. [Claude Code · WorkBuddy · Cursor · Gemini CLI](../../04-故事短片/HOSTS.md)
 
+An editable template saves animation work. Choosing the right picture for each line is a separate job. When you save a design, also record what the speaker was saying, how the picture helped, and when it works. The talking-head workflow checks that library for each new line. It adapts a fit, hands a scene or action to AI shot planning, or builds a custom visual for things like exact figures and quotations. [Try the five-line example](../../examples/series/README.md).
+
 ## Choose a job
 
 - **[Save an effect](../../01-拆片建库/README.md)** — Study one complete entrance and exit, rebuild it as a template, then test it with different words.

@@ -10,6 +10,8 @@
 | --- | --- |
 | [![圆环原版](orbit-original.gif)](../../01-拆片建库/examples/pulse-card/previews/original.mp4) | [![换标题和颜色](orbit-changed.gif)](../../01-拆片建库/examples/pulse-card/previews/replacement.mp4) |
 
+并排对照与数字卡也可换内容。[看对照卡](../../01-拆片建库/examples/split-compare/previews/original.mp4) · [看数字卡](../../01-拆片建库/examples/number-card/previews/original.mp4) · [用字幕试自动选模板](../series/README.md)
+
 ## 口播动效
 
 **真人口播的前后对比。** 《绿化，看见品质》左边是原片，右边是相同时间的动效成片。讲解者提到园林时，可以看到画面怎样从人切到模型。点击看 60 秒。以下三段均为此前公开的人脸模糊、静音展示版，仅供观看。[原版演示媒体说明](https://github.com/erduo1998-cell/agent-motion/blob/e7c4271a375792da1bfb98005f1edbe9c5c44280/docs/media/LICENSE.md)

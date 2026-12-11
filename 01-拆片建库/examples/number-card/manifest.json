@@ -1,0 +1,109 @@
+{
+  "id": "number-card",
+  "version": "1.0.0",
+  "backend": "number-card",
+  "slots": [
+    "metric",
+    "value",
+    "unit",
+    "accent",
+    "duration"
+  ],
+  "defaults": {
+    "metric": "ELAPSED TIME",
+    "value": "6",
+    "unit": "MIN",
+    "accent": "#F9B66A",
+    "duration": 3
+  },
+  "files": [
+    "source/layout.json"
+  ],
+  "description": "Editable single-value card with a separately replaceable label and unit.",
+  "match": {
+    "schema_version": 1,
+    "evidence": {
+      "kind": "authored_demo",
+      "visibility": "public",
+      "reference": "examples/series/episode.srt",
+      "source_version": "v2.3.0",
+      "cue_ids": [
+        3
+      ],
+      "spoken_text": "计时结果是 6 分钟。",
+      "start_ms": 6200,
+      "end_ms": 9200,
+      "observed_structure": {
+        "object_count": 1,
+        "relation": "single",
+        "values": [
+          {
+            "text": "6",
+            "unit": "分钟"
+          }
+        ]
+      }
+    },
+    "profiles": [
+      {
+        "id": "single-value",
+        "task": "quantity",
+        "method": "量名在上，数值和单位在同一组内停住。",
+        "events": [
+          {
+            "cue_phrase": "6 分钟",
+            "event": "数值与单位同显。",
+            "evidence_precision": "cue_window"
+          }
+        ],
+        "why": "一个量值独占读数位置，单位挨着数字，观众能读清这个数字代表什么。",
+        "conditions": {
+          "objects": [
+            1,
+            1
+          ],
+          "relation": "single",
+          "value_count": [
+            1,
+            1
+          ],
+          "unit": "required",
+          "slot_max_chars": {
+            "metric": 14,
+            "value": 8,
+            "unit": 6
+          },
+          "tones": [
+            "neutral",
+            "energetic"
+          ],
+          "aspects": [
+            "16:9"
+          ],
+          "duration_ms": [
+            2200,
+            5200
+          ],
+          "preferred_duration_ms": 3000
+        },
+        "slot_mapping": {
+          "metric": "metric",
+          "value": "value",
+          "unit": "unit"
+        },
+        "capabilities": [
+          "editable_text",
+          "literal_number"
+        ],
+        "avoid_when": [
+          "多值关系、趋势、图表比例",
+          "需要标出出处、页码或复杂的测量条件"
+        ]
+      }
+    ]
+  },
+  "previews": {
+    "original": "previews/original.mp4",
+    "replacement": "previews/replacement.mp4"
+  }
+}
