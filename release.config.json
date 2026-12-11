@@ -1736,7 +1736,7 @@
     },
     {
       "path": "scripts/test.mjs",
-      "sha256": "3965796e28e1d7edb92b099334149fce785bde058287786e3ba99b93f613c6cd"
+      "sha256": "997377213f182352ea636771406d32d6225e9634c62a0ba7cbb35bcf93af6ec9"
     },
     {
       "path": "scripts/workflows.mjs",
@@ -1823,8 +1823,8 @@
       "sha256": "534d8f178ec60f0c16c0ff4fe8a60cc018986df89157fd0bf4bb59f5e0c313b6"
     },
     {
-      "path": "tests/template-match.test.mjs",
-      "sha256": "9020bc85593d8cb52b3f64d1b31305779d8b64e7cdd8fdd526869b4b1f6c6343"
+      "path": "tests/template_match_test.py",
+      "sha256": "d83d6125b5b7982bf70f90d840a53232995d18f52c4b3756c2f79d8fd7e5f4c1"
     },
     {
       "path": "workflows/ai-shots/tools/clips.py",
