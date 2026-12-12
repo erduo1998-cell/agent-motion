@@ -2,37 +2,11 @@
   "version": 1,
   "workflows": [
     {
-      "id": "template-library",
-      "name": "拆片建库",
-      "purpose": "把参考片的原话、画面和搭配理由存进可编辑模板。",
-      "input": "带原声或字幕的参考片段，或自己定稿的工程与原话",
-      "output": "带匹配记录的可编辑模板、换材预览或本期镜段",
-      "skills": [
-        {
-          "id": "am-study-reference",
-          "name": "参考拆解"
-        },
-        {
-          "id": "am-build-template",
-          "name": "制作模板"
-        },
-        {
-          "id": "am-use-template",
-          "name": "套用模板"
-        },
-        {
-          "id": "am-sound-template",
-          "name": "包装音效"
-        }
-      ],
-      "directory": "01-拆片建库"
-    },
-    {
       "id": "talk-motion",
       "name": "口播动效",
-      "purpose": "按口播逐段查库，再套用模板、交生成规划或现做。",
-      "input": "口播、同版字幕、可用素材及本项目的库",
-      "output": "配原声的画面和可编辑工程",
+      "purpose": "让标题、数字和图解对准原声，保留真人或回切原片。",
+      "input": "原视频或配音和同版 SRT，只有字幕可先做方案",
+      "output": "指定时段的有声镜段、回切点和可编辑工程",
       "skills": [
         {
           "id": "am-plan-talk",
@@ -51,14 +25,50 @@
           "name": "动效配声"
         }
       ],
-      "directory": "02-口播动效"
+      "directory": "02-口播动效",
+      "effect": "给口播加包装",
+      "beforeStart": "本地制作可独立完成。查库只供参考，套用和补镜各按委托范围执行。",
+      "prompt": "参考《绿化，看见品质》，只在我讲到布局时从真人切到立体示意图，按原声逐处展示，再切回真人，交这一段和可编辑工程。",
+      "sample": "examples/gallery/greening-compare.mp4",
+      "gallery": "examples/gallery/index.html#s1"
+    },
+    {
+      "id": "template-library",
+      "name": "拆片建库",
+      "purpose": "拆出进退场和可换内容，用另一组素材验证。",
+      "input": "获准使用的参考片段和原话，或自己的定稿工程",
+      "output": "可编辑模板、替换槽、版本和原版与换材预览，或指定模板的本期实例",
+      "skills": [
+        {
+          "id": "am-study-reference",
+          "name": "参考拆解"
+        },
+        {
+          "id": "am-build-template",
+          "name": "制作模板"
+        },
+        {
+          "id": "am-use-template",
+          "name": "套用模板"
+        },
+        {
+          "id": "am-sound-template",
+          "name": "包装音效"
+        }
+      ],
+      "directory": "01-拆片建库",
+      "effect": "把喜欢的动效存成模板",
+      "beforeStart": "本地拆解和换材无需视频生成服务。原片研究权和工程分发权分开核对。",
+      "prompt": "把这段参考片里的圆环标题存成模板，保留进退场，换成“下一站”给我看两版。",
+      "sample": "01-拆片建库/examples/pulse-card/previews/replacement.mp4",
+      "gallery": "examples/gallery/index.html#s0"
     },
     {
       "id": "ai-shots",
       "name": "AI 镜头生成",
-      "purpose": "把几句讲述演成能剪进视频的镜头。",
-      "input": "字幕、选定的口播时窗与想要的场景",
-      "output": "逐镜头的视频段和时窗",
+      "purpose": "把一句话演成一个能剪回原片的动作。",
+      "input": "同版字幕、指定原句或时窗、想要的画风",
+      "output": "按委托交镜头单、四格故事板，或独立视频和裁点",
       "skills": [
         {
           "id": "am-plan-inserts",
@@ -73,15 +83,20 @@
           "name": "生成镜头"
         }
       ],
-      "directory": "03-AI镜头生成"
+      "directory": "03-AI镜头生成",
+      "effect": "只补一段镜头",
+      "beforeStart": "本地规划和编译无需付费提交。生图和视频生成分别核对授权、版本和预算。",
+      "prompt": "参考会议桌样片，只给我圈出的这句补一镜，用积木小人演出开口前的犹豫，先交四格故事板，不提交生成。",
+      "sample": "examples/gallery/meeting-17.mp4",
+      "gallery": "examples/gallery/index.html#s3"
     },
     {
       "id": "story-film",
       "name": "故事短片",
-      "purpose": "从选题到有旁白和双语字幕的竖屏故事短片。",
+      "purpose": "从问题写到旁白，按实声分场，在 Blender 搭景拍摄。",
       "input": "想讲的主题、已有证据或本集已确认的稿件与素材",
       "output": "有声成片、字幕、可编辑的 Blender 工程和审片记录",
-      "beforeStart": "开整集前先看用量。作者实测完整制作一集约需 10–12 小时，约用掉 Gemini Ultra 5x 每周额度的 50%。这是该制作环境的实测值，单集实际用量随时长和返工而变。",
+      "beforeStart": "作者在 macOS 上用 AGY 实测，完整一轮约 10–12 小时，约用去 Gemini Ultra 5x 周额度的 50%。场数、片长和返修会改变用量。付费配音需授权。",
       "skills": [
         {
           "id": "am-direct-story",
@@ -124,21 +139,30 @@
           "name": "原速审片"
         }
       ],
-      "directory": "04-故事短片"
+      "directory": "04-故事短片",
+      "effect": "从选题拍完整故事短片",
+      "prompt": "拍一部竖屏故事短片，讲清布达拉宫的墙怎么砌，沿用纸艺布景，先给我审旁白和出处，定帧确认后再做动画。",
+      "sample": "examples/gallery/potala.mp4",
+      "gallery": "examples/gallery/index.html#s2"
     },
     {
       "id": "paperstage",
       "name": "纸艺长镜头",
-      "purpose": "把一段解说演成连续穿行的三维纸艺微缩场景。",
-      "input": "最长一分钟的原配音和同版 SRT",
-      "output": "同版有声 MP4 和可编辑的 Paperstage 三维片根",
+      "purpose": "让镜头穿过随旁白翻起的立体纸景。",
+      "input": "不超过 60 秒的原声和同版 SRT",
+      "output": "保留原声的 MP4 和可编辑三维工程",
       "skills": [
         {
           "id": "paperstage",
           "name": "Paperstage · 纸艺长镜头"
         }
       ],
-      "directory": "05-纸艺长镜头"
+      "directory": "05-纸艺长镜头",
+      "effect": "把配音做成纸艺长镜头",
+      "beforeStart": "用已授权的生图方式。没有可用额度时可先交素材清单和提示词。",
+      "prompt": "用这段配音和同版 SRT 做纸艺长镜头，保留原声，镜头连续穿过翻起的纸景，交成片和可编辑工程。",
+      "sample": "05-纸艺长镜头/examples/podcast.mp4",
+      "gallery": "examples/gallery/index.html#s4"
     }
   ]
 }

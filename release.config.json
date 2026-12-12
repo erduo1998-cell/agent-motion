@@ -1,18 +1,18 @@
 {
   "version": "2.3.0",
-  "baseline": "905fe799cdbccd0ede1a86a2a42dc7257a0975e6",
+  "baseline": "bfcf3b5589d97b7dec353f49fbb46fc61c95e31e",
   "files": [
     {
       "path": ".agents/motion-craft-install.json",
-      "sha256": "5d87b92ef79ad82e405ce71445b2a4910344a168c21d61d9b4c8f97c714a98b2"
+      "sha256": "1e542aa782796831375291d1617af6bcd34161a2d8259b6153f19a75f73baea2"
     },
     {
       "path": ".agents/skills/motion-craft/SKILL.md",
-      "sha256": "38062e30a8472cfe1970963acda3f0c6a818f696247f62046ddd7e7c6c79bda2"
+      "sha256": "abd0f18b66b30d8e6d9479eb0160bb3302f63931b869c593bc189c9710781bbd"
     },
     {
       "path": ".agents/skills/motion-craft/agents/openai.yaml",
-      "sha256": "e75841c0bceb255dd8d2479525f92fdf1a2051c6ba9d529b71225b609abdfc8b"
+      "sha256": "725e7864998724c2e49921e0954696bae50f2e94bef37ee881998903d8c52a0d"
     },
     {
       "path": ".agents/skills/motion-craft/references/atlas-notes.md",
@@ -92,7 +92,7 @@
     },
     {
       "path": ".agents/skills/motion-craft/references/production-foundations.md",
-      "sha256": "444b39d7c9f2f10a4311f5ae119405e995ab583e21e8e11623db15d2299a3d4e"
+      "sha256": "aa7b489b4da4ee7e4bad4862f91125abe31ee3b3c4ef36dd537a7d5d672975e8"
     },
     {
       "path": ".agents/skills/motion-craft/references/scene-craft.md",
@@ -208,11 +208,11 @@
     },
     {
       "path": ".agents/skills/srt-reference-to-three/SKILL.md",
-      "sha256": "8a316ed5f2b7fcad6179ad0dc18c4f0a1f5e68697de24af648a68f65f0a81554"
+      "sha256": "ac853f5c0d79f2674dd381b9cfc0b93da1b41a2d54f010873c73059a22cecac6"
     },
     {
       "path": ".agents/skills/srt-reference-to-three/agents/openai.yaml",
-      "sha256": "2876973b531c0bd356331a6363eb9a19c260754fcf9fe51e3640c92f8b75b2e0"
+      "sha256": "2f4537db4e8e3ead546ad69cbe62c4229a3bbeceef255cf94ac897615354acde"
     },
     {
       "path": ".agents/skills/srt-reference-to-three/references/opening-design.md",
@@ -224,7 +224,7 @@
     },
     {
       "path": ".agents/skills/srt-reference-to-three/references/production-foundations.md",
-      "sha256": "7c95307b889716b76215362ab3b77032b68321808f36f199beb2df5e851b5693"
+      "sha256": "8ee21ae2db4bbb5751639eb58a1b027613cf233d88d8349f1dfe5642987aaa36"
     },
     {
       "path": ".agents/skills/srt-reference-to-three/references/production.md",
@@ -260,7 +260,7 @@
     },
     {
       "path": ".github/CONTRIBUTING.md",
-      "sha256": "cb1f0e19a80d5658c963afd205ba7b3de46c0fee778ffa0d09549c4d874c166c"
+      "sha256": "cde25a304031e4e0c81e3cdfa49f7f125b960d0a4688baf45443fa1b40302ae2"
     },
     {
       "path": ".github/SECURITY.md",
@@ -276,11 +276,11 @@
     },
     {
       "path": ".gitignore",
-      "sha256": "a0fc41ea3e1968f9289cf495bc5f969655a18bbefaf8c1becacc8319d75374f3"
+      "sha256": "9a4a584a9460f006f2ccb3470884163c4446e845488107db7a2810ba4d9c47e7"
     },
     {
       "path": "01-拆片建库/AGENTS.md",
-      "sha256": "2b3a6fbb2969c62a950bb5cdf362bf3e1bbd07ac7bcb5f0e435d62b888211a89"
+      "sha256": "db732346947122356e4fc3f77a9f871fe207db65e1da40d7f154064b4aaca6ec"
     },
     {
       "path": "01-拆片建库/BACKENDS.md",
@@ -288,11 +288,11 @@
     },
     {
       "path": "01-拆片建库/MATCHING.md",
-      "sha256": "67bf5f13a9b9da556f6dad61ff20b731dfe3f1751876d97d54bbafb5f3b766d7"
+      "sha256": "55ffee38d96f4e8aa1e6726698e481c23b66a99db3d23793523b2d0ab0d35618"
     },
     {
       "path": "01-拆片建库/README.md",
-      "sha256": "51a233cee1024b45f5a9ca8ae22a249611308fff46ebd64af05c43f97cbfc171"
+      "sha256": "1aa5588ee3fe8adb0c3a3d11678d1a37c247344bef26f784e5175263da852da8"
     },
     {
       "path": "01-拆片建库/examples/number-card/manifest.json",
@@ -372,7 +372,7 @@
     },
     {
       "path": "01-拆片建库/skills/am-use-template/SKILL.md",
-      "sha256": "0735344807d82b0a55f26eedfdecb12c01cc61b7081aba3c9e4f488d34175a93"
+      "sha256": "e57485c8d824e887b9255e81e9de180105a65d51045c5394d63e089beef28894"
     },
     {
       "path": "01-拆片建库/tools/pairing_cards.py",
@@ -384,31 +384,31 @@
     },
     {
       "path": "01-拆片建库/tools/template.py",
-      "sha256": "f9e20ebc3a3ad996e42999f794dcee0018cfebb4d4ee6ccf2bb77a58a087245e"
+      "sha256": "f4e3fe7ff7d003fdb64d820a55a1db6027a4bf0c25b44552df7cad319389e8b2"
     },
     {
       "path": "01-拆片建库/tools/template_match.py",
-      "sha256": "e526e7b37e764cde40173c6b4f7da00adc6f9de9cc4d694380ce84cfe4701ef7"
+      "sha256": "90ba58a29074a7931313bf39243db4fc42bf425a803645a050e0292f4137c8af"
     },
     {
       "path": "02-口播动效/AGENTS.md",
-      "sha256": "bbd0700f9072a0d635cb526830025743aac6f978fc4e666016659beb164c6a33"
+      "sha256": "b50622ee64c3ac687d8f1160f9b0bb6f352d0d52c00f47f30bc7bbef4f38f75b"
     },
     {
       "path": "02-口播动效/BACKENDS.md",
-      "sha256": "c07ff653c6f5357df8cd41de42e53854a3f4c234e975d03db873571902582c55"
+      "sha256": "5c1e8f7a5237ef5a8ddda7ee2a29ce500b4de6692f558c3fbf3a1fde31402e82"
     },
     {
       "path": "02-口播动效/README.md",
-      "sha256": "c828f6e217a98267fa5fa48a42f57b2b0ad312ad85a5f82896f31e1bcb4041ad"
+      "sha256": "8a6df50da6b7f738bea7eb4501934f2e407bc9fe4febe3580ad2ee9130c390e5"
     },
     {
       "path": "02-口播动效/skills/am-animate-talk/SKILL.md",
-      "sha256": "5456b454c26226843f3c205967973338f1b4cd099f3ad2c1e7470f00d6d80f91"
+      "sha256": "c2f8559448da60e2595d1ad4aa178ebafd511f5f960f41012302675d624216da"
     },
     {
       "path": "02-口播动效/skills/am-build-motion-assets/SKILL.md",
-      "sha256": "ac570d6fe4ded7b87559a61997e349d725478dc47a2e4c50605ccdebc808bd98"
+      "sha256": "11b61ab3b8cf194c6cc18e29f13ea047166ba735757be8bd78679084e83ce2e8"
     },
     {
       "path": "02-口播动效/skills/am-build-motion-assets/scripts/snapshot.py",
@@ -416,7 +416,7 @@
     },
     {
       "path": "02-口播动效/skills/am-plan-talk/SKILL.md",
-      "sha256": "7c468baf009033dd6177b68b52649eb36ba14083c092dae8bc1cef9c91d14335"
+      "sha256": "929d91399e14a72e4b2b307ecf74cb81133bfc8c6b19d328a1442d56fd17f484"
     },
     {
       "path": "02-口播动效/skills/am-sound-motion/SKILL.md",
@@ -432,7 +432,7 @@
     },
     {
       "path": "03-AI镜头生成/AGENTS.md",
-      "sha256": "d8eb8e13061a13cd2b3d8b55b758ef52ed042121545e8e6509bc8d9aaddbf0ae"
+      "sha256": "513065c52049d30ec02f7e39f6cb78033d8bf5ab6af611d9d29f766db8ee1392"
     },
     {
       "path": "03-AI镜头生成/BACKENDS.md",
@@ -440,7 +440,7 @@
     },
     {
       "path": "03-AI镜头生成/README.md",
-      "sha256": "4c6f8d103de9a7acc437b02a650c3e7c562cf887f1516de12fec3efa32fce90d"
+      "sha256": "340beb97be4e8746c525888ec5648206bc831a9f477ed5e971808f924ef01549"
     },
     {
       "path": "03-AI镜头生成/examples/paper-bridge/art/S01-1.png",
@@ -480,7 +480,7 @@
     },
     {
       "path": "03-AI镜头生成/skills/am-board-inserts/SKILL.md",
-      "sha256": "7e73e0679f1082caca836197216143cedb95e42b2a21655894925fb772184ca7"
+      "sha256": "49a9bb5c2b3fa0e70f3a6b0ecf4e19e648ee42b86dabf2794cd8b9d4f3820b40"
     },
     {
       "path": "03-AI镜头生成/skills/am-board-inserts/scripts/board.py",
@@ -492,7 +492,7 @@
     },
     {
       "path": "03-AI镜头生成/skills/am-plan-inserts/SKILL.md",
-      "sha256": "25b6d55e9ad5151b1497a88aced3ee16090184cb075facdc3cd41e8f24560fcb"
+      "sha256": "d03b3bd13650e1e8115c2abcfab13a6ba369ad2ba647edb1280152f0004e9ac8"
     },
     {
       "path": "03-AI镜头生成/skills/am-plan-inserts/scripts/check_plan.py",
@@ -508,7 +508,7 @@
     },
     {
       "path": "04-故事短片/AGENTS.md",
-      "sha256": "49b6ec3d1ca2a9f6332632b0f0b557e6f9714e72f26d68c5ac92547bc67a835b"
+      "sha256": "ab5cf1c68fed75fe6f612a5e4dfcb28d07585326f8cc3d64a6e44b52ffd1a7ab"
     },
     {
       "path": "04-故事短片/BACKENDS.md",
@@ -520,7 +520,7 @@
     },
     {
       "path": "04-故事短片/README.md",
-      "sha256": "2c4edd68fa9524c6858da615529a66cb152d97d4cd5c745ec1b4ffd382089111"
+      "sha256": "ed7f56ccfe5ff8b04b6fb56554d4ff13d3539b6a47c2c18a392efe47821c42ee"
     },
     {
       "path": "04-故事短片/assets/benchmarks/lookdev-standard-v1/README.md",
@@ -612,7 +612,7 @@
     },
     {
       "path": "04-故事短片/skills/am-time-voice/SKILL.md",
-      "sha256": "ff9ea3e7687ded26ed6e5569f92838953bf97d2ba094a193571b9e930702031e"
+      "sha256": "cdedefe881fc8e4e43717b12e32af41ca9a1c29d961cb5be59e14fd259429b18"
     },
     {
       "path": "04-故事短片/skills/am-time-voice/references/voice.md",
@@ -736,7 +736,7 @@
     },
     {
       "path": "04-故事短片/tools/blender-capability/stage_handoff.py",
-      "sha256": "340d1f58cff226a2d47891d32290c6533ceaf2aa540e23bfd35092e597acb935"
+      "sha256": "c5eddc3331635828cffc581ee417636300a5afa0ddbbab7461b6e03358327697"
     },
     {
       "path": "04-故事短片/tools/blender-capability/stage_packet.py",
@@ -772,15 +772,15 @@
     },
     {
       "path": "05-纸艺长镜头/AGENTS.md",
-      "sha256": "63bb75ccda03ba58ba959b288a2790de5a121cb6053e7682ce4d5c7ac8028626"
+      "sha256": "e322171c6c65c32d04548da12c4a238ae260908ae7230458f8eb8e141475bc76"
     },
     {
       "path": "05-纸艺长镜头/README.md",
-      "sha256": "155150da628b7b776bfb9693681110b49612da9121b9f85aac76b271a8365937"
+      "sha256": "44dd62783049f380e009371f960b7fe9cccf07b564c75a569c44d8244e5c4363"
     },
     {
       "path": "05-纸艺长镜头/examples/README.md",
-      "sha256": "eeeb98a210fca65ddca3a759bd5b48147901ee0fe8a5b7a044c8edb470641dec"
+      "sha256": "6e7cad1346b33060abc060c64ee77b67a1691f6770964ebd41a2161f21c80ddb"
     },
     {
       "path": "05-纸艺长镜头/examples/bitcoin-preview.gif",
@@ -820,11 +820,11 @@
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/MANIFEST.sha256",
-      "sha256": "1843a8bf2e2780ee6271ae8d8acb537370127a2ec898ee52a8793ebd614b9e32"
+      "sha256": "6fab21f5387bdbd87a9d289eac5203af58a4cb56c3d739f469a968e18d3ec69c"
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/SKILL.md",
-      "sha256": "f9c91f632bccab80bccdb092217f0162eaecd2fa99bc78b465ee165053ad4b80"
+      "sha256": "a72581eaf76a2a2bb5291c6c186a37219973cf6b93fd994f9ca569038c1a5d9c"
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/VERSION",
@@ -832,7 +832,7 @@
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/references/asset-direction.md",
-      "sha256": "67b0bb029d797c29e0e07a89ebc79ec7d672c394be9a2f7b8584625761d7f07d"
+      "sha256": "78727a35b684ab02b42c27e58fb521af3cc0ae2f146d5cfd7f63e71f06e653b7"
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/references/cinematography.md",
@@ -908,7 +908,7 @@
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/roles/art/SKILL.md",
-      "sha256": "ed0959446e8f1a476ad671d43a5dce11226f1c3004cea09a9fa1039ec81d4458"
+      "sha256": "d26cfb42457114f84df68af0956c3cfef4094d765cf43be5976d11b937bc2e2f"
     },
     {
       "path": "05-纸艺长镜头/skills/paperstage/roles/stage/SKILL.md",
@@ -1112,7 +1112,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "5f6d5e296e0bb6be73033a34d713ead9cd51d2dcaa74f874ed40bafe06d860a4"
+      "sha256": "e1aa9f7a270a3cae8748aea9f8c7f7a0ec361c04646c26447bd597cfdb652e42"
     },
     {
       "path": "LICENSE",
@@ -1124,7 +1124,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "37b65ac551f6d0bc39b648fdbec9b6c84571b26530538497c5964af74c709be4"
+      "sha256": "87efd330cd35b615cce0a5c95fae5e6ea297f8e974aa47a96271df403355ce8b"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -1156,35 +1156,35 @@
     },
     {
       "path": "docs/getting-started.md",
-      "sha256": "b7ec52394d0fc0e16ec9829e231eb61fd7691551b17a917413addc408941ca60"
+      "sha256": "23172528462ff6751fd5bce5b321eac50d8fe6e6fd973da7e1310204b078b25f"
     },
     {
       "path": "docs/i18n/README.en.md",
-      "sha256": "71e8683f90f14f4251104b90e46027fb81991cdfb616e1928beab0f8aa54c68e"
+      "sha256": "5f141240de13bc5b88f692f847c193dbed4b112f17051281ddf52df799b571c6"
     },
     {
       "path": "docs/i18n/README.es.md",
-      "sha256": "e3ace9df5831ab7e6c36df1450cf4204ecb14168323e1e235c5ec6774697278d"
+      "sha256": "45f553ab4c5700d8c49eabb5967cea324a52f1d2d6fa2b491a2b54977e65288a"
     },
     {
       "path": "docs/i18n/README.fr.md",
-      "sha256": "45e27c656337b0da4a8024ed5880ca494792a458d9c1746826bd3768640971bb"
+      "sha256": "bf4b847036f3ded1779d93dedcdf1cf8992e46155bc727eb2132bf44cc2b01a5"
     },
     {
       "path": "docs/i18n/README.ja.md",
-      "sha256": "a4df5a12801a7da1ad2371d94c2895a5eccfff837ed730e1ce730d110e2629c9"
+      "sha256": "1876f008c0b489242a88ec3c46ea4a988518459b0db6c9683bd215c03ea1103c"
     },
     {
       "path": "docs/i18n/README.zh-CN.md",
-      "sha256": "9ae1a508834d4393715b5a7bfdf76bb218700d4374ccd1671d987a7fc8c91cac"
+      "sha256": "90425981d4dd8f91013cc8c400ce70f94952ee6be476b46fddfa31f7eacdd209"
     },
     {
       "path": "docs/skills.md",
-      "sha256": "0709577e01588a9eeab1386dc0e1cf84de2562b0bc765d3e92fc325528f8419e"
+      "sha256": "b03b760b3229ca3f821ae408536ff76ce2ced1d028f325edbedcfc39bcb0feea"
     },
     {
       "path": "examples/gallery/README.md",
-      "sha256": "35cffe8f133a34a24f0f5e5df8b748a4ec9dd44516b0727307b811018e4c167b"
+      "sha256": "96ef2d3904aacf35a953ea7d511bce1eaa39e3d4136a7e685445518a4df798bf"
     },
     {
       "path": "examples/gallery/greening-compare.gif",
@@ -1196,7 +1196,7 @@
     },
     {
       "path": "examples/gallery/index.html",
-      "sha256": "91cbd44d5d21c53c143a102db334edb7db79b6228ce38b81000096075bc95855"
+      "sha256": "dbaed1c5d9082e2c3063f648facb559bf95ef4befb4f883cf0f674488c42a81a"
     },
     {
       "path": "examples/gallery/mail-rail.gif",
@@ -1272,7 +1272,7 @@
     },
     {
       "path": "examples/originals/ai-beyond-efficiency/README.md",
-      "sha256": "e001ca0def6de54c5975145bdd610b2fd36ec1cd6b1470aa2ab180bc65bc8695"
+      "sha256": "926cbad1cce738d19ec708b04afc6dad300a295fe89c6b0626ac77b9d32902d0"
     },
     {
       "path": "examples/originals/ai-beyond-efficiency/lettering.py",
@@ -1320,7 +1320,7 @@
     },
     {
       "path": "examples/originals/pdsa-cycle/README.md",
-      "sha256": "4d5365e07d80f27de9cfb473f56c017eae285de474dbadab86889ad5bf85da45"
+      "sha256": "0c7cea884e6eaec9c3a72162792ec727f9f21e41a8730ead1fc307d3cd7a72fc"
     },
     {
       "path": "examples/originals/pdsa-cycle/manifest.json",
@@ -1420,7 +1420,7 @@
     },
     {
       "path": "examples/series/README.md",
-      "sha256": "8a51d4648611b1c03cdd03fc737b629924ab437bbf9b088bab1ac70d1c3b1f1c"
+      "sha256": "ba5ba6d02135376a8fe403f0124d40dececd6a7319559965ae31b9c63e869899"
     },
     {
       "path": "examples/series/episode.srt",
@@ -1664,7 +1664,7 @@
     },
     {
       "path": "scripts/bootstrap.mjs",
-      "sha256": "226eee1fb4be6f461944d61259b5290f0f6737be90c72c2307181da485729cc6"
+      "sha256": "5ac41969ec7efb990feb8281f6d88ee59274dddbff3618a29feaccced145bd84"
     },
     {
       "path": "scripts/browser.mjs",
@@ -1740,11 +1740,11 @@
     },
     {
       "path": "scripts/workflows.mjs",
-      "sha256": "57d73913dab6460172b2ec30c5e879e15b137034dbbb31b9a605e7d5d1e115f5"
+      "sha256": "e2104a9643c5c6e7ec31676d105c0100e5a595211c99f1e03f15517ef0ee8d72"
     },
     {
       "path": "serve.mjs",
-      "sha256": "4ae1dbaa36d2fce435690be05d39675ef50c74418ee17f7e0cfad4d8d6494f63"
+      "sha256": "faba22d064721ef075c8c7a0ea6e629066b1621e4e6d25d39fda5ae49800785d"
     },
     {
       "path": "start.bat",
@@ -1757,6 +1757,10 @@
     {
       "path": "tests/bootstrap.test.mjs",
       "sha256": "6d93426ea15de444d1ae29d405fd2938e4e35adfec90ee4535b40539fb828247"
+    },
+    {
+      "path": "tests/creator-entry.test.mjs",
+      "sha256": "bcf403bed844305c51fc9ae112df1d98e04094722f796b9adc205448f4eb58bc"
     },
     {
       "path": "tests/download.test.mjs",
@@ -1824,7 +1828,7 @@
     },
     {
       "path": "tests/template_match_test.py",
-      "sha256": "d83d6125b5b7982bf70f90d840a53232995d18f52c4b3756c2f79d8fd7e5f4c1"
+      "sha256": "a942a2de783f254f7b7fad0427562258f5e08f8195c563019d2dd94e06885e2b"
     },
     {
       "path": "workflows/ai-shots/tools/clips.py",
@@ -1832,7 +1836,7 @@
     },
     {
       "path": "workflows/catalog.json",
-      "sha256": "6b527c5d03c9fe01fe3c37a450ad68c79be9186f8be80ba1a3254a4e1223cecc"
+      "sha256": "00d34f0864c0bc9e7b272c51daa52de80ab4950fa87879e180246d6f915afd37"
     },
     {
       "path": "workflows/talk-motion/tools/render.mjs",

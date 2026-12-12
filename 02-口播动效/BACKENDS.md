@@ -9,9 +9,11 @@
 
 两个工程都附有在 Apple Silicon Mac 上重新出片的命令。
 
-## 先用字幕查库
+<a id="先用字幕查库"></a>
 
-按 [五句练习](../examples/series/README.md) 用 Python 试查库。`route` 的模板项给出实际版本、选择理由和替换值，按 `am-use-template` 建本期实例。03 镜头和现做项跟同一份方案走，合成时以原声为准。
+## 可选的字幕规划
+
+独立制作可以直接用原声安排画面。批量读字幕时可试[五句练习](../examples/series/README.md)。`plan` 默认只做口播，带库参数也只给参考。创作者选了复用，才用 `--template` 或 `--use-templates` 选版本并建本期实例。仅在选定时窗用 `--plan-inserts` 规划补镜。合成以原声为准。
 
 ## 准备口播工具
 

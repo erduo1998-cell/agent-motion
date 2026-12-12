@@ -196,7 +196,7 @@ export function npmCliPath(env = process.env) {
 
 export function finishTalkSetup(projectRoot, env) {
   run(process.execPath, [path.join(projectRoot, 'scripts', 'workflows.mjs'), 'enable', 'talk-motion'], { cwd: projectRoot, env });
-  console.log('\n安装与抠像工具链检查通过，已启用口播动效四个岗位。\n下一步：将原视频与完整 SRT 放在同一文件夹，用智能体在本项目开启新会话，发送：\n“按 02-口播动效/AGENTS.md 开始，用我提供的原视频与字幕逐段查库，标明套用、交生成规划或现做，再按方案准备素材、制作动效和配声。交付 MP4 和可编辑工程。”');
+  console.log('\n安装与抠像工具链检查通过，已启用口播动效四个岗位。\n将原视频与同版 SRT 放在同一文件夹，在本项目开启新会话，使用上面的开工指令，换成你想做的词句和范围。');
 }
 
 export async function main(args = process.argv.slice(2)) {

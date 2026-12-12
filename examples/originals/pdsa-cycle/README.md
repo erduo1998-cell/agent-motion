@@ -58,3 +58,5 @@ python render.py --renderer 运行时/evelyn-motion-4k --output exports/pdsa-4k.
 - 镜头代码取自当期已冻结的 B16 归档。和制作电脑上的原文件比，归档改成了相对路径，并移除制作电脑专用的审片图和启动入口，画面与动作类保留原样。此单镜工程只带本镜头需要的共享函数。构建脚本、引擎源码、适配补丁和锁定版本均附在工程内。[引擎版本记录](引擎/upstream.lock.json)
 - 音效使用当期 B16 的混音轨，相关音色均有 CC0 登记。[pbimal](https://freesound.org/people/pbimal/sounds/534094/) · [gristi](https://freesound.org/people/gristi/sounds/562196/) · [AudioPapkin](https://freesound.org/people/AudioPapkin/sounds/511874/) · [Troube](https://freesound.org/people/Troube/sounds/686542/)
 - 项目自有材料适用仓库许可。IBM Plex Mono Light 使用 OFL 1.1，ff-tracking 随附的后端使用 MIT 许可，Rust 与 FFmpeg 相关依赖各自适用其许可。编译得到的运行时保存在本机。[字体许可](字体/IBMPlexMono-OFL.txt) · [ff-tracking 许可](引擎/ff-tracking/LICENSE) · [项目许可](../../../LICENSE)
+
+[用自己的口播做动效](../../../02-口播动效/README.md) · [把已获授权的设计存成模板](../../../01-拆片建库/README.md) · [返回放映室](../../gallery/README.md)

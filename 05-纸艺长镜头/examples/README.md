@@ -4,7 +4,7 @@
 
 | 黄仁勋事件 · 48 秒 | 比特币与 AI 加密风险 · 46.67 秒 | 艾斯曼播客 · 16 秒 |
 | --- | --- | --- |
-| [<img src="jensen-huang-preview.gif" width="280" alt="纸页翻起，镜头进入黄仁勋事件">](jensen-huang.mp4) | [<img src="bitcoin-preview.gif" width="280" alt="镜头穿过比特币与加密风险的纸艺场景">](bitcoin.mp4) | [<img src="podcast-preview.gif" width="280" alt="次贷档案、人物与播客道具依序翻起">](podcast.mp4) |
+| [<img src="jensen-huang-preview.gif" width="230" alt="纸页翻起，镜头进入黄仁勋事件">](jensen-huang.mp4) | [<img src="bitcoin-preview.gif" width="230" alt="镜头穿过比特币与加密风险的纸艺场景">](bitcoin.mp4) | [<img src="podcast-preview.gif" width="230" alt="次贷档案、人物与播客道具依序翻起">](podcast.mp4) |
 
 | 原片样例 | 可以观察什么 |
 | --- | --- |

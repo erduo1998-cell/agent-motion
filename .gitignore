@@ -22,6 +22,7 @@ __pycache__/
 
 # Local discovery stubs and user-owned projects are kept outside the release.
 .agents/skills/am-*/
+/.agents/skills/paperstage/
 my-library/
 secrets/
 /04-故事短片/episodes/

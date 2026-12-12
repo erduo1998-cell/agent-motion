@@ -1,11 +1,11 @@
 ---
 name: srt-reference-to-three
-description: 根据完整 SRT、原片与参考形成可直接交给 Motion Craft 的内容分析产物；保留语义、原时间、重点、证据及用户修订，并衔接本项目完整视频和口播包装制作。
+description: 为已有 Three.js 口播工程分析 SRT 和原片，保留原声、重点与用户修订。
 ---
 
 # SRT 分析与制作交接
 
-新项目请从[口播动效](../../../02-口播动效/AGENTS.md)进入，对应的现行工艺是 [am-plan-talk](../../../02-口播动效/skills/am-plan-talk/SKILL.md)。本入口继续支持旧工程按原阶段交付。
+新项目先按[创作者选择](../../../AGENTS.md)进入对应包。新口播使用[口播动效](../../../02-口播动效/AGENTS.md)的 [am-plan-talk](../../../02-口播动效/skills/am-plan-talk/SKILL.md)。本入口支持旧工程与点名调用，按已选时窗、原风格和交件阶段工作。查参考不自动套用或启动其他流程。
 
 本 Skill 先完成内容分析，再把实际产物交给本地 [Motion Craft](../motion-craft/SKILL.md) 制作。分析与制作是明确的先后阶段，不把“看完一部分 SRT 就开始写场景”当成已完成分析。
 
