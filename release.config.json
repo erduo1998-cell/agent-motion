@@ -780,7 +780,7 @@
     },
     {
       "path": "05-纸艺长镜头/examples/README.md",
-      "sha256": "eeeb98a210fca65ddca3a759bd5b48147901ee0fe8a5b7a044c8edb470641dec"
+      "sha256": "6e7cad1346b33060abc060c64ee77b67a1691f6770964ebd41a2161f21c80ddb"
     },
     {
       "path": "05-纸艺长镜头/examples/bitcoin-preview.gif",
@@ -1124,7 +1124,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "be5e9480cbe723667c659ec85489e025cd19600f2a5603a818d5c666fd3f7d04"
+      "sha256": "87efd330cd35b615cce0a5c95fae5e6ea297f8e974aa47a96271df403355ce8b"
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
@@ -1160,19 +1160,19 @@
     },
     {
       "path": "docs/i18n/README.en.md",
-      "sha256": "fc226bfbe2689f06bd57dff0a234c109fbcd9063426f12e56b908ebbd140bf0e"
+      "sha256": "5f141240de13bc5b88f692f847c193dbed4b112f17051281ddf52df799b571c6"
     },
     {
       "path": "docs/i18n/README.es.md",
-      "sha256": "d9b4ebc3c1c07da9a97c1018880a06ca2b6242a96ee33419005accf446974d15"
+      "sha256": "45f553ab4c5700d8c49eabb5967cea324a52f1d2d6fa2b491a2b54977e65288a"
     },
     {
       "path": "docs/i18n/README.fr.md",
-      "sha256": "e0b2b18e0c22b3f27a8d7b59f78ccc9056836ca58dae5c4dd225d6106300bbcc"
+      "sha256": "bf4b847036f3ded1779d93dedcdf1cf8992e46155bc727eb2132bf44cc2b01a5"
     },
     {
       "path": "docs/i18n/README.ja.md",
-      "sha256": "6c6100975b49ccedf5be9f8cc7c841c4818c435bf9379d2f6b9ed42374d30e9e"
+      "sha256": "1876f008c0b489242a88ec3c46ea4a988518459b0db6c9683bd215c03ea1103c"
     },
     {
       "path": "docs/i18n/README.zh-CN.md",
@@ -1184,7 +1184,7 @@
     },
     {
       "path": "examples/gallery/README.md",
-      "sha256": "135e741fc1600b4c63619b62d1938f340bb47c81a5f8d3c26ba62af782fd7960"
+      "sha256": "96ef2d3904aacf35a953ea7d511bce1eaa39e3d4136a7e685445518a4df798bf"
     },
     {
       "path": "examples/gallery/greening-compare.gif",

@@ -69,7 +69,7 @@ Paperstage は、既存の音声と同じ版の SRT から、一続きのカメ�
 
 | ジェンスン・フアンの一件 · 48秒 | ビットコインとAIの暗号リスク · 46.67秒 | アイスマンのポッドキャスト · 16秒 |
 | --- | --- | --- |
-| [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="280" alt="紙のページが立ち上がり、ジェンスン・フアンの話が始まる">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="280" alt="ビットコインの紙細工の中をカメラが進む">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="280" alt="融資資料とポッドキャストの小道具が順に立ち上がる">](../../05-纸艺长镜头/examples/podcast.mp4) |
+| [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="230" alt="紙のページが立ち上がり、ジェンスン・フアンの話が始まる">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="230" alt="ビットコインの紙細工の中をカメラが進む">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="230" alt="融資資料とポッドキャストの小道具が順に立ち上がる">](../../05-纸艺长镜头/examples/podcast.mp4) |
 
 [制作を始める →](../../05-纸艺长镜头/README.md) · `node scripts/workflows.mjs enable paperstage`
 

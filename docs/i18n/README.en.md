@@ -69,7 +69,7 @@ Select a preview to download the full video with sound.
 
 | The Jensen Huang Story · 48 s | Bitcoin and AI Cryptography Risks · 46.67 s | The Eisman Podcast · 16 s |
 | --- | --- | --- |
-| [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="280" alt="Paper folds open on the Jensen Huang story">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="280" alt="The camera travels through a papercraft Bitcoin scene">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="280" alt="A credit file and podcast elements unfold">](../../05-纸艺长镜头/examples/podcast.mp4) |
+| [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="230" alt="Paper folds open on the Jensen Huang story">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="230" alt="The camera travels through a papercraft Bitcoin scene">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="230" alt="A credit file and podcast elements unfold">](../../05-纸艺长镜头/examples/podcast.mp4) |
 
 [Start here →](../../05-纸艺长镜头/README.md) · `node scripts/workflows.mjs enable paperstage`
 

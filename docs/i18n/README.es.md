@@ -69,7 +69,7 @@ Selecciona una vista previa para descargar el vídeo completo con sonido.
 
 | El caso de Jensen Huang · 48 s | Bitcoin y los riesgos criptográficos de la IA · 46,67 s | El pódcast de Eisman · 16 s |
 | --- | --- | --- |
-| [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="280" alt="Las páginas de papel se despliegan en el caso de Jensen Huang">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="280" alt="La cámara recorre una escena de Bitcoin hecha de papel">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="280" alt="Se despliegan un expediente de crédito y los elementos del pódcast">](../../05-纸艺长镜头/examples/podcast.mp4) |
+| [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="230" alt="Las páginas de papel se despliegan en el caso de Jensen Huang">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="230" alt="La cámara recorre una escena de Bitcoin hecha de papel">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="230" alt="Se despliegan un expediente de crédito y los elementos del pódcast">](../../05-纸艺长镜头/examples/podcast.mp4) |
 
 [Empezar →](../../05-纸艺长镜头/README.md) · `node scripts/workflows.mjs enable paperstage`
 
