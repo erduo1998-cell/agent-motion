@@ -1,11 +1,11 @@
 ---
 name: motion-craft
-description: 制作或改善完整动效影片，将内容、排版、空间、交互与镜头的设计判断落实到实际输出；适用于中英混排、MG、品牌产品片与连续UI，沿用AE、Blender、Three.js等项目宿主。
+description: 续作或修订既有 Motion Craft 工程，沿用原宿主编排排版、空间、节奏与镜头。
 ---
 
 # Motion Craft
 
-新项目请从[口播动效](../../../02-口播动效/AGENTS.md)进入，对应的现行工艺是 [am-animate-talk](../../../02-口播动效/skills/am-animate-talk/SKILL.md)。本入口继续支持旧工程按原阶段交付。
+新项目先按[创作者选择](../../../AGENTS.md)进入对应包。新口播使用[口播动效](../../../02-口播动效/AGENTS.md)的 [am-animate-talk](../../../02-口播动效/skills/am-animate-talk/SKILL.md)。本入口支持旧工程与点名调用，按已选时窗、原风格和交件阶段工作。查参考不自动套用或启动其他流程。
 
 本项目使用此本地版本与 Three.js 制作环境，不由同名全局 Skill 替代。保留作者的构思能力、用户指定的风格与修订范围；完整影片以实际内容、画面、连续动作和声音成立为交付依据。
 

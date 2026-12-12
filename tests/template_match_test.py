@@ -104,6 +104,61 @@ class TemplateMatchTest(unittest.TestCase):
         self.assertEqual(decided[0]["status"], "needs_context")
         self.assertEqual(decided[1]["template"]["id"], "split-compare")
 
+    def test_talk_plan_keeps_lookup_reuse_and_cutaway_permissions_separate(self):
+        args = ("plan", "--srt", SRT, "--aspect", "16:9")
+        for options, expected in [
+            ([], ["make"] * 5),
+            (["--bundled"], ["make"] * 5),
+            (["--bundled", "--use-templates"], ["template"] * 3 + ["make", "make"]),
+            (["--plan-inserts"], ["make"] * 3 + ["generate", "make"]),
+            (["--bundled", "--plan-inserts", "--use-templates"],
+             ["template"] * 3 + ["generate", "make"]),
+        ]:
+            with self.subTest(options=options):
+                rows = self.result(*args, *options)["segments"]
+                self.assertEqual([row["route"] for row in rows], expected)
+                for row in rows:
+                    self.assertEqual("template" in row, row["route"] == "template")
+                    self.assertEqual("handoff" in row, row["route"] == "generate")
+                    if "handoff" in row:
+                        self.assertEqual(row["handoff"]["status"], "planning_only")
+                if options == ["--bundled"]:
+                    self.assertEqual(rows[0]["matches"][0]["id"], "pulse-card")
+        self.assertNotEqual(self.run_cli(*args, "--use-templates").returncode, 0)
+
+    def test_exact_version_and_scope_are_preserved_even_with_a_newer_match(self):
+        directory, path, original = self.project()
+        write(path, {**original, "version": "3.0.0"})
+        self.add(directory)
+        args = ("plan", "--srt", SRT, "--aspect", "16:9", "--bundled", "--library", self.library)
+        pin = ("--template", "pulse-card@1.1.0")
+        self.assertNotEqual(self.run_cli(*args, *pin).returncode, 0)
+        row, = self.result(*args, *pin, "--cue", 1)["segments"]
+        self.assertEqual(row["cue_ids"], [1])
+        self.assertEqual(row["template"]["version"], "1.1.0")
+        self.assertEqual(row["template"]["origin"], "bundled")
+        for cue, name in [(1, "unknown@1.0.0"), (2, pin[1]), (4, pin[1])]:
+            row, = self.result(*args, "--cue", cue, "--template", name, "--plan-inserts")["segments"]
+            self.assertEqual(row["route"], "review")
+            self.assertNotIn("template", row)
+            self.assertNotIn("handoff", row)
+
+    def test_annotation_cannot_opt_into_another_workflow_or_override_the_handoff(self):
+        source = self.root / "annotations.json"
+        scene = {"subject": "ticket", "action": "flies", "result": "lands",
+                 "status": "approved", "workflow": "story-film"}
+        write(source, {"srt_sha256": hashlib.sha256(SRT.read_bytes()).hexdigest(),
+                       "segments": [{"cue_ids": [4], "task": "example", "relation": "instance_of",
+                                     "object_count": 1, "tone": "neutral", "values": [], "content": {},
+                                     "scene": scene, "plan_inserts": True}]})
+        args = ("plan", "--srt", SRT, "--aspect", "16:9", "--annotations", source)
+        row, = self.result(*args)["segments"]
+        self.assertNotIn("handoff", row)
+        row, = self.result(*args, "--plan-inserts")["segments"]
+        self.assertEqual(row["handoff"]["status"], "planning_only")
+        self.assertEqual(row["handoff"]["workflow"], "ai-shots")
+        self.assertEqual(row["cue_ids"], [4])
+
     def test_constraints_and_real_srt_windows(self):
         query = self.root / "query.json"
         label = {"task": "quantity", "relation": "single", "object_count": 2, "tone": "neutral",

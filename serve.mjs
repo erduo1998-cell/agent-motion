@@ -23,6 +23,7 @@ export function parseRange(value, size) {
 }
 
 export async function startServer({ port = 8793, host = '127.0.0.1', root = projectRoot } = {}) {
+  const offerGallery = root === projectRoot;
   root = await realpath(root);
   const server = http.createServer(async (req, res) => {
     try {
@@ -30,6 +31,10 @@ export async function startServer({ port = 8793, host = '127.0.0.1', root = proj
       let pathname;
       try { pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); }
       catch { res.writeHead(400).end('Invalid URL'); return; }
+      if (offerGallery && pathname === '/') {
+        res.writeHead(302, { Location: '/examples/gallery/' }).end();
+        return;
+      }
       // Reject Windows path syntax even on POSIX, and keep dotfile credentials private.
       const segments = pathname.split('/');
       if (pathname.includes('\\') || pathname.includes(':') || pathname.includes('\0') || segments.some(forbiddenSegment)) {
@@ -68,6 +73,6 @@ export async function startServer({ port = 8793, host = '127.0.0.1', root = proj
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { url } = await startServer({ port: Number(process.env.PORT || 8793) });
-  console.log(`Three.js workspace: ${url}`);
+  console.log(`Agent Motion · 作品展厅: ${url}`);
   console.log(`Open your film path, for example ${url}/work/my-film/index.html`);
 }

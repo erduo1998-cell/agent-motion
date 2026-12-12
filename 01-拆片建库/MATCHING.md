@@ -30,7 +30,17 @@
 
 ## 让口播 Agent 查库
 
-先读完整 SRT 和前后句。每段给出主任务、对象数、关系、量值和单位、时长、画幅、语气、必须满足的画面能力和真正要上屏的文字。用 `match --query FILE` 检索单段，用 `route --srt FILE --aspect 16:9 --annotations FILE` 批量调用。两者可选 `--bundled`、`--library DIR`，也可同时查。只启用 02 时仍可访问仓内 01 的工具和随包库。
+先读完整 SRT 和前后句。每段给出主任务、对象数、关系、量值和单位、时长、画幅、语气、必须满足的画面能力和真正要上屏的文字。用 `match --query FILE` 检索单段，用 `plan --srt FILE --aspect 16:9 --annotations FILE` 批量规划。只启用口播岗位就能运行仓内工具。`match` 要选择来源，`plan` 可完全不查库。
+
+| 本次委托 | 给 `plan` 的附加参数 | 结果 |
+| --- | --- | --- |
+| 独立口播 | 无 | `make`，自行设计或留真人 |
+| 只查参考 | `--bundled` 或 `--library DIR`，两者可并用 | `matches` 只列候选，仍在口播内做 |
+| 选用合适的模板 | 来源参数加 `--use-templates` | 选可用版本，再核风格与接点 |
+| 指定一个版本 | 来源参数加 `--template pulse-card@1.1.0 --cue 1` | 只核这一段这一版。缺失或不符给 `review`，不换版 |
+| 同意规划补镜 | `--plan-inserts`，可与自动套用组合 | 可演且条件相符时才给 `planning_only`，不发单 |
+
+参数作用于整次查询。只给某句授权就用 `--cue` 或单独的标注文件限定时窗。`--template` 可用一组连续句标注替代单句。老库缺匹配记录时可用 `list` 核对后按指定版本手动 `instantiate`。只有明确委托制作才开实例。
 
 单条查询示例。
 
@@ -49,8 +59,8 @@
 }
 ```
 
-批量的 `--annotations` 形如 `{"srt_sha256":"…","segments":[…]}`。每项沿用上面除 `text/aspect/duration_ms` 外的字段，再填真实 `cue_ids`。工具从 SRT 重取原句、画幅参数和时窗。每组编号按原片顺序排列，可选连续多句。局部返修可以只传受影响的组。若无棚内可用模板，`scene` 可以写 `subject/action/result` 作为交给生成规划的正面证据。需要现做的明确理由写 `maker_reason`。只有演示和少量表达清楚的句子才适合直接用 `--srt` 的本地规则。遇到 `needs_context` 由宿主 Agent 读前后句补标，禁止猜单位、出处、时长或画幅。
+批量的 `--annotations` 形如 `{"srt_sha256":"…","segments":[…]}`。每项沿用上面除 `text/aspect/duration_ms` 外的字段，再填真实 `cue_ids`。工具从 SRT 重取原句、画幅参数和时窗。每组编号按原片顺序排列，可选连续多句。局部返修可以只传受影响的组。允许规划补镜时，`scene` 可以写 `subject/action/result` 作为交给生成规划的正面证据。需要现做的明确理由写 `maker_reason`。只有演示和少量表达清楚的句子才适合直接用 `--srt` 的本地规则。遇到 `needs_context` 由宿主 Agent 读前后句补标，禁止猜单位、出处、时长或画幅。
 
-结果给 `matches`（版本、匹配的原因、替换值）、`rejected`（逐项拒绝理由）和 `catalog_errors`。先查库是否可读。再按任务、关系、数量、单位、槽位、画幅、时长、语气和可编辑性筛选。同 ID 留满足条件的最新版，再按离理想时长的距离、时窗宽度、可用画幅及语气数量、稳定 ID 排序。最终核对语义和前后接景。选中后将 `id/version` 和 `slots` 交给 `am-use-template`，按结果的 `origin` 从该库建独立实例。
+结果给 `matches`（版本、匹配的原因、替换值）、`rejected`（逐项拒绝理由）和 `catalog_errors`。先查库是否可读。再按任务、关系、数量、单位、槽位、画幅、时长、语气和可编辑性筛选。同 ID 留满足条件的最新版，再按离理想时长的距离、时窗宽度、可用画幅及语气数量、稳定 ID 排序。最终核对语义和前后接景。获准采用后将 `id/version` 和 `slots` 交给 `am-use-template`，按结果的 `origin` 从该库建独立实例。
 
-找不到合适模板时，具体、可演、约束允许的动作交 03 准备镜头单。借用 H3 时用 4–15 秒时窗。需要精确数字、出处或严格词点时现做，合适的真人段可以保留原画面。`route` 的 `generate` 只给规划交接，付费提交遵循 03 原有授权。五句的实际用法见 [从字幕选画面](../examples/series/README.md)。
+旧命令 `route` 保留原有组合预演和字段，标明 `suggestions_only`。它的 `template` 和 `generate` 是候选做法，不能据此换材或发单。新口播用 `plan` 单独表达范围。选择 H3 时用 4–15 秒时窗，保留精确数字、出处或严格词点的画面在本期做。[五句对照练习](../examples/series/README.md)

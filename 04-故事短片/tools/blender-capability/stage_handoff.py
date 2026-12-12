@@ -738,7 +738,7 @@ def main(argv=None):
     command = argv[divider + 1:]
     args = parser.parse_args(argv[:divider])
     if args.command == 'start' and args.stage == 'brief':
-        print('整集开工前请告知创作者：作者实测一轮约 10–12 小时，约用 Gemini Ultra 5x 周额度的 50%。实际用量随作品和返修变化。', file=sys.stderr)
+        print('整集开工前请告知创作者：作者在 macOS 上用 AGY 实测一轮约 10–12 小时，约用 Gemini Ultra 5x 周额度的 50%。实际用量随作品和返修变化。', file=sys.stderr)
     if (args.command == 'run') != bool(command):
         parser.error('run 命令需要 -- COMMAND [ARGS...]')
     try:

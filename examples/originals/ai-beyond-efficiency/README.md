@@ -55,3 +55,5 @@ FF_BACKEND=cpu python render.py --context 我的前段.mp4 --backdrop 我的背�
 如手里已有归档，可以用 SHA-256 核对。原 4K 交片的校验值是 `796bd3601d8ffa1097c20ca69ea674303c36bbb32cf4a3eba9d62a38ce6423a8`，[原镜头类逐字节节选](source/SequenceReviewer.py.txt)的校验值是 `74de9e2cbfed92db354acdbda13a7e9331ba6b88cecde65a918249eefa767ba0`。
 
 完整预览保留当期交片的前后文。想复用片尾效果，可以直接导出 6.83 秒的题字镜头，接在自己的画面后面。
+
+[用自己的口播做动效](../../../02-口播动效/README.md) · [把已获授权的设计存成模板](../../../01-拆片建库/README.md) · [返回放映室](../../gallery/README.md)

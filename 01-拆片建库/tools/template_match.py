@@ -332,22 +332,32 @@ def srt_queries(path, ratio, selected=None, annotations=None):
     return digest, queries
 
 
-def route(base, query, result):
+def route(base, query, result, *, use_templates, plan_inserts, pinned=False):
+    """Separate a search result from the choices allowed for this segment."""
+    candidates = result.get("matches", [])
+    if pinned and not candidates:
+        return {**base, "route": "review", "status": "needs_context" if query is None else "unavailable",
+                "reason": "请核对指定版本与本段条件，保留原选择，等待处理。",
+                "rejected": result.get("rejected", [])}
+
     if query is None:
         return {**base, "route": "make", "status": "needs_context",
-                "reason": "请结合完整口播判断表达任务和画面条件后再匹配。"}
-    chosen = result["matches"]
-    if chosen:
-        return {**base, "task": query["task"], "route": "template", "template": chosen[0],
-                "alternatives": chosen[1:], "rejected": result["rejected"]}
+                "reason": "请结合上下文判断本段的表达任务和画面条件。"}
+    if use_templates and candidates:
+        return {**base, "task": query["task"], "route": "template", "template": candidates[0],
+                "alternatives": candidates[1:], "rejected": result["rejected"]}
     common = {**base, "task": query["task"], "rejected": result["rejected"]}
+    if not use_templates:
+        common["matches"] = candidates
     reasons = dict.fromkeys(reason for candidate in result["rejected"] for reason in candidate["reasons"])
     lack = "库中无适用版本" + ("（" + "、".join(reasons) + "）" if reasons else "")
-    scene = query.get("scene")
+    prefix = lack + "。" if use_templates else ""
+    scene = query.get("scene") if plan_inserts else None
     if scene and not query.get("requires") and query["task"] not in {"citation", "quantity"} and 4000 <= base["duration_ms"] <= 15000:
-        return {**common, "route": "generate", "reason": lack + "。用连贯动作呈现对象、变化及结果。",
-                "handoff": {"workflow": "ai-shots", "status": "planning_only", **scene}}
+        return {**common, "route": "generate", "reason": prefix + "用连贯动作呈现对象、变化及结果。",
+                "handoff": {"workflow": "ai-shots", "status": "planning_only",
+                            **{key: scene[key] for key in ("subject", "action", "result")}}}
     reason = query.get("maker_reason") or "按原句的表达任务在本期设计画面，保留准确内容和原声时点。"
     if scene and not 4000 <= base["duration_ms"] <= 15000:
         reason = "本段不在 H3 的 4–15 秒范围内。先在本期处理，或重新规划可连贯演出的时窗。"
-    return {**common, "route": "make", "reason": lack + "。" + reason}
+    return {**common, "route": "make", "reason": prefix + reason}

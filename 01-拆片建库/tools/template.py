@@ -244,10 +244,22 @@ def scan_catalog(library, bundled):
 
 
 def run_matching(args):
-    if not (args.library or args.bundled):
+    # The original "route" is an explicit simulation of the combined workflow.
+    # New talk plans opt into each additional workflow independently.
+    legacy = args.action == "route"
+    pin = getattr(args, "template", None)
+    use_templates = legacy or bool(pin) or getattr(args, "use_templates", False)
+    plan_inserts = legacy or getattr(args, "plan_inserts", False)
+    if not (args.library or args.bundled) and (args.action == "match" or use_templates):
         raise ValueError("select --bundled or --library")
     catalog, errors = scan_catalog(args.library, args.bundled)
     entries = [(data, origin) for data, origin, _ in catalog]
+    if pin is not None:
+        name, _, version = pin.partition("@")
+        package_path(Path("."), name, version)
+        # Filter before ranking so an older, locked version can win.
+        entries = [(data, origin) for data, origin in entries
+                   if (data["id"], data["version"]) == (name, version)]
     runtimes = {"portable", *(args.runtime or [])}
     if args.action == "match" and args.query:
         if args.cue or args.aspect:
@@ -257,7 +269,7 @@ def run_matching(args):
         if not args.aspect:
             raise ValueError("--aspect is required with --srt")
         if args.action == "match" and len(args.cue or []) != 1:
-            raise ValueError("match --srt needs exactly one --cue (use route for a batch)")
+            raise ValueError("match --srt needs exactly one --cue (use plan for a batch)")
         annotations = getattr(args, "annotations", None)
         if annotations and args.cue:
             raise ValueError("use either --annotations or --cue")
@@ -270,15 +282,22 @@ def run_matching(args):
                 "status": "needs_context", "matches": [], "rejected": [],
             })}
         else:
+            if pin and len(queries) != 1:
+                raise ValueError("--template needs one segment (use --cue or --annotations)")
             segments = []
             for base, query in queries:
                 results = template_match.select(query, entries, runtimes) if query else {}
-                decision = template_match.route(base, query, results)
+                decision = template_match.route(base, query, results, use_templates=use_templates,
+                                                plan_inserts=plan_inserts, pinned=bool(pin))
                 if decision["route"] == "generate":
                     decision["handoff"]["srt_sha256"] = digest
                     decision["handoff"]["shot_id"] = "S" + "-".join(map(str, base["cue_ids"]))
                 segments.append(decision)
             output = {"srt_sha256": digest, "segments": segments}
+            if legacy:
+                output["suggestions_only"] = True
+            if pin:
+                output["requested_template"] = pin
     payload = json.dumps({**output, "catalog_errors": errors}, ensure_ascii=False, indent=2)
     sys.stdout.buffer.write((payload + "\n").encode("utf-8"))
 
@@ -305,17 +324,23 @@ def main():
     sources = match.add_mutually_exclusive_group(required=True)
     sources.add_argument("--query", type=Path)
     sources.add_argument("--srt", type=Path)
-    route = sub.add_parser("route", help="route each SRT segment to a template, generation plan or custom work")
-    route.add_argument("--srt", type=Path, required=True)
-    route.add_argument("--annotations", type=Path, help="Agent annotations tied to this SRT fingerprint")
-    for command in (match, route):
+    route = sub.add_parser("route", help="legacy combined suggestions only, never authorizes reuse or generation")
+    plan = sub.add_parser("plan", help="plan talking-head graphics locally, optional library lookup")
+    reuse = plan.add_mutually_exclusive_group()
+    reuse.add_argument("--use-templates", action="store_true", help="select compatible versions for reuse")
+    reuse.add_argument("--template", metavar="ID@VERSION", help="only this version for one segment")
+    plan.add_argument("--plan-inserts", action="store_true", help="allow cutaway planning only, no submission")
+    for command in (plan, route):
+        command.add_argument("--srt", type=Path, required=True)
+        command.add_argument("--annotations", type=Path, help="Agent annotations tied to this SRT fingerprint")
+    for command in (match, route, plan):
         command.add_argument("--library", type=Path)
         command.add_argument("--bundled", action="store_true")
         command.add_argument("--aspect")
         command.add_argument("--cue", action="append", type=int)
         command.add_argument("--runtime", action="append", choices=template_match.VOCAB["runtimes"])
     args = cli.parse_args()
-    if args.action in {"match", "route"}:
+    if args.action in {"match", "route", "plan"}:
         run_matching(args)
     elif args.action == "list":
         for path in sorted(args.library.glob("*/*/manifest.json")):
