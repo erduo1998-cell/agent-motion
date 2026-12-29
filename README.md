@@ -39,6 +39,8 @@
 
 开拍前确认会话已选 **6.3 Astra**，并开启 **持续模式**。安装器不会替你切换模型或会话模式。
 
+口播里的文字、图解和动画直接在 Studio 里做，无需另装工作流。
+
 把录音、录屏或实拍放进 `素材/第一期/`，回到这个项目，告诉 Agent 你想让观众看懂什么。
 
 > 这一期讲怎么选模型。请用我的录音和录屏，把选中型号、看到结果的过程讲清楚。画面和节奏由你设计，交有字幕和无字幕两版。
@@ -60,35 +62,16 @@ Studio 的目标是尽量保留 **6.3 Astra 的设计能力**。为自己的项�
 
 ## 专项工作流
 
-**五套流程都能单独下载。** 只在需要某项能力时选一套，解压到 Studio 之外，单独打开。原来的项目仍可沿用原路径。只想看看效果，直接进[样片放映室](examples/gallery/README.md)。
+**四套流程都能单独下载。** 只在需要某项能力时选一套，解压到 Studio 之外，单独打开。原来的项目仍可沿用原路径。只想看看效果，直接进[样片放映室](examples/gallery/README.md)。
 
 | 你想做的事 | 看示例 | 单独下载 |
 | --- | --- | --- |
 | 把喜欢的转场存成可换字的模板 | [拆片建库](#把喜欢的动效存成模板) | [01 · 模板](downloads/template-library.zip?raw=1) |
-| 让图解跟着一段讲话走 | [口播动效](#给口播加包装) | [02 · 口播](downloads/talk-motion.zip?raw=1) |
 | 给一句旁白补个镜头 | [AI 镜头生成](#只补一段镜头) | [03 · 补镜](downloads/ai-shots.zip?raw=1) |
 | 从一个问题拍出竖屏故事 | [故事短片](#从选题拍完整故事短片) | [04 · 故事](downloads/story-film.zip?raw=1) |
 | 把配音做成立体纸景 | [纸艺长镜头](#纸艺长镜头样片) | [05 · 纸艺](downloads/paperstage.zip?raw=1) |
 
 [让 Agent 帮你选装](docs/getting-started.md#单独安装一套专项工作流) · [查看所有流程图](#流程图) · [打开两个作者原工程](#从定稿回到原工程)
-
-### 给口播加包装
-
-| 《绿化，看见品质》 · 左原片，右成片 | [开始做口播动效 →](02-口播动效/README.md) |
-| :---: | :--- |
-| [<img src="examples/gallery/greening-compare.gif" width="380" alt="左侧原片，右侧从真人切到立体园林">](examples/gallery/greening-compare.mp4) | **听到园林布局时，画面从讲解者切进模型。**<br><br>带原视频或配音和同版字幕（SRT），拿回对准原声的镜段和可编辑工程。只有字幕也能先看方案。<br><br>可在本地独立制作，无需先建库或付费生成。<br><br>[看 60 秒对比 · 人脸模糊、静音](examples/gallery/greening-compare.mp4) |
-
-> 参考《绿化，看见品质》，只在我讲到布局时从真人切到立体示意图，按原声逐处展示，再切回真人，交这一段和可编辑工程。
-
-#### 从定稿回到原工程
-
-两段都取自作者的节目。工程附 Apple Silicon Mac 重渲命令。
-
-| 《AI 带来的不只是提效》 | 《PDSA 循环》 |
-| --- | --- |
-| [<img src="examples/originals/ai-beyond-efficiency/preview.gif" width="290" alt="《AI 带来的不只是提效》定稿画面">](examples/originals/ai-beyond-efficiency/preview.mp4) | [<img src="examples/originals/pdsa-cycle/preview.gif" width="290" alt="《PDSA 循环》定稿画面">](examples/originals/pdsa-cycle/preview.mp4) |
-| [看成片](examples/originals/ai-beyond-efficiency/preview.mp4) · [打开工程](examples/originals/ai-beyond-efficiency/README.md) | [看成片](examples/originals/pdsa-cycle/preview.mp4) · [打开工程](examples/originals/pdsa-cycle/README.md) |
-| 前 12.9 秒快切可整段换，后半段能改题字和粒子。 | 10.03 秒净镜头，四张字母卡、运镜和合环动作都能改。 |
 
 ### 把喜欢的动效存成模板
 
@@ -142,6 +125,16 @@ Studio 的目标是尽量保留 **6.3 Astra 的设计能力**。为自己的项�
 
 > 用这段配音和同版 SRT 做纸艺长镜头，保留原声，镜头连续穿过翻起的纸景，交成片和可编辑工程。
 
+## 从定稿回到原工程
+
+两段都取自作者的节目。工程附 Apple Silicon Mac 重渲命令。
+
+| 《AI 带来的不只是提效》 | 《PDSA 循环》 |
+| --- | --- |
+| [<img src="examples/originals/ai-beyond-efficiency/preview.gif" width="290" alt="《AI 带来的不只是提效》定稿画面">](examples/originals/ai-beyond-efficiency/preview.mp4) | [<img src="examples/originals/pdsa-cycle/preview.gif" width="290" alt="《PDSA 循环》定稿画面">](examples/originals/pdsa-cycle/preview.mp4) |
+| [看成片](examples/originals/ai-beyond-efficiency/preview.mp4) · [打开工程](examples/originals/ai-beyond-efficiency/README.md) | [看成片](examples/originals/pdsa-cycle/preview.mp4) · [打开工程](examples/originals/pdsa-cycle/README.md) |
+| 前 12.9 秒快切可整段换，后半段能改题字和粒子。 | 10.03 秒净镜头，四张字母卡、运镜和合环动作都能改。 |
+
 <a id="流程图"></a>
 
 ## 怎样把两套流程连起来
@@ -154,10 +147,6 @@ Studio 的目标是尽量保留 **6.3 Astra 的设计能力**。为自己的项�
 
 <details>
 <summary>按效果看流程图与实景</summary>
-
-**[口播动效](02-口播动效/README.md)** · 原声词点 → 真人与图解 → 动画与回切 → 核对声音。下图展示同时选了模板和补镜的组合用法。
-
-![口播组合示意](docs/flows/talk-motion.png)
 
 **[拆片建库](01-拆片建库/README.md)**
 
@@ -177,6 +166,6 @@ Studio 的目标是尽量保留 **6.3 Astra 的设计能力**。为自己的项�
 
 </details>
 
-[22 个 Skill 和各自的分工](docs/skills.md) · [添加新流程](.github/CONTRIBUTING.md) · [项目许可](LICENSE) · [商用说明](docs/COMMERCIAL-LICENSE.md)
+[18 个 Skill 和各自的分工](docs/skills.md) · [添加新流程](.github/CONTRIBUTING.md) · [项目许可](LICENSE) · [商用说明](docs/COMMERCIAL-LICENSE.md)
 
 项目自有代码、文档和指定模板按非商业许可开放，商用需另行授权。放映室里的影片供观看，字体等第三方材料按各自的许可使用。[材料说明](THIRD_PARTY_NOTICES.md)

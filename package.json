@@ -1,6 +1,6 @@
 {
   "name": "agent-motion",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -16,9 +16,9 @@
     "matte": "node scripts/matte.mjs",
     "matting:smoke": "node scripts/matting-smoke.mjs",
     "workflows": "node scripts/workflows.mjs",
-    "onboard:talk": "node scripts/bootstrap.mjs --talk-motion",
+    "setup:matting": "node scripts/bootstrap.mjs --matting",
     "package:bundles": "python3 -B scripts/bundles.py --check",
-    "setup:talk": "node scripts/setup.mjs"
+    "setup:media": "node scripts/setup.mjs"
   },
   "dependencies": {
     "three": "0.186.0",

@@ -13,37 +13,6 @@
   },
   "workflows": [
     {
-      "id": "talk-motion",
-      "name": "口播动效",
-      "purpose": "让标题、数字和图解对准原声，保留真人或回切原片。",
-      "input": "原视频或配音和同版 SRT，只有字幕可先做方案",
-      "output": "指定时段的有声镜段、回切点和可编辑工程",
-      "skills": [
-        {
-          "id": "am-plan-talk",
-          "name": "口播画面设计"
-        },
-        {
-          "id": "am-build-motion-assets",
-          "name": "动效素材制作"
-        },
-        {
-          "id": "am-animate-talk",
-          "name": "动效制作"
-        },
-        {
-          "id": "am-sound-motion",
-          "name": "动效配声"
-        }
-      ],
-      "directory": "02-口播动效",
-      "effect": "给口播加包装",
-      "beforeStart": "本地制作可独立完成。查库只供参考，套用和补镜各按委托范围执行。",
-      "prompt": "参考《绿化，看见品质》，只在我讲到布局时从真人切到立体示意图，按原声逐处展示，再切回真人，交这一段和可编辑工程。",
-      "sample": "examples/gallery/greening-compare.mp4",
-      "gallery": "examples/gallery/index.html#s1"
-    },
-    {
       "id": "template-library",
       "name": "拆片建库",
       "purpose": "拆出进退场和可换内容，用另一组素材验证。",

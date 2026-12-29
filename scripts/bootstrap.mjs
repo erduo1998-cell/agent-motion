@@ -61,9 +61,8 @@ export function bootstrapPlan() {
     `下载并校验官方 uv ${UV_VERSION}；只写入 .runtime/。`,
     '使用已有 Python 3.10–3.13 创建 .venv；没有合适版本则自动下载隔离的 Python 3.12。',
     '在 .venv 安装 scripts/requirements-matting.txt 中的抠像依赖。',
-    '运行 setup：准备 FFmpeg / ffprobe、Chromium 和抠像模型。',
+    '运行 setup:media：准备 FFmpeg / ffprobe、Chromium 和抠像模型。',
     '运行 doctor --matting 与 matting-smoke：检查环境并实际推理、编码。',
-    '启用本仓内的新版口播动效四个岗位。',
   ];
 }
 
@@ -194,23 +193,18 @@ export function npmCliPath(env = process.env) {
   return found;
 }
 
-export function finishTalkSetup(projectRoot, env) {
-  run(process.execPath, [path.join(projectRoot, 'scripts', 'workflows.mjs'), 'enable', 'talk-motion'], { cwd: projectRoot, env });
-  console.log('\n安装与抠像工具链检查通过，已启用口播动效四个岗位。\n将原视频与同版 SRT 放在同一文件夹，在本项目开启新会话，使用上面的开工指令，换成你想做的词句和范围。');
-}
-
 export async function main(args = process.argv.slice(2)) {
   if (args.includes('--help')) {
-    console.log('用法：node scripts/bootstrap.mjs --talk-motion [--plan]\n仅供明确选用口播的用户准备环境与抠像。--plan 只显示计划，不下载、不写入。\n需要 Node.js 22+：https://nodejs.org/zh-cn/download');
+    console.log('用法：node scripts/bootstrap.mjs --matting [--plan]\n只准备抠像工具和媒体依赖。--plan 只显示计划，不下载、不写入。\n需要 Node.js 22+：https://nodejs.org/zh-cn/download');
     return;
   }
-  if (args.some(arg => !['--plan', '--talk-motion'].includes(arg))) throw new Error('未知参数。请运行 node scripts/bootstrap.mjs --help。');
+  if (args.some(arg => !['--plan', '--matting'].includes(arg))) throw new Error('未知参数。请运行 node scripts/bootstrap.mjs --help。');
   if (args.includes('--plan')) { console.log(bootstrapPlan().map((step, i) => `${i + 1}. ${step}`).join('\n')); return; }
-  if (!args.includes('--talk-motion')) throw new Error('口播需显式选择 npm run onboard:talk。默认工作区请用 npm run onboard。');
+  if (!args.includes('--matting')) throw new Error('需要抠像工具请运行 npm run setup:matting。默认工作区请用 npm run onboard。');
   if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('需要 Node.js 22+。请从 https://nodejs.org/zh-cn/download 安装新版，关闭终端后重新打开本启动文件。');
   checkMattingPlatform();
   const env = privateEnvironment(root);
-  console.log('开始准备 Agent Motion。首次需要联网下载依赖、浏览器和抠像模型；依赖保存在项目内；Linux 若缺少浏览器系统库会提示另外安装。');
+  console.log('开始准备抠像工具。首次需要联网下载依赖、浏览器和抠像模型；依赖保存在项目内；Linux 若缺少浏览器系统库会提示另外安装。');
   run(process.execPath, [npmCliPath(env), 'ci'], { cwd: root, env });
   const uv = await ensureUv(root, env);
   const python = ensurePython(root, uv, env);
@@ -219,12 +213,12 @@ export async function main(args = process.argv.slice(2)) {
   for (const [script, ...flags] of [['setup.mjs'], ['doctor.mjs', '--matting'], ['matting-smoke.mjs']]) {
     run(process.execPath, [path.join(root, 'scripts', script), ...flags], { cwd: root, env });
   }
-  finishTalkSetup(root, env);
+  console.log('抠像与媒体工具检查通过。');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(error => {
-    console.error(`\n准备未完成：${error.message}\n修复提示中的问题后，运行 npm run onboard:talk。`);
+    console.error(`\n准备未完成：${error.message}\n修复提示中的问题后，运行 npm run setup:matting。`);
     process.exitCode = 1;
   });
 }

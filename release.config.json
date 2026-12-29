@@ -1,14 +1,14 @@
 {
-  "version": "3.0.0",
-  "baseline": "19d14ab31b53417a97f55aa0eeb62a22095593c2",
+  "version": "3.0.1",
+  "baseline": "4c833873415d06acb9e6592bee9edfca3cfb393c",
   "files": [
     {
       "path": ".agents/motion-craft-install.json",
-      "sha256": "1e542aa782796831375291d1617af6bcd34161a2d8259b6153f19a75f73baea2"
+      "sha256": "87ac3b004b9ad9ea33eaf0370659178e09c70cbf8da3b5727b7f9b5581dcc416"
     },
     {
       "path": ".agents/skills/motion-craft/SKILL.md",
-      "sha256": "abd0f18b66b30d8e6d9479eb0160bb3302f63931b869c593bc189c9710781bbd"
+      "sha256": "c59147ae8d763fd9aa9540a595ed705faf4cc9f8ce29de7f2481f87114cd3694"
     },
     {
       "path": ".agents/skills/motion-craft/agents/openai.yaml",
@@ -208,7 +208,7 @@
     },
     {
       "path": ".agents/skills/srt-reference-to-three/SKILL.md",
-      "sha256": "ac853f5c0d79f2674dd381b9cfc0b93da1b41a2d54f010873c73059a22cecac6"
+      "sha256": "394e6db45db180e5f8b2c20b48ea4f6a3c4acf87cf31387d9bed290d2f3b2231"
     },
     {
       "path": ".agents/skills/srt-reference-to-three/agents/openai.yaml",
@@ -228,7 +228,7 @@
     },
     {
       "path": ".agents/skills/srt-reference-to-three/references/production.md",
-      "sha256": "a6ee8d8a9a8c27863bd11e26c14f032b4d791566f68b42adc2ffcb246a872ec5"
+      "sha256": "250b59b172097fda90fc65f8379d530e3bd1f3d80b97d2e6ce335210176276f7"
     },
     {
       "path": ".agents/skills/srt-reference-to-three/references/reference-and-assets.md",
@@ -260,7 +260,7 @@
     },
     {
       "path": ".github/CONTRIBUTING.md",
-      "sha256": "b6b21f5dabf5f4e82a8556121f0bf063a69d8f6639bf306a59e65121c9a9362b"
+      "sha256": "48ff2a511d0bd08c34e9b15def8e4c47b3ad8ffe6fdb6bf82bb9df9954263be8"
     },
     {
       "path": ".github/SECURITY.md",
@@ -272,7 +272,7 @@
     },
     {
       "path": ".github/workflows/ci.yml",
-      "sha256": "ae1db5e1c719f0271c2eba7c846c5f9be92cffc5545901dd5e9065162a978e07"
+      "sha256": "56d65b8968978bc9b15385c71aae0fb93a6d27f18a3d60cc042f6f94b1ba8e2f"
     },
     {
       "path": ".gitignore",
@@ -280,7 +280,7 @@
     },
     {
       "path": "01-拆片建库/AGENTS.md",
-      "sha256": "db732346947122356e4fc3f77a9f871fe207db65e1da40d7f154064b4aaca6ec"
+      "sha256": "7ea205edda7443f7918dbec8eec1daf50eee000eb8dc34edd3715a2f3b8a9a14"
     },
     {
       "path": "01-拆片建库/BACKENDS.md",
@@ -391,48 +391,8 @@
       "sha256": "90ba58a29074a7931313bf39243db4fc42bf425a803645a050e0292f4137c8af"
     },
     {
-      "path": "02-口播动效/AGENTS.md",
-      "sha256": "b50622ee64c3ac687d8f1160f9b0bb6f352d0d52c00f47f30bc7bbef4f38f75b"
-    },
-    {
-      "path": "02-口播动效/BACKENDS.md",
-      "sha256": "f931c64498f03ea9cda8dbb3d06e99c2cfeef98f6ebc92969e28855f9ed9db95"
-    },
-    {
-      "path": "02-口播动效/README.md",
-      "sha256": "fe635276d66133986619be637fa7ffa0c816c56ff60a4f1a426d4f932a1cfd2f"
-    },
-    {
-      "path": "02-口播动效/skills/am-animate-talk/SKILL.md",
-      "sha256": "c2f8559448da60e2595d1ad4aa178ebafd511f5f960f41012302675d624216da"
-    },
-    {
-      "path": "02-口播动效/skills/am-build-motion-assets/SKILL.md",
-      "sha256": "11b61ab3b8cf194c6cc18e29f13ea047166ba735757be8bd78679084e83ce2e8"
-    },
-    {
-      "path": "02-口播动效/skills/am-build-motion-assets/scripts/snapshot.py",
-      "sha256": "a9f09910ec2bffb37161fb88936786e47d21c10e2934041b1d31afc87bad6846"
-    },
-    {
-      "path": "02-口播动效/skills/am-plan-talk/SKILL.md",
-      "sha256": "929d91399e14a72e4b2b307ecf74cb81133bfc8c6b19d328a1442d56fd17f484"
-    },
-    {
-      "path": "02-口播动效/skills/am-sound-motion/SKILL.md",
-      "sha256": "d11984abd33813daaba525ac7b19f0a87af85ef3aabc345330f3f27b8b05f97d"
-    },
-    {
-      "path": "02-口播动效/skills/am-sound-motion/scripts/mix_picture.py",
-      "sha256": "4402a4a3e66b44a6960904ff584e8bb7beda8676a2f2889c9d725295d5f4a7c4"
-    },
-    {
-      "path": "02-口播动效/tools/render.mjs",
-      "sha256": "8cc1bb62d61ec3538de87ca59c87d3c5b4edcd98f17df0f7bc3fb62af6976021"
-    },
-    {
       "path": "03-AI镜头生成/AGENTS.md",
-      "sha256": "513065c52049d30ec02f7e39f6cb78033d8bf5ab6af611d9d29f766db8ee1392"
+      "sha256": "d2da90506c2f05f98889a0d454e7501dce919a567ac97879efbb9dfa057e4183"
     },
     {
       "path": "03-AI镜头生成/BACKENDS.md",
@@ -1112,7 +1072,7 @@
     },
     {
       "path": "AGENTS.md",
-      "sha256": "9c130e589dc0154244f34e56426a6c0dc116311b300f848a101ce185240dbab3"
+      "sha256": "97ffecc23d44bd943bb2bda6667cd1761a73e3a3f5bce625bb0ab9bceca1b230"
     },
     {
       "path": "LICENSE",
@@ -1124,7 +1084,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "6dacb24d11f3c5f4706583f7e7fb3349e992e111f5699c75c2334489a851deff"
+      "sha256": "251aeb0d378191c6eadab0e59b814db0cfc135015cd478ba04fb4964b7aa4e8d"
     },
     {
       "path": "Studio/.gitignore",
@@ -6135,40 +6095,36 @@
       "sha256": "a20b0608467623c398f567d9eb57da372da2fea629e6b4b716b5cfde654e091a"
     },
     {
-      "path": "docs/flows/talk-motion.png",
-      "sha256": "f81f68b75bf6a86d1f74ca623126c0da1635f7a471c4536c2c94df64047cd6ec"
-    },
-    {
       "path": "docs/flows/template-library.png",
       "sha256": "5587c45f86f86076819c5de2e3b935675dfdde8a3ebea86ca84c8d589bc53e35"
     },
     {
       "path": "docs/getting-started.md",
-      "sha256": "5afcc6041604eebac92ffee888fd6ea48c255ea17028e8f1e082fdbc3bab733b"
+      "sha256": "8e2c1a338acfec6ae0dad4c1e4553b8d6197690ba8436c130f27687bc847ecaf"
     },
     {
       "path": "docs/i18n/README.en.md",
-      "sha256": "11995d7415bb43d34e539b3552d7ff772898d01eab2d82a7eaa9dff7f0807fa6"
+      "sha256": "9fdabaea345a4afafb448d89db97d20a0ee0220b108ecf9050d6978c3c3fbd4f"
     },
     {
       "path": "docs/i18n/README.es.md",
-      "sha256": "b12bf2a7478bacf5825066a40457629f145309a56bd800148518068fd36bb006"
+      "sha256": "c8b1c40ad4075b8f341b40c9d12f306635385798c3a5923c49e0249a48bf1afc"
     },
     {
       "path": "docs/i18n/README.fr.md",
-      "sha256": "9297420c72c3fe35d6c9f3b597793f960e3edb9e626439469b28722509bc1eb9"
+      "sha256": "97eebeb4046d5049173d4145df47d590be64133817cb580d87fef9f45e8125e5"
     },
     {
       "path": "docs/i18n/README.ja.md",
-      "sha256": "651ac01e04438d8250713d18d121eb079474026cfacfe3be2c239732ed0f9027"
+      "sha256": "afc57a3a9d835b0e36c9d9524d6edac97bfeb822c51a68120dfac710f6224af1"
     },
     {
       "path": "docs/i18n/README.zh-CN.md",
-      "sha256": "ecc6e791bbb88199c072115a136da06045610c47d61fa0d05b1e004e9a62c3a7"
+      "sha256": "ec3cb111e2428e508fd57d2a2db5656a6690b78f7c5ef1dc3cc8cccd08e1dd82"
     },
     {
       "path": "docs/skills.md",
-      "sha256": "b03b760b3229ca3f821ae408536ff76ce2ced1d028f325edbedcfc39bcb0feea"
+      "sha256": "7d2568a04170804b6997cf4f32837077a62d3707c014a0c7acff4dcb40f44770"
     },
     {
       "path": "docs/studio/echo.gif",
@@ -6184,31 +6140,27 @@
     },
     {
       "path": "downloads/ai-shots.zip",
-      "sha256": "b33ad5233f6dea6c550755885e3b22df3818b33f05d528f5335e346436aec30f"
+      "sha256": "14cc2da55f0801129913b903f0709190beccfb9c43837e5d5b553462c5ea64da"
     },
     {
       "path": "downloads/paperstage.zip",
-      "sha256": "0eb63eab48774556ffb5720b31d61f4b021761a085e225ddf0a40d40de6f11e0"
+      "sha256": "4117e31895da6cb488332da448d2efc9f5174e6b870ae59a826ec08adbd09d13"
     },
     {
       "path": "downloads/story-film.zip",
-      "sha256": "13e3964364c170206853d414d197d89e61fb515568556f0b2f4e9e266547fe2a"
+      "sha256": "c4b1c8a5bc77bd82c8501613f9f697e939e52ddf28d0722b8eb0deecb54dc481"
     },
     {
       "path": "downloads/studio.zip",
       "sha256": "3b1521ede66c18a23b30b05ecd3e0f5da6e6db6b87176771357547f6f130e67f"
     },
     {
-      "path": "downloads/talk-motion.zip",
-      "sha256": "f8068ff4f63cee67e9986d3f109cd13ecbb4f4b341479eda555c84a24ff81e2c"
-    },
-    {
       "path": "downloads/template-library.zip",
-      "sha256": "631d53ebe72d42e8f80248c550303135b60011cbd0141d20c8a8efaa018d4450"
+      "sha256": "26c8e16d7328ecc76d9d1389942b433bd9df563d9b7722ff43b417c5cf0881f9"
     },
     {
       "path": "examples/gallery/README.md",
-      "sha256": "96ef2d3904aacf35a953ea7d511bce1eaa39e3d4136a7e685445518a4df798bf"
+      "sha256": "bd4e0d62aa882278dec13b3c9e62518dd58d830547647ca23d9a93ade0ce248b"
     },
     {
       "path": "examples/gallery/greening-compare.gif",
@@ -6220,7 +6172,7 @@
     },
     {
       "path": "examples/gallery/index.html",
-      "sha256": "dbaed1c5d9082e2c3063f648facb559bf95ef4befb4f883cf0f674488c42a81a"
+      "sha256": "095d2afbfac7f8e6ed09ebaad8142d2b24fdf3912deaa64fffb3be3e3cd0791a"
     },
     {
       "path": "examples/gallery/mail-rail.gif",
@@ -6296,7 +6248,7 @@
     },
     {
       "path": "examples/originals/ai-beyond-efficiency/README.md",
-      "sha256": "926cbad1cce738d19ec708b04afc6dad300a295fe89c6b0626ac77b9d32902d0"
+      "sha256": "34899450f21a39d8d275c80e409cd24cb124e2f367f9003aacb0f5fcf1a10bb3"
     },
     {
       "path": "examples/originals/ai-beyond-efficiency/lettering.py",
@@ -6344,7 +6296,7 @@
     },
     {
       "path": "examples/originals/pdsa-cycle/README.md",
-      "sha256": "0c7cea884e6eaec9c3a72162792ec727f9f21e41a8730ead1fc307d3cd7a72fc"
+      "sha256": "0f31059c6714bb4e9858dd12b5ed2ec6a34776c2d348f2a342cefb83dce4b3ff"
     },
     {
       "path": "examples/originals/pdsa-cycle/manifest.json",
@@ -6444,7 +6396,7 @@
     },
     {
       "path": "examples/series/README.md",
-      "sha256": "ba5ba6d02135376a8fe403f0124d40dececd6a7319559965ae31b9c63e869899"
+      "sha256": "1c7ca448a0102ce4e4a53238fbaaf107e48505ca04a0004af3dadd9bc0664db6"
     },
     {
       "path": "examples/series/episode.srt",
@@ -6456,15 +6408,15 @@
     },
     {
       "path": "install.py",
-      "sha256": "e9fb309b20301db4f8e1eda7210653b02521f61753a5e7681a94009007d2a15a"
+      "sha256": "674163cd2a79cb98943052b656b34eba02490355df2555e364baacb93ab14fd0"
     },
     {
       "path": "package-lock.json",
-      "sha256": "8673a557f7a6dd20f1b096271e59cbecee713e249fcc0414c9605bdc52772896"
+      "sha256": "aa9cdf3453268dda85919a748c192c506a8ee3f9708aefb7bf7f3ec208604987"
     },
     {
       "path": "package.json",
-      "sha256": "51da24f9de8d2a079acef65a05879ba72942a2f728658653d5b80638ebe9a750"
+      "sha256": "5c64bcd134df337bdb75193f0f5b5a966ace2c3eb4a817aaa95c1dd65ff5ad43"
     },
     {
       "path": "reference-library/typography/browser-font-check.json",
@@ -6692,7 +6644,7 @@
     },
     {
       "path": "scripts/bootstrap.mjs",
-      "sha256": "47ea9cda2588ea372f979596d2082495532f556943d4a2f66a824e281160c5b6"
+      "sha256": "5105cb7445570bedd2d04352f72488b627c5079de885b5d184c09b5ea25db1b4"
     },
     {
       "path": "scripts/browser.mjs",
@@ -6700,11 +6652,11 @@
     },
     {
       "path": "scripts/bundles.py",
-      "sha256": "83b41f380b3037b014b4e26156093cd5e775ec48188cddc563048a7ebf35495b"
+      "sha256": "635d854ac0d2978000a9482d31f0f7c3663ab3898c79441b322732c4fdd5a8dc"
     },
     {
       "path": "scripts/doctor.mjs",
-      "sha256": "78a6caf52f318628fb68ea9b211a2176a35e038311fe483fd5f9ae951bfd9236"
+      "sha256": "25328b81cc6d7637454e37966b5fa8dc5094c86b0623fbd72434b1c99e117dc8"
     },
     {
       "path": "scripts/download.mjs",
@@ -6720,7 +6672,7 @@
     },
     {
       "path": "scripts/matte.py",
-      "sha256": "ed26126ec82443de2e6edfd39fb7800da1486cb8e45206d2c375bf34e07cfffe"
+      "sha256": "29e7ead798fe633d0400980042a443ea5df53f18737f1b7ca6999585d51158e8"
     },
     {
       "path": "scripts/matting-smoke.mjs",
@@ -6743,12 +6695,16 @@
       "sha256": "e03643b16e4462c8c80f33e6a24a9d3800a6cc729f1f071c37ac64f8364b2c62"
     },
     {
+      "path": "scripts/render-scene.mjs",
+      "sha256": "d475f79c97dc70036d4ee3e7c5ea9bea47628bf672603f83ab153a7646b02d36"
+    },
+    {
       "path": "scripts/requirements-matting.txt",
       "sha256": "a83c0171ba971d14a20dd7821e793e27965f4ec8f8ef88f0e78e3bf5a6eeb3f4"
     },
     {
       "path": "scripts/runtime.mjs",
-      "sha256": "5ffd1f49c8f2b7e8eafffdf739468ccf492eda7d4e8a33e2d99f2c8e3e95f1b2"
+      "sha256": "3e6d86ecfdc6589ce7a0ccf0087105d90e83856302f7a6a9f1f1a23e7879a45b"
     },
     {
       "path": "scripts/rvm-model.json",
@@ -6756,7 +6712,7 @@
     },
     {
       "path": "scripts/setup.mjs",
-      "sha256": "2e3c324f3e7bddeee17b599e90346eb668266c87aa316184d92de5a70d66656e"
+      "sha256": "e16c9dbc04640e54dced0eb336b703a6f6efe548504bf7d06e7e8977b928e098"
     },
     {
       "path": "scripts/smoke.mjs",
@@ -6776,7 +6732,7 @@
     },
     {
       "path": "scripts/workflows.mjs",
-      "sha256": "7bb25ee712b072d594e9954def79e3939c3dfd2cdc606adb41cf858c47e99c8f"
+      "sha256": "0bdc8cc31c5b8adfb4e9bcce42b8c04a17a324bd5c878aaa8c8bc092e541702a"
     },
     {
       "path": "serve.mjs",
@@ -6792,11 +6748,11 @@
     },
     {
       "path": "tests/bootstrap.test.mjs",
-      "sha256": "6d93426ea15de444d1ae29d405fd2938e4e35adfec90ee4535b40539fb828247"
+      "sha256": "877f5052d0282dc299a91a5f833e5753e336337a852a15ab0c2c18f7fa9c6b76"
     },
     {
       "path": "tests/creator-entry.test.mjs",
-      "sha256": "bcf403bed844305c51fc9ae112df1d98e04094722f796b9adc205448f4eb58bc"
+      "sha256": "41ca08a907162e67cc9e1383c83f09a497e4645645c326c8a6c2ab84ea33b6d5"
     },
     {
       "path": "tests/download.test.mjs",
@@ -6836,7 +6792,7 @@
     },
     {
       "path": "tests/render-window.test.mjs",
-      "sha256": "0db15ca074ba99edb830bc9e877124ada917eacbd520e5e857cefe1f75228bee"
+      "sha256": "2657aec187a05d8d40fa3f313d514adbf45b9bf6618118a722f36fde2d72c3dc"
     },
     {
       "path": "tests/server.test.mjs",
@@ -6844,7 +6800,7 @@
     },
     {
       "path": "tests/sound-stem.test.mjs",
-      "sha256": "1b008aa7f8bcf18f2b969647511893d71b22231cc8cb9e567a0060f789375cd9"
+      "sha256": "3bca2bae2d0f4b7baac434cd7dea41a2400c2386de4a0c84a192ae6b3687f63a"
     },
     {
       "path": "tests/stages.test.mjs",
@@ -6864,7 +6820,7 @@
     },
     {
       "path": "tests/studio_install.py",
-      "sha256": "91ad9ad5cbb9516eca3417bc0b236aec4fc0489c831747d6bda556de531bb0d6"
+      "sha256": "d66e078f5306981005033104e26717a624b6c753320435b34ef3b0f6793fd540"
     },
     {
       "path": "tests/template_match_test.py",
@@ -6876,11 +6832,7 @@
     },
     {
       "path": "workflows/catalog.json",
-      "sha256": "fa063c41800fecb0d5209b66d23e4ce71d7edb26a48a76c89c8eb9f2562416f7"
-    },
-    {
-      "path": "workflows/talk-motion/tools/render.mjs",
-      "sha256": "b487fd93aaf862d9a3a8a59371afb34dd97196737a1edb7a510ccd8d6d9019a2"
+      "sha256": "d9965d6af55b68dfb31066bc8915140d77188efb03888f952d566278bb4196e9"
     },
     {
       "path": "workflows/template-library/tools/template.py",

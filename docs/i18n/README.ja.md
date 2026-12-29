@@ -16,25 +16,17 @@
 
 制作を始める前に **6.3 Astra** を選び、**継続モード** をオンにしてください。作者の経験では、3分の動画に約1時間かかります。モデルの創造性を生かすため、長期的なルールは慎重に追加してください。
 
+話し声に合わせた文字、図解、アニメーションは Studio だけで制作できます。追加のインストールは不要です。
+
 ## 必要なときだけ個別に導入するワークフロー
 
-[template-library](../../downloads/template-library.zip?raw=1) · [talk-motion](../../downloads/talk-motion.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
+[template-library](../../downloads/template-library.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
 
 ## 作りたいものを選ぶ
 
-[話に合わせて動かす](../../02-口播动效/README.md) · [見出しの動きを型にする](../../01-拆片建库/README.md) · [差し込み映像](../../03-AI镜头生成/README.md) · [短編映画](../../04-故事短片/README.md) · [紙の世界をワンカットで](../../05-纸艺长镜头/README.md)
+[見出しの動きを型にする](../../01-拆片建库/README.md) · [差し込み映像](../../03-AI镜头生成/README.md) · [短編映画](../../04-故事短片/README.md) · [紙の世界をワンカットで](../../05-纸艺长镜头/README.md)
 
 ## 作例
-
-### [話に合わせて動かす](../../02-口播动效/README.md)
-
-[<img src="../../examples/gallery/greening-compare.gif" width="345" alt="元映像と完成版・無音">](../../examples/gallery/greening-compare.mp4)
-
-[制作を始める →](../../02-口播动效/README.md)
-
-元動画と同じ版の SRT から、声を残した編集可能な映像を作ります。テンプレートも有料生成も使わずに制作できます。
-
-> 庭園の作例のように、私が配置を説明する部分だけ人物から立体模型に切り替え、声に合わせて各場所を示し、元の人物に戻してください。
 
 - AI 带来的不只是提效 · [完成映像](../../examples/originals/ai-beyond-efficiency/preview.mp4) · [プロジェクト](../../examples/originals/ai-beyond-efficiency/README.md)
 - PDSA 循环 · [完成映像](../../examples/originals/pdsa-cycle/preview.mp4) · [プロジェクト](../../examples/originals/pdsa-cycle/README.md)
@@ -98,6 +90,6 @@ Paperstage は、既存の音声と同じ版の SRT から、一続きのカメ�
 [作例一覧](../../examples/gallery/README.md)
 
 
-[中文首页](../../README.md) · [22 のスキル](../skills.md) · [License](../../LICENSE)
+[中文首页](../../README.md) · [18 のスキル](../skills.md) · [License](../../LICENSE)
 
 商用利用には別途書面による許可が必要です。 [商用利用](../../docs/COMMERCIAL-LICENSE.md)

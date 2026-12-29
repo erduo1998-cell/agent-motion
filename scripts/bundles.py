@@ -1,4 +1,4 @@
-"""Build or verify the six independent downloads from the reviewed source list."""
+"""Build or verify independent downloads from the reviewed source list."""
 import argparse
 import hashlib
 import io
@@ -14,12 +14,6 @@ from release import ROOT, MANIFEST, load_bytes, digest
 OUT = ROOT / "downloads"
 URL = 'https://github.com/erduo1998-cell/agent-motion/blob/main/'
 COMMON = ('LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md')
-TALK = ('package.json', 'package-lock.json', 'serve.mjs', 'tests/fixtures/smoke.html',
-        'tests/fixtures/render-window.srt', 'scripts/rvm-model.json', 'scripts/requirements-matting.txt',
-        *('scripts/' + x + '.mjs' for x in ('browser','bootstrap','doctor','download','install-media',
-                                             'matte','matting-smoke','media-tools','runtime','setup','smoke','read-stage')),
-        'scripts/matte.py')
-STEM = '01-拆片建库/skills/am-sound-template/'
 
 
 def specialized(files, flow):
@@ -33,17 +27,6 @@ def specialized(files, flow):
             single[k] = URL + quote(flow[k],safe='/#')
     package['workflows/catalog.json'] = (json.dumps({'version': 2, 'workflows': [single]},
                                                     ensure_ascii=False, indent=2) + '\n').encode()
-    if key == 'talk-motion':
-        package.update({n: files[n] for n in TALK})
-        for name, data in files.items():
-            if name.startswith(('.agents/skills/motion-craft/references/', '.agents/skills/srt-reference-to-three/references/')):
-                package[name] = data
-            if name.startswith((STEM + 'scripts/', STEM + 'references/')):
-                package['shared/sound/' + name[len(STEM):]] = data
-        pkg = json.loads(files['package.json'])
-        pkg['scripts'] = {k:v for k,v in pkg['scripts'].items() if k in
-                          ('onboard:talk','doctor','setup:talk','matte','matting:smoke','smoke','workflows')}
-        package['package.json'] = (json.dumps(pkg, indent=2) + '\n').encode()
     title = flow['name']
     guide = (f"# {title}\n\n{flow['beforeStart']}\n\n"
              f"打开 [{title}说明]({folder}/README.md)，按[本流程规则]({folder}/AGENTS.md)接件。"
@@ -62,8 +45,6 @@ def specialized(files, flow):
         if not name.endswith('.md'):
             continue
         body = data.decode()
-        if key == 'talk-motion':
-            body = body.replace('../../../' + STEM, '../../../shared/sound/')
         def local_or_online(match):
             ref = match[1]
             if ref.startswith(('#','http:', 'https:', 'mailto:')):
@@ -139,6 +120,9 @@ def verify_installer(rebuild=False):
                     raise ValueError('Package mismatch: ' + name)
         checksums[key] = hashlib.sha256(payload).hexdigest()
         print(f'{key}: {len(package)} files / {len(payload)} bytes')
+    extra = {p.stem for p in OUT.glob('*.zip')} - set(checksums)
+    if extra:
+        raise ValueError('Unexpected downloads: ' + ', '.join(sorted(extra)))
     script = (ROOT/'install.py').read_text(encoding='utf-8')
     new = re.sub(r'^SHA256 = \{(?:\}|\n.*?^\})', 'SHA256 = '+json.dumps(checksums,indent=4), script,
                  count=1, flags=re.M|re.S)

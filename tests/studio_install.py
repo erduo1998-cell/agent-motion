@@ -83,15 +83,16 @@ class ProjectInstall(unittest.TestCase):
                 res = subprocess.run(['node','scripts/workflows.mjs','enable',flow['id']],
                                      cwd=project,capture_output=True)
                 self.assertEqual(res.returncode,0,res.stderr)
-                if flow['id']=='talk-motion':
-                    self.assertTrue((project/'shared/sound/scripts/render_stem.py').is_file())
-                    self.assertIn('../../../shared/sound/scripts/render_stem.py',
-                                  (project/flow['directory']/'skills/am-sound-motion/SKILL.md').read_text(encoding='utf8'))
 
-    def test_no_implicit_talk_install(self):
-        res=subprocess.run(['node','scripts/bootstrap.mjs'],cwd=ROOT,capture_output=True)
-        self.assertNotEqual(res.returncode,0)
-        self.assertIn(b'onboard:talk',res.stderr)
+    def test_only_current_workflows_are_installable(self):
+        allowed = {'template-library', 'ai-shots', 'story-film', 'paperstage'}
+        self.assertEqual(set(install.SHA256), allowed | {'studio'})
+        self.assertEqual({flow['id'] for flow in FLOWS}, allowed)
+        self.assertEqual({p.stem for p in (ROOT/'downloads').glob('*.zip')}, set(install.SHA256))
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.deploy('--workflow', 'talk-motion')
+        self.assertEqual(self.urls, [])
+        self.assertEqual(list(self.dest.iterdir()), [])
 
 
 if __name__ == '__main__':

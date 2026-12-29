@@ -67,15 +67,15 @@ for (const flow of workflows) {
 }
 
 test('enable upgrades a generated v2.3.0 shortcut but leaves local edits alone', t => {
-  const flow = workflows.find(w => w.id === 'talk-motion');
+  const flow = workflows.find(w => w.id === 'template-library');
   const cwd = projectFor(t, flow);
-  const proxy = path.join(cwd, '.agents/skills/am-plan-talk/SKILL.md');
+  const proxy = path.join(cwd, '.agents/skills/am-use-template/SKILL.md');
   mkdirSync(path.dirname(proxy), { recursive: true });
   const original = [
-    '---', 'name: am-plan-talk',
-    'description: 为口播设计跟着原声发生的文字、图解和人物画面。读完整定稿和 SRT，逐段查话画搭配库，决定套模板、交生成规划或自己做，交出能接回原声的画面方案。',
+    '---', 'name: am-use-template',
+    'description: 按本期口播表达任务查库或承接已选版本，套用可编辑包装模板。根据本期原声、SRT、前后镜头与模板版本换材重渲，交可剪入的镜段和工程实例。',
     '---', '',
-    '读取[本流程岗位](../../../02-口播动效/skills/am-plan-talk/SKILL.md)并按[流程规则](../../../02-口播动效/AGENTS.md)接件。', ''
+    '读取[本流程岗位](../../../01-拆片建库/skills/am-use-template/SKILL.md)并按[流程规则](../../../01-拆片建库/AGENTS.md)接件。', ''
   ].join('\n');
   writeFileSync(proxy, original);
   const result = run(cwd, 'enable', flow.id);
@@ -85,6 +85,15 @@ test('enable upgrades a generated v2.3.0 shortcut but leaves local edits alone',
   writeFileSync(proxy, original + 'custom');
   assert.notEqual(run(cwd, 'enable', flow.id).status, 0);
   assert.equal(read(proxy), original + 'custom');
+});
+
+test('unavailable workflows leave the project untouched', t => {
+  const cwd = projectFor(t, workflows[0]);
+  for (const command of ['show', 'enable']) {
+    const rejected = run(cwd, command, 'talk-motion');
+    assert.notEqual(rejected.status, 0);
+    assert.ok(!existsSync(path.join(cwd, '.agents')));
+  }
 });
 
 test('preview root opens the gallery and serves its guides and media', async () => {

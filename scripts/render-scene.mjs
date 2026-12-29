@@ -4,11 +4,11 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { launchBrowser } from '../../scripts/browser.mjs';
-import { mediaPath } from '../../scripts/media-tools.mjs';
-import { startServer } from '../../serve.mjs';
+import { launchBrowser } from './browser.mjs';
+import { mediaPath } from './media-tools.mjs';
+import { startServer } from '../serve.mjs';
 
-const usage = '用法: node 02-口播动效/tools/render.mjs <仓内场景.html> <新文件.mp4> [original|replacement] [--fps 帧率] [--srt 字幕.srt --cue 序号]';
+const usage = '用法: node scripts/render-scene.mjs <仓内场景.html> <新文件.mp4> [original|replacement] [--fps 帧率] [--srt 字幕.srt --cue 序号]';
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: { fps: { type: 'string' }, srt: { type: 'string' }, cue: { type: 'string' }, help: { type: 'boolean' } },
@@ -49,7 +49,7 @@ async function cueRange(file, id) {
   return { startMs, endMs };
 }
 
-const root = await realpath(fileURLToPath(new URL('../../', import.meta.url)));
+const root = await realpath(fileURLToPath(new URL('../', import.meta.url)));
 const html = await realpath(path.resolve(entry));
 const relative = path.relative(root, html);
 if (relative.startsWith('..' + path.sep) || relative === '..' || path.isAbsolute(relative)) throw Error('请使用本仓内的场景工程');

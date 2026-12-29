@@ -7,7 +7,7 @@ import path from 'node:path';
 import { mediaEnvironment, mediaPath } from '../scripts/media-tools.mjs';
 import { root, runPython } from '../scripts/runtime.mjs';
 
-const skill = path.join(root, '02-口播动效', 'skills', 'am-sound-motion');
+const skill = path.join(root, '01-拆片建库', 'skills', 'am-sound-template');
 const guide = readFileSync(path.join(skill, 'SKILL.md'), 'utf8');
 const stemCommand = guide.match(/^python3 (\S*render_stem\.py) /m)[1];
 

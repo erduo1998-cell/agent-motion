@@ -13,11 +13,10 @@ BASE = "https://raw.githubusercontent.com/erduo1998-cell/agent-motion/main/downl
 # Generated from reviewed sources by scripts/bundles.py
 SHA256 = {
     "studio": "3b1521ede66c18a23b30b05ecd3e0f5da6e6db6b87176771357547f6f130e67f",
-    "talk-motion": "f8068ff4f63cee67e9986d3f109cd13ecbb4f4b341479eda555c84a24ff81e2c",
-    "template-library": "631d53ebe72d42e8f80248c550303135b60011cbd0141d20c8a8efaa018d4450",
-    "ai-shots": "b33ad5233f6dea6c550755885e3b22df3818b33f05d528f5335e346436aec30f",
-    "story-film": "13e3964364c170206853d414d197d89e61fb515568556f0b2f4e9e266547fe2a",
-    "paperstage": "0eb63eab48774556ffb5720b31d61f4b021761a085e225ddf0a40d40de6f11e0"
+    "template-library": "26c8e16d7328ecc76d9d1389942b433bd9df563d9b7722ff43b417c5cf0881f9",
+    "ai-shots": "14cc2da55f0801129913b903f0709190beccfb9c43837e5d5b553462c5ea64da",
+    "story-film": "c4b1c8a5bc77bd82c8501613f9f697e939e52ddf28d0722b8eb0deecb54dc481",
+    "paperstage": "4117e31895da6cb488332da448d2efc9f5174e6b870ae59a826ec08adbd09d13"
 }
 
 

@@ -16,25 +16,17 @@ Haz las pruebas, dime dónde poner el material y espera a que te lo entregue.
 
 Antes de producir el vídeo, selecciona **6.3 Astra** y activa el **modo persistente**. El autor suele dedicar una hora a un vídeo de tres minutos. Deja espacio para las decisiones creativas y añade reglas permanentes con prudencia.
 
+Studio ya permite sincronizar texto, diagramas y animaciones con la voz. No hace falta instalar otro módulo.
+
 ## Flujos opcionales · se instalan por separado
 
-[template-library](../../downloads/template-library.zip?raw=1) · [talk-motion](../../downloads/talk-motion.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
+[template-library](../../downloads/template-library.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
 
 ## Elige una tarea
 
-[Animar una explicación](../../02-口播动效/README.md) · [Guardar un título como plantilla](../../01-拆片建库/README.md) · [Plano de apoyo](../../03-AI镜头生成/README.md) · [Corto](../../04-故事短片/README.md) · [Papel en plano secuencia](../../05-纸艺长镜头/README.md)
+[Guardar un título como plantilla](../../01-拆片建库/README.md) · [Plano de apoyo](../../03-AI镜头生成/README.md) · [Corto](../../04-故事短片/README.md) · [Papel en plano secuencia](../../05-纸艺长镜头/README.md)
 
 ## Ejemplos
-
-### [Animar una explicación](../../02-口播动效/README.md)
-
-[<img src="../../examples/gallery/greening-compare.gif" width="345" alt="Antes y después · sin sonido">](../../examples/gallery/greening-compare.mp4)
-
-[Empezar →](../../02-口播动效/README.md)
-
-Trae el vídeo y su SRT. Recibirás un tramo editable con tu voz. Puedes hacerlo en local sin plantillas ni generación de pago.
-
-> Como en el ejemplo del jardín, pasa de mi rostro a una maqueta 3D del espacio que describo. Muestra cada zona cuando la nombre y vuelve a mí sin cortar la voz.
 
 - AI 带来的不只是提效 · [Ver](../../examples/originals/ai-beyond-efficiency/preview.mp4) · [Proyecto](../../examples/originals/ai-beyond-efficiency/README.md)
 - PDSA 循环 · [Ver](../../examples/originals/pdsa-cycle/preview.mp4) · [Proyecto](../../examples/originals/pdsa-cycle/README.md)
@@ -98,6 +90,6 @@ Los segundos indican la duración de los vídeos. Solo se midieron el tiempo y l
 [Ver la galería](../../examples/gallery/README.md)
 
 
-[中文首页](../../README.md) · [22 habilidades](../skills.md) · [License](../../LICENSE)
+[中文首页](../../README.md) · [18 habilidades](../skills.md) · [License](../../LICENSE)
 
 El uso comercial requiere una autorización escrita por separado. [Uso comercial](../../docs/COMMERCIAL-LICENSE.md)

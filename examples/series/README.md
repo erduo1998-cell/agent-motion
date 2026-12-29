@@ -4,7 +4,7 @@
 
 ## 从字幕直接跑一次
 
-只做[口播动效](../../02-口播动效/README.md)，五句都留在本期制作。第二行只查第一句，`matches` 给候选，`route` 仍为 `make`。
+第一行不指定模板，五句都留在本期制作。第二行只查第一句，`matches` 给候选，`route` 仍为 `make`。
 
 ```sh
 python3 01-拆片建库/tools/template.py plan --srt examples/series/episode.srt --aspect 16:9

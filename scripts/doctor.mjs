@@ -13,11 +13,11 @@ for (const tool of ['ffmpeg', 'ffprobe']) {
   record(tool, result.status === 0, result.status === 0 ? result.stdout.split(/\r?\n/)[0] : `Not available: ${executable}. Install FFmpeg and reopen the terminal, or set ${tool.toUpperCase()}_PATH.`);
 }
 const encoders = spawnSync(mediaPath('ffmpeg'), ['-hide_banner', '-encoders'], { encoding: 'utf8', timeout: 10000, windowsHide: true });
-record('h264-encoder', encoders.status === 0 && /\blibx264\b/.test(encoders.stdout || ''), encoders.status === 0 && /\blibx264\b/.test(encoders.stdout || '') ? 'libx264 available' : 'Run npm run onboard:talk, or choose an FFmpeg build with libx264.');
+record('h264-encoder', encoders.status === 0 && /\blibx264\b/.test(encoders.stdout || ''), encoders.status === 0 && /\blibx264\b/.test(encoders.stdout || '') ? 'libx264 available' : 'Run npm run setup:matting, or choose an FFmpeg build with libx264.');
 if (process.argv.includes('--matting')) {
   try {
     const result = runPython(path.join(root, 'scripts', 'matte.py'), ['--check'], { env: mediaEnvironment(), stdio: 'pipe', encoding: 'utf8', timeout: 60000 });
-    record('rvm-matting', result.status === 0, result.status === 0 ? JSON.parse(result.stdout) : (result.stderr?.trim() || result.error?.message || 'Run npm run onboard:talk.'));
+    record('rvm-matting', result.status === 0, result.status === 0 ? JSON.parse(result.stdout) : (result.stderr?.trim() || result.error?.message || 'Run npm run setup:matting.'));
   } catch (error) { record('rvm-matting', false, error.message); }
 }
 let browser;
@@ -31,7 +31,7 @@ try {
   });
   record('chromium-webgl2', Boolean(result), result || 'WebGL2 unavailable; check graphics drivers or headless rendering support.');
 } catch (error) {
-  record('chromium-webgl2', false, `Run npm run setup:talk, or set BROWSER_EXECUTABLE/BROWSER_CHANNEL. ${error.message.split('\n')[0]}`);
+  record('chromium-webgl2', false, `Run npm run setup:media, or set BROWSER_EXECUTABLE/BROWSER_CHANNEL. ${error.message.split('\n')[0]}`);
 } finally { await browser?.close(); }
 report.ok = report.checks.every(check => check.ok);
 if (process.argv.includes('--json')) console.log(JSON.stringify(report, null, 2));

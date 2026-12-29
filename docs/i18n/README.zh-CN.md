@@ -16,15 +16,11 @@
 
 正式制作须使用 **6.3 Astra** 并开启 **持续模式**。作者制作 3 分钟视频约需 1 小时。保留模型的设计自由，谨慎添加长期规则。
 
-## 五套专项工作流，按需单独安装
+口播里的文字、图解和动画直接在 Studio 里做，无需另装工作流。
 
-[template-library](../../downloads/template-library.zip?raw=1) · [talk-motion](../../downloads/talk-motion.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
+## 四套专项工作流，按需单独安装
 
-## [给口播加包装](../../02-口播动效/README.md)
-
-[看样片](../../examples/gallery/greening-compare.mp4) · 原视频或配音和同版 SRT，只有字幕可先做方案 → 指定时段的有声镜段、回切点和可编辑工程。本地制作可独立完成。查库只供参考，套用和补镜各按委托范围执行。
-
-> 参考《绿化，看见品质》，只在我讲到布局时从真人切到立体示意图，按原声逐处展示，再切回真人，交这一段和可编辑工程。
+[template-library](../../downloads/template-library.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
 
 ## [把喜欢的动效存成模板](../../01-拆片建库/README.md)
 

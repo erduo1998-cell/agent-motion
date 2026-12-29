@@ -9,6 +9,6 @@
 
 ## Studio 与独立下载
 
-Studio 独立设计和交付，入口是项目自己的 AGENTS.md。五套可选流程各自交付，只在选中时启用。更改分包前，在 `release.config.json` 逐项核对并登记实际源码的文件清单和 SHA-256。执行 `python3 -B scripts/bundles.py --build` 生成独立 ZIP 和安装器校验值，检查分包内容，更新对应的 ZIP 和 install.py 在清单中的摘要。只改首页文字无需重打未受影响的分包。
+Studio 独立设计和交付，入口是项目自己的 AGENTS.md。四套可选流程各自交付，只在选中时启用。更改分包前，在 `release.config.json` 逐项核对并登记实际源码的文件清单和 SHA-256。执行 `python3 -B scripts/bundles.py --build` 生成独立 ZIP 和安装器校验值，检查分包内容，更新对应的 ZIP 和 install.py 在清单中的摘要。只改首页文字无需重打未受影响的分包。
 
 `npm run package:check` 会对照源码、分包和安装器。发布前在干净目录核对默认安装结果，再在单独目录试装所改流程。首页安装链接应指向同一版本的 install.py 与 downloads。不得将工作目录、私有素材和运行环境加入清单。

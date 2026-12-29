@@ -1,6 +1,6 @@
-# 五条可用流程里的 22 项本领
+# 四套专项工作流的 18 个岗位
 
-直接点一个名字可以看它接什么、怎么做、把什么交给下一位。各流程独立选择，岗位只在委托范围内工作。两个旧口播入口继续支持过去的工程。[按作品选流程](../README.md)
+直接点一个名字可以看它接什么、怎么做、把什么交给下一位。各流程独立选择，岗位只在委托范围内工作。口播视频直接在 [Studio](../Studio/README.md) 里制作。[按作品选流程](../README.md)
 
 ## 拆片建库
 
@@ -12,17 +12,6 @@
 - [制作模板](../01-拆片建库/skills/am-build-template/SKILL.md) · `am-build-template`
 - [套用模板](../01-拆片建库/skills/am-use-template/SKILL.md) · `am-use-template`
 - [包装音效](../01-拆片建库/skills/am-sound-template/SKILL.md) · `am-sound-template`
-
-## 口播动效
-
-[看样片](../examples/gallery/greening-compare.mp4) · [开始制作](../02-口播动效/README.md)
-
-让画面跟着原声，默认独立设计。查库只给候选，按委托复用或补镜。 [包内分工](../02-口播动效/AGENTS.md)
-
-- [口播画面设计](../02-口播动效/skills/am-plan-talk/SKILL.md) · `am-plan-talk`
-- [动效素材制作](../02-口播动效/skills/am-build-motion-assets/SKILL.md) · `am-build-motion-assets`
-- [动效制作](../02-口播动效/skills/am-animate-talk/SKILL.md) · `am-animate-talk`
-- [动效配声](../02-口播动效/skills/am-sound-motion/SKILL.md) · `am-sound-motion`
 
 ## AI 镜头生成
 

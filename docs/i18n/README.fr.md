@@ -16,25 +16,17 @@ Lance les tests, indique où déposer les fichiers et attends mes premières pri
 
 Avant la production, sélectionnez **6.3 Astra** et activez le **mode persistant**. L’auteur consacre environ une heure à une vidéo de trois minutes. Préservez la liberté de création du modèle en limitant les règles permanentes.
 
+Studio permet déjà de synchroniser les textes, les schémas et les animations avec la voix. Aucun module supplémentaire à installer.
+
 ## Modules facultatifs à installer séparément
 
-[template-library](../../downloads/template-library.zip?raw=1) · [talk-motion](../../downloads/talk-motion.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
+[template-library](../../downloads/template-library.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
 
 ## Choisir une tâche
 
-[Animer une explication](../../02-口播动效/README.md) · [Enregistrer un titre comme modèle](../../01-拆片建库/README.md) · [Plan de coupe](../../03-AI镜头生成/README.md) · [Court métrage](../../04-故事短片/README.md) · [Plan-séquence en papier](../../05-纸艺长镜头/README.md)
+[Enregistrer un titre comme modèle](../../01-拆片建库/README.md) · [Plan de coupe](../../03-AI镜头生成/README.md) · [Court métrage](../../04-故事短片/README.md) · [Plan-séquence en papier](../../05-纸艺长镜头/README.md)
 
 ## Exemples
-
-### [Animer une explication](../../02-口播动效/README.md)
-
-[<img src="../../examples/gallery/greening-compare.gif" width="345" alt="Avant et après · sans son">](../../examples/gallery/greening-compare.mp4)
-
-[Commencer →](../../02-口播动效/README.md)
-
-Fournissez la vidéo et son SRT. Vous obtenez un extrait modifiable avec la voix d’origine. Le travail local peut se faire sans modèle ni génération payante.
-
-> Comme dans la vidéo du jardin, passe de mon visage à une maquette 3D des lieux que je décris, révèle chaque zone au bon mot puis reviens à moi sans couper la voix.
 
 - AI 带来的不只是提效 · [Voir](../../examples/originals/ai-beyond-efficiency/preview.mp4) · [Projet](../../examples/originals/ai-beyond-efficiency/README.md)
 - PDSA 循环 · [Voir](../../examples/originals/pdsa-cycle/preview.mp4) · [Projet](../../examples/originals/pdsa-cycle/README.md)
@@ -98,6 +90,6 @@ Les durées indiquées sont celles des extraits. Seule la production complète d
 [Voir la galerie](../../examples/gallery/README.md)
 
 
-[中文首页](../../README.md) · [22 compétences](../skills.md) · [License](../../LICENSE)
+[中文首页](../../README.md) · [18 compétences](../skills.md) · [License](../../LICENSE)
 
 Un usage commercial exige une autorisation écrite distincte. [Usage commercial](../../docs/COMMERCIAL-LICENSE.md)

@@ -56,4 +56,4 @@ FF_BACKEND=cpu python render.py --context 我的前段.mp4 --backdrop 我的背�
 
 完整预览保留当期交片的前后文。想复用片尾效果，可以直接导出 6.83 秒的题字镜头，接在自己的画面后面。
 
-[用自己的口播做动效](../../../02-口播动效/README.md) · [把已获授权的设计存成模板](../../../01-拆片建库/README.md) · [返回放映室](../../gallery/README.md)
+[用 Studio 制作自己的视频](../../../Studio/README.md) · [把已获授权的设计存成模板](../../../01-拆片建库/README.md) · [返回放映室](../../gallery/README.md)

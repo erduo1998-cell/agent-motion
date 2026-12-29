@@ -7,8 +7,7 @@ import path from 'node:path';
 import { root } from '../scripts/runtime.mjs';
 import { mediaPath } from '../scripts/media-tools.mjs';
 
-const current = '02-口播动效/tools/render.mjs';
-const legacy = 'workflows/talk-motion/tools/render.mjs';
+const current = 'scripts/render-scene.mjs';
 const clock = 'tests/fixtures/render-clock.html';
 const srt = 'tests/fixtures/render-window.srt';
 const options = { cwd: root, windowsHide: true, encoding: 'utf8' };
@@ -33,7 +32,7 @@ test('renders only selected SRT frames on the same absolute clock as the full fi
     const partial = path.join(dir, '第二句.mp4');
     execFileSync(process.execPath, [current, clock, full], options);
     assert.deepEqual(metadata(full), { r_frame_rate: '25/1', nb_frames: '25' });
-    const result = execFileSync(process.execPath, [legacy, clock, partial, 'replacement', '--srt', srt, '--cue', '2'], options);
+    const result = execFileSync(process.execPath, [current, clock, partial, 'replacement', '--srt', srt, '--cue', '2'], options);
     assert.match(result, /3 帧.*6–8/);
     assert.deepEqual(metadata(partial), { r_frame_rate: '25/1', nb_frames: '3' });
     const all = decodedShades(full);
@@ -72,7 +71,7 @@ test('renders only selected SRT frames on the same absolute clock as the full fi
 test('partial renders reject missing, unknown and ambiguous SRT selections', () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'motion-invalid-'));
   try {
-    const run = (...args) => spawnSync(process.execPath, [legacy, clock, path.join(dir, 'unused.mp4'), ...args], options);
+    const run = (...args) => spawnSync(process.execPath, [current, clock, path.join(dir, 'unused.mp4'), ...args], options);
     const duplicate = path.join(dir, 'duplicate.srt');
     const block = '2\r\n00:00:00,207 --> 00:00:00,360\r\n第二句\r\n';
     writeFileSync(duplicate, '\uFEFF' + block + '\r\n' + block);
