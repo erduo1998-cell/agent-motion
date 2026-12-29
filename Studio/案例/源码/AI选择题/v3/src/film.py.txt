@@ -1,0 +1,101 @@
+"""放映、审片和正式输出共用真实时码。"""
+from design import *
+from retime import *
+import argparse,bisect,importlib,subprocess as sp
+import basefilm as base
+import pulse
+@lru_cache(None)
+def getfn(i):
+ a,b=BANDS[i][2].split('.')
+ return getattr(importlib.import_module(a),b)
+def draw(p,f,mb=1):
+ p.real_frame=f;i=index(f)
+ if i not in CUSTOM and i not in PIVOTS:return base.draw(p,OLD[i]+(f-START[i]),mb)
+ fn=getfn(i)
+ moving=i in (7,30,31,32,33,36,40) or i in (10,24,26)
+ if not moving and (i in [22,23,28,29]):
+  moving=any(a<=f<=b for a,b in ((8604,8684),(9590,9698),(11656,11730),(12330,12420),(12905,13010)))
+ if i==16:moving=f<=5870 or f>6262
+ if not moving:mb=1
+ if mb>=3:
+  if i==30:mb=11 if any(-16<=f-g<1 for g in STOPS[1:6]) else 3
+  if i==33:mb=2 if f<14511 else 1
+  if i==29 and 12995<=f<13010:mb=9
+ old=i in PIVOTS or i==16
+ p.f=round(to_old(f,i)) if old else f;p.ft=(to_old(f,i) if old else f)/F
+ for j in range(mb):
+  a=max(START[i],min(START[i+1]-.0001,f+(.5+j-mb/2)*(.44 if i!=30 else .376)/mb))
+  p.begin(to_old(a,i)/F if old else a/F)
+  p.master=a
+  p.v=pulse.played(p.t,i) if old else position(p.t)
+  fn(p,p.v)
+  assert p.n>0 and .1<p.focal<1e5
+  frame=p.flush(j,mb)
+ return frame
+def render(p,start,end,to,mb=1,final=False):
+ width=p.w;height=p.h
+ tm=to.replace('.mp4','.render.mp4')
+ vf='scale=in_range=full:out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p'
+ cmd=['ffmpeg','-v','error','-nostdin','-y','-f','rawvideo','-video_size',f'{width}x{height}','-pix_fmt','rgba','-r',str(F),'-i','pipe:0','-an','-vf',vf,'-c:v','libx264','-preset','veryfast' if not final else 'fast','-crf','15' if not final else '12.4','-threads','10','-g','120','-keyint_min','15','-x264-params','aq-mode=3:aq-strength=0.8:deblock=-1,-1','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv','-video_track_timescale','60000',tm]
+ proc=sp.Popen(cmd,stdin=sp.PIPE)
+ tr=time.monotonic()
+ try:
+  for j,f in enumerate(range(start,end)):
+   frame=draw(p,f,mb)
+   proc.stdin.write(frame.data)
+   if j%180==179:print(f'{to} {j+1}/{end-start} {(j+1)/(time.monotonic()-tr):.2f} fps',flush=True)
+ finally:
+  proc.stdin.close();ret=proc.wait()
+ assert not ret
+ cnt=int(sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=nb_frames','-of','csv=p=0',tm]));assert cnt==end-start,(cnt,start,end)
+ os.replace(tm,to)
+ print(to,cnt,'frames',round(time.monotonic()-tr,2),'s',flush=True)
+def main():
+ q=argparse.ArgumentParser()
+ q.add_argument('--width',type=int,default=1200)
+ q.add_argument('--sheet',type=float,nargs='+')
+ q.add_argument('--layer',action='store_true')
+ q.add_argument('--src',action='store_true')
+ q.add_argument('--name',default='test');q.add_argument('--cols',type=int,default=3);q.add_argument('--size',type=int,default=476)
+ q.add_argument('--movie',nargs=2,type=float);q.add_argument('--part',type=int,nargs='+')
+ q.add_argument('--mb',type=int,default=1)
+ q.add_argument('--final',action='store_true');q.add_argument('--overwrite',action='store_true')
+ q.add_argument('--list',action='store_true')
+ args=q.parse_args();doc=describe()
+ if args.list:
+  for i,j in enumerate(doc['parts']):print(i,j['name'],j['time'],j['frames'])
+  return
+ width=3840 if args.final else args.width
+ if args.final:args.mb=max(3,args.mb)
+ assert width%8==0
+ p=Pen(width,width*3//4)
+ def fs(k):return max(0,min(N-1,tick(k) if args.src else round(k*F)))
+ if args.sheet:
+  cols=min(len(args.sheet),args.cols)
+  w=args.size;h=w*3//4
+  page=Image.new('RGB',((w+3)*cols,(h+25)*math.ceil(len(args.sheet)/cols)),'#151919')
+  d=ImageDraw.Draw(page)
+  if args.layer:
+   from label import Captions
+   caps=Captions(p.w,p.h,N)
+  for j,t in enumerate(args.sheet):
+   f=fs(t)
+   frame=draw(p,f,args.mb)
+   if args.layer:frame=caps.burn(frame,f)
+   im=Image.fromarray(frame).convert('RGB')
+   if len(args.sheet)==1:im.save('review/'+args.name+'.png')
+   im=im.resize((w,h),Image.Resampling.LANCZOS)
+   x=j%cols*(w+3);y=j//cols*(h+25);page.paste(im,(x,y))
+   d.text((x+5,y+h+3),f'{f/F:07.3f}  /  {f:05d}',fill='#EAC47D',font_size=14)
+  page.save('review/'+args.name+'.jpg',quality=96,subsampling=0)
+ elif args.movie:
+  a,b=map(fs,args.movie);render(p,a,b,'review/'+args.name+'.mp4',args.mb)
+ else:
+  for i in (args.part or range(len(BANDS))):
+   j=doc['parts'][i];f=j['file']
+   if not args.final:f='build/%02d.mp4'%i
+   if Path(f).exists() and not args.overwrite:continue
+   render(p,j['first'],j['end'],f,args.mb,args.final)
+   p.purge()
+ p.purge()
+if __name__=='__main__':main()

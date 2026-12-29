@@ -1,0 +1,22 @@
+from probe import *
+from zipfile import ZipFile
+import shutil, hashlib
+B=P('LOCAL_ROOT/Documents/Codex/2026-12-14/bang')/'outputs'
+ZIP=next(B.glob('条纹西装*.zip'))
+with ZipFile(ZIP) as z:
+ for f in ['product.png','person.png','scene.png','scene.txt','person.txt']:
+  P('art/'+f).write_bytes(z.read(f))
+fp=next(B.glob('桥下摘镜-匹配剪辑*'))
+for f in sorted((fp/'本次参考原图').glob('*.png')):shutil.copyfile(f,'art/f'+f.name[:2]+'.png')
+shutil.copyfile(fp/'实发提示词.txt','edit/成片实发词.txt')
+def sheet():
+ out=Image.new('RGB',(6*225,800))
+ for i,key in enumerate(['product','person','scene']+['f%02d'%n for n in range(1,10)]):
+  img=Image.open('art/'+key+'.png'); print(key,img.size)
+  img.thumbnail((224,399));out.paste(img,(i%6*225,i//6*400))
+ out.save('review/source.jpg',quality=93)
+sheet()
+first=B/'桥下摘镜-Seedance2.0Fast-15秒'/'豆包参考原图'
+for i,key in [(7,'model'),(3,'fixed'),(5,'portrait')]:
+ shutil.copyfile(first/f'{i:02}.png',f'art/{key}.png')
+shutil.copyfile('../../../work/登月/v2/screen/deskA/still/menu_top.png','art/menu.png')

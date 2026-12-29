@@ -1,0 +1,27 @@
+from pathlib import Path
+import json,subprocess,sys,math
+from PIL import Image, ImageDraw, ImageFont
+src=json.load(open('../../../交接-1216/素材索引.json'))['实操录屏']
+def probe(i):
+ file=src[i-1]['path']
+ times = json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','packet=pts_time,flags','-of','json',file]))['packets']
+ key=[float(p['pts_time']) for p in times if p['flags'].startswith('K')]
+ print(i,len(key),key[:20],key[-3:]);return key
+def tile(i,times,frames,limit=20,c=4,name="key",W=416,H=262):
+ for n in range(0,len(times),limit):
+  a=times[n:n+limit]; sheet=Image.new('RGB',(W*c,(H+25)*math.ceil(len(a)/c)),'#2D313B');d=ImageDraw.Draw(sheet);f=ImageFont.truetype('LOCAL_ROOT/Library/Fonts/JetBrainsMono-Bold.ttf',18)
+  for j,t in enumerate(a):
+   x=(j%c)*W;y=(j//c)*(H+25)
+   im=Image.open(frames[n+j]);im.thumbnail((W,H))
+   sheet.paste(im,(x,y+25));d.text((x+8,y),f'{i}  {t:07.3f}s',font=f,fill='#FCEBA6')
+  sheet.save(f'thumbs/{i}_{name}_{n//limit:02d}.jpg',quality=88)
+def search(i):
+ key=probe(i);file=src[i-1]['path']
+ subprocess.run(['ffmpeg','-loglevel','error','-threads','3','-skip_frame','nokey','-i',file,'-an','-vf','scale=640:-2','-fps_mode','passthrough','-q:v','3','-y',f'thumbs/{i}_%04d.jpg'],check=True)
+ frames=sorted(Path('thumbs').glob(f'{i}_[0-9]*.jpg'))
+ print(len(frames),len(key))
+ jmp=max(1,len(key)//(34 if i==3 else 74))
+ tile(i,key[::jmp],frames[::jmp])
+ Path(f'thumbs/{i}_key.json').write_text(json.dumps(key))
+if __name__=="__main__":
+ for i in sys.argv[1:]: search(int(i))

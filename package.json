@@ -1,21 +1,24 @@
 {
   "name": "agent-motion",
-  "version": "2.3.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "serve": "node serve.mjs",
-    "setup": "node scripts/setup.mjs",
+    "setup": "node scripts/studio.mjs",
     "doctor": "node scripts/doctor.mjs",
     "read-stage": "node scripts/read-stage.mjs",
     "test": "node scripts/test.mjs",
     "smoke": "node scripts/smoke.mjs",
     "package:check": "node scripts/package-release.mjs --check",
     "package:release": "node scripts/package-release.mjs",
-    "onboard": "node scripts/bootstrap.mjs",
+    "onboard": "node scripts/studio.mjs",
     "matte": "node scripts/matte.mjs",
     "matting:smoke": "node scripts/matting-smoke.mjs",
-    "workflows": "node scripts/workflows.mjs"
+    "workflows": "node scripts/workflows.mjs",
+    "onboard:talk": "node scripts/bootstrap.mjs --talk-motion",
+    "package:bundles": "python3 -B scripts/bundles.py --check",
+    "setup:talk": "node scripts/setup.mjs"
   },
   "dependencies": {
     "three": "0.186.0",

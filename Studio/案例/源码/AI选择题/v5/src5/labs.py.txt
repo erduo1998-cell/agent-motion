@@ -1,0 +1,11 @@
+"""在本版本的工作副本里加入珠宝、镜片和实景打光的着色程序。"""
+from cut import *
+s=(V4/'src/print.metal').read_text()
+a,b=s.split(' int mode=int(a.tag.z);')
+b=b.replace('a.mask.','mask.').replace('a.crop.','crop.').replace('a.tag.w','weight')
+b=b.replace(' if(mode==34)',Path('src5/salon.msl').read_text()+'\n if(mode==34)',1)
+s=a+' int mode=int(a.tag.z);\n float weight=a.tag.w;float4 mask=a.mask,crop=a.crop;\n'+Path('src5/mask.msl').read_text()+b
+Path('src/print.metal').write_text(s)
+s=(V4/'stage/materials.metal').read_text()
+Path('stage/materials.metal').write_text(s.replace('// SURFACE',Path('src5/satin.msl').read_text()))
+

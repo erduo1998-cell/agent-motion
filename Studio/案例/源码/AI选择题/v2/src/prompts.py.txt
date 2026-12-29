@@ -1,0 +1,403 @@
+"""说给 AI 听的话。斜线两侧是焦点，字句与本期录音一致，画面是讲解排版。"""
+from design import *
+from reference import snowrect
+from actor import lower
+SEA='#071524';ICE='#ACD6E7';LAMP='#FFBE55'
+# 每一个文本块含相邻句，完成时留住上一句的上下文。
+LOOK=[
+(148.73,[(148.73,'这只猫，你/想怎么拍都行/。',149.36)]),
+(150.88,[(150.88,'我给你看/这张图/，',151.18),(152.56,'也/没要求/你一定要把我的猫放到雪地里去。',152.91)]),
+(155.82,[(155.82,'我喜欢的是它这种/电影的质感/，',156.79),(158.31,'你自己去/研究一下/，',158.61),(159.59,'它/为什么/能有这样的质感。',159.91)]),
+(161.31,[(161.31,'这个案例的/审美/，',161.87),(162.35,'是我对咱们这次作品要求的/底线/。',163.86)]),
+(164.57,[(164.57,'至于你用/什么方法/实现，',165.04),(166.53,'你/自己看着办/。',166.65)])]
+IDEAS=[
+(202.38,[(202.38,'我/没有/任何影视制作方面的专业知识，',202.73),(205.33,'我也/不知道/这只猫可以拍出什么样的效果。',205.711)]),
+(208.30,[(208.3,'你去帮我/找一些优秀的影视作品/，',208.94),(210.76,'研究一下有哪些/表现手法/，',211.67),(212.38,'可以用在/这只猫/身上。',212.69)]),
+(214.51,[(214.51,'然后你帮我想/五种/',215.33),(216.00,'/风格差异足够大/的拍法。',216.134),(217.93,'/先不用着急/做视频，',218.046)]),
+(219.75,[(219.75,'你把每一种拍法里面，',219.8),(221.19,'你认为/最精彩的那一帧/画面，',221.68),(223.48,'/做成图片/拿回来给我看。',223.711)])]
+def role(p,x,y,ink=MILK,gold=LAMP,a=1,who='我',direction=1):
+ if a<.001:return
+ with p.group(x,y,a=a):
+  tx(p,who if direction==1 else 'AI',0,0,38,ink,'nb' if direction==1 else 'eb',align='l')
+  p.line(67,1,136,1,3.6,gold)
+  for j in [-1,1]:p.line(124,j*12+1,137,1,3.6,gold)
+  tx(p,'AI' if direction==1 else who,171,0,40,gold,'eb' if direction==1 else 'nb',align='l')
+  p.box(258,1,2,34,ink,1,.5)
+  cap(p,'提示词' if direction==1 else '提问',293,0,31,ink,.9,'nm',.11,align='l')
+def penstroke(p,x,y,w,t,ink):
+ if t<.01:return
+ pts=[(0.,2.),(.22,-2.2),(.42,-3.1),(.72,-3.8),(.94,-.2),(1.,.68)]
+ drawpath(p,[(x+u*w,y+v) for u,v in pts],rise(t),4.5,ink,.96)
+ if t<1:p.glow(x+w*rise(t),y-2,62,35,ink,.22*sin(pi*t))
+def line(p,t,x,y,txt,size,when,hit,fade=1,done=0,c=MILK,ink=LAMP,key='nb',ctr=False,quiet=0):
+ # 始终以整句为单位；分色时按同一字基线划线。
+ txt=txt.split('/')
+ if len(txt)==1:txt+=['','']
+ s=''.join(txt);w=tw(s,size,key)
+ begin=sm(t,when-.024,when+.34)
+ high=sm(t,hit-.064,hit+.341)
+ x0=x-.5*w if ctr else x
+ if fade<.01:return
+ with p.group(x0+27*(1-begin),y+.364*size,ry=-3*(1-begin),a=fade*(1-.05*done)):
+  p.txt(s,0,0,size,c,key,(.28+.72*begin)*(1-.24*done),align='l',base=True,res=246)
+  if high and txt[1]:
+   a=tw(txt[0],size,key);b=tw(txt[1],size,key)
+   p.txt(txt[1],a,0,size,ink,key,high*(1-.48*done),align='l',base=True,res=246)
+   with p.group(a=1-.72*done):penstroke(p,a-.04*size,size*.198,b+.086*size,lin(t,hit-.04,hit+.507),ink)
+  if begin<1:
+   p.box(4+rise(begin)*w,0,4.3,1.08*size,ink,2,sin(begin*pi),ry=2)
+def paragraph(p,t,lines,x=136,y=765,width=1348,size=89,interline=129,c=MILK,ink=LAMP,key='nb'):
+ # 长行缩排。每块最多三行，上下换行由停连决定。
+ off=.5*(len(lines)-1)
+ for j,(at,txt,k) in enumerate(lines):
+  z=min(size,width/tw(txt.replace('/',''),1,key))
+  hold=sm(t,at-.19,at+.15)
+  done=sm(t,lines[j+1][0]-.05,lines[j+1][0]+.34) if j+1<len(lines) else 0
+  if t<at-.47:continue
+  fade=sm(t,at-.47,at-.122)
+  line(p,t,x,y+(j-off)*interline+31*(1-hold),txt,z,at,k,fade,done,c,ink,key)
+def blocktext(p,t,arr,**opts):
+ for i,(s,lines) in enumerate(arr):
+  e=arr[i+1][0] if i<len(arr)-1 else 400
+  u=sm(t,s-.197,s+.138);v=sm(t,e-.18,e+.121)
+  if u<=0 or v>=1:continue
+  with p.group(800,600+52*(1-u)-86*v,a=u*(1-v),anchor=(800,600),rx=-6*(1-u)+8*v):
+   paragraph(p,t,lines,**opts)
+def panorama(p,t):
+ # 先把猫和参考图接进同一句话。讲“不是放到雪地”时，猫从参考框抽出，只留灯光。
+ q=sm(t,148.731,149.392);v=ease(t,150.76,151.789);r=sm(t,152.5,153.28)
+ hide=sm(t,153.744,155.51);z=ease(t,155.18,156.7)
+ pan=inter(t,150.71,.58,153.2,.42,154.7,.32,156.74,.55,158.41,.67,159.61,.645,162.86,.36,165.26,.38,168.1,.6)
+ tilt=inter(t,149.,.47,151.7,.475,153.66,.42,155.87,.19,157.66,.76,159.9,.71,163.4,.646,165.9,.53,167.7,.34)
+ # 预览窗的外边缘跟着灯光扩展，横跨整条银幕。
+ flat(p,SEA)
+ if v:
+  h=494+v*117+z*346
+  with p.group(1810-1010*v,h*.5-7,a=v,ry=-14*(1-v),rz=3*(1-v)):
+   snowrect(p,t,0,0,1600,h,0,1.05+.22*z+.091*sin(t*1.71),(.5+.8*(pan-.5),tilt),sm(t,155.7,157.32),.49+.39*z,0,0)
+   p.box(0,0,1602,h+2,'#132942',0,.21)
+   p.box(0,h/2-167-z*168,1603,339+338*z,opa(SEA,0),0,1,to=SEA)
+   p.box(0,-h/2+97,1603,197,opa(SEA,.84),0,1,to=opa(SEA,0))
+  dust(p,412,.75*v,133,800,318,1600,601,28,68,'#F7FFFC')
+  p.glow(910+159*cos(.95*t),395,240,216,LAMP,.115*z)
+ if v<.993:
+  p.glow(800,288,760,500,'#397686',.37*(1-v))
+  dust(p,29,.87*(1-v),78,800,319,1468,581,-16,31,CIT)
+ if hide<1:
+  a=.59+.41*pop(t,148.75,149.49)
+  x=800-505*v+488*r*(1-hide)-605*hide
+  y=301+37*v-73*hide
+  with p.group(x,y,s=(.57+.43*a)*(1-.327*v+.06*r),rz=4.36-5.33*q-3.1*v+31*hide+1.9*sin(t*2.52),a=1-hide,ry=14*(1-q)):
+   shadow(p,0,0,397,411,8)
+   p.box(0,0,396,414,MILK,12)
+   cover(p,CAT,0,-7,367,370,3)
+   if r>0:
+    with p.group(146,169,s=.12+.88*pop(t,153.65,154.22),a=sm(t,153.65,154.06)):
+     p.circle(0,0,123,'#AD432D')
+     for j in [-1,1]:p.line(-22,22*j,22,-22*j,8,MILK)
+  if v<1:
+   # 保留真实参考裁片，绝不取手机上其它像素。
+   with p.group(1214+681*v,325-72*v,rz=4.3+9*v,a=(1-v)*.85):
+    p.box(0,0,361,252,MILK,8)
+    cover(p,SNOWPIC,0,0,338,220,4)
+ p.box(800,1097,1602,222,SEA,0,1)
+ role(p,129,97)
+def texture(p,t):
+ from reference import people
+ a=sm(t,148.676,149.122)
+ if a<1:people(p,148.73)
+ if a:
+  with p.group(800,600+370*(1-a),s=.841+.159*a,anchor=(800,600),rx=12*(1-a),a=a):
+   panorama(p,t)
+   blocktext(p,t,LOOK,x=133,y=744,width=1343,size=89,interline=126,key='nb')
+ if t>167.69:
+  sendhandoff(p,t)
+def sendhandoff(p,t):
+ from chat import wx,wxbar,PAPER
+ v=ease(t,167.69,168.54)
+ flat(p,PAPER,v)
+ with p.group(800+730*(1-v),600+163*(1-v),ry=-15*(1-v),anchor=(800,600),a=v):
+  wxbar(p)
+  wx(p,'epic',769,553,.989,1,1)
+
+
+from pulse import atf
+PAPER='#F4E3B9';PEN='#10293A';SCARLET='#AB3015';BLACK='#111822'
+def slate(p,f,close):
+ # 场记板合拢的一帧单独锁住，合上的木条略有回弹。
+ q=sm(f,11657,11694)
+ with p.group(0,0,rz=-4+7*q+1.2*sin(f*.057)):
+  shadow(p,0,0,491,309,12,.75)
+  p.box(0,3,491,309,BLACK,11)
+  p.box(0,7,465,269,'#22313D',7,1,to='#112535',ang=82,rim=1.7)
+  p.line(-231,18,229,18,2.4,MILK,.68)
+  p.line(13,18,13,121,2.6,MILK,.67)
+  tx(p,'白猫',-7,-41,74,MILK,'sbk')
+  tx(p,'镜次',-102,73,41,MILK,'nm')
+  tx(p,'?',113,68,76,LAMP,'eb',rz=12-9*q)
+  for j in (0,1):
+   with p.group(-216,-122-j*47,rz=-12.3*close*j):
+    p.box(216,0,498,45,'#151924',5,rim=1.8)
+    for i in range(7):p.line(60+57*i,-18,92+57*i,18,15,MILK)
+    p.circle(0,0,27,'#655A53',rim=2)
+    p.circle(0,0,11,'#F3C898')
+def slip(p,f,step):
+ # 将一张争论拍法的现场照放入取景器，焦距改变，切换机位。
+ r=sm(f,11804,11857);u=sm(f,11971,12012);v=sm(f,12106,12154);o=sm(f,12271,12324)
+ pos=inter(f,11610,800,11668,1034,11752,1056,11850,790,11965,802,12012,1080,12096,1102,12154,800,12241,773,12327,-654)
+ y=inter(f,11610,576,11667,263,11856,259,11992,250,12188,254,12292,265)
+ q=sm(f,11610,11672);h=614-289*q+22*r+78*v
+ if r<1:
+  with p.group(520-865*(1-q)-863*r,324+88*(1-q)+13*bump(f,11695,4.3),rx=-14*(1-q),ry=21*(1-q),s=.82+.18*q,a=q*(1-r)):
+   slate(p,f,(1-sm(f,11683,11694))+.135*bump(f,11698,2.28))
+ if u and v<.999:
+  from actor import setup
+  from studio import reel
+  w=setup(p)
+  with w.group(442+62*u-827*v,266-56*(1-u),38,s=1.27,rz=5.4,ry=-35+27*u-44*v,rx=12-17*u):
+   reel(w,168-421*u-f*1.53)
+  p.glow(539,473,467,51,'#02070F',.62*u*(1-v))
+  with p.group(862*(1-u),0,a=sm(u)*(1-v)):
+   p.img(w.end('roll'),800,600,1600,1200)
+ if q and r<1:
+  c=sm(f,11684,11694)*(1-sm(f,11700,11711))
+  with p.group(775,244,s=.51+.49*pop(c),a=c):
+   p.line(-19,-35,16,-16,7,LAMP)
+   p.line(-22,4,24,9,6,LAMP)
+   p.line(-22,38,11,26,7,LAMP)
+ # 紧随「不知道」翻到空白背面。到「找」翻回来。
+ back=inter(f,11828,0,11862,1,11971,1,12008,0)
+ turn=inter(f,11611,0,11679,6.9,11824,-4,11861,3,11980,2.12,12064,-7.,12157,0,12255,0,12324,-26)
+ if o<.999:
+  with p.group(pos,y,rz=turn,a=1-o,ry=180*back if back<.5 else 180*back-180):
+   a=h*(1.+.34*sm(f,12108,12154))
+   shadow(p,0,0,a+35,h+48,9,.71,q)
+   p.box(0,0,a+35,h+48,'#F7ECCF',7,q,to='#FADFBB',ang=71)
+   if back<=.5:
+    focus=sm(f,12140,12212)
+    cover(p,CAT,0,-6*q,a,h,0,zoom=1.+.38*focus,pan=(.48,.39-.31*focus))
+    if q<1:cropkit(p,'',0,0,a+29,h+29,1-sm(q,.0,.31),PEN,5.9)
+    if v:
+     for i in (-1,1):
+      p.line(i*a/6,-h/2,i*a/6,h/2,2.3,MILK,.73*v)
+      p.line(-a/2,i*h/6,a/2,i*h/6,2.3,MILK,.73*v)
+     cropkit(p,'',0,-6,a+11,h+10,v,'#FFF8DF',5.57)
+     p.arc(-17,1-40*focus,293-111*focus,9,LAMP,f*.008,.97,v,ticks=67,weight=.11)
+     p.circle(-17,1-40*focus,266-111*focus,MILK,v*.96,stroke=2.7)
+   else:
+    p.box(0,0,a-3,h-1,SCARLET,5,.21,stroke=3)
+    tx(p,'?',0,-6,237,SCARLET,'eb',rz=3*sin(f*.163))
+  if v:
+   with p.group(pos,y,rz=turn,a=v*(1-o)):
+    for j in (-1,1):
+     scales(p,j*(h*.743+44),0,355,.43-.837*sm(f,12158,12226),29,1,CIT,1,True)
+def pages(p,t):
+ f=atf(p)
+ enter=sm(f,11610,11671)
+ flat(p,'#101C29',enter)
+ p.box(800,278,1602,638,'#124556',0,enter,to='#121325',ang=101,mode=20,aux=(.6,.33,.184,.14),params=(.042,0,0,0),bleed=0)
+ p.glow(475+235*sin(f*.026),191,659,475,'#FF7939',.097)
+ dust(p,25,.68,77,800,288,1655,601,12,-21,CIT)
+ if f<12324:slip(p,f,1)
+ if f>=12270:strip(p,f)
+ # 文字独立在一张暖白的场记单上，提示词焦点转移时不滚屏。
+ y=515
+ with p.group(0,750*(1-enter)):
+  p.box(800,858,1605,690,PAPER,0,to='#FFF4DF',ang=77)
+  p.line(99,y,99,1203,2,SCARLET,.37)
+  for j in range(10):p.circle(44,y+38+76*j,17,BLACK,.84)
+  for j in range(4):p.line(112,622+124*j,1493,622+124*j,1.65,PEN,.13)
+  role(p,141,569,PEN,SCARLET)
+ if f>11675:blocktext(p,t,IDEAS[:3],x=144,y=787,width=1363,size=84,interline=119,c=PEN,ink=SCARLET,key='nb')
+def ideas(p,t):pages(p,t)
+def strip(p,f):
+ # 只展示拍法数量，在叫停后才显影，给五张试镜照独立观看的时间。
+ turn=sm(f,12275,12349)
+ open=sm(f,12348,12409);brake=sm(f,12472,12493)
+ t=lin(f,12276,12493)
+ if turn<.001:return
+ L=302;gap=298;offset=1732*(1-turn)
+ with p.group(800+offset,256,rz=-9*(1-turn)-2.2*open+2.2*brake,s=1.03-.03*open-.035*bump(f,12495,5.)):
+  p.glow(0,0,1442,351,LAMP,.17*open)
+  shadow(p,0,0,1853,L,6,.79)
+  p.box(0,0,1860,L,'#100F1B',3)
+  for j in (-1,1):
+   for n in range(43):
+    p.box(-860+n*41,j*124,25,28,'#F8DC9A',4,.9)
+  for j in range(5):
+   u=sm(f,12306+6*j,12327+6*j)
+   b=sm(f,12374+8*j,12397+8*j)
+   col=['#6D4C46','#126458','#8E6849','#414887','#A13B21'][j]
+   with p.group((j-2)*gap,0):
+    p.box(0,0,273,199,tint('#333542',col,b),3,1.,to=tint('#292234',col,b*.56),ang=68)
+    p.box(0,0,249,178,MILK,0,.26,stroke=1.8)
+    p.line(-124,0,124,0,1.3,MILK,.48)
+    p.line(0,-87,0,87,1.3,MILK,.48)
+    p.circle(0,0,151,MILK,.81,stroke=2)
+    p.arc(0,0,143,7,LAMP,t*3.1-j*.041,.31+.69*brake,1.)
+    tx(p,str(1+j),0,-4,105,MILK,'eb',u,sy=.674+.326*pop(u))
+ if brake:
+  with p.group(800,250,s=.7+.3*pop(brake),a=brake):
+   p.circle(0,0,232,BLACK,.83,soft=12)
+   p.circle(0,0,178,LAMP,rim=6)
+   for j in (-1,1):p.box(j*27,0,29,83,BLACK,5)
+def five(p,t):pages(p,t)
+
+
+def frames(p,t):
+ from audition import covers
+ f=atf(p)
+ three=IDEAS[3][1]
+ # 每隔一个附点四分音符开一次快门，停格时能仔细看到五种相同主体的差别。
+ land=sm(f,12833,12884)
+ if f>=12884:
+  covers(p,225.65);return
+ if land:covers(p,225.65,land)
+ if land<1:
+  with p.group(800,600,anchor=(800,600),a=1-sm(land,0,.42)):
+   flat(p,SEA)
+   d=min(4,max(0,int((f-12588)//54)));t0=f-12588-54*d
+   if d!=4:
+    advance=sm(t0,46,54)
+   else:advance=0.
+   for j in (d,d+1):
+    if j>4 or (d!=j and advance<.0003):continue
+    off=advance-j+d
+    if land and j==4:continue
+    with p.group(800,349-811*off,a=1-sm(abs(off),.46,1)):
+     still(p,j,0,0,1602,760,0,zoom=1.0,pan=(.5,[.41,.47,.57,.47,.5][j]))
+     p.box(0,-298,1603,197,opa('#05080D',.78),0,1,to=opa(SEA,0))
+     p.box(0,257,1603,251,opa(SEA,0),0,1,to=SEA)
+     p.box(566,-247,177,65,BLACK,6,.862)
+     tx(p,'0'+str(j+1)+' / 05',565,-246,33,MILK,'monob')
+   p.box(800,947,1605,509,SEA)
+   p.box(800,680,1605,87,opa(SEA,0),0,1,to=SEA)
+   p.line(146,698,1454,698,2.31,'#9DB5BB',.31)
+   for i in range(5):
+    r=sm(f,12583+54*i,12591+54*i)
+    p.box(178+i*77,698,62,8,tint('#283A48',LAMP,r),4)
+   if land<=0:
+    p.box(329,105,462,69,BLACK,9,.774)
+    role(p,126,105)
+   for i,(at,st,key) in enumerate(three):
+    when=(12583,12655,12772)[i];un=(12655,12772,12855)[i]
+    begin=sm(f,when-3,when+12);done=sm(f,un-9,un+4)
+    if begin>0 and done<1:
+     size=min(101,1342/tw(st.replace('/',''),1,'nb'))
+     line(p,t,800,849+46*(1-begin)-41*done,st,size,at,key,begin*(1-done),ctr=True)
+   if advance>0:
+    p.box(800,345,1604,704,BLACK,0,.51*sin(pi*advance))
+ if land:
+  # 最后一张正是右下那幅隔水相望。沿同一个中心收回。
+  u=land;k=sin(pi*u)
+  with p.group(800+261*u,349+407*u,rz=(4.48*u-2.65*u),a=1):
+   w=mix(1602,491,u);h=mix(760,491*.669,u)
+   p.box(0,0,w+11,h+11,GOLD,22*u,sm(u,.06,.51))
+   still(p,4,0,0,w,h,17*u)
+   if u<.45:
+    with p.group(a=1-sm(u,0,.21)):
+     p.box(0,-298,1603,197,opa('#05080D',.78),0,1,to=opa(SEA,0))
+     p.box(0,257,1603,251,opa(SEA,0),0,1,to=SEA)
+     p.box(566,-247,177,65,BLACK,6,.862)
+     tx(p,'05 / 05',565,-246,33,MILK,'monob')
+     p.box(-471,-244,462,69,BLACK,9,.774)
+     role(p,-674,-244)
+   if u>.63:
+    p.box(-w/2+43,-h/2+36,75,52,'#0A1512',9,.77*sm(u,.63,.99))
+    tx(p,'05',-w/2+43,-h/2+36,31,MILK,'monob',sm(u,.63,.99))
+
+
+def talkbox(p,f,z=1):
+ from actor import setup,bl
+ from gag import automaton
+ v=sm(f,17104,17153);lift=sm(f,17152,17197)
+ blink=bl(f,17147,17240,17288,d=2.76)
+ w=setup(p)
+ with w.group(839-198*v,600+387*(1-v)+24*lift,0,s=.919+.183*v+.047*sin(f*.044),ry=-14.1*(1-v)+7*lift,rz=4.-3.8*v-2*lift):
+  automaton(w,p.t,f,.0,.87*v,blink,2.-6.*lift,-.86+1.65*v,True,.46*sin(.067*f))
+ p.img(w.end('exchange'),800,600,1600,1200,a=z)
+def ask(p,t):
+ from actor import returning,deskback,wish
+ from gag import table
+ f=atf(p)
+ slide=ease(f,17101,17136);u=sm(f,17134,17178);read=sm(f,17179,17207)
+ k=sm(f,17200,17227);stop=sm(f,17237,17286)
+ if slide<1:
+  with p.group(800+1600*slide,600,anchor=(800,600)):
+   returning(p,t)
+ if slide>0:
+  with p.group(800-1600*(1-slide),600,anchor=(800,600)):
+   deskback(p,t,1.171,-.186,.333+.047*u)
+   p.box(800,1089,1601,224,'#693726',0,1,to='#161826',ang=83)
+   p.box(800,977,1601,14,'#99512D',5,.81,to='#CA9652',ang=4)
+   talkbox(p,f)
+   if u:
+    # 机器的目光转过去，第一泡话落在眼睛旁边。
+    px=814;py=673
+    with p.group(px+98*(1-u),py-143*(1-u),rx=-19*(1-u),a=u,s=.32+.68*pop(u),ry=-15*(1-u)):
+     shadow(p,0,0,1305,441,88,.912)
+     p.box(53,-216,86,80,'#163648',14,rz=45)
+     p.box(0,0,1305,441,'#163648',88,to='#0A1726',rim=2.3)
+     p.box(0,0,1301,437,'#6199A0',87,.616,stroke=1.46)
+     role(p,-548,-128,direction=-1)
+     p.line(-542,-67,542,-67,1.82,'#89B6BD',.47)
+     line(p,t,-544,61,'你希望我把它做成/什么样/？',87,303.924,305.17,sm(f,17165,17187),c=MILK,ink=LAMP,key='nb')
+     if read<1:dots(p,463,-125,3,f*.018,LAMP,1-read)
+   lower(p)
+ if .0<slide<1.:
+  # 镜头横穿木书柜，遮住两个景别间的接缝。
+  g=sm(slide,0,.065)*(1-sm(slide,.935,1.))
+  x=1600*slide
+  with p.group(x,600,a=g):
+   p.box(0,0,553,1390,'#0B0E18',0,.76,soft=64)
+   p.box(7,0,391,1391,'#160D13',0,1,soft=35,to='#342321',ang=7)
+   p.box(-41,0,23,1331,'#B97E48',0,.47,soft=19)
+   p.box(-139,0,47,1391,'#D9B477',0,.32,soft=29)
+def yourturn(p,f):
+ from gag import mascot,table
+ from actor import setup,deskback,bl
+ lead=sm(f,17306,17342);nod=sm(f,17359,17396);space=sm(f,17394,17453)
+ lean=sm(f,17476,17529);hold=sm(f,17543,17618)
+ deskback(p,p.t,1.22+.21*nod-.15*space,.074,.37+.307*space)
+ table(p,926+88*nod)
+ w=setup(p)
+ sx=762-443*space-209*(1-lead);sy=501+41*nod+28*space
+ scale=1.62+.147*lead+.211*nod-1.041*space-.045*hold
+ roll=inter(f,17306,15,17337,-7,17359,3,17383,-9,17423,7,17489,11,17523,-6,17594,-1.,17625,3.)
+ key=bump(f,17385,12.1)+.91*bump(f,17506,13.34)
+ shoulder=sm(f,17425,17464)-sm(f,17473,17504)
+ mascot(w,p,sx,sy+29*key-26*shoulder,scale,8+12*space-4*lean,roll,(10+6*lead-15*nod+11*space,-6+12*space-12*lean+10*hold),(.81-.7*nod+.7*space+.45*lean,.47+.71*nod-.81*space+.49*hold),-11.-3*key,(.37-.22*nod+.21*key,.39+.45*lead-.61*space+.81*lean,-.42+.18*key),bl(f,17324,17384,17468,17587,17639,d=3.3),pitch=1-7*nod+7*space+5*key,wide=(1-.113*lean,1+.06*shoulder),pupil=.98,handsUp=(.43+1.*shoulder,.65+.53*key+.79*shoulder))
+ p.img(w.end('Ireply'),800,600,1600,1200)
+ lower(p)
+def answer(p,t):
+ f=atf(p)
+ # 切近人物，一点头就给出回答。
+ yourturn(p,f)
+ lead=sm(f,17407,17441)
+ if lead<=0:return
+ with p.group(1095+770*(1-lead),533,ry=-9*(1-lead),a=sm(lead,0,.53)):
+  p.glow(0,0,619,656,'#092035',.83)
+  # 同一句话里，主动权藏在“先让我看看”里。纸边留下打孔，与第二次完整提示同源。
+  shadow(p,0,0,899,743,15,.96)
+  p.box(0,0,899,743,PAPER,18,to='#FFF3D6',ang=64)
+  for j in range(11):p.circle(-421,-323+j*65,18,SEA,.75)
+  p.line(-382,-371,-382,371,2.1,SCARLET,.46)
+  role(p,-322,-264,PEN,SCARLET)
+  p.line(-331,-194,372,-194,2.,PEN,.19)
+  line(p,t,-325,-91,'我也不知道，',79,308.867,309.127,c=PEN,ink=SCARLET)
+  if f>17477:
+   u=sm(f,17477,17515)
+   with p.group(-324,55+28*(1-u),a=u):
+    s='你先让我看看，'
+    for j,ch in enumerate(s):
+     g=sm(f,17479+6*j,17498+6*j);coverit=pop(g)
+     color=PEN if j in (0,6) else SCARLET
+     with p.group(j*106,0,rx=18*(1-g),a=g):
+      if j in (1,4,5):
+       mark(p,ch,47,25*(1-coverit),100,color,g)
+      else:
+       tx(p,ch,47,25*(1-coverit),98,color,'nbk')
+    penstroke(p,111,77,513,lin(f,17508,17562),SCARLET)
+  if f>=17534:
+   line(p,t,-325,222,'都能做成什么样。',80,311.19,311.86,sm(f,17534,17563),c=PEN,ink=SCARLET)
+

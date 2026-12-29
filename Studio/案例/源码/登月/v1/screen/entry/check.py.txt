@@ -1,0 +1,16 @@
+from extract import *
+def render(items,label):
+ n=3; w=504; h=185
+ tab=np.zeros((math.ceil(len(items)/n)*(h+24),n*w,3),np.uint8)
+ for i,a in enumerate(items):
+  x=i%n*w;y=i//n*(h+24)
+  im=cv2.imread('ui/'+a['id']+'.png'); z=min(1,(w-8)/im.shape[1],(h-8)/im.shape[0])
+  im=cv2.resize(im,None,fx=z,fy=z,interpolation=cv2.INTER_AREA)
+  tab[y+4:y+4+im.shape[0],x+4:x+4+im.shape[1]]=im
+  cv2.rectangle(tab,(x+3,y+3),(x+4+im.shape[1],y+4+im.shape[0]),(80,80,80),1)
+  cv2.putText(tab,a['id'],(x+7,y+h+15),cv2.FONT_HERSHEY_SIMPLEX,.46,(20,220,255),1,cv2.LINE_AA)
+ cv2.imwrite('scouting/'+label+'.jpg',tab,[cv2.IMWRITE_JPEG_QUALITY,95])
+if __name__=='__main__':
+ import math
+ render(items[:24],'sheetA')
+ render(items[24:],'sheetB')

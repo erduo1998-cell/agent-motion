@@ -1,0 +1,250 @@
+#pragma once
+// Seating has a real rake. The centre of row 1 is the origin. The projection
+// faces -Z and the audience face +Z. The aisles at +/-3.53 are camera paths.
+namespace Cinema {
+constexpr float rowZ=2.03f,rowY=.182f,screenZ=5.33f,screenY=3.62f;
+constexpr int rows=7,cols=4;
+inline float seatX(int x){return x*1.19f+(x<-2?-.94f:x>2?.94f:0.f);}
+inline V place(int row,int col){return v(seatX(col),row*rowY,-row*rowZ);}
+static int velourID,drapeID,smallHeadID,rollID,popID;
+static Mat port(0x501026,.65,.023,FABRIC),verm(0xc32129,.63,.011,FABRIC),
+wine(0x9d182b,.79,.016,FABRIC),piping(0xea7851,.63,.12,LEATHER),shell(0x342331,.48,.064,LEATHER),
+gilt(0xe5a657,.243,.78,METAL,.16),foil(0xf1b960,.29,.68,METAL,.28),
+charblue(0x08192a,.67,.025,FABRIC),ebon(0x211726,.45,.23),rus(0x743423,.49,.04,OAK),
+bulb(0xffc573,.22,.12,PLAIN,5.1),blueglow(0x80e0ee,.31,.1,PLAIN,2.7);
+inline void roomsInit(){
+ // Quilted upholstery. Round shoulders and lumbar curve remain visible from behind.
+ beginShape();grid(40,20,[](float r,float h){
+  float a=tau*r,b=(h-.5f)*PI;
+  V n=v(sinf(a)*cosf(b),sinf(b),cosf(a)*cosf(b));
+  V p=v(signedPow(n.x,.49f),signedPow(n.y,.41f),signedPow(n.z,.67f));
+  p.z+=p.x*p.x*.43f+p.y*p.y*.2f-.13f;
+  p.x*=1.f+.017f*p.y-.047f*p.y*p.y;
+  V vn=norm(v(signedPow(n.x,1.51f),signedPow(n.y,1.59f),signedPow(n.z,1.33f)));
+  vn=norm(vn-v(.14*p.x,.07*p.y,0)*vn.z);
+  return Vertex{w(p,r),w(vn,1-h)};
+ }); velourID=endShape();
+ beginShape();grid(126,32,[](float r,float h){
+  float a=tau*(r*9+.025*sinf(7*r+h*3));
+  float t=1-.3f*expf(-sq((h-.36f)*7.f));
+  float xt=r*t-.5f;
+  float dz=(.155*cosf(a)+.036*cosf(2*a))*t;
+  V p=v(xt,h+.0035*cosf(a),dz);
+  V n=norm(v(-(.155*sinf(a)+.072*sinf(2*a))*tau*9,.015,-1));
+  return Vertex{w(p,r),w(n,1-h)};
+ });drapeID=endShape();
+ smallHeadID=ballMesh(18,14,.89,-.01);
+ rollID=ballMesh(14,10,.67,-.08);
+ popID=ballMesh(8,6,.774,.015);
+}
+inline void strip(M m,V a,V b,float r,Mat c){rod(m,a,b,r,c,pinID);}
+inline void twinRule(M m,float w,float h,float r,Mat c){
+ for(int i:{-1,1}){
+  block(m,v(.5*i*w,0,0),v(r,h+r,.012),c);
+  block(m,v(0,.5*i*h,0),v(w+r,r,.012),c);
+ }
+}
+inline void sunFan(M m,int n,float r,float span,float spread,Mat color){
+ for(int i=-n;i<=n;i++){
+  M s=m*Rz(float(i)/n*span);
+  float d=r*(1-.1*sq(float(i)/n));
+  block(s,Y*((d+spread)*.5f),v(.018,d-spread,.014),color);
+  if(i%2==0)ball(s,Y*d,.019,color,tinyID);
+ }
+}
+inline void wallLight(M m,float hi){
+ // Nested bronze petals with an interior etched glass diffuser.
+ block(m,O,v(.19,1.52,.143),ebon,.042);
+ block(m,v(0,-.54,.099),v(.126,.31,.14),gilt,.018);
+ for(int i=-2;i<=2;i++){
+  M wing=m*T(.068*i,0,.136+.03*cos(i*.64))*Rz(-i*.09);
+  float up=(1.3f-.179f*abs(i));
+  block(wing,Y*(.5*up-.417),v(.092,up,.105),gilt,.018);
+  block(wing,v(0,.5*up-.417,.053),v(.077,.88*up,.021),lamp(0xffc782,hi*(i?1.15:2.34)),.008);
+ }
+ for(int j:{-1,1}){
+  block(m,v(0,-.389+j*.039,.24),v(.36,.033,.031),foil,.009);
+ }
+ for(int j:{-1,1})ball(m,v(0,.80*j,.13),.061,bulb,tinyID);
+}
+inline void room(float s){
+ float lite=.32f+.68f*(1-e(141.5,143.7,s)); // taper house lighting
+ // Side galleries in deep blue fluted timber and maroon acoustic panels.
+ for(float p:{-1.f,1.f}){
+  M wall=T(p*6.81,0,-4.054)*Ry(-p*PI*.5f);
+  block(wall,v(0,3.8,-.21),v(21.4,9.3,.32),charblue);
+  for(float h:{.2f,1.46f,5.89f,6.02f,7.93f}){
+   block(wall,v(0,h,0),v(21.1,.086,.141),ebon,.02);
+   block(wall,v(0,h,.081),v(21.16,.018,.024),gilt);
+  }
+  for(int i=-4;i<=4;i++){
+   M bay=wall*T(i*2.31-1.06*p,3.666,0);
+   block(bay,O,v(2.175,4.292,.156),Mat(0x221827,.83,0,FABRIC),.071);
+   twinRule(bay*T(0,0,.087),2.066,4.106,.017,oldBrass);
+   for(int q:{-1,1}){
+    block(bay,v(1.131*q,0,.063),v(.043,6.5,.202),gilt,.009);
+    for(int h=1;h<=3;h++)
+     block(bay,v((.963-.076*h)*q,0,.108),v(.031,3.653-.326*h,.039),gilt*.44,.005);
+   }
+   for(int dir:{-1,1})sunFan(bay*T(0,.725*dir,.123)*Rz(dir==-1?PI:0),5,.998,.663,.15,gilt*.46);
+   wallLight(bay*T(0,-.157,.13),lite+.37);
+   block(bay,v(0,2.875,.014),v(1.92,.974,.216),port,.053);
+   for(int r=-3;r<=3;r++)block(bay,v(.214*r,2.9,.127),v(.022,.664-.093*abs(r),.062),gilt,.008);
+  }
+ }
+ block(Id,v(0,8.6,-4.4),v(13.89,.31,21.22),charblue);
+ for(int i=-3;i<=4;i++){
+  float z=2.57*i-4.22;
+  block(Id,v(0,8.37,z),v(13.65,.13,.21),ebon,.018);
+  block(Id,v(0,8.328,z-.092),v(13.65,.037,.041),gilt);
+  for(float j:{-1.f,1.f})for(int k=0;k<4;k++){
+   cyl(Id,v(j*(2.58+k),8.30,z),.093,.064,gilt,rodID);
+   cyl(Id,v(j*(2.58+k),8.264,z),.078,.022,bulb,rodID);
+  }
+ }
+ // Projection booth and exit doors.
+ M rear=T(0,0,-14.09);
+ block(rear,v(0,4,-.12),v(13.69,9,.22),charblue);
+ for(int j=-16;j<=16;j++)block(rear,v(j*.403,4,0),v(.308,7.8,.075),port,.028);
+ for(float p:{-1.f,1.f}){
+  M door=rear*T(3.43*p,2.626,.079);
+  block(door,O,v(1.65,3.22,.162),ebon,.041);
+  for(int q:{-1,1}){
+   block(door,v(q*.37,0,.095),v(.72,3.1,.082),shell,.011);
+   block(door,v(q*.37,.727,.151),v(.39,.656,.044),night,.021);
+   block(door,v(q*.37,-.152,.158),v(.599,.078,.088),gilt,.013);
+  }
+  block(door,Y*1.84f,v(.67,.213,.18),night,.019);
+  for(int j=-2;j<=2;j++)block(door,v(.086*j,1.84,.1),v(.043,.101,.022),blueglow);
+  wallLight(rear*T(p*5.819,3.756,.11),lite+.632);
+  for(int j=0;j<3;j++){
+   block(rear,v(p*(1.723+.157*j),4.15,.11),v(.055,7.87,.189),gilt,.016);
+   block(rear,v(0,4.9+j*.22,.077),v(13.58,.025,.089),gilt);
+  }
+ }
+ block(rear,v(0,5.66,.49),v(3.29,.17,2.51),shell,.052);
+ block(rear,v(0,5.591,1.725),v(3.39,.061,.043),gilt);
+ // Inlaid edge lights mark the step, not the seat. There is room to unfold the prop.
+ for(int i=0;i<rows;i++){
+  M m=T(place(i,0));
+  block(m,v(0,-.21,.65),v(13.628,.42,rowZ+.002),Mat(0x351e2a,.86,0,FABRIC),.012);
+  for(float a:{-1.f,1.f}){
+   M runner=m*T(a*3.447,0,.65);
+   block(runner,O,v(.911,.019,rowZ-.008),wine*.57,.005);
+   for(float j:{-1.f,1.f}){
+    block(runner,v(j*.365,.011,0),v(.023,.006,rowZ-.012),gilt);
+    block(runner,v(j*.32,.011,0),v(.012,.006,rowZ-.012),gilt*.67);
+    for(int z=-2;z<=2;z++)ball(runner,v(.432*j,.02,.39*z),.017,bulb,tinyID);
+   }
+   block(runner,v(0,-.024,rowZ*.5),v(.824,.038,.036),bulb,.008);
+  }
+ }
+ block(Id,v(0,-.236,-13.57),v(14,.26,2.13),charblue);
+ block(Id,v(0,1.016,-13.59),v(14,.15,2.13),charblue);
+ block(Id,v(0,-.105,3.484),v(14,.21,4.35),Mat(0x3c2434,.47,.09,BOARDS));
+ block(Id,v(0,.219,4.613),v(13.53,.426,1.61),wood(0x60372d),.042);
+ for(float h:{.1f,.176f,.399f})block(Id,v(0,h,3.798),v(13.55,.021,.05),gilt,.005);
+ for(int k=-15;k<=15;k++){
+  cyl(Id,v(.416*k,.437,3.998),.069,.045,gilt,rodID);
+  ell(Id,v(.416*k,.449,3.998),v(.049,.039,.049),bulb,tinyID);
+ }
+}
+inline void screen(float s,bool still=false){
+ M frame=T(0,screenY,screenZ)*Ry(PI);
+ // Gilt bevel, a dark surround and a curtain which bunches at the ties.
+ block(frame,v(0,.414,-.479),v(13.79,9,.776),port);
+ block(frame,v(0,0,-.079),v(8.155,6.19,.115),ebon,.054);
+ block(frame,O,v(7.484,5.628,.075),Mat(0x0a1c2d,.774,0,FABRIC,.082),.026);
+ for(float k:{0.f,.162f})twinRule(frame*T(0,0,.046),7.64+k,5.806+k,.023,gilt);
+ M border=frame*T(0,0,.153);
+ for(int n=-22;n<=22;n++)for(int j:{-1,1}){
+  ball(border,v(n*.181,j*3.092,0),.030,bulb,tinyID);
+  if(abs(n)<17)ball(border,v(j*4.051,n*.181,0),.029,bulb,tinyID);
+ }
+ float pull=e5(140.42,142.59,s);
+ for(int side:{1,-1}){
+  M curtain=T(6.77*side,.308,5.075)*S(-side,1,1);
+  float extent=6.753f-4.137f*pull;
+  emit(drapeID,curtain*T(.5*extent,0,0)*S(extent,7.354,.957),Mat(0x971325,.78,0,FABRIC,.064));
+  for(int j=-1;j<=1;j++){
+   pipe3(curtain,v(0,2.748+j*.084,-.291),v(.98,2.63+j*.096,-.338),v(extent*.671,2.83+j*.084,-.211),.026,gilt);
+  }
+  block(frame,v(side*5.548,3.88,.149),v(3.457,1.296,.55),port,.069);
+  for(int j=0;j<2;j++)pipe3(frame,v(side*3.556,3.852+j*.114,.427),v(side*5.58,2.07+j*.114,.463),v(side*6.793,3.675+j*.114,.467),.043,foil,22);
+  M top=frame*T(0,3.319,.045);
+  for(int j=0;j<8;j++)block(top,v((.672+.11*j)*side,.115-.016*j,0),v(.071,.592-.04*j,.045),gilt);
+  block(top,v((2.7)*side,0,0),v(2.6,.029,.033),gilt);
+ }
+ sunFan(frame*T(0,3.19,.119),7,.543,.92,.128,gilt);
+ if(s>=144.15){
+  // Keep the cloud wipe outside the close sight-line shots.
+  int plane=frameIndex+19;
+  if(s>144.15&&s<148)plane=frameIndex-8725;
+  else if(s>196)plane=frameIndex-11865;
+  else if(s>150&&s<160)plane=frameIndex-9130;
+  else if(s>191&&s<195)plane=frameIndex-11522;
+  filmScreen(frame,v(0,0,.058),7.45,7.45*.75,still?121:(plane+12000)%120,still?.446:.683);
+ }else{
+  // The title rises out of the screen in gilt, with its own die-cut shadow.
+  float u=e(144.008,144.152,s);
+  M title=frame*T(0,.214,.054);
+  if(s>142.25f)witness("CINEMA_TITLE",title*T(0,0,.06),6.056f);
+  int names[]={L::CI_T0,L::CI_T1,L::CI_T2,L::CI_T3};
+  for(int i=0;i<4;i++){
+   float k=step(142.27+.115*i,142.83+.115*i,s);
+   float r=bounce(0,1,k);float size=1.367*e(0,.861,k)*(1-.015*u);
+   M letter=title*T((i-1.5)*1.563,-.222*(1-r),.06+.101*(1-r))*Rx((1-r)*1.22);
+   label(letter,names[i],v(.029,-.072,-.036),size,Mat(0x84401e,.42,.15,METAL,.36));
+   label(letter,names[i],O,size,lamp(0xffd892,1.38-.4*u));
+  }
+  for(int side:{-1,1}){
+   M tracery=title*T(0,side*1.139,.028)*S(side,side,1);
+   for(int j:{-1,1}){
+    float w=2.45*e(142.25,143.16,s)*(1-.015*u);
+    block(tracery,v(j*(.53+w*.5),0,0),v(w,.027,.025),foil);
+    block(tracery,v(j*(.53+w*.39),.082,0),v(w*.78,.014,.021),foil);
+   }
+   block(tracery*Rz(.785),O,v(.149,.149,.03),bulb);
+   for(int i:{1,-1})block(tracery*T(.296*i,0,0)*Rz(.785),O,v(.095,.095,.028),gilt);
+  }
+ }
+}
+inline void projector(float s){
+ M m=T(-.86,5.76,-13.33)*Ry(.116)*Rx(.153);
+ // Cased reels, punched plate apertures, belt, glass lamp and brass focus ring.
+ for(float a:{-1.f,1.f}){
+  block(m,v(.27*a,.065,0),v(.113,.153,.79),steel,.018);
+  block(m,v(0,.11,.297*a),v(.66,.111,.163),steel,.013);
+ }
+ block(m,v(0,.535,0),v(.736,.879,1.406),night,.108);
+ for(int i=0;i<9;i++)block(m,v(.373,.413+i*.043,-.245),v(.04,.025,.513),carbon,.006);
+ for(float side:{-1.f,1.f}){
+  float z=.556*side;
+  M mid=m*T(0,1.49,z);
+  beam(m,v(0,.794,.341*side),v(0,1.49,z),.121,.1,steel,.009);
+  M reel=mid*Rz(-PI*.5)*Ry(-s*1.43);
+  cyl(reel,O,.426,.22,carbon);cyl(reel,O,.164,.321,foil);
+  for(float r:{-1.f,1.f}){
+   ring(reel,Y*(r*.122f),.46,.039,brass);
+   for(int k=0;k<6;k++){
+    M spoke=reel*Ry(k*tau/6);
+    block(spoke,v(0,r*.123,.285),v(.122,.037,.347),brass,.018);
+    strip(spoke,v(0,r*.147,.188),v(0,r*.147,.399),.008,foil);
+   }
+   cyl(reel,Y*(r*.162f),.083,.091,steel);
+  }
+ }
+ M focal=m*T(0,.616,.66)*Rx(PI*.5);
+ cyl(focal,Y*.242f,.254,.552,ebon);
+ for(int k=0;k<5;k++)cyl(focal,Y*(.19f+.07f*k),.27,.043,k==3?ebon:gilt);
+ ring(focal,Y*.516f,.248,.039,gilt);
+ cyl(focal,Y*.528f,.218,.027,lamp(0xffebbd,6.96));
+ ell(focal,Y*.525f,v(.207,.054,.207),lamp(0xcdf6ff,6.32));
+ for(int r=-3;r<=3;r++)block(m,v(.21,.606+.052*r,-.719),v(.171,.022,.058),oldBrass,.005);
+ for(int j=0;j<2;j++){
+  M dial=m*T(-.141,.44+.26*j,-.712)*Rx(-PI*.5);
+  cyl(dial,O,.097,.066,gilt);
+  cyl(dial,Y*.038,.077,.029,ebon);
+ }
+}
+}

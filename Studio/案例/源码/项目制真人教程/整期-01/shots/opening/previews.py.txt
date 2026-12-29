@@ -1,0 +1,231 @@
+"""One physical example for each of the three lines announced by hand."""
+from .announcement import *
+from art.kit import _put
+from art.titles import _initial,_paste_center
+from .example import directory
+
+def host(k,f,live,j):
+ start=(2819,3137,3501)[j]
+ stop=(2896,3308,3588)[j]
+ if f<2819:
+  im=live.copy()
+  if f<2725:k.glow(im,223,312,141,GOLD,.23*(1-u(f,2713,2725)))
+  return im
+ z=(1.11 if j==0 else 1.027 if j==1 else 1)
+ im=crop(live,z,481,224)
+ a=win(f,start-1,start+12,stop-40,stop-17)
+ p=at(f,start-1,start+20)
+ chapter(k,im,173,155,j+1,p,a)
+ if f>=stop-16:
+  plate=(edit,kickoff,cycle)[j](k,f)
+  im=transfer(k,im,plate,phase(f,stop-16,stop),mode=('swipe','focus','lamp')[j])
+ return im
+
+def edit(k,f):
+ im=k.bg(f/30)
+ crush=u(f,2935,2988)
+ separate=u(f,3006,3068)
+ archive=u(f,3080,3136)
+ accent=win(f,2957,2971,3006,3019)
+ q=at(f,2880,2914)
+ def channels():
+  # First a linked group of tracks, then a single stack that cannot be read,
+  # then three physically separate stages with the source travelling between them.
+  for j in (0,2,1):
+   col=ACCENTS[j]
+   t=u(f,3008+j*9,3046+j*9)
+   tuck=u(f,3080+j*11,3117+j*9)
+   stage=((j-1)*251)
+   dx=mix(0,stage,t)
+   dy=mix((j-1)*64*(1-crush),0,t)
+   x=480+dx*(1-tuck)
+   y=mix(442,310,crush)+dy-51*t
+   y=mix(y,397,tuck)-27*arc(tuck)
+   w=(595-302*crush-78*t)*(1-.33*tuck)
+   h=(48+9*crush+63*t)*(1-.33*tuck)
+   a=q*(1-u(tuck,.59,.95))
+   if a<=0:continue
+   box0=box(x,y,w,h)
+   edge=accent if j!=1 else .75*accent
+   k.shadow(im,box0,12,15,9,a*.41)
+   k.gradient(im,box0,[DARK,(40,45,73)],11,a,72)
+   k.rect(im,box0,12,None,a*.76,outline=EMBER if edge>.42 else col,width=1.4)
+   if j==0:
+    # Titles track
+    alpha=a*(1-t)
+    for idx in (-1,0,1):
+     k.rect(im,box(x+w*.32*idx,y,w*.30,h*.52),6,GOLD,alpha*.86)
+    if t>0:
+     k.text(im,'去看雪',x,y-3,w*.175,WHITE,'bold','mm',a*t,2)
+     k.rect(im,box(x,y+h*.265,w*.49,h*.032),3,GOLD,a*t)
+   elif j==1:
+    if t<1:film(k,im,x,y,w-4,a*(1-t))
+    if t>0:thumb(k,im,pic('snow_02_after',round(252*k.s)),x,y,w*.969,a*t,False)
+   else:audio_bars(k,im,x-w*.45,y,w*.9,h*.64,a,1,LILAC)
+   if t:
+    # Wait until this particular track has cleared the central stack.
+    badge=a*u(t,.50,.84)*(1-u(f,3077,3095))
+    chatmark(k,im,x,y+h*.5+56,40,col,badge*t)
+    k.text(im,('文案','剪辑','声音')[j],x,y+h*.5+106,24,col,'medium','mm',badge*t)
+   if crush<1 and separate<.5:
+    k.text(im,('字','画','声')[j],x-w*.5-30,y,22,col,'medium','mm',a*(1-u(f,2941,2954)))
+  if 2910<=f<2975:
+   play=u(f,2910,2970)
+   X=206+533*play
+   al=win(f,2910,2919,2940,2967)
+   k.rect(im,(X-1,346,X+1,543),1,WHITE,al)
+   dot(k,im,X,346,5,WHITE,al)
+  if f<2975:
+   w=350-91*crush
+   y=212+93*crush
+   thumb(k,im,pic('snow_02_after',round(436*k.s)),480,y,w,q*(1-u(f,2945,2974)))
+ if archive:
+  with_lip(k,im,480,408+287*(1-at(f,3080,3115)),242,channels,'视频项目',u(f,3080,3105))
+ else:channels()
+ if f<3028:
+  a=win(f,2882,2900,2994,3021)
+  k.text(im,'同一个会话',480,73,27,WHITE,'medium','mm',a)
+  if accent:
+   bracket(k,im,box(480,310,362,112),EMBER,accent,1,2.3)
+   k.glow(im,480,309,176,EMBER,.15*accent)
+   k.text(im,'挤在一起',480,444,28,GOLD,'medium','mm',win(f,2964,2977,3004,3016))
+ if f>=3010:
+  a=win(f,3016,3040,3086,3110)
+  k.text(im,'分开交接',480,104,30,WHITE,'bold','mm',a)
+  for j in (0,1):
+   # Leave a full handle of clearance between the moving paper and either bubble.
+   path0=[(274+j*251,376),(338+j*251,425),(379+j*251,328),(437+j*251,376)]
+   pr=phase(f,3042+j*18,3060+j*18)
+   if pr:
+    path(k,im,path0,ACCENTS[j],1.4,.5*a,0,pr)
+    beam(k,im,path0,pr*1.3,ACCENTS[j],a,.3)
+    cx,cy=cubic(path0,pr)
+    if pr<1:q=arc(pr);k.paper(im,cx,cy,23,31,mix(12,-12,pr),q)
+ return im
+
+def kickoff(k,f):
+ im=k.bg(f/30)
+ a=u(f,3288,3315)
+ b=u(f,3330,3376)
+ pass_on=u(f,3375,3422)
+ x=mix(480,766,pass_on)
+ y=mix(415,340,pass_on)
+ w=mix(184,267,b)-55*pass_on
+ # Two valid sources meet at the same new project.
+ for j in range(2):
+  X=254+j*452
+  p=at(f,3304+18*j,3341+18*j)
+  A=u(f,3303+18*j,3324+15*j)*(1-u(f,3374,3394))
+  if A<=0:continue
+  Y=160+43*(1-p)
+  if j==0:
+   for i in [2,1,0]:
+    k.paper(im,X+i*12,Y-i*6,88,104,-i*9,A)
+   line(k,im,[(X-11,Y-16),(X-27,Y),(X-11,Y+16)],INK,3,A)
+   line(k,im,[(X+11,Y-16),(X+27,Y),(X+11,Y+16)],INK,3,A)
+   line(k,im,[(X+5,Y-20),(X-5,Y+20)],INK,3,A)
+  else:
+   chip(k,im,X,Y,99,1,A)
+   outline_circle(k,im,X+25,Y+18,28,WHITE,A,5)
+   line(k,im,[(X+45,Y+37),(X+64,Y+56)],WHITE,6,A)
+  k.text(im,('参考开源流程','让 AI 调研')[j],X,Y+99,27,WHITE,'medium','mm',A)
+  pts=[(X,Y+132),(X,382),(x,269),(x,409)]
+  v=phase(f,3326+14*j,3362+14*j)
+  path(k,im,pts,ACCENTS[j],1.6,.58*A,0,min(1,1.3*v))
+  beam(k,im,pts,v*1.35,ACCENTS[j],A)
+ rise=at(f,3292,3331)
+ k.folder(im,x,y+117*(1-rise),w,1,'新建项目',a)
+ if f>3380:
+  # A single sheet with a copy gesture. This is an excerpt, not a fabricated product response.
+  q=at(f,3380,3426)
+  A=win(f,3393,3414,3475,3498)
+  label(k,im,alpha=A)
+  cx=292-90*(1-q)-75*u(f,3476,3499)
+  k.paper(im,cx,322,390,346,0,A)
+  k.text(im,'指令示意',cx-148,205,24,(92,97,138),'medium','lm',A)
+  k.text(im,'拆出每一步',cx-148,282,33,INK,'bold','lm',A)
+  k.text(im,'写清要交付什么',cx-148,343,33,INK,'bold','lm',A)
+  k.rect(im,box(cx,392,298,1.5),1,(193,200,220),A)
+  click=win(f,3465,3468,3470,3475)
+  for idx in (0,1):
+   X=cx+102+idx*9
+   Y=434+idx*8+4*click
+   k.rect(im,box(X,Y,24,27),5,(249,250,251),A,INK,2.2)
+  if f>3441:
+   q=at(f,3441,3470)
+   k.cursor(im,cx+113+69*(1-q),448+78*(1-q),click,win(f,3441,3452,3470,3477))
+  if f>3468:
+   pr=u(f,3468,3496)
+   pos=cubic([(389,447),(534,422),(577,167),(758,287)],pr)
+   rulebook(k,im,*pos,98,arc(pr)**.58,'指令',1)
+   spark(k,im,x,y-53,1.1,ICE,win(f,3488,3496,3497,3501))
+ return im
+
+def cycle(k,f):
+ im=k.bg(f/30)
+ p=at(f,3572,3619)
+ w=331+307*p
+ X=480
+ Y=312-39*p
+ b=box(X,Y,w,w*9/16)
+ issue=win(f,3623,3641,3745,3779)
+ move=u(f,3737,3788)
+ # The review is always of the same image. Four optical capitals pick up the cadence.
+ k.shadow(im,b,19,24,12,.65)
+ cabin_frame(k,im,b,f,move,1,True,16)
+ directory(k,im,f,480,60,u(f,3587,3613))
+ bb=focusbox(b)
+ if issue:
+  bracket(k,im,bb,GOLD,issue,1,2.4)
+  k.glow(im,bb[0]+80,bb[3]+3,128,GOLD,.18*issue)
+  # Inspector glass follows the guide. The inset is a copy of the painted area, never a new render.
+  lens=win(f,3634,3657,3690,3715)
+  if lens>0:
+   cx=mix(566,688,u(f,3631,3697))
+   cy=181+15*arc(phase(f,3634,3715))
+   radius=91*lens
+   z=1+.77*lens
+   roi=box(cx*k.s,cy*k.s,radius*2*k.s/z,radius*2*k.s/z)
+   patch=im.crop(roi)
+   if radius>2 and min(patch.size)>1:
+    k.shadow(im,box(cx,cy,radius*2,radius*2),radius,17,9,.49*lens)
+    k.fit(im,patch,box(cx,cy,radius*2,radius*2),radius)
+    outline_circle(k,im,cx,cy,radius,ICE,.81*lens,2)
+    outline_circle(k,im,cx,cy,radius-3,WHITE,.29*lens,1)
+    k.glow(im,cx-radius*.49,cy-radius*.68,46,WHITE,lens*.27)
+ if f<=3720:
+  a=win(f,3608,3638,3680,3697)
+  k.text(im,'检查片名位置',480,525,28,GOLD,'medium','mm',a)
+ if f>3684:
+  for j,ch in enumerate('PDSA'):
+   time=3711+7*j
+   p=at(f,time-14,time+13)
+   a=u(f,time-14,time+2)
+   if a<=0:continue
+   xx=480+(j-1.5)*89
+   yy=527+13*(1-p)
+   accent=win(f,3728+8*j,3736+8*j,3744+8*j,3754+8*j)
+   obj=_initial(ch,round(69*k.s),True)
+   k.glow(im,xx,yy,64,ACCENTS[min(j,2)],accent*.23)
+   _paste_center(k,im,obj,xx,yy,.84+.16*p+.12*accent,a)
+  # A single continuous return stroke loops round all four letters.
+  time=phase(f,3748,3816)
+  path0=[(646,529),(806,447),(170,438),(310,528)]
+  path1=[(310,528),(228,595),(718,594),(646,529)]
+  for j,pts in enumerate((path0,path1)):
+   pr=clamp(time*2-j)
+   if pr<=0:continue
+   path(k,im,pts,ICE,1.4,.62,0,pr)
+   beam(k,im,pts,pr,ICE,1-u(f,3816,3825),.15)
+ if f>3820:
+  im=transfer(k,im,k.bg(f/30),phase(f,3820,3838),mode='focus')
+ return im
+
+def previews(k,f,live):
+ if f<2896:return host(k,f,live,0)
+ if f<3137:return edit(k,f)
+ if f<3308:return host(k,f,live,1)
+ if f<3501:return kickoff(k,f)
+ if f<3588:return host(k,f,live,2)
+ return cycle(k,f)
+

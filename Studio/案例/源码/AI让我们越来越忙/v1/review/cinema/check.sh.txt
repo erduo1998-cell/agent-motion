@@ -1,0 +1,5 @@
+set -eu
+clinema=review/cinema
+clang++ -std=c++20 -O3 -Isrc -DFILM_CHECK -DSOLO=Cinema -DONE_SCENE='"cinema.h"' -DLOCAL_ATLAS='"../review/cinema/atlas.h"' "$clinema/motion.cpp" -o "$clinema/motion"
+"$clinema/motion" > "$clinema/motion.log"
+tail -n 6 "$clinema/motion.log"

@@ -1,0 +1,236 @@
+"""全片空间以 1600x1200 构图，绕局部锚点变换。高位深预乘合成，最后抖动到 SDR。"""
+import os,sys,time,json,ctypes as C,glob,re,math,subprocess
+from pathlib import Path
+from functools import lru_cache
+from contextlib import contextmanager
+import numpy as np
+from PIL import Image, ImageFont, ImageDraw
+from math import sin,cos,pi,tau,radians,exp,hypot
+ROOT=Path(__file__).resolve().parent.parent;os.chdir(ROOT)
+CLOCK=ROOT/'media/original'  # 原动画的波形和节奏坐标，v4 保持不变
+FILM=ROOT/'media/film/film.mp4'
+if not FILM.is_file():FILM=Path(json.load(open('../交接-1216/素材索引.json'))['插片原始工程'][0]['path'])
+ART=FILM.parent/'art'
+ENTRY=Path('screen/entry')
+HISTORY=Path('screen/process/cut')
+from timebase import DURATION,N,FPS,T
+BLUE='#2F6BFF';INK='#121824'; RED='#F4553B'; SNOW='#FCFDFF'
+ZERO=(0.,)*4;ONE=(1.,)*4
+def sat(x): return max(0.,min(1.,x))
+def lin(x,a=0.,b=1.):return sat((x-a)/(b-a))
+def sm(x,a=0.,b=1.):u=lin(x,a,b);return u*u*(3.-2.*u)
+def ease(x,a=0.,b=1.):u=lin(x,a,b);return u*u*u*(u*(u*6.-15.)+10.)
+def curve(x,a,b,k=2.45):
+ v=lin(x,a,b);return v**k/(v**k+(1-v)**k)
+def rise(x,a=0.,b=1.,k=3.):return 1.-(1.-lin(x,a,b))**k
+def fall(x,a=0.,b=1.,k=3.):return lin(x,a,b)**k
+def swell(t,a,b,c,d):return sm(t,a,b)*(1-sm(t,c,d))
+def glide(t,a,b,c,d):return ease(t,a,b)*(1-ease(t,c,d))
+def bump(x,at,span):return exp(-((x-at)/span)**2)
+def pop(x,a=0.,b=1.,k=.9):
+ t=lin(x,a,b)-1;return 1+(k+1)*t**3+k*t*t
+def mix(a,b,v):return a+(b-a)*v
+def inter(t,*keys,fn=sm):
+ if t<=keys[0]:return keys[1]
+ for i in range(2,len(keys),2):
+  if t<keys[i]:return mix(keys[i-1],keys[i+1],fn(t,keys[i-2],keys[i]))
+ return keys[-1]
+@lru_cache(maxsize=4096)
+def hexcol(s):
+ s=s.lstrip('#');return tuple(int(s[j:j+2],16)/255 for j in range(0,len(s),2))+((1.,) if len(s)==6 else ())
+def color(s):
+ if isinstance(s,str):return hexcol(s)
+ if isinstance(s,(float,int)):return (s,s,s,1.)
+ if len(s)==3:return (*s,1.)
+ return s
+def opa(c,u):return (*color(c)[:3],u)
+def tint(a,b,u):return tuple(mix(i,j,u) for i,j in zip(color(a),color(b)))
+def hue(v):
+ return tint('#18B7EF','#274EF6',sm(v,.06,.62)) if v<.62 else tint('#274EF6','#8B6AFD',sm(v,.62,1.))
+def mat(x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1,sx=1,sy=1,sz=1):
+ a,b,c=map(radians,(rx,ry,rz))
+ A,B,D=cos(a),cos(b),cos(c);E,F,G=sin(a),sin(b),sin(c)
+ sx*=s;sy*=s;sz*=s
+ return np.array([[D*B*sx,(D*F*E-G*A)*sy,(D*F*A+G*E)*sz,x],[G*B*sx,(G*F*E+D*A)*sy,(G*F*A-D*E)*sz,y],[-F*sx,B*E*sy,B*A*sz,z],[0,0,0,1]],np.float32)
+class Media:
+ def __init__(self,source):
+  self.src=source
+  self.p=None;self.cur=-10;self.cache=None
+  import cv2
+  v=cv2.VideoCapture(str(source));self.w=round(v.get(3));self.h=round(v.get(4));self.fps=v.get(5);self.end=round(v.get(7));v.release()
+ def close(self):
+  if self.p:
+   self.p.terminate();self.p.stdout.close();self.p.wait();self.p=None
+ def get(self,n):
+  n=min(max(0,n),self.end-1)
+  if n==self.cur and self.cache is not None:return self.cache
+  if n<self.cur or n-self.cur>14 or self.p is None:
+   self.close()
+   self.p=subprocess.Popen(['ffmpeg','-v','fatal','-nostdin','-threads','3','-ss','%.9f'%(max(0,n-.13)/self.fps),'-i',str(self.src),'-map','0:v:0','-an','-sn','-vf','scale=in_color_matrix=bt709:out_range=full,format=rgba','-fps_mode','passthrough','-threads','2','-f','rawvideo','-'],stdout=subprocess.PIPE,bufsize=1024*256)
+   self.cur=n-1
+  while self.cur<n:
+   b=self.p.stdout.read(self.w*self.h*4)
+   if len(b)!=self.w*self.h*4:raise RuntimeError((str(self.src),n,len(b)))
+   self.cache=b;self.cur+=1
+  return self.cache
+class Surface:
+ def __init__(self,n,w,h):
+  self.id=n;self.w=w;self.h=h
+ def __repr__(self):return f'img{self.id}({self.w}x{self.h})'
+@lru_cache(maxsize=1)
+def fontfiles():
+ x={}
+ for p in glob.glob('LOCAL_ROOT/Library/Fonts/k3k*.ttf')+glob.glob('LOCAL_ROOT/Library/Fonts/H4cy*.ttf')+glob.glob('LOCAL_ROOT/Library/Fonts/nuFv*.ttf'):
+  name,w=ImageFont.truetype(p,32).getname()
+  x[dict([('Noto Sans SC','n'),('Noto Serif SC','s'),('Playfair Display','p')])[name]+w[0].lower()+('k' if w=='Black' else '')]=(str(p),0)
+ for k,i in [('pf',3),('pm',7),('pb',11),('pl',15)]:x[k]=(glob.glob('/System/Library/AssetsV2/com_apple_MobileAsset_Font*/*/AssetData/PingFang.ttc')[0],i)
+ for k,i in [('en',0),('eb',1),('el',7),('em',10)]:x[k]=('/System/Library/Fonts/HelveticaNeue.ttc',i)
+ x['mono']=('LOCAL_ROOT/Library/Fonts/JetBrainsMono-Regular.ttf',0);x['monob']=('LOCAL_ROOT/Library/Fonts/JetBrainsMono-Medium.ttf',0)
+ x['pingbold']=x['pb']
+ return x
+@lru_cache(maxsize=96)
+def face(key,sz):
+ f,i=fontfiles()[key];return ImageFont.truetype(f,sz,index=i)
+@lru_cache(maxsize=512)
+def metrics(txt,key,sz):
+ f=face(key,sz);return f.getbbox(txt,anchor='ls'),f.getlength(txt)
+def tw(txt,size,key='pm'):return metrics(txt,key,200)[1]*size/200
+def wordtex(txt,key,res,track=0):
+ # optically centered at the bounding box, plus antialiasing margin
+ f=face(key,res)
+ x0,y0,x1,y1=f.getbbox(txt,anchor='ls');diff=round(track*res)
+ w=x1-x0+diff*(len(txt)-1);h=y1-y0
+ pad=max(5,int(res*.12))
+ im=Image.new('L',(max(1,w+pad*2),max(1,h+pad*2)))
+ d=ImageDraw.Draw(im)
+ if not diff:d.text((pad-x0,pad-y0),txt,anchor='ls',font=f,fill=255)
+ else:
+  x=pad-x0
+  for c in txt:
+   d.text((x,pad-y0),c,anchor='ls',font=f,fill=255);x+=f.getlength(c)+diff
+ return Image.merge('RGBA',(im,im,im,im)),(pad,x0,y0,x1,y1)
+class Pen:
+ def __init__(self,w=1200,h=900):
+  self.g=C.CDLL(str(ROOT/'src/bridge.dylib'))
+  P=C.c_void_p;I=C.c_int
+  self.g.openStudio.argtypes=[I,I,C.c_char_p];self.g.upload.argtypes=[I,I,I,P,I];self.g.expose.argtypes=[I,P,I,I,I,P,P]
+  ok=self.g.openStudio(w,h,open('src/print.metal','rb').read())
+  if not ok:raise RuntimeError('本机 Metal 不可见，请在有 GPU 的本地环境中运行。')
+  if ok<0:raise RuntimeError('MSL compile failed')
+  self.w=w;self.h=h;self.out=np.zeros((h,w,4),np.uint8)
+  self.med={};self.surfs={};self.active={};self.words={};self.data=np.zeros((12000,64),np.float32)
+  self.load('white',Image.new('RGBA',(2,2),'white'),mip=0);self.begin(0)
+ def purge(self):
+  for m in self.med.values():m.close()
+  for i in range(1,len(self.surfs)):self.g.drop(i)
+  self.surfs={'white':self.surfs['white']};self.med.clear();self.words.clear();self.active.clear()
+ def load(self,key,im=None,mip=1,raw=False):
+  if im is None:
+   if key in self.surfs:return self.surfs[key]
+   im=Image.open(key)
+  if raw:b,w,h=im
+  else:
+   w,h=im.size
+   if not im.mode=='RGBa':im=im.convert('RGBA').convert('RGBa')
+   b=im.tobytes()
+  ix=self.surfs[key].id if key in self.surfs else len(self.surfs)
+  self.g.upload(ix,w,h,b,int(mip));obj=Surface(ix,w,h);self.surfs[key]=obj;return obj
+ def movie(self,src,sec,channel='main'):
+  key=(str(src),channel)
+  if key not in self.med:self.med[key]=Media(src)
+  clip=self.med[key]
+  k=round(sec*clip.fps)
+  if self.active.get(key)==k:return self.surfs[key]
+  self.active[key]=k
+  return self.load(key,(clip.get(k),clip.w,clip.h),raw=True)
+ def film(self,sec,channel='main'):return self.movie(FILM,sec,channel)
+ def frames(self,clip,i,maxframes=None,layer=0):
+  key=('entry',clip,layer)
+  if maxframes is None:maxframes=len(list((ENTRY/'motion'/clip).glob('*.png')))
+  i=max(0,min(round(i),maxframes-1))
+  if self.active.get(key)==i:return self.surfs[key]
+  self.active[key]=i
+  return self.load(key,Image.open(ENTRY/'motion'/clip/f'{i:03d}.png'))
+ def ui(self,key):return self.load(str(ENTRY/'ui'/(key+'.png')))
+ def proc(self,key):return self.load(str(HISTORY/(key+'.png')))
+ def art(self,key):return self.load(str(ART/(key+'.png')))
+ def begin(self,t):
+  self.t=t;self.n=0;self.matrix=np.eye(4,dtype=np.float32);self.alpha=1.;self.focal=2200;self.grain=.88
+ def flush(self,sub=0,count=1):
+  items=self.data[:self.n];assert np.isfinite(items).all(),self.t
+  settings=np.array([self.w,self.h,self.t,self.focal,self.grain,0,0,0],np.float32)
+  self.g.expose(self.n,self.data.ctypes.data,64,sub,count,settings.ctypes.data,self.out.ctypes.data)
+  return self.out
+ @contextmanager
+ def group(self,x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1,a=1,sx=1,sy=1,sz=1,anchor=None):
+  prev=self.matrix;op=self.alpha
+  self.matrix=self.matrix@mat(x,y,z,rx,ry,rz,s,sx,sy,sz)
+  if anchor is not None:self.matrix=self.matrix@mat(-anchor[0],-anchor[1],-anchor[2] if len(anchor)==3 else 0)
+  self.alpha*=sat(a)
+  try:yield self
+  finally:self.matrix=prev;self.alpha=op
+ def box(self,x,y,w,h,c=SNOW,r=0,a=1,*,z=0,rx=0,ry=0,rz=0,s=1,sx=1,sy=1,to=None,ang=90,stroke=0,soft=0,bleed=None,lod=0,rim=0,gradient=0,shine=0,shx=0,mode=0,tex=0,uv=(0,0,1,1),bend=ZERO,clip=ZERO,cr=0,cf=0,ellipse=0,lit=0,params=ZERO,aux=ZERO,grid=1):
+  al=min(1.,float(a))*self.alpha
+  if al<.0003 or w<.005 or h<.005 or abs(sx*s*sy)<1e-6:return
+  if bleed==None:bleed=min(soft*4.3,max(w,h)*3)+(0 if mode==1 or r==0 and stroke==0 and soft==0 else 1.5)
+  grid=max(grid,28) if any(bend) else grid
+  q=self.data[self.n];self.n+=1
+  q[:4]=tex,grid,mode,al
+  if rx or ry or rz or s!=1 or sx!=1 or sy!=1:
+   q[4:20]=(self.matrix@mat(x,y,z,rx,ry,rz,s,sx,sy)).T.ravel()
+  else:
+   q[4:20]=self.matrix.T.ravel();q[16:20]=self.matrix@(x,y,z,1.)
+  q[20:24]=w,h,r,stroke
+  q[24:28]=color(c);q[28:32]=color(c if to is None else to)
+  q[32:36]=uv;q[36:40]=soft,bleed,lod,rim
+  q[40:44]=radians(ang),gradient,shx,shine
+  q[44:48]=bend;q[48:52]=clip;q[52:56]=cr,cf,ellipse,lit
+  q[56:60]=params;q[60:64]=aux
+ def back(self,c='#F6F8FF',c2='#E6EDF8',l='#AEC8FF',r='#FFE4D8',la=.27,ra=.27,phase=None,spread=.93,wash=.05,grain=.0,a=1):
+  self.box(800,600,1600,1200,c,0,a,to=c2,mode=1,params=opa(l,la),aux=opa(r,ra),ang=math.degrees(self.t*.57 if phase==None else phase),gradient=spread,shx=wash,shine=grain,bleed=0)
+ def dark(self,phase=None,a=1,la=.23,ra=.18):
+  self.back('#070910','#080A12','#14438E','#4850A2',la,ra,phase,1.07,.003,0,a)
+ def paper(self,phase=None,a=1):
+  self.back('#F1EBE1','#DDDAD1','#D9C3AD','#B1C0D1',.38,.32,phase,.99,.088,.088,a)
+ def img(self,tx,x,y,w=None,h=None,r=0,a=1,*,uv=None,crop=None,mask=False,c=1.,feather=None,**opts):
+  if self.alpha*a<.0003:return
+  if isinstance(tx,(str,Path)):tx=self.load(str(tx))
+  if crop is not None:uv=(crop[0]/tx.w,crop[1]/tx.h,crop[2]/tx.w,crop[3]/tx.h)
+  if uv is None:uv=(0.,0.,1.,1.)
+  ratio=tx.w*uv[2]/tx.h/uv[3]
+  if w==None:w=tx.w if h==None else h*ratio
+  if h==None:h=w/ratio
+  if feather:opts['aux']=(feather[0],feather[1],0,1)
+  self.box(x,y,w,h,c,r,a,mode=opts.pop('mode',3 if mask else 2),tex=tx.id,uv=uv,**opts)
+ def txt(self,words,x,y,size,c=INK,key='pm',a=1,align='c',track=0,base=False,res=0,**opts):
+  if self.alpha*a<.0003 or size<=0.01 or not words.strip():return
+  if not res:res=min(350,max(138,round(2.54*size/50)*50))
+  res=min(res,int(11500/(len(words)+.01)))
+  wordkey=(words,key,res,track)
+  if wordkey not in self.words:
+   im,info=wordtex(words,key,res,track)
+   self.words[wordkey]=self.load(wordkey,(im.tobytes(),im.width,im.height),raw=True),info
+  obj,(pad,x0,y0,x1,y1)=self.words[wordkey]
+  k=size/res;dx=(1 if align=='l' else -1 if align=='r' else 0)*(obj.w/2-pad)
+  dy=(y0+y1)*.5 if base else 0.
+  self.img(obj,x+dx*k,y+dy*k,obj.w*k,obj.h*k,mask=True,c=c,a=a,**opts)
+ def circle(self,x,y,d,c=BLUE,a=1,**opts):self.box(x,y,d,d,c,d/2,a,**opts)
+ def glow(self,x,y,w,h,c,a,**opts):
+  self.box(x,y,w*2.,h*2.,c,0,a,ellipse=2,bleed=0,**opts)
+ def line(self,x,y,u,v,b,c,a=1,**opts):
+  self.box((x+u)/2,(y+v)/2,hypot(u-x,v-y)+b,b,c,b/2,a,rz=math.degrees(math.atan2(v-y,u-x)),**opts)
+ def arc(self,x,y,d,b,c,start=0,amount=1,a=1,ticks=0,weight=.21,**opts):
+  if amount>.00005:self.circle(x,y,d,c,a,mode=4,stroke=b,params=(start,amount,ticks,weight),**opts)
+ def edge(self,x,y,w,h,r,weight,a,phase=0,idle=.62,focus=10,shade=0,**opts):
+  self.box(x,y,w,h,'#FFFFFF',r,a,mode=5,stroke=weight,params=(phase,idle,focus,shade),**opts)
+ def shade(self,x,y,w,h,r=40,a=1,lift=1,c='#213261',**opts):
+  self.box(x+6*lift,y+37*lift,w-5,h-7,c,r,a*.21,soft=23*lift,**opts)
+  self.box(x+14*lift,y+74*lift,w-36,h-25,c,r,a*.105,soft=68*lift,**opts)
+  self.box(x,y+7*lift,w-2,h-1,c,r,a*.117,soft=5*lift,**opts)
+ def plate(self,x,y,w,h,r,dark=False,g=.0,phase=0,lift=1):
+  self.shade(x,y,w,h,r,lift=lift,c='#000'+'000' if dark else '#263D7A')
+  if g:
+   self.edge(x,y+6,w+6,h+6,r+3,25,.77*g,phase,.72,11,phase*.3,soft=18)
+   self.edge(x,y+16,w+12,h+12,r+6,50,.42*g,phase,.58,7,phase*.3,soft=46)
+  self.box(x,y,w,h,'#292C35' if dark else '#FFFFFF',r,to='#16171D' if dark else '#F7FAFF',ang=56,rim=2.6)
+  if g:self.edge(x,y,w,h,r,2,.82*g,phase,.52,11,phase*.3)

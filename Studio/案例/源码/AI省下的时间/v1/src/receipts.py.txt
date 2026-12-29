@@ -1,0 +1,459 @@
+"""The evidence we demand. One shared approval table, two different standards."""
+from stage import *
+from decor import *
+from letters import label,number
+from clockwork import flap,screw,imprint,paperstamp
+import subprocess as sp
+from functools import lru_cache
+from random import Random
+
+def expose(p,t,origin=(0.,0.,0.),width=9.5,intensity=1.,focus=(.42,.91),depth=.71,velvet=.0):
+ p.lighting(center=origin,width=width,key=(-.62,.75,1.2),rim=(.77,-.63,.46),keyC=(.751,.653,.561),rimC=(.466,.369,.328),upper=(.182,.216,.288),lower=(.096,.062,.081),wash=(.018,.013,.029),lamp=(*focus,1.794,.364),lamp2=(origin[0]-2.28,origin[1]-.363,1.861,.53),lampC=(1.,.515,.192),gain=.922*intensity,ev=(1.027,1.009,1.),soft=(.248,.187),ao=1.39,vignette=1.53+velvet,floor=depth,haze=(.069,.082,.109,.004),bloom=.149,grain=.018,sat=1.066,edge=1.22)
+def take_photo(i,seconds):
+ # Read the in-camera, pre-subtitles material. Image tiles never contain narration.
+ from edits import ranges
+ from PIL import Image
+ file=ROOT/'render'/f's{i:02d}.mp4'
+ offset=ranges()[i][1] if i>=0 else 4710
+ if i<0:file=ROOT/'doc/city.mov'
+ if not file.exists():
+  if i==11 and (ROOT/'art/dock.png').exists():return Image.open(ROOT/'art/dock.png')
+  if i<0:return Image.open(ROOT/'doc/review/sample-0069.jpg')
+  raise FileNotFoundError(file)
+ ct=round(seconds*60)-offset
+ pix=sp.check_output(['ffmpeg','-v','error','-ss',f'{ct/60:.8f}','-i',str(file),'-frames:v','1','-vf','scale=2048:1536:flags=lanczos','-pix_fmt','rgba','-f','rawvideo','-'])
+ return np.frombuffer(pix,np.uint8).reshape(1536,2048,4)
+def headshot(p,m,id):
+ # The opening two-shot is re-used as a pair of passport photographs.
+ col='205b57' if id==0 else 'ac4729'
+ p.box(m@T(0,0,.021),(.949,.958,.034),col,.013,kind=5,rate=125)
+ tex=p.texture('portraits',lambda:take_photo(0,.26))
+ p.panel(m@T(0,.031,.045),.881,.85,tex,tile=(.02+.50*id,.054,.46,.587),kind=8,x=(.49,0,0,0),em=.11)
+ p.box(m@T(0,-.43,.052),(.953,.176,.039),col,.018,kind=5,rate=138.)
+ label(p,m@T(0,-.43,.073),'第一人' if id==0 else '第二人',.13,'ffecb1',face='ht',em=.19)
+def pencil(p,m,c):
+ p.disk(m,.067,1.82,c,detail=7,b=.018)
+ p.disk(m@T(0,1.034,0),.068,.25,'e1b073',top=.218,detail=7,b=.01)
+ p.disk(m@T(0,1.189,0),.016,.065,'343133',top=.212,detail=12)
+ p.disk(m@T(0,-.902,0),.076,.176,GOLD,**BRASS)
+ p.disk(m@T(0,-1.034,0),.073,.118,'d86551',b=.21)
+ for k in (0,1):p.disk(m@T(0,-.844-.031*k,0),.078,.012,'774933')
+def table(p,m):
+ for j in range(10):
+  p.box(m@T(-2.51,6.61-j*1.551,-.527),(27.,1.548,.32),['683321','733e2b','6b3b28','78422b'][j%4],.021,kind=1,rate=.69,flags=2)
+ for x in (0,-5.928):
+  n=m@T(x,0,0)
+  p.box(n@T(0,0,-.216),(5.638,4.637,.291),'50362d',.133,kind=1)
+  p.box(n@T(0,0,-.121),(5.583,4.571,.163),'115654',.075,kind=11,rate=80)
+  for s in [-1,1]:
+   p.box(n@T(s*2.649,0,-.028),(.012,4.219,.01),'bd8c4a',.004,flags=3)
+   p.box(n@T(0,s*2.108,-.028),(5.31,.012,.01),'bd8c4a',.004,flags=3)
+   for k in [-1,1]:
+    p.box(n@T(s*2.644,k*2.073,.008),(.234,.304,.071),GOLD,.031,**BRASS)
+    screw(p,n@T(2.627*s,2.083*k,.044),.042)
+  for k in range(2):
+   p.box(n@T(.17-.15*k,2.927-.042*k,-.311+.043*k)@RZ(3*k),(3.509,.728,.04),['dbb983','154243'][k],.015,kind=5,rate=119)
+ pencil(p,m@T(3.29,-.544,-.261)@RZ(-13),'e89e31')
+ pencil(p,m@T(3.617,-.618,-.261)@RZ(-7),'c23f27')
+ pencil(p,m@T(-9.16,.014,-.26)@RZ(16),'e49e32')
+ for j in range(3):
+  p.box(m@T(3.68,2.032,-.24+.279*j)@RZ(-9+4*j),(.895,1.194,.266),['a24b25','22686c','ae7832'][j],.057,kind=11,rate=49)
+ # spill of the brass lamp beyond the leather pad
+ p.disk(m@T(-9.62,2.384,-.253)@RX(90),.756,.262,'104949',b=.216)
+ p.disk(m@T(-9.62,2.384,-.112)@RX(90),.648,.081,GOLD,**BRASS)
+ p.disk(m@T(-9.62,2.384,.513)@RX(90),.117,1.353,'23585a',b=.163)
+def railcard(p,m,id,t,border=True):
+ accent=['16615e','a74125'][id];ink='543525'
+ # mounted slip, four sheet edges, inlaid line and little embossed foil rivets
+ p.box(m@T(0,0,.028),(4.922,3.176,.062),accent,.03,kind=5,rate=120)
+ for j in range(3):
+  p.box(m@T(.012*sin(2.62*j),0,.069+.026*j)@RZ((-1)**j*(2-j)*.372),(4.827,3.052,.026),['d4b17c','edd2a1','ffe8bb'][j],.012,kind=5,rate=147)
+ a=m@T(0,0,.138)
+ for s in [-1,1]:
+  p.box(a@T(0,s*1.408,0),(4.586,.012,.005),accent,.002,seg=2,flags=3)
+  p.box(a@T(s*2.29,0,0),(.012,2.826,.005),accent,.002,seg=2,flags=3)
+  p.box(a@T(s*1.809,1.404,.01),(.479,.082,.019),GOLD,.009,**BRASS)
+  screw(p,a@T(s*1.809,1.414,.034),.026)
+ for j in range(31):
+  p.box(a@T((j-15)*.14,.023,.0),(.089,.009,.006),'aa875a',.003,seg=1,flags=3)
+ headshot(p,a@T(-1.665,.698,.005),id)
+ if id:
+  label(p,a@T(-.485,.68,.024),'每天多出',.242,accent,face='ht')
+  p.box(a@T(.558,.677,.034),(.725,.938,.072),accent,.032,kind=1)
+  b=E['receipt'][2]-.216
+  flap(p,a@T(.56,.68,.092),t,[(-1,' ',0),(b,'6',.416)],c='ffc773',h=.819)
+  label(p,a@T(1.56,.695,.021),'小时',.416,accent,face='ht',em=.04)
+ else:
+  label(p,a@T(.586,1.178,.015),'每月多赚',.22,accent,face='ht',em=.04)
+  p.box(a@T(.573,.589,.039),(2.934,.809,.066),accent,.03,kind=1)
+  label(p,a@T(-.641,.591,.086),'¥',.359,'ffd193',face='avb')
+  ts,te=E['extra']
+  for j in range(5):
+   marks=[(-1,' ',0)]
+   if j==0:marks += [(mix(ts,te,(k+1)/6),str(k+1),.231) for k in range(6)]
+   else:marks += [(ts+.294+j*.112,'0',.269)]
+   flap(p,a@T(-.211+j*.453+int(j>1)*.092,.591,.088),t,marks,c='ffcf73',h=.624)
+  if t>ts+.56:p.ell(a@T(.522,.385,.119)@RZ(-21),(.021,.06,.017),'ffcb75',detail=16)
+ if border:
+  for s in (-1,1):
+   p.box(a@T(s*1.793,-.678,.003),(.594,.013,.006),'bf9969',.002,flags=3)
+ return a
+
+def photo(p,a,t,j):
+ at=E['memory'][j]
+ if t<at-.621:return
+ u=1-sm(t,at-.481,at);delta=t-at
+ fall=(1-ramp(t,at-.467,at)**2)
+ wave=hit(t,at,10.,27)
+ m=a@T((j-1)*1.385+u*(-.277+.339*j),-.656+u*(1.72-.31*j),.04+.089*abs(wave)+1.558*fall)@RZ([-6.14,4.66,-3.21][j]+[16.,-14.2,18.][j]*u+wave*1.87)@RX(24*u+wave*1.11)@RY(-34*u)
+ p.box(m,(1.306,1.134,.039),'fffae6',.017,kind=5,rate=161)
+ idx,ts=[(9,62.733),(11,74.52),(-1,87.24)][j]
+ tex=p.texture(('souvenir',j),lambda:take_photo(idx,ts))
+ p.panel(m@T(0,.071,.025),1.21,.907,tex,kind=8,em=.085,x=(.477,0,0,0))
+ p.box(m@T(.031,.536,.031)@RZ(3.),(.376,.109,.018),'dbb071',.005,kind=5,rate=129)
+ for i in range(3):
+  p.disk(m@T(.063*(i-1),-.473,.022)@RX(90),.016,.006,'2e5a56' if i==j else 'dcb57c',detail=12,flags=3)
+def evidence(p,t):
+ at,land,readout=E['receipt'];a0,a1=E['slide']
+ slide=sm(t,a0,a1)
+ x=-5.928*slide
+ expose(p,t,(x,.119,.06),width=8.264,focus=(x+.93,1.706),intensity=.926)
+ table(p,I)
+ amt=1-sm(t,at+.12,land)
+ m=T(-.118*amt,4.88*amt+.06*hit(t,land,8,20),.019+.192*amt)@RZ(-2.84+10*amt-.529*hit(t,land))@RX(amt*5.04)
+ if t<122.62:
+  paper=railcard(p,m,1,t,False)
+  for j in range(3):photo(p,paper,t,j)
+ if t>=120.22:
+  base=T(-5.928,.006,.018)@RZ(2.04)
+  paper2=railcard(p,base,0,t,False)
+  for j in range(3):symbol(p,paper2,t,j)
+ # The dolly approaches the empty half of each slip, not a succession of title cards.
+ if t<121.11:
+  eye=key(t,(108.,(-1.788,-2.73,4.95)),(109.81,(-.47,-2.49,6.546)),(111.85,(.056,-.477,7.351)),(113.708,(.326,-.265,7.851)),(115.583,(-1.386,-1.638,4.043)),(117.836,(-.151,-1.861,4.142)),(120.213,(1.496,-1.493,4.601)),(121.11,(1.313,-1.519,5.186)))
+  aim=key(t,(108.,(-.637,.711,.124)),(109.76,(-.32,.338,.19)),(111.45,(.238,.161,.21)),(113.07,(.021,-.015,.21)),(115.49,(-1.241,-.698,.192)),(117.866,(-.076,-.756,.216)),(120.343,(1.243,-.764,.204)),(121.11,(.741,-.74,.22)))
+  p.camera(eye,aim,30.33,aim,dof=.015+sm(t,113,115)*.01,roll=-.773+.792*sin(t*.818))
+ else:
+  pan=sm(t,121.11,122.40)
+  eye=key(t,(121.11,(1.313,-1.519,5.186)),(122.4,(-5.373,-2.924,7.513)),(124.75,(-6.419,-1.234,7.499)),(126.236,(-5.851,-.489,5.552)),(128.671,(-5.264,-.711,5.243)),(129.79,(-6.38,-2.713,6.777)),(131.379,(-7.139,-2.751,6.628)),(132.944,(-5.772,-2.41,6.463)),(134.648,(-4.458,-2.376,6.401)),(136.9,(-5.713,-1.786,7.634)))
+  aim=key(t,(121.11,(.741,-.74,.22)),(122.401,(-5.927,-.106,.25)),(124.77,(-5.928,-.114,.153)),(126.32,(-5.446,.41,.237)),(128.17,(-5.284,.447,.272)),(129.767,(-6.138,-.512,.436)),(131.611,(-6.163,-.522,.424)),(132.874,(-5.876,-.595,.417)),(134.486,(-5.423,-.428,.439)),(136.9,(-5.928,-.198,.364)))
+  p.camera(eye,aim,30.33,aim,dof=.017+.016*gate(t,128.012,129.59,134.656,136.667),roll=.0187-1.42*pan)
+
+
+def question(p,m,c='963125',b=.03):
+ # Two tangent bends and one dot. The hook is also used for the giant question mark.
+ pts=np.concatenate([bez((-.172,.15,0),(-.158,.386,0),(.182,.391,0),(.171,.18,0),22)[:-1],bez((.171,.18,0),(.164,.025,0),(-.011,.083,0),(-.011,-.112,0),20)],0)
+ p.cord(m,('hook',b),pts,b,c,16,(0.,0.,1.),rough=.39)
+ for q in (pts[0],pts[-1]):p.ell(m@T(*q),(b,b,b),c,detail=20)
+ p.ell(m@T(-.011,-.259,0),(b*1.39,b*1.39,b*1.394),c,rough=.38)
+def symbol(p,a,t,j):
+ # These are questions. All three objects and their question marks leave without becoming "facts".
+ at=E['ask'][j]
+ leave=137.12+.23*j
+ if t<at-.265 or t>leave+.606:return
+ enter=overshoot(t,at-.121,at+.604,1.016)
+ out=sm(t,leave,leave+.569)
+ k=.013+.987*max(0,enter)*(1-out)
+ phase=t-at
+ x=1.399*(j-1);y=-.661-.023*sin(3*phase)
+ m=a@T(x,y,.011+.113*k+.159*sin(pi*out))@RY(-60*(1-enter)+138*out+6*cos(phase*2.6))@RZ(-5+4.7*j+9*out)@S(k)
+ p.disk(m@RX(90),.475,.071,'a57342',detail=64,**BRASS)
+ p.disk(m@T(0,0,.038)@RX(90),.452,.069,['215b57','334866','195750'][j],detail=64,b=.16,rough=.41)
+ p.ring(m@T(0,0,.079),.414,.011,'e4a958',nn=65,**BRASS)
+ if j==0:
+  # reading chair, a cushion and a reading lamp
+  for s in (-1,1):p.box(m@T(s*.134,-.243,.113)@RZ(-s*12),(.053,.124,.052),'f7b96a',.023)
+  p.box(m@T(-.039,.054,.137),(.389,.36,.151),'d5592b',.071,kind=11,rate=20)
+  p.box(m@T(-.039,-.151,.202),(.469,.149,.271),'ab3f26',.073,kind=11,rate=18)
+  p.ell(m@T(-.039,-.102,.279),(.183,.052,.11),'e78338',e=.51,kind=11,rate=36)
+  for s in (-1,1):p.box(m@T(-.039+s*.198,-.062,.25),(.102,.207,.217),'da552f',.049,kind=11,rate=43)
+  p.box(m@T(.026,.054,.226)@RZ(-11),(.163,.161,.047),'ffc96e',.022,kind=2,rate=19)
+  p.disk(m@T(.234,-.014,.116),.013,.362,GOLD,**BRASS)
+  p.disk(m@T(.234,.173,.129),.099,.141,'ffdc8c',top=.61,kind=13,em=1.472)
+  p.disk(m@T(.234,-.191,.113),.069,.033,GOLD)
+ elif j==1:
+  for h in range(3):
+   n=m@T(-.031+.042*(h%2),-.174+.112*h,.149)@RZ(1.4*h-2.)
+   p.box(n,(.469,.112,.163),['b84428','418d87','e99e2d'][h],.027,kind=5,rate=126)
+   p.box(n@T(.016,0,.083),(.423,.062,.021),'ffe2b0',.009)
+   p.box(n@T(-.144,.0,.096),(.012,.067,.01),'ac7041',.003,seg=1)
+  p.disk(m@T(.002,.153,.152),.115,.125,'d97231')
+  p.box(m@T(.02,.221,.155)@RY(-31)@RZ(7),(.331,.035,.326),'f5b845',.016)
+  p.disk(m@T(.215,.151,.124),.014,.18,GOLD)
+  p.ell(m@T(.214,.045,.13),(.026,.04,.023),'e87f32')
+ else:
+  # clay pot with a heart-shaped bud growing out of it
+  p.disk(m@T(0,-.201,.211),.119,.171,'c6582b',top=1.334)
+  p.disk(m@T(0,-.117,.211),.177,.064,'ff9947',b=.31)
+  p.disk(m@T(.0,.011,.203),.018,.218,'88a952')
+  for s in [-1,1]:
+   p.ell(m@T(.095*s,-.008+.022*s,.206)@RZ(-56*s),(.062,.113,.033),'9ac666' if s<0 else 'cae387',taper=-.44)
+   p.ell(m@T(.054*s,.161,.186)@RZ(-39*s),(.079,.134,.08),'f0442c',e=.87,taper=.269)
+ question(p,m@T(.378,.304,.22)@RZ(-8.+4*cos(t*3))@S(.898),'c13e20',.047)
+def draw(p,t):
+ if t<136.9:evidence(p,t)
+ elif t<156.37 or 205.18<=t<207.39:verdict(p,t)
+ elif t<161:printout(p,t)
+ else:punctuation(p,t)
+
+
+PRESS_Y=4.071
+def press(p,m,id,t):
+ # Flat bed press with brass guides and two knurled rollers, positioned above each slip.
+ accent=['164645','803321'][id]
+ p.box(m@T(0,0,-.203),(6.01,4.258,.441),'5e2a21',.193,kind=1)
+ p.box(m@T(0,0,-.094),(5.897,4.161,.241),'dc9742',.101,**BRASS)
+ p.box(m@T(0,0,.011),(5.806,4.067,.084),accent,.038,kind=11,rate=56)
+ p.box(m@T(0,1.913,.082),(5.439,.279,.097),'573128',.044,kind=1)
+ for i in range(6):
+  x=(i-2.5)*.397
+  on=sm(t,139.07+.182*i,139.341+.182*i)
+  p.disk(m@T(x,1.861,.149)@RX(90),.078,.04,GOLD,detail=28,**BRASS)
+  p.ell(m@T(x,1.858,.169),(.049,.05,.033),'ffbd58',em=2.177*on,detail=16)
+ for s in (-1,1):
+  p.box(m@T(s*2.667,.008,.133),(.332,4.021,.31),'503023',.111,kind=10)
+  p.box(m@T(s*2.667,.008,.293),(.206,3.923,.036),GOLD,.017,**BRASS)
+  for v in [-1,1]:
+   screw(p,m@T(s*2.673,v*1.829,.338),.069)
+   n=m@T(s*2.439,v*1.18,.316)@RY(90)
+   p.disk(n,.128,.241,'142738',detail=38,b=.169)
+   p.disk(n@T(0,.061,0),.139,.067,'bd8838',**BRASS)
+  for j in range(9):
+   p.box(m@T(s*2.666,(j-4)*.268,.321),(.132 if j%2==0 else .076,.023,.004),'734129',.002,flags=3)
+  p.box(m@T(s*1.628,1.911,.146),(.724,.068,.017),GOLD,.008,**BRASS)
+ # the gilded apron
+ p.box(m@T(0,-1.901,.064),(4.952,.118,.023),GOLD,.01,**BRASS)
+ for s in [-1,1]:screw(p,m@T(s*2.377,-1.906,.081),.036)
+
+def study(p,t):
+ from office import actor,atmosphere,wall,chair,room
+ # a half-second glance to the neighbour. The choice is still unresolved.
+ trade=sm(t,142.424,142.994)
+ weigh=sm(t,143.21,144.007)
+ atmosphere(p,t,c=(0,2.,0.),width=7.88,soft=.15,warm=.772,ev=.884)
+ wall(p,I);room(p,T(-.33,0,-.343),t,1,header=False,stocks=False)
+ for id,s in enumerate([-1,1]):
+  a=trade if not id else weigh
+  actor(p,T(s*.989,.032,0.)@RY(-s*5.8),id,t,
+    look=(11.4-13.1*a,-s*(1.1+23.*a),s*(1.72+6.2*a)),gaze=(-s*(.24+.68*a),-.652+.868*a),
+    smile=.451+.291*a-.39*id,brow=.307+a*.517,tilt=.69*id,flop=hit(t,[142.98,144.01][id],4.,13.),
+    arms=[((d*.558,.397,.143),(d*.418,.654,.582),(6.,-d*23.,-7*d),.0,.21) for d in [-1,1]])
+ # oak edge between the two workers and the press
+ p.box(T(0,1.494,1.121),(6.85,.214,1.133),'9e542b',.091,kind=1)
+ for s in (-1,1):
+  p.box(T(1.027*s,1.622,1.121)@RY(11*s),(1.364,.036,.897),'ffdb9a',.017,kind=5,rate=146)
+  p.box(T(.974*s,1.656,1.06),(.861,.016,.154),'164641' if s<0 else 'af4722',.007)
+ p.disk(T(.027,1.894,1.48),.047,.621,'965126',kind=10)
+ p.ell(T(.027,2.172,1.48),(.147,.16,.147),'a83a22',kind=1)
+ d=sm(t,141.83,144.915)
+ p.camera((.437-.731*d,2.901-.167*d,6.395-.334*d),(.019-.098*d,2.376+.058*d,.441),32.2,(0.,2.687,.681),.034)
+
+def approval(p,t,id):
+ # Shared final angle on the stamp in the two cases.
+ flag='stamp1' if not id else 'stamp2'
+ t0,t1,t2=E[flag]
+ other=id and t<180.
+ time=t-56.15*id
+ if other:time=t-6.41
+ y=PRESS_Y
+ expose(p,t,(0,y,.233),width=7.43,focus=(.556,y+.748),intensity=.944)
+ table(p,T(5.928,0,0))
+ press(p,T(0,y,0),id,t)
+ n=T(0,y,.063)
+ a=railcard(p,n,id,t,False)
+ loc=a@T(0.,-.678,.011)
+ # Pivot projects beyond the front of the paper. Wood stays clear of the portrait and value.
+ if other:
+  down=sm(t,*E['hold'])
+  side=1-sm(t,151.95,153.395)
+  bob=hit(t,E['hold'][1],7.41,16)
+  # hang at 0.358 above the paper: no contact, no imprint, no strike
+  paperstamp(p,loc@T(3.88*side,.241*side,-.604*down-.049*bob)@RZ(18*side+3.2*bob),E['stamp2'][0]-.02,'stamp2')
+  eye=key(t,(151.31,(.234,y-1.228,7.226)),(152.85,(.489,y-2.282,6.214)),(153.68,(2.511,y-4.076,3.224)),(154.804,(2.676,y-3.372,2.146)),(156.37,(1.57,y-3.07,1.563)))
+  aim=key(t,(151.31,(0,y-.18,.222)),(152.94,(0.,y-.013,.298)),(153.8,(.0,y-.571,.653)),(154.72,(0.,y-.676,.508)),(156.37,(-.043,y-.664,.438)))
+  p.camera(eye,aim,30.52,(aim[0]+.093,aim[1]-.061,aim[2]-.05),.0245,roll=-1.8-.8*down)
+  return
+ # At the payoff the clock and lid are followed by the very stamp we left midair.
+ retreat=sm(t,t2-.151,t2+.243)
+ if id:
+  travel=0.
+  gap=-.604*(1-sm(t,205.18,205.733))
+ else:
+  travel=1.-sm(t,147.885,149.057)
+  gap=0.
+ enter=travel+retreat
+ n=loc@T(3.858*enter,.402*enter,gap+.216*retreat)@RZ(17.*travel-9.*retreat)
+ if abs(enter)<1.:paperstamp(p,n,t,flag)
+ imprint(p,loc,t,flag)
+ opening=1.-sm(t,145.,147.2) if not id else 0.
+ impact=hit(t,t1,13.,30.)
+ if id:
+  eye=key(t,(205.18,(1.571,y-3.07,1.565)),(205.692,(.581,y-4.262,4.156)),(206.339,(.206,y-2.43,5.934)),(206.804,(-.033,y-.375,6.899)),(207.39,(-.156,y-.3,7.247)))
+  aim=key(t,(205.18,(-.043,y-.664,.438)),(205.831,(.021,y-.35,.424)),(206.539,(0.,y-.304,.237)),(207.39,(.022,y-.19,.237)))
+ else:
+  eye=key(t,(144.827,(-1.72,y-1.551,5.088)),(146.493,(.417,y-.786,5.84)),(147.618,(.576,y-1.767,6.764)),(149.46,(1.247,y-4.84,3.633)),(150.074,(.584,y-4.261,3.822)),(150.65,(.067,y-1.733,5.198)),(151.31,(-.234,y-1.228,7.461)))
+  aim=key(t,(144.827,(.087,y+.466,.226)),(146.66,(.497,y+.458,.227)),(147.87,(.113,y-.087,.222)),(149.46,(.019,y-.553,.631)),(150.018,(.0,y-.694,.244)),(150.661,(0.,y-.479,.224)),(151.31,(0,y-.18,.222)))
+ eye=vec(eye);aim=vec(aim)
+ eye+=vec([.024,-.013,.051])*impact;aim+=vec([.011,.032,.018])*impact
+ p.camera(eye,aim,30.52,aim,.0224,roll=-1.336+.827*impact+1.151*opening)
+
+def verdict(p,t):
+ if t<141.83:
+  drift=sm(t,137.912,140.25)
+  y=PRESS_Y*drift
+  m=T(5.928,0,0)
+  expose(p,t,(0.,y+.119,.06),width=8.264,focus=(.93,1.706+y),intensity=.926)
+  table(p,m)
+  press(p,T(0,PRESS_Y+2.711*(1-sm(t,137.515,139.33)),0),0,t)
+  base=T(0.,y+.006*(1-drift),.018+.058*drift)@RZ(2.04*(1.-drift))
+  paper=railcard(p,base,0,t,False)
+  for j in range(3):symbol(p,paper,t,j)
+  eye=key(t,(136.9,(.215,-1.786,7.634)),(138.351,(-1.011,-2.636,6.625)),(139.976,(-2.293,1.12,5.588)),(141.83,(-.129,3.217,6.922)))
+  aim=key(t,(136.9,(0.,-.198,.364)),(138.298,(.027,.295,.136)),(140.25,(0.,4.063,.302)),(141.83,(0,3.963,.251)))
+  p.camera(eye,aim,30.33,aim,.017+.018*gate(t,137.77,138.65,139.626,141.771),roll=-1.4+.81*drift)
+ elif t<144.827:study(p,t)
+ else:approval(p,t,int(t>=151.31))
+
+
+def receipt_stock():
+ from PIL import Image,ImageDraw
+ from letters import lineglyph,font
+ # UV stock is printed once, never scaled vertically as the reel feeds.
+ w,h=1296,2360
+ sheet=Image.new('RGBA',(w,h),'#fff3cc')
+ d=ImageDraw.Draw(sheet)
+ for j in range(22):
+  a=j*60
+  d.polygon([(a,0),(a+30,25),(a+59,0)],fill=(0,0,0,0))
+ for j in range(17):
+  for x in (39,1257):
+   k=56+130*j
+   d.ellipse((x-12,k-13,x+12,k+13),fill=(0,0,0,0))
+ for j,c in enumerate('然后呢？'):
+  lineglyph(d,c,93+287*j,193,272,'#46241b' if c!='？' else '#be361e',1.143)
+ for y in (136,531,1890):
+  for j in range(22):
+   d.rounded_rectangle((108+j*50,y,135+j*50,y+5),3,fill='#9b6036')
+ for y,tx,size in [(782,'这些时间',181),(1178,'创造了',181),(1583,'什么价值？',212)]:
+  f=font('ht',size)
+  d.text((w/2,y),tx,fill='#4c3223' if y<1300 else '#b73921',font=f,anchor='mm')
+ for x in range(201,1102,30):
+  d.rectangle((x,2001,x+5+int(4*sin(x)),2118),fill='#836346')
+ return sheet
+def printout(p,t):
+ start,pause,next_line,bottom,stop=E['printer']
+ k=sm(t,start-.057,pause);r=sm(t,next_line-.038,bottom+.012)
+ length=.01+1.266*k+2.988*r
+ motion=sin(t*87.)*(gate(t,start-.03,start+.057,pause-.045,pause+.031)+gate(t,next_line-.01,next_line+.102,bottom-.057,bottom+.024))
+ jerk=hit(t,pause,7,26)+hit(t,bottom+.017,6.6,24)
+ expose(p,t,(0.,1.229,.063),width=8.37,focus=(.224,1.541),intensity=.97,depth=.735)
+ p.box(T(0,.728,-1.381),(22.,22.,.51),'13474b',.066,kind=11,rate=108)
+ for j in range(8):
+  p.box(T(0.,-.804-j*.73,-.53),(18.,.724,.34),'663020',.023,kind=1)
+ for j in range(2):
+  p.box(T(-2.764+.136*j,-.966,-.246+.19*j)@RZ(-14+j*4),(1.93,2.307,.185),['975129','ca7043'][j],.021,kind=11,rate=34)
+  p.box(T(2.62,-1.03,-.261+.104*j)@RZ(8),(1.711,1.472,.108),'f9da9b',.02,kind=5,rate=148)
+ for x in (-2.863,2.963):
+  for dx in [0.,.101]:
+   p.disk(T(x+dx,1.939,-.863),.023,6.1,'a57840',**BRASS)
+  for j in range(5):
+   p.ell(T(x+.04,.38+j*.784,-.802),(.086,.086,.063),'ffc577',kind=13,em=.96+.54*sin(j+t))
+ m=T(0,.013+.0053*motion,.12+.004*motion)
+ p.box(m@T(0,-.459,-.177),(3.262,1.406,.649),'a53e24',.182,kind=1)
+ p.box(m@T(0,-.419,.043),(3.212,1.179,.361),'cd5226',.152,kind=5,rate=150.)
+ p.box(m@T(0,-.592,.251),(3.256,.836,.36),'8d271e',.138,kind=1)
+ p.box(m@T(0,-.493,.421),(3.151,.632,.126),'edd19c',.061,kind=5,rate=153)
+ p.box(m@T(.0,-.06,.26),(2.764,.301,.23),'482c26',.085)
+ roller=m@T(.0,-.026,.344)@RZ(90)@RY(length*529)
+ p.disk(roller,.102,2.617,'28353d',detail=44)
+ for x in (-1.256,1.256):
+  p.disk(m@T(x,-.032,.38)@RZ(90),.139,.12,GOLD,**BRASS)
+  for j in range(20):
+   p.box(roller@T(0,x,0)@RY(18*j)@T(.132,0,0),(.043,.133,.022),'c98e46',.008,**BRASS)
+ for i in [-1,1]:screw(p,m@T(1.388*i,-.472,.487),.047)
+ for i in range(5):
+  p.box(m@T(-1.183+.085*i,-.533,.487),(.038,.228,.012),'70472c',.006)
+ p.disk(m@T(1.124,-.537,.496)@RX(90),.134,.054,'352b28')
+ p.ell(m@T(1.124,-.531,.534),(.079,.079,.068),'ff7734' if t<bottom else '75ffbe',kind=13,em=2.)
+ p.box(m@T(0,-.52,.483),(.992,.222,.031),'6a3022',.015,kind=1)
+ for k in range(3):p.disk(m@T((k-1)*.164,-.523,.513)@RX(90),.026,.018,'ffc67b',kind=13,em=1.3 if k*1.32<(t-start) else .22,detail=20)
+ # teeth sweep clear before the strip emerges
+ for j in range(54):p.box(m@T(-1.196+.045*j,-.137,.427)@RZ(45),(.037,.037,.017),GOLD,.005,seg=1,**BRASS)
+ if t>start-.049:
+  s,v=np.meshgrid(np.linspace(-1.,1.,31),np.linspace(length,0.,88))
+  a=1-v/length
+  bend=np.clip((v-length+.63)/.63,0,1)
+  x=1.207*s+.037*(np.sin(v*1.36)-.24)*v+.009*jerk
+  y=v-.075*bend**3+.041*jerk*(v/length)**3
+  z=.245+.031*s*s+.026*np.sin(2.51*v)+.029*v+(.069*jerk+.008*motion+.133)*bend*bend
+  surface=p.mesh('moving-strip',patch,np.stack([x,y,z],-1),uv=np.stack([s*.5+.5,(length-v)/4.396],-1),update=True)
+  p.item(surface,m,'ffffff',tex=p.texture('print',receipt_stock),kind=6,rough=.84)
+ view=sm(t,156.37,157.871)
+ eye=key(t,(156.37,(1.24,-.78,4.133)),(157.436,(.383,.138,4.93)),(158.22,(.056,.46,4.748)),(159.767,(-.724,1.767,7.941)),(160.474,(-.249,2.074,7.867)),(161.,(.174,2.194,7.667)))
+ focus=key(t,(156.37,(.032,-.221,.435)),(157.376,(.0,.418,.41)),(158.333,(0,.407,.42)),(159.928,(.011,2.184,.449)),(160.485,(.0,2.187,.461)),(161.,(.04,2.229,.442)))
+ p.camera(eye,focus,30.95+4.54*r,focus,.0184,roll=2.31-3.023*view)
+
+def brass_word(p,m,word,t,amount=1.):
+ from letters import GLYPH
+ for i,c in enumerate(word):
+  q=m@T((i-.5)*1.149,0.,.093)
+  for j,(width,xy) in enumerate(GLYPH[c]):
+   pts=np.fromstring(xy,dtype=f32,sep=' ').reshape(-1,2)
+   pts=(pts-50)*vec([.0106,-.0106])
+   pts=np.pad(pts,((0,0),(0,1)),constant_values=.002*j)
+   # smooth round-capped brass tubing, each stroke a raised relief in the casting
+   r=width*.00539
+   for k,(a,b) in enumerate(zip(pts,pts[1:])):
+    p.rod(a,b,r,'ffda89',q,detail=20,rough=.39,metal=.255,em=.343*amount)
+   for a in pts:p.ell(q@T(*a),(r,r,r),'ffda89',detail=18,metal=.267,rough=.396,em=.346*amount)
+def punctuation(p,t):
+ d1,d2=E['period']
+ move=sm(t,165.038,167.031)
+ spread=sm(t,167.476,169.609)
+ expose(p,t,(.0,.0,.2),width=10.63,focus=(-1.66+3.281*move,1.033),intensity=1.07,depth=.806)
+ p.box(T(0.,0.,-.413),(25.011,18.541,.231),'142732',.115,kind=11,rate=127)
+ for s in [-1,1]:
+  k=int(s>0)
+  m=T(1.783*s,0.,.0)
+  # two warm presses, cut from the same wood and lit through the same overhead aperture
+  p.box(m@T(s*1.466,0.,-.171),(6.461,13.541,.259),['642616','154347'][k],.091,kind=1,rate=.616)
+  p.box(m@T(s*1.479,0.,-.067),(6.378,13.412,.151),['872519','155356'][k],.063,kind=11,rate=132)
+  p.box(m@T(-s*1.73,0.,.029),(.027,12.11,.031),GOLD,.01,**BRASS)
+  for h in [-1,1]:
+   for u in range(21):
+    p.box(m@T((u-10)*.155,1.813*h,.018),(.009,.128 if u%5==0 else .066,.013),'f4b15d',.004,seg=1,**BRASS)
+  for v in [1.,-1.]:
+   p.box(m@T(0.,v*1.594,.021),(2.872,.019,.023),'f4b15d',.009,**BRASS)
+  # a coin whose rim becomes a full stop and an unwinding hook on the other side
+  on=gate(t,161.7,163.737,165.02,166.91) if not k else sm(t,165.216,167.02)
+  word='金钱' if not k else '时间'
+  base=-.257 if not k else -.35
+  brass_word(p,m@T(base,.21,.034),word,t,.63+.74*on)
+  if not k:
+   z=1-sm(t,d1-.466,d1)
+   bounce=hit(t,d1,8,19)
+   pt=m@T(1.086,-.114+.351*z,.091+.746*z+.149*abs(bounce))@RY(72*z)@RZ(-26*z)@S(max(.002,1.-z))
+   p.ring(pt,.118,.047,'ffb444',nn=60,kk=18,metal=.38,em=.661,rough=.31)
+  else:
+   open=overshoot(t,d2-.61,d2+.081,1.36)
+   q=m@T(1.084,.201,.114)@RZ(-34*(1-open))@S(.003+1.419*open)
+   question(p,q,'ffc059',.044)
+  # freely turning wheel behind the text
+  n=m@T(0.,1.081,.074)
+  if k:
+   clock(p,n,t,580.+(t-160)*9.,.292,0)
+  else:
+   n=n@RY(19*cos((t-160)*2.31))
+   p.disk(n@RX(90),.295,.098,'cf8028',detail=64,**BRASS)
+   p.ring(n@T(0,0,.056),.247,.019,'f5b754',**BRASS)
+   label(p,n@T(0,0,.076),'¥',.301,'ffe4a5',face='avb',em=.58)
+  # Tally marks just under the letters lead back to the eight hours.
+  for j in range(8):
+   nm=m@T(-1.258+.361*j,-.854,.038)
+   p.box(nm,(.298,.061,.026),'4a2821' if not k else '102633',.013)
+   if k and j>1:continue
+   p.box(nm@T(0,0,.024),(.287,.051,.023),'ffb05e' if not k else '83ceb7',.011,em=.228)
+ eye=key(t,(161.,(-1.011,-1.421,5.227)),(162.767,(-2.196,-.319,6.473)),(164.942,(-1.722,.118,5.821)),(166.807,(2.163,-.154,6.671)),(167.527,(1.621,-.307,6.011)),(169.054,(.0,.0,10.271)),(169.83,(.0,.0,10.409)))
+ target=key(t,(161.,(-2.041,.396,.062)),(162.918,(-1.811,.003,.115)),(164.975,(-1.757,.03,.096)),(166.916,(1.804,-.017,.131)),(167.511,(1.813,.031,.147)),(169.054,(0.,-.021,.091)))
+ p.camera(eye,target,30.88,target,.014,roll=5.3*(1-sm(t,161.,163.12))-.477)
+

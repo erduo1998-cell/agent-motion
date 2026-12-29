@@ -1,0 +1,48 @@
+from director.stage import *
+from subs.overlay import apply,at_frame
+from pathlib import Path
+from PIL import ImageDraw
+import collections,statistics
+root=Path("reviews/close")
+cv2.setNumThreads(1)
+a,b=24100,25218
+fs=[
+ [24100,24106,24114,24123,24132,24144,24153,24165,24172,24185,24195,24200,24203,24206,24210,24226],
+ [24253,24281,24308,24354,24398,24446,24484,24519,24551,24555,24560,24562,24564,24566,24569,24571],
+ [24572,24577,24581,24584,24587,24589,24593,24597,24601,24604,24608,24616,24624,24625,24627,24639],
+ [24648,24669,24690,24712,24736,24766,24797,24809,24810,24812,24819,24827,24842,24850,24858,24870],
+ [24876,24892,24900,24905,24909,24912,24918,24925,24929,24932,24938,24941,24950,24961,24971,24990],
+ [24998,25000,25004,25008,25013,25015,25016,25018,25019,25022,25026,25033,25041,25045,25062,25072],
+ [25073,25074,25077,25082,25088,25091,25094,25099,25105,25110,25113,25130,25146,25174,25196,25217]
+]
+cap=cv2.VideoCapture('stage/native/close.mkv')
+W=372;H=279;out=Image.new('RGB',(W*4,(H+18)*4));draw=ImageDraw.Draw(out)
+fc={f:(i,j) for i,ff in enumerate(fs) for j,f in enumerate(ff)}
+fs_full={24185,24573,24892,24918,24990,25072,25146}
+prev=None;diff=[]
+def sample(x):
+ return cv2.resize(x,(240,180),interpolation=cv2.INTER_AREA)
+lips={};lives=[*range(24211,24552),*range(24625,24810)]
+for f in range(a,b):
+ ok,x=cap.read()
+ assert ok and x.shape==(720,960,3)
+ xx=sample(x)
+ if prev is not None:diff.append((f,cv2.absdiff(xx,prev).mean()))
+ prev=xx
+ if f in lives:
+  lips[f]=cv2.cvtColor(x[264:439,378:604],cv2.COLOR_BGR2GRAY)
+ if f in fc:
+  i,j=fc[f]
+  img=apply(lower(Image.fromarray(x[:,:,::-1]),.8),f)
+  if f in fs_full:img.save(root/f'{f}.jpg',quality=96)
+  ox,oy=(j%4)*W,(j//4)*(H+18)
+  out.paste(img.resize((W,H),Image.Resampling.LANCZOS),(ox,oy))
+  draw.text((ox+4,oy+H+1),str(f),fill='white')
+  if j==15:
+   out.save(root/f'seq{i}.jpg',quality=93)
+   out=Image.new('RGB',(W*4,(H+18)*4));draw=ImageDraw.Draw(out)
+assert not cap.read()[0];cap.release()
+print('Frame count',b-a,'peak interframe SAD',sorted(diff,key=lambda v:-v[1])[:15], 'static',sorted(diff,key=lambda v:v[1])[:15],flush=True)
+print('tail',diff[-20:])
+print('subtitle count / frames',[(r['start'],r['end'],r['bbox']) for r in json.loads(Path('subs/alpha/track.json').read_text())['records'] if r['start']>=24100])
+print('Final caption', [(f,at_frame(f) is not None) for f in (25071,25072,25073,25074,25111,25217)])

@@ -1,0 +1,32 @@
+#include "engine.h"
+#include "scenes.h"
+std::map<int,string> marks{{L::NOW,"今天"},{L::FUTURE,"十五年后"},{L::AGE,"岁"},{L::THIRTY,"35"},{L::FIFTY,"50"},{L::HUMAN,"人类文明"},{L::YEARS,"十五年"},{L::LIFE,"人生"},{L::PHASE,"过渡期"},{L::FIVE,"5"},{L::TEN,"10"},{L::FIFTEEN,"15"},{L::YEAR,"年"},{L::WAIT,"等"},{L::DIRECTION,"方向"},{L::MONEY,"财富"},{L::IND,"行业"},{L::AI,"AI"},{L::CH100,"100"}};
+int main(){
+ initGeo();initAssets();
+ for(int f=5011;f<=14138;f++){
+  frameIndex=f;t=storyTime(f);auto q=sequence(t);
+  if(q.from!=q.to)continue;
+  int k=q.from;
+  if(k!=15&&k!=16&&k!=18&&k!=27&&(k<33||k>37))continue;
+  C=Config();for(auto &u:shapes)u.instances.clear();prepareScene(k,t);
+  M vp=globals(3840,2880,t).VP;
+  // Scene 37 has multiple copies of each word on book spines. Its main
+  // display is emitted after the books, immediately following the wait glyph.
+  bool readingBoard=false;
+  for(auto &d:shapes[quadID].instances){
+   for(auto &r:marks)if(simd_all(d.region==L::box[r.first])){
+    if(k==37){
+     if(r.first==L::WAIT)readingBoard=true;
+     if(!readingBoard)continue;
+    }
+    float x1=1e6,x2=-1e6,y1=x1,y2=x2;
+    for(auto i:{-1,1})for(auto j:{-1,1}){
+     V4 raw=vp*(d.model*V4{i*.5f,j*.5f,0,1});
+     float x=raw.x/raw.w*.5+.5,y=.5-raw.y/raw.w*.5;
+     x1=min(x1,x);x2=max(x2,x);y1=min(y1,y);y2=max(y2,y);
+    }
+    printf("%d,%d,%.4f,%s,%.4f,%.4f,%.4f,%.4f\n",f,k,t,r.second.c_str(),x1,x2,y1,y2);
+   }
+  }
+ }
+}

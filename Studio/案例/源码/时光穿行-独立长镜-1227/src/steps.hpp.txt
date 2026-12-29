@@ -1,0 +1,110 @@
+#pragma once
+#include "answer.hpp"
+// Dates in this array are heel contacts, shared with sound. 60 Hz master.
+static constexpr int steps[]={14444,14481,14518,14555,14592,14629,14666,14703,14739,14774,14808,14841,14873,14904,14934,14964,14994,15024,15054,15084,15114,15144,15174,15199,15227,15251,15275,15299,15323,15347,15371,15395,15419,15443,15467};
+inline float pace(float t){
+ int j=0;float frame=t*60;
+ while(j+2<std::size(steps)&&frame>steps[j+1])j++;
+ return (j+(frame-steps[j])/(steps[j+1]-steps[j]))*.5f;
+}
+inline void locksky(M m,float t,float u){
+ // The outer palace disappears in shadow, the inner cut-out is a keyhole.
+ Brush wall(0x1a2637,7,.067,.136,2.55);
+ for(int j:{-1,1}){
+  M n=m*T(j*6.141,4.661,0);
+  box(n,V{9.641,10.813,.621},wall);
+  box(n*T(j*2.961,5.312,-.882),V{10.341,11.231,.481},wall);
+  for(int k=0;k<3;k++){
+   M p=m*T(j*(1.71f+k*.162f),0,.411f);
+   rod(p*T(0,2.214,0),.029,4.541,k==0?light:gilt);
+   draw(art.gem,p*T(0,.28f,.053)*S(.095,.42,.088),gilt);
+  }
+  for(int k=0;k<8;k++){
+   M p=m*T((k*.672+3.721)*j,0,1.318+rn(k)*.527)*RZ(-j*(3+3.85f*k));
+   feathers(p,t+k*.311f,6.118+.613*k,.721,k%2?Brush(0xb33322,18,.104):Brush(0xfe6723,18,.231),19);
+  }
+ }
+ // brilliant metal sun above the opening
+ M crown=m*T(0,6.675,.736);
+ arch(m*T(0,0,.766),3.221,5.873,.716,.42,Brush(0x203952,4,.069));
+ dial(crown,2.557,.841,bronze);
+ dial(crown*T(0,0,.431),2.263,.166,Brush(0xff8636,9,.111+u*.276));
+ clock(crown*T(0,0,.667)*RZ(t*6),2.467,0,2,gilt);
+ for(int k=0;k<37;k++){
+  M l=crown*RZ(k*360.f/37+t*4.61);
+  float guard=sm(-.927f,-.712f,cosf((k*360.f/37+t*4.61)*rad));
+  if(guard>.001)draw(art.gem,l*T(0,2.47+.74*guard,1.176)*S(.094*guard,(.32+.546*wsin(k*14.546))*guard,.028),gilt.light(.319));
+ }
+ spire(m*T(-5.631,.022,-2.31),12.671,.93,6,wall);
+ spire(m*T(6.176,.022,-3.711),14.338,1.24,2,wall);
+}
+void stepByStep(Stage&s){
+ float t=s.time; float stride=pace(t);
+ float z=-stride*2.28f;
+ float warmth=ease(249.993f,255.183f,t);
+ float trouble=io(242.117f,248.476f,250.121f,252.386f,t);
+ V e=path(t,{{239.84,V{.211,.273,2.14}},{241.093,V{-.524,.319,1.82}},{242.379,V{-1.014,.683,2.337}},{243.855,V{-1.882,1.281,3.163}},{245.828,V{-3.128,1.484,2.531}},{247.522,V{-4.121,2.07,.476}},{248.885,V{-3.727,2.082,-.846}},{250.522,V{-2.126,.697,1.406}},{251.546,V{-1.476,.311,2.212}},{252.68,V{-.461,1.021,4.169}},{253.976,V{.947,1.881,5.194}},{255.302,V{.447,2.026,3.708}},{256.439,V{-.917,2.454,2.353}},{257.367,V{-.521,2.732,-1.128}}})+z*Z;
+ V a=path(t,{{239.75,V{.137,.454,.064}},{241.029,V{-.016,.37,.138}},{242.44,V{.044,.788,.199}},{243.979,V{0,1.789,-1.68}},{245.253,V{.13,1.821,-1.281}},{247.672,V{.031,1.626,-.409}},{248.647,V{.034,1.621,-.306}},{250.298,V{.023,1.538,-.14}},{251.519,V{0,.761,-.361}},{252.311,V{0,1.135,-.412}},{253.833,V{-.143,1.897,-1.111}},{255.825,V{0,2.049,-.562}},{256.474,V{.174,2.32,-.981}},{257.5,V{.46,2.14,-4.376}}})+z*Z;
+ s.camera(e,a,57.4+7.75*trouble-4*warmth,3.41*sinf(t*2)+trouble*8.61*sinf((t-240)*1.956)+7*sm(255,257,t),length(a-e),.399);
+ s.air(0x06132b,0x5b6987,0x364668,.046f-warmth*.027f,-.024,1.46f-warmth);
+ s.u.low.xyz=ler(s.u.low.xyz,rgb(0xffab6b),warmth);
+ s.u.fog.xyz=ler(s.u.fog.xyz,rgb(0xe88e59),warmth);
+ s.u.post={.34f-.14f*warmth,.968,1.067,0};
+ s.sunlight(V{-.721f,.81f-warmth*.38f,-.87},V{0,0,z-3.461f},13.287,ler(V{.658,.832,1.174},V{1.224,.758,.422},warmth),ler(V{.35,.46,.656},V{.653,.512,.514},warmth));
+ s.u.grade={1.f,1.f,1.,.833f+.187f*warmth};
+ // cracked chessboard causeway; the next stone is driven up by each step
+ for(int i=-6;i<=39;i++){
+  float zz=-i*1.14f-.549f;
+  if(zz>e.z+6.8f&&i<21)continue;
+  for(int j=-5;j<=5;j++){
+   float edge=fabsf(j);int n=i*17+j;
+   float arrive=sm(i-2.84f,i-.87f,stride*2);
+   float scatter=sm(1.2f,4.91f,edge);
+   float u=ler(.0243f+trouble*.062f,.763f,scatter)*rn(n+33);
+   float y=(i>16&&abs(j)<2)?-2.624f*(1-arrive):0;
+   y+=edge>.99?u-.116f:0;
+   if(edge>1.9)y-=1.4f*wsin(n*272);
+   M q=T(j*1.14,y-.209,zz)*RX(edge>1.5?48*u:0)*RZ(edge>1.5?18*u:0);
+   bool odd=(i+j)%2==0;
+   Brush stone(odd?0x142431:0xbfb396,0,.012f+.228f*warmth,.317,2.14);
+   box(q,V{1.127,.419,1.127},stone);
+   if(j==0){
+    if(i>14)for(int f:{-1,1})box(q*T(f*.535,.211,0),V{.015,.012,1.121},gilt.light(.133f+warmth));
+    float life=(stride*2-i);
+    if(life>0&&life<1.17){
+     draw(art.slim,T((i%2?-.214:.214),.014,zz)*S(.093f+.536f*life,.294,.093f+.536f*life),Brush(0xffaa37,9,.981-1.499*life));
+    }
+   }
+  }
+ }
+ for(int i=0;i<10;i++)for(int j:{-1,1}){
+  float zz=2.87f-3.731f*i;
+  M p=T(j*(5.318+rn(i*81+j)*.38),0,zz)*RY(-90*j);
+  if(zz>e.z+6.881f)continue;
+  arch(p*T(0,-4.05,0),2.76,10.68,.36,.366,Brush(0x27465e,12,.034,.273,4.737));
+  if(i%3==1)curtain(p*T(.094,-1.43,-.438),3.752,10.19,t,Brush(0x601728,3,.043),.261,51);
+  M c=p*T(0,7.348f+.734f*sinf(t*1.37+i),.847)*RZ(180+rn(i*77+j)*17);
+  spire(c,3.57,.492,i,Brush(0x176076,5,.068),true);
+  if(i%2==1)pearLamp(p*T(.107,2.84,.392)*S(1.151),t,Brush(0xffb558,9,1.1));
+  if(i>=6){
+   M plant=T(j*(1.49f+.574f*rn(i*64+j)),0,zz);
+   for(int k=0;k<7;k++){
+    float f=sm(250.563+i*.235+k*.051f,251.883f+i*.256f+k*.062,t);
+    if(f>.009f)flower(plant*T(.168f*j*k,0,-k*.384)*S(f),t,.553+.131*k,.209+.101*rnd(i+k),.453f*rn(i+k+73),k%2?veil:Brush(0xe53319,3,.223));
+   }
+  }
+ }
+ s.lamp(V{1.841,.876,z+.647f},3.976,0xff7542,.831+warmth*.576);
+ s.lamp(V{-.977,3.241,z+1.123f},4.653,0xff9254,.94+1.028*warmth);
+ s.lamp(V{0,.416,z-.529f},1.741,0xffab46,.821f+.451f*gau(sinf(stride*twopi)*3.4f)+warmth);
+ s.lamp(V{0,3.441,-35.839},12.322,0xff761a,1.541);
+ for(int j:{-1,1})s.lamp(V{j*4.163f,2.81,z-3.78f},8.61,0xff4832,.728);
+ float overcome=io(243.6,248.432,250.568,253.42,t);
+ Act hero;hero.gait=stride;hero.walk=1;hero.scarf=1.2f+overcome*.731;hero.lean=4+13*overcome;hero.nod=3+16*overcome-22*warmth;hero.turn=-13+14*sinf((t-246)*1.71);
+ person(T(0,.005,z)*RY(180),t,hero);
+ locksky(T(0,.012,-34.06),t,warmth);
+ draw(art.orb,T(-.379,2.516,-49.28)*S(8.831),Brush(0xff873d,9,.228));
+ rain(T(0,0,z),t,.077f*(1-warmth)+.796f*trouble,4417,.46);
+ motes(s,V{0,2.1,-17},V{4.63,3.187,24},1061,1.177);
+ cluster(s,V{0,7,-11},19,32,.618,613);
+}

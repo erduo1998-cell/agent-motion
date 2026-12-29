@@ -1,0 +1,171 @@
+from pathlib import Path
+def orig(name):return (Path('../v1/src')/(name+'.h')).read_text()
+def save(name,s): (Path('src')/(name+'.h')).write_text(s)
+s=orig('studio_hook')
+s=s.replace('void hook(float s){','#include "fingering.h"\nvoid hook(float s){')
+a=s.index(' for(int j:{0,1}){',s.index('void hook('))
+b=s.index(' Actor a=castMember',a)
+s=s[:a]+''' p.closeRig=true;p.upper=.259;p.lower=.245;
+ for(int j=0;j<2;j++){
+  float delay=j?.075f:0.f;
+  float react=e5(1.43+delay,1.98+delay,s);
+  float floatUp=(.42f+.58f*j)*tap(s,1.83+delay,.164,.483);
+  typingHand(p,j,hitKey(s,j),turn,react,.436*jolt+floatUp);
+ }
+'''+s[b:]
+s=s.replace('v(.54-.414*a,1.31,.91)','v(.445-.315*a,1.346,.969)').replace('v(.093-.12*a,.886,.497)','v(.083-.115*a,.911,.48)').replace('34.2,.031','35.8,.020')
+save('studio_hook',s)
+s=orig('craft_rush')
+a=s.index(' for(int j=0;j<2;j++){',s.index('inline Actor atDesk('))
+b=s.index(' return castMember(earLoc,p);',a)
+s=s[:a]+''' p.closeRig=true;
+ p.lean=.079-.122*rag-.033*press;
+ p.turn=.175*press;p.upper=.279;p.lower=.276;
+ M at=earLoc*T(.018*press,.008*press,.049*press);
+ for(int j=0;j<2;j++){
+  float sd=j?1.f:-1.f;
+  V wr=v(.368*sd,1.018+.007*sin(f*.112+j*PI),.357);
+  float shrug=e(2014+9*j,2044+9*j,f)*(1-e(2095+10*j,2146+10*j,f));
+  wr+=v(.042f*sd,.062,.02)*shrug;
+  p.curl[j]=.34+.251*shrug;
+  p.elbowY[j]=.94f+.029*shrug;
+  p.reachDir[j]=v(-sd*.29,-.17+.12*shrug,1);
+  p.twist[j]=sd*(.45+.1*j+.20*shrug);
+  if(!j){
+   float drop=e(2181,2197,f)-e(2207,2223,f);
+   V pad=pin+v(-.037,.0795+.0195-.019*down(f)+.124*(1-drop),-.018);
+   V dest=pad+v(-.085,.066,-.114);
+   wr=mix(wr,dest-pt(at),press);
+   p.elbowY[j]+=.026*press;
+   if(f>=2135 && f<2226){
+     p.carry[j]=2;
+     V origin=pt(at,wr);
+     M glove=T(origin)*Ry(.437)*Rx(.304);
+     Mat skin=toySkin();
+     ell(glove,v(0,.0,.028),v(.068,.044,.068),skin,faceID);
+     ell(glove,v(0,0,-.012),v(.05,.041,.044),skin);
+     V begin=pt(glove,v(.037,.005,.062));
+     V tip=mix(pt(glove,v(.041,-.054,.121)),pad,press);
+     V halfway=mix(begin,tip,.643f)+Y*.018+Z*.011;
+     softly(Id,begin,halfway,.022,.023,skin,faceID,.036);
+     softly(Id,halfway,tip,.019,.0195,skin,faceID,.032);
+     ball(Id,halfway,.02,skin);ball(Id,tip,.019,skin);
+     for(int n=0;n<2;n++){
+      V knuckle=v(-.039*n,.002,.078-.009*n);
+      softly(glove,knuckle,knuckle+v(-.004,-.037,.012),.022,.021,skin,faceID,.042,Z);
+     }
+     softly(glove,v(.046,-.008,.006),v(.069,-.029,.042),.026,.027,skin,faceID,.047,Y);
+     witness("AI_FINGERTIP",T(tip),.038);
+   }
+  }
+  p.set(j,wr);
+ }
+ return castMember(at,p);
+'''+s[b+len(' return castMember(earLoc,p);'):]
+save('craft_rush',s)
+s=orig('craft_studio')
+a=s.index(' p.forearmRoom=.907;')
+b=s.index(' return castMember(earLoc',a)
+s=s[:a]+''' p.closeRig=true;
+ p.upper=.277;p.lower=.268;
+ for(int j=0;j<2;j++){
+   float sd=j?1:-1;
+   float accent=e5(5282+30*j,5323+32*j,f)*(1-e5(5382+12*j,5446+13*j,f));
+   float shift=e5(5403,5477,f);
+   float leanBack=e(5668,5691,f)*(1-e(5733,5791,f));
+   p.set(j,v(sd*(.378+.172*accent-.049*shift),.975+.013*grin+(.185+.038*j)*accent-.028*shift+.064*leanBack,.343-.043*accent-.068*shift-.069*leanBack));
+   p.elbowY[j]=.892+.041*accent-.052*shift;
+   p.curl[j]=.327+.35*accent+.15*leanBack;
+   p.twist[j]=sd*(.31+.48*accent);
+   p.reachDir[j]=v(-sd*.173,-.212+.681*accent,.90-.202*accent);
+ }
+'''+s[b:]
+save('craft_studio',s)
+s=orig('craft_ticket')
+# Keep the hinge, typography and timing. Let the performer rotate and move up
+# to the punch when the ticket is taken. The card now stays in reach.
+s=s.replace('c+=lift*v(-.185,.197,-.038)+high*v(.171,-.115,.014)+focus*v(.166,-.045,-.033)+late*v(-.366,.085,.051);','''c+=lift*v(-.175,.151,-.028)+high*v(.142,-.086,.021)+focus*v(.052,-.047,.002)+late*v(-.31,.059,.064);''')
+a=s.index(' p.forearmRoom=.84;')
+b=s.index('void scene(float f)',a)
+s=s[:a]+''' p.closeRig=true;p.upper=.284;p.lower=.274;
+ float reach=e5(2701,2778,f);
+ float relax=e5(2782,2843,f), unfold=e5(2865,2935,f), lower=e5(2983,3033,f)*(1-e5(3110,3182,f));
+ float center=e5(3151,3236,f);
+ float handover=e5(2738,2776,f);
+ float shift=.133*reach-.085*relax+.04*unfold-.10*center;
+ float swivel=.037+.47*reach-.354*relax+.236*unfold-.37*center;
+ M actor=earLoc*T(shift,.036*reach-.033*relax+.022*glee,.066*reach-.059*relax+.035*unfold-.025*center);
+ p.turn=swivel;p.yaw-=swivel*.82;p.lean=-.019-.063*glee+.009*reach-.097*relax-.051*audience;
+ p.nod-=.05*view;
+ p.liftShoulder[0]=.064+.019*glee;
+ p.liftShoulder[1]=.046+.021*glee;
+ p.set(1,v(.395+.091*glee+.023*reach,1.019+.191*glee-.018*reach,.297+.019*glee-.16*reach+.029*wait));
+ p.curl[1]=.52+.41*glee;p.reachDir[1]=v(-.19,-.10+.61*glee,.88);
+ p.twist[1]=.33+.54*glee;p.elbowY[1]=.952+.019*glee-.073*reach;
+ V waiting=v(-.379-.108*glee,1.022+.202*glee,.29+.018*glee);
+ V preGrip=v(-.212,1.132,.367);
+ V idle=mix(waiting,preGrip,e(2711,2754,f));
+ p.elbowY[0]=.934+.027*glee+.086*reach-.052*relax-.058*lower+.025*center;
+ if(f<2754){
+   p.set(0,idle);
+   p.curl[0]=.37+.51*glee;p.twist[0]=-.39-.713*glee;
+   p.reachDir[0]=v(.217,-.164+.789*glee,.88);
+ }else{
+   float g=e(2754,2775,f);
+   // First clear the left perforation, then close the finger pads across it.
+   float lock=e(2760,2774,f);
+   M pinch=card*T(-.244*(1-g),.022*(1-g)+.025*lower,-.033*(1-g))*Ry(-.14*(1-g));
+   V w=pt(pinch,v(-.319,-.042,-.104));
+   p.set(0,w-pt(actor));p.carry[0]=2;
+   const Mat skin=toySkin();
+   p.reachDir[0]=norm(vec(pinch,v(.48,.19,.85)));
+   ell(pinch*T(-.311,-.049,-.049)*Ry(.22),O,v(.054,.065,.073),skin,faceID);
+   ell(pinch,v(-.317,-.043,-.091),v(.045,.047,.052),skin,faceID);
+   for(int j=0;j<3;j++){
+     float y=-.004-.041*j,open=(1-lock)*.03f;
+     Tailor::digit(2+j,pinch,v(-.302,y,-.058),v(-.275,y+.01,-.034-open),v(-.241,y+.007,-.027-open),v(-.218-.006*j,y,-.028-open),.0193,skin);
+   }
+   Tailor::digit(5,pinch,v(-.325,-.042,-.032),v(-.312,-.048,.034),v(-.276,-.022,.041+.041*(1-lock)),v(-.236,-.009,.032+.024*(1-lock)),.0237,skin);
+   witness("PERFORATION",pinch,.48);
+ }
+ return castMember(actor,p);
+}
+}
+''' +s[b:]
+# Reopen namespace for Slip::scene.
+s=s.replace('return castMember(actor,p);\n}\n}\nvoid scene','return castMember(actor,p);\n}\nvoid scene')
+s=s.replace('v(.019,1.35,.095)','v(.09,1.37,.095)').replace('v(.022,1.32,.108)','v(.105,1.36,.108)').replace('v(.029,1.31,.107)','v(.113,1.362,.107)')
+save('craft_ticket',s)
+s=orig('craft_pause')
+s=s.replace('key(loc+v(-.57,1.67,-.795)*wide,loc,0xffdaa3,3.02,23,1.41*wide,1.62);','''// Cross light, broad cyan return and a readable room outside the beam.
+ key(loc+v(-1.112,1.75,-.816)*wide,loc,0xffdaa3,2.68,22.5,1.63*wide,1.81);''')
+s=s.replace('C.ambient=rgb(0x6e9ccd)*.118f;C.beam=.03;', 'C.ambient=rgb(0xa8c8ec)*.353f;C.beam=.277;')
+s=s.replace('C.place=.951;C.cone=.572;C.vignette=.631;C.lower=.788;', 'C.place=.035;C.cone=.814;C.vignette=.126;C.lower=.613;')
+s=s.replace('C.bulb(0,pt(gate,aim+v(.411,.24,.37)),0x209ce0,.648,.737);','C.bulb(0,pt(gate,aim+v(.628,.27,.562)),0x53a6db,.928,1.398);C.lower=.544;')
+a=s.index(' p.forearmRoom=.954;')
+b=s.index(' return castMember(earLoc,p);',a)
+s=s[:a]+''' p.closeRig=true;p.upper=.273;p.lower=.27;
+ for(int k=0;k<2;k++){
+  float sd=k?1.f:-1.f;
+  float rest=e(4092,4169,f);
+  float listen=k?e(3799,3843,f)*(1-e(3938,3997,f)):0;
+  float loose=k?0:e(3876,3920,f);
+  V target=v(sd*(.377+.018*loose),1.006+.006*sinf(.081*f+PI*k)+.017*loose,.321-.023*loose);
+  // He stops mid-gesture, with a forearm lifted and the index bent
+  // beside the ear cup. Wrist and elbow travel in different arcs.
+  target=mix(target,v(.574+.041*tilt,1.186-.01*tilt,.119+.044*tilt),listen);
+  p.set(k,mix(target,v(.31*sd,.946,.236),rest));
+  p.curl[k]=.245+.431*listen+.12*loose;
+  p.twist[k]=sd*(.41+.377*listen);
+  p.reachDir[k]=v(-sd*(.249+.122*listen),-.116+.846*listen,.851-.46*listen);
+  p.elbowY[k]=.935-.123*listen-.04*rest;
+ }
+''' +s[b:]
+s=s.replace('C.beam=.149;','''C.place=.061;C.ambient=rgb(0x92b6df)*.312;C.vignette=.17;
+   key(v(-1.61,2.51,-.885),v(.138,1.085,.276),0xffdd99,4.12,17,1.736,1.83);
+   C.cone=.692;C.beam=.254;C.glow=.125;C.lower=.621;
+   C.bulb(1,v(.428,1.384,.786),0xffd9aa,1.155,.801);''')
+s=s.replace('C.vignette=.719;C.beam=.087;C.glow=.135;C.dust=.43;', '''C.vignette=.17;C.place=.061;C.beam=.187;C.glow=.126;C.dust=.33;
+   key(v(-1.498,2.419,-.873),v(.06,1.161,.188),0xffda91,3.78,17.5,1.784,1.67);
+   C.cone=.697;C.ambient=rgb(0x9abee7)*.324f;''')
+save('craft_pause',s)

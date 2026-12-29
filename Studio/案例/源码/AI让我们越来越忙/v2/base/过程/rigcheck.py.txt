@@ -1,0 +1,12 @@
+from pathlib import Path
+p=Path('src/probe.cpp')
+s=Path('../v1/src/probe.cpp').read_text()
+t=Path('src/face_probe.py').read_text().split('patch="""')[1].split('"""')[0]
+t=t.replace('}else if(g.k==1){','''}else if(g.k==8){
+    float h=frameIndex>=2197&&frameIndex<=2208?.081-.019*Craft::down(frameIndex):.081;
+    float radial=hypotf(p.x,p.z);
+    r=min(max(radial-.136f,max(p.y-.025f,-p.y)),max(radial-.093f,max(p.y-h,-p.y)));
+   }else if(g.k==1){''')
+s=s.replace('   if(g.k==1){',t).replace('bounds.resize(shapes.size());','bounds.resize(shapes.size());')
+s=s.replace(' string name=argc',' for(int i=0;i<Tailor::dynamicCount;i++)bounds[Tailor::mesh[i]].maxRad=v(1.2,1.85,1.2);\n string name=argc')
+p.write_text(s)

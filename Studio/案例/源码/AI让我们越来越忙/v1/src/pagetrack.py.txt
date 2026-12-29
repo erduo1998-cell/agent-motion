@@ -1,0 +1,28 @@
+from pathlib import Path
+import json
+p=Path('qa/poses')
+a,b=6127,6726
+results={}
+for k in ('camera','world','skin','near'):
+ def rows(prefix):
+  lines=(p/(prefix+'.'+k+'.tsv')).read_text().splitlines()[1:]
+  return [q for q in lines if q and a<=int(q.split()[0])<b]
+ l=rows('master')
+ r=rows('read')
+ if k=='camera':
+  l=[z.split('\t') for z in l];r=[z.split('\t') for z in r]
+  diffs=[(int(q[0]),int(q[2])-int(z[2])) for q,z in zip(l,r) if q[2]!=z[2]]
+  assert diffs and all(6221<=j<=6684 and d in (1,2,3) for j,d in diffs),diffs[:6]
+  results['delayed_glyphs']={'first':diffs[0][0],'last':diffs[-1][0],'max_rows':max(d for _,d in diffs)}
+  l=[q[:2]+q[3:] for q in l];r=[q[:2]+q[3:] for q in r]
+ if k=='world':
+  results['nib']=sum(q.split()[2]=='NIB' for q in r)
+  assert results['nib']>0
+ results[k]={'before':len(l),'after':len(r),'identical':l==r}
+ if l!=r:
+  for i,j in zip(l,r):
+   if i!=j:print(k,i[:135],j[:135]);break
+ print(k,results[k])
+assert results['near']['after']==0 and results['camera']['after']==b-a
+assert all(results[k]['identical'] for k in ('camera','world','skin'))
+Path('qa/读页轨迹.json').write_text(json.dumps(results,indent=2))

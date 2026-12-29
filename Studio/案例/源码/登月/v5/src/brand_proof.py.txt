@@ -1,0 +1,40 @@
+"""Choose actual frames in both exports. The panel and underlying screen share the same source crop."""
+from common import *
+from finish import MP4,CLEAN,probe
+from proof import extract,sheet
+from PIL import Image,ImageDraw
+import cv2
+from timebase import CUTINDEX
+cv2.setNumThreads(1)
+def scene(movie,lo,hi,w=768):
+ return extract(movie,lo,hi,w)
+def verify():
+ # Check text-bearing regions, the receiving shot and both sides of the view change.
+ check=[30.4,30.87,32.56,33.27,34.57,74.51,74.74,75.45,76.03,76.17,221.86,222.36,223.53,226.52,230.56,231.2]
+ compare=[33.27,74.74,223.53]
+ cuts=[(30.03,35.36),(74.12,76.42),(221.46,223.77),(226.36,226.70),(230.37,231.83)]
+ table={}
+ for lo,hi in cuts:
+  frames=scene(MP4,lo,hi)
+  for t in check:
+   f=round(t*30)
+   if f in frames:table[f]=frames[f].copy()
+  del frames
+ sheet(table,check,'review/去头像实帧.jpg',368,4)
+ two={}
+ for t in compare:
+  f=round(t*30);two[f]=extract(CLEAN,f/30,(f+1)/30,768)[f]
+ top=Image.new('RGB',(3*538,2*428),'#0F1521');d=ImageDraw.Draw(top)
+ for row,group in enumerate([table,two]):
+  for col,t in enumerate(compare):
+   f=round(t*30);im=Image.fromarray(group[f]).resize((536,402),Image.Resampling.LANCZOS)
+   x=col*538;y=row*428
+   top.paste(im,(x,y));d.text((x+6,y+405),f'{f//1800:02d}:{f/30%60:06.3f}    '+('SUB' if row==0 else 'CLEAN'),font_size=15,fill='#F3F8FF')
+ top.save('review/三处双版对照.jpg',quality=97,subsampling=0)
+ # Samples for the UI state: no coloured portrait survives above the four original characters.
+ stats=[]
+ for f in [round(74.74*30),round(75.45*30),round(76.03*30)]:
+  im=table[f]
+  stats.append([f,float(np.mean(im[144:289,240:539,:]))])
+ save('review/抽帧区间.json',dict(source=MP4.name,other=CLEAN.name,full_frames=check,compare=compare,window=stats))
+if __name__=='__main__':verify()

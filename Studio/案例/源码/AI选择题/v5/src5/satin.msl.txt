@@ -1,0 +1,53 @@
+// 剧场红帘，缎面金属和弧形镜片。每一条反射由光源方向、表面法线和视点求出。
+ if(k==40||k==41||k==42||k==43||k==44){
+    float3 R=reflect(-V,n);
+    float3 H=normalize(V+normalize(u.key.xyz));
+    float fres=pow(saturate(1.-abs(dot(n,V))),3.1);
+    float high=pow(saturate(dot(n,H)),83.);
+    float curtain=sin(R.x*11.+R.y*1.38);
+    float top=smoothstep(-.28,.03,-R.y);
+    float left=spot((R.x+.50)/.19,(R.y+.47)/.14);
+    float lamp=spot((R.x-.44)/.082,(R.y+.48)/.33);
+    float strip=bell((R.x-.14*R.y+.81)*51.)+bell((R.x+.093*R.y-.69)*39.);
+    float row=bell((R.y-.04+.15*R.x)*35.)*pow(saturate(.51+.53*cos(49.*R.x)),6.);
+    float3 strobe=float3(1.,.867,.644);
+    if(k==40){
+       float glint=.38+.23*top+.11*curtain+.26*smoothstep(.43,.68,abs(R.y))+.24*smoothstep(.67,.71,abs(R.x));
+       c=c*glint+float3(1.,.952,.76)*(.53*strip+.77*row+.63*lamp+.89*left+.64*high+.14*fres);
+       c+=float3(.14,.178,.2)*bell((R.y+.224)*17.);
+    }
+    if(k==41){
+       float3 black=mix(float3(.014,.011,.035),float3(.035,.151,.194),top*.62+.04*curtain);
+       float sweep=bell((v.point.x-.39*v.point.y-m.p.x)*8.);
+       float small=bell((v.point.x-.39*v.point.y+.19-m.p.x)*31.);
+       c=black+float3(.014,.029,.03)*curtain*.25+(.37*row+.14*left+.09*lamp+.52*fres)*strobe
+            +float3(.363,.749,.923)*(.32*strip+.272*sweep+.17*small)
+            +strobe*pow(high,2.4)*.3;
+    }
+    if(k==42){
+       // 一面薄弧形舷窗。留出双眼和鼻尖，冷侧光只扫过外圈。
+       if(v.point.z<0.)discard_fragment();
+       float3 ice=float3(.636,.883,1.);
+       float blue=smoothstep(.25,.84,n.y);
+       float crescent=smoothstep(.47,.79,n.y+.211*n.x)*(1.-smoothstep(.82,.86,n.y+.211*n.x));
+       float band=bell((n.y-.67+.19*n.x)*105.);
+       float shape=spot((n.x+.476)/.246,(n.y+.536-.36*n.x)/.042);
+       float panel=smoothstep(.275,.29,n.x)*(1.-smoothstep(.4,.411,n.x))*smoothstep(.368,.38,-n.y)*(1.-smoothstep(.54,.55,-n.y));
+       float gleam=.23*lamp+.28*strip+.141*row+.45*shape+.48*left+.29*band+.21*panel;
+       c=mix(float3(.246,.508,.683),ice,.53*blue)+float3(.444,.41,.31)*gleam;
+       a*=saturate(.027+.074*blue+.145*crescent+gleam*smoothstep(.34,.75,length(n.xy))+.83*fres);
+    }
+    if(k==43){
+       float2 fibre=uv*float2(341.,217.);
+       float grit=grain2(fibre)+.45*grain2(fibre*2.77)-.74;
+       c=shadeVelvet(c,v.point,n,V,u,.93,.023,.009);
+       c+=(.048*grit+.022*bell(abs(n.y)*7.))*float3(1.,.935,.881);
+       c+=fres*float3(.118,.114,.086);
+    }
+    if(k==44){
+       // 切面宝石
+       float facets=sin(ceil(atan2(v.point.y,v.point.x)*2.11)*4.1);
+       c=c*(.507+.202*facets+.24*n.y+.21*abs(R.x))+.087+.91*high+.475*left+.16*fres;
+       c+=float3(1.,.624,.2)*pow(saturate(dot(n,normalize(float3(.66,.56,.59)))),91.)*.71;
+    }
+ }

@@ -1,0 +1,69 @@
+"""295 seconds, sample-locked voice, live clips, score, foley and three-dimensional room beds."""
+from clockcut import *
+import foley,score
+OUT=Path('mix');MASTER=OUT/'总混.wav';GAPS=[(s(DEMO),s(DEMO)+722000)]
+def info(x):return dict(samples=len(x),dbfs=round(float(lvl(np.max(abs(x)))),4),rms=round(float(lvl(np.std(x))),4))
+def upauto(y,x=None):
+ return np.interp(np.arange(L),np.arange(len(y))*48 if x is None else x,y).astype('f')
+def headroom(master):
+ m=48;h=int(np.ceil(L/m));shape=np.zeros(h,'f')
+ for j in range(0,h,3300):
+  i=j*m;end=min((j+3300)*m,L)
+  a=max(i-432,0);b=min(end+432,L)
+  up=signal.resample_poly(master[a:b],4,1,axis=0,window=('kaiser',7.5))
+  sub=up[(i-a)*4:(end-a)*4]
+  if len(sub)%(4*m):sub=np.vstack([sub,np.zeros((4*m-len(sub)%(4*m),2))])
+  p=np.abs(sub).reshape(-1,4*m*2).max(axis=1)
+  shape[j:j+len(p)]=p
+ peakdb=lvl(shape)
+ need=np.maximum(0.,peakdb+1.98)
+ smooth=ndimage.maximum_filter1d(need,size=15,origin=0,mode='nearest')
+ for j in range(1,len(smooth)):smooth[j]=max(smooth[j],smooth[j-1]*.978)
+ smooth=ndimage.gaussian_filter1d(smooth,1.79,mode='nearest')
+ a=upauto(smooth,np.arange(h)*m+m*.5)
+ for i,j in GAPS:a[i:j]=0.
+ return db(-a),dict(before_dbtp=round(float(peakdb.max()),4),max_reduction_db=round(float(a.max()),4),reduced_over_0_1_db_s=round(float((a>.1).sum()/S),4))
+def render():
+ f,amb=foley.arrange()
+ src=load('mix/剪辑参考.wav')
+ side=score.side(src)
+ fxgain=db(-.73*side);f*=fxgain[:,None]
+ amb*=db(-.66*side)[:,None]
+ v=src*db(-1.83)
+ # Protect the released ad. No other sounds reach it.
+ a=load('mix/同期工作.wav')
+ m=load('mix/音乐工作.wav')
+ musicfix=[(0,-1.73),(25.82,-1.73),(26.43,.16),(34.53,.16),(35.87,.43),(92,.46),(94,-.09),(145,.86),(162,.51),(217,.32),(229,.48),(243.19,.32),(243.81,1.58),(247.44,1.58),(247.77,.44),(254,.15),(277.11,-.57),(278,.12),(293.46,-.33),(294.68,-1.12)]
+ m*=curves(m,musicfix)[:,None]
+ for t in [8.,8.5,9.]:
+  amp=np.exp(-((np.arange(-s(.18),s(.18))/S)/.052)**2)
+  m[s(t-.18):s(t+.18)]*=db(-1.18*amp)[:,None]
+ assert abs(v[s(6):s(26)]).max()==0 and abs(m[:s(6)]).max()==0
+ for i,j in GAPS:
+  assert not (f[i:j].any() or amb[i:j].any() or m[i:j].any() or v[i:j].any())
+ pre=v[:,None]+m+a+f+amb
+ gain,pk=headroom(pre);print(pk,flush=True)
+ tracks=[('01-旁白',np.column_stack((v,v))),('02-原片同期',a),('03-配乐',m),('04-拟音',f),('05-环境',amb)]
+ rep=dict(samples=L,rate=S,duration=D,source=str(A),source_sha=E['source_sha'],source_rate_limits=[min(x['speed'] for x in B),max(x['speed'] for x in B)],protected=[],tracks={},peaks=pk,music_gain_fine=musicfix,voice_db=-1.83,shoe_transient=dict(times_s=[8.,8.5,9.],music_db=-1.18,falloff=.052),programs={})
+ final=np.zeros_like(pre)
+ for name,x in tracks:
+  path=OUT/(name+'.wav')
+  x*=gain[:,None]
+  assert abs(x).max()<.999,(name,abs(x).max())
+  dump(path,x,'PCM_24')
+  final+=load(path)
+  rep['tracks'][name]=dict(**info(x),sha256=sha(path),channels=2)
+ dump(MASTER,final,'PCM_24')
+ z=load(MASTER)
+ for i,j in GAPS:
+  err=np.abs(z[i:j]-load('mix/同期工作.wav')[i:j]).max()
+  assert err<1.25e-7
+  rep['protected'].append(dict(output=[i,j],pcm_error=float(err)))
+ assert abs(z-final).max()<=4e-7
+ for name,start,end in [('吃点好的',0,6),('走秀',6,26),('收音乐',26.27,32.72),('前导语',36.54,45.64),('提示词',79.83,81.61),('无乐看扣',186.25,194.65),('拨发慢放',235.53,243.44),('拨发原速',243.75,247.47),('整条样片',DEMO,DEMO+361/24),('收尾',278.4,293.38)]:
+  rep['programs'][name]={'start':start,'end':end,'rms_db':{k:round(float(lvl(x[s(start):s(end)].std())),2) for k,x in tracks+[('总混',z)]}}
+ rep['pcm']=dict(**info(z),sha256=sha(MASTER),error_vs_stems=float(abs(z-final).max()))
+ save('mix/混音表.json',rep)
+ print(rep['pcm'],flush=True)
+if __name__=='__main__':render()
+

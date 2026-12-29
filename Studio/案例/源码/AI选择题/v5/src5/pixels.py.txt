@@ -1,0 +1,72 @@
+"""实片码流和双语墨层核对。逐个编码帧比较保留段与源，不能用镜头表代替。"""
+from cut import *
+from assemble import probe,frames,sha,muxcheck
+from card import Caption
+from collections import Counter
+import numpy as np,subprocess as sp,hashlib
+import mmap
+def packet_stream(path):
+    pk=probe(path,'packet=pts,dts,size,pos,flags',['-select_streams','v:0'])['packets']
+    index={int(p['pts'])//1000:p for p in pk}
+    assert len(index)==len(pk)
+    return index
+def enc():
+    muxcheck(DELIVER)
+    act=packet_stream(DELIVER)
+    old=packet_stream(REF)
+    changed=[]
+    same=[];unmoved=[]
+    ledger=[]
+    with open(DELIVER,'rb') as p,mmap.mmap(p.fileno(),0,access=mmap.ACCESS_READ) as last:
+        for a,b,s,e,k in sections():
+            src=Path('render')/f'F{s:05d}.mp4' if k else REF
+            idx=packet_stream(src) if k else old
+            hash=hashlib.sha256()
+            with open(src,'rb') as q,mmap.mmap(q.fileno(),0,access=mmap.ACCESS_READ) as target:
+                for f in range(s,e):
+                    i=f-s+(0 if k else a)
+                    x,y=act[f],idx[i]
+                    h,l=int(x['pos']),int(x['size'])
+                    m,n=int(y['pos']),int(y['size'])
+                    chunk=last[h:h+l]
+                    if l!=n or target[m:m+n]!=chunk:
+                        changed.append([k,i,f,l,n])
+                    else:
+                        same.append(f)
+                        if not k:unmoved.append(f)
+                    hash.update(chunk)
+                ledger.append(dict(start=s,end=e,operation=k or '复用',h264_payload_sha256=hash.hexdigest()))
+    print('V4 编码画面',len(unmoved),'已比对',len(same),'不符',len(changed),changed[:5],flush=True)
+    assert not changed
+    report=dict(frames=len(same),unchanged=len(unmoved),new=len(same)-len(unmoved),bad=changed,matched_sections=ledger)
+    save('review/编码画面核对.json',report)
+def read_frame(f):
+    a=sp.check_output(['ffmpeg','-nostdin','-v','error','-xerror','-ss','%.9f'%(f/60),'-threads','4','-i',str(DELIVER),'-frames:v','1','-vf','crop=3840:384:0:2496,format=gray','-f','rawvideo','-'])
+    assert len(a)==3840*384
+    return np.frombuffer(a,'u1').reshape(384,3840)
+def labels():
+    c=Caption()
+    hits=Counter()
+    for f in range(N):
+        v=c.ink_id(f);r=legacy(f)
+        if r!=None:
+            o=c.states[__import__('bisect').bisect_right(c.starts,r)-1][2]
+            assert (v==None)==(not o or o['start'] in REMOVED)
+        else:assert v==None
+        hits[v]+=1
+    checks=[]
+    for f in [917,1167,1194,1249,5200,5739,6689,6712,6735,7043,11240,11381,11423,11493,13000,14696,18782]:
+        k=c.ink_id(f)
+        if k is None:continue
+        img=read_frame(f).astype('f')
+        layer=np.asarray(c.ink(k)).astype('f')
+        mask=layer[:,:,3]>248
+        tx=layer[:,:,:3].mean(2)
+        judged=mask&((tx>195)|(tx<64))
+        assert judged.sum()>1500,(f,mask.sum(),tx.max())
+        val=np.abs(img[judged]-tx[judged])
+        checks.append([f,c.states[k][2]['zh'],len(val),round(float(np.mean(val)),3),round(float(np.percentile(val,95)),3)])
+    print('字幕墨层抽测',checks)
+    assert max(c[3] for c in checks)<16
+    save('review/中英文口播.json',dict(pairs=len(c.new),timeline=N,blank=hits[None],tests=checks))
+if __name__=='__main__':enc();labels()

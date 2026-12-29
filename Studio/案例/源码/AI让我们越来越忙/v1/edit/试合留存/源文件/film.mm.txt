@@ -1,0 +1,185 @@
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+#import <CoreGraphics/CoreGraphics.h>
+#import <ImageIO/ImageIO.h>
+#include "engine.h"
+#include <chrono>
+#include <unistd.h>
+#include <sys/stat.h>
+#include "scenes.h"
+#include "plates.h"
+
+id<MTLDevice> device;
+id<MTLCommandQueue> queue;
+id<MTLLibrary> lib;
+id<MTLRenderPipelineState> castPS,finishPS,skyPS;
+id<MTLComputePipelineState> shadePS,bloomPS,postPS,bridgePS;
+id<MTLDepthStencilState> depthState;
+id<MTLBuffer> verts,faces;
+id<MTLTexture> alphas,grainMap,photoStock,shadows,depth,light,normals,ao,bloom;
+id<MTLTexture> lightAA,normAA,scratch[2];
+constexpr int FramesInFlight=3;
+struct Page{id<MTLBuffer> upload,bgra;id<MTLTexture> output;id<MTLCommandBuffer> cmd;int frame;};
+Page pages[FramesInFlight];
+int width=960,height=720,samples=2,shadowRes=2048;
+double nowTime(){using namespace std::chrono;return duration_cast<duration<double>>(steady_clock::now().time_since_epoch()).count();}
+void stop(NSString* msg,NSError* err=nil){NSLog(@"%@ %@",msg,err?:@"");exit(2);}
+id<MTLTexture> tex(int w,int h,MTLPixelFormat fmt,MTLTextureUsage usage,bool mips=false,int msaa=1,bool shared=false){
+ auto desc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:fmt width:w height:h mipmapped:mips];
+ desc.usage=usage;desc.storageMode=shared?MTLStorageModeShared:MTLStorageModePrivate;
+ if(msaa>1){desc.sampleCount=msaa;desc.textureType=MTLTextureType2DMultisample;desc.storageMode=MTLStorageModeMemoryless;}
+ auto r=[device newTextureWithDescriptor:desc];if(!r)stop(@"texture allocation");return r;
+}
+id<MTLRenderPipelineState> pipeline(NSString* vertex,NSString* fragment){
+ auto dp=[[MTLRenderPipelineDescriptor alloc]init];dp.vertexFunction=[lib newFunctionWithName:vertex];
+ if(fragment){
+  dp.fragmentFunction=[lib newFunctionWithName:fragment];dp.colorAttachments[0].pixelFormat=MTLPixelFormatRGBA16Float;
+  dp.colorAttachments[1].pixelFormat=MTLPixelFormatRGBA8Unorm;dp.rasterSampleCount=samples;
+ }
+ dp.depthAttachmentPixelFormat=MTLPixelFormatDepth32Float;NSError* err=nil;
+ auto o=[device newRenderPipelineStateWithDescriptor:dp error:&err];if(!o)stop(vertex,err);
+ return o;
+}
+id<MTLComputePipelineState> compute(NSString* fn){NSError*err=nil;
+ auto o=[device newComputePipelineStateWithFunction:[lib newFunctionWithName:fn] error:&err];
+ if(!o)stop(fn,err);return o;}
+void initGPU(){
+ device=MTLCreateSystemDefaultDevice();if(!device)stop(@"Metal not available");queue=[device newCommandQueue];
+ NSError*err=nil;
+ auto src=[NSString stringWithContentsOfFile:@"src/stage.metal" encoding:NSUTF8StringEncoding error:&err];if(!src)stop(@"shader source",err);
+ NSString* volume=[NSString stringWithContentsOfFile:@"src/cinema_mist.metal" encoding:NSUTF8StringEncoding error:&err];if(!volume)stop(@"cinema mist",err);
+ src=[src stringByReplacingOccurrencesOfString:@"// CINEMA_VOLUME_FUNCTION" withString:volume];
+ lib=[device newLibraryWithSource:src options:nil error:&err];if(!lib)stop(@"shader",err);
+ castPS=pipeline(@"cast",nil);finishPS=pipeline(@"paint",@"finish");skyPS=pipeline(@"plane",@"backdrop");
+ shadePS=compute(@"shade");bloomPS=compute(@"bloom");postPS=compute(@"develop");bridgePS=compute(@"bridge");
+ auto ds=[MTLDepthStencilDescriptor new];ds.depthCompareFunction=MTLCompareFunctionLess;ds.depthWriteEnabled=YES;
+ depthState=[device newDepthStencilStateWithDescriptor:ds];
+ auto ro=MTLTextureUsageShaderRead;
+ auto rt=MTLTextureUsageRenderTarget;
+ auto rd=MTLTextureUsage(ro|rt);auto rw=MTLTextureUsage(ro|MTLTextureUsageShaderWrite);
+ shadows=tex(shadowRes,shadowRes,MTLPixelFormatDepth32Float,rd);
+ depth=tex(width,height,MTLPixelFormatDepth32Float,rt,false,samples);
+ light=tex(width,height,MTLPixelFormatRGBA16Float,rd,true);normals=tex(width,height,MTLPixelFormatRGBA8Unorm,rd);
+ if(samples>1){lightAA=tex(width,height,MTLPixelFormatRGBA16Float,rt,false,samples);normAA=tex(width,height,MTLPixelFormatRGBA8Unorm,rt,false,samples);}
+ ao=tex(width/2,height/2,MTLPixelFormatRGBA16Float,rw);bloom=tex(width/4,height/4,MTLPixelFormatRGBA16Float,rw,true);
+ PhotoStock poster;poster.read();
+ photoStock=tex(poster.sw,poster.sh,MTLPixelFormatBGRA8Unorm_sRGB,ro,true,1,true);
+ [photoStock replaceRegion:MTLRegionMake2D(0,0,poster.sw,poster.sh) mipmapLevel:0 withBytes:poster.pixels.data() bytesPerRow:poster.sw*4];
+ alphas=tex(8192,8192,MTLPixelFormatR8Unorm,ro,true,1,true);
+ grainMap=tex(512,512,MTLPixelFormatRGBA8Unorm,ro,true,1,true);
+ NSString *glyphPath=NSProcessInfo.processInfo.environment[@"GLYPH_FILE"]?:@"art/glyphs.bin";auto content=[NSData dataWithContentsOfFile:glyphPath];
+ if(!content||content.length!=8192*8192)stop(@"atlas missing");
+ [alphas replaceRegion:MTLRegionMake2D(0,0,8192,8192) mipmapLevel:0 withBytes:content.bytes bytesPerRow:8192];
+ auto gr=[NSData dataWithContentsOfFile:@"art/noise.bin"];if(!gr||gr.length!=512*512*4)stop(@"noise missing");
+ [grainMap replaceRegion:MTLRegionMake2D(0,0,512,512) mipmapLevel:0 withBytes:gr.bytes bytesPerRow:512*4];
+ for(auto &texTmp:scratch)texTmp=tex(width,height,MTLPixelFormatBGRA8Unorm,rw);
+ auto cm=[queue commandBuffer];auto encoder=[cm blitCommandEncoder];[encoder generateMipmapsForTexture:photoStock];[encoder generateMipmapsForTexture:alphas];[encoder generateMipmapsForTexture:grainMap];[encoder endEncoding];[cm commit];
+ auto opt=MTLResourceStorageModeShared;
+ verts=[device newBufferWithBytes:vertices.data() length:vertices.size()*sizeof(Vertex) options:opt];
+ faces=[device newBufferWithBytes:indices.data() length:indices.size()*4 options:opt];
+ for(auto &a:pages){
+  a.upload=[device newBufferWithLength:sizeof(Draw)*120000 options:opt];
+  a.bgra=[device newBufferWithLength:width*height*4 options:opt];
+  auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:width height:height mipmapped:NO];d.usage=MTLTextureUsageShaderWrite;d.storageMode=MTLStorageModeShared;
+  a.output=[a.bgra newTextureWithDescriptor:d offset:0 bytesPerRow:width*4];if(!a.output)stop(@"frame buffer");
+ }
+ fprintf(stderr,"%s %dx%d %dx MSAA. mesh count %zu\n",device.name.UTF8String,width,height,samples,shapes.size());
+}
+int prepare(Page &page,int layer,int idx,id<MTLTexture> target){
+ C=Config();for(auto &r:shapes)r.instances.clear();prepareScene(idx,t);
+ auto a=globals(width,height,t);
+ int bufferOffset=60000*layer*sizeof(Draw);
+ auto upload=((Draw*)page.upload.contents)+60000*layer;
+ unsigned n=0;for(auto &s:shapes)if(s.instances.size()){auto l=s.instances.size();if(n+l>=60000)stop(@"too much geometry");memcpy(upload+n,s.instances.data(),sizeof(Draw)*l);n+=l;}
+ auto cmd=[queue commandBuffer];page.cmd=cmd;
+ for(int pass=0;pass<2;pass++){
+  bool color=pass!=0;
+  auto rp=[MTLRenderPassDescriptor renderPassDescriptor];
+  rp.depthAttachment.texture=color?depth:shadows;rp.depthAttachment.loadAction=MTLLoadActionClear;rp.depthAttachment.clearDepth=1;rp.depthAttachment.storeAction=color?MTLStoreActionDontCare:MTLStoreActionStore;
+  if(color){
+   for(int k=0;k<2;k++){
+    auto cc=rp.colorAttachments[k];cc.loadAction=MTLLoadActionDontCare;
+    cc.texture=samples>1?(k?normAA:lightAA):(k?normals:light);cc.storeAction=samples>1?MTLStoreActionMultisampleResolve:MTLStoreActionStore;
+    if(samples>1)cc.resolveTexture=k?normals:light;
+   }
+  }
+  auto ce=[cmd renderCommandEncoderWithDescriptor:rp];
+  [ce setDepthStencilState:depthState];
+  [ce setVertexBuffer:verts offset:0 atIndex:0];[ce setVertexBuffer:page.upload offset:bufferOffset atIndex:1];
+  [ce setVertexBytes:&a length:sizeof(a) atIndex:2];
+  if(color){
+   [ce setFragmentTexture:shadows atIndex:0];[ce setFragmentTexture:alphas atIndex:1];[ce setFragmentTexture:grainMap atIndex:2];[ce setFragmentTexture:photoStock atIndex:3];
+   [ce setFragmentBuffer:page.upload offset:bufferOffset atIndex:1];[ce setFragmentBytes:&a length:sizeof(a) atIndex:2];
+   [ce setRenderPipelineState:skyPS];[ce drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+  }else [ce setDepthBias:.001 slopeScale:1.04 clamp:.00055];
+  [ce setRenderPipelineState:color?finishPS:castPS];
+  unsigned offset=0;
+  for(auto &s:shapes){
+   if(!s.instances.size())continue;
+   if(color||!s.decal){
+    [ce drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:s.count indexType:MTLIndexTypeUInt32 indexBuffer:faces indexBufferOffset:s.offset*4 instanceCount:s.instances.size() baseVertex:0 baseInstance:offset];
+   }
+   offset+=s.instances.size();
+  }
+  [ce endEncoding];
+ }
+ auto be=[cmd blitCommandEncoder];[be generateMipmapsForTexture:light];[be endEncoding];
+ auto work=[&](id<MTLComputePipelineState> ps,id<MTLTexture> dst,std::initializer_list<id<MTLTexture>> inputs){
+  auto ce=[cmd computeCommandEncoder];[ce setComputePipelineState:ps];[ce setBytes:&a length:sizeof(a) atIndex:0];
+  int k=0;for(auto o:inputs)[ce setTexture:o atIndex:k++];[ce setTexture:dst atIndex:k];
+  [ce dispatchThreads:MTLSizeMake(dst.width,dst.height,1) threadsPerThreadgroup:MTLSizeMake(16,8,1)];[ce endEncoding];
+ };
+ work(shadePS,ao,{light,normals});work(bloomPS,bloom,{light});
+ be=[cmd blitCommandEncoder];[be generateMipmapsForTexture:bloom];[be endEncoding];
+ work(postPS,target,{light,ao,bloom});[cmd commit];return n;
+}
+int sendFrame(Page& page,int f){
+ t=storyTime(f);frameIndex=f;page.frame=f;
+ Bridge transition=sequence(t);
+ if(transition.from==transition.to)return prepare(page,0,transition.from,page.output);
+ int sizea=prepare(page,0,transition.from,scratch[0]);int sizeb=prepare(page,1,transition.to,scratch[1]);
+ auto cmd=[queue commandBuffer];page.cmd=cmd;
+ auto ce=[cmd computeCommandEncoder];[ce setComputePipelineState:bridgePS];[ce setBytes:&transition.u length:sizeof(V4) atIndex:0];
+ [ce setTexture:scratch[0] atIndex:0];[ce setTexture:scratch[1] atIndex:1];[ce setTexture:page.output atIndex:2];
+ [ce dispatchThreads:MTLSizeMake(width,height,1) threadsPerThreadgroup:MTLSizeMake(16,8,1)];[ce endEncoding];[cmd commit];return max(sizea,sizeb);
+}
+void deliver(Page &a,const string &path){
+ [a.cmd waitUntilCompleted];if(a.cmd.status!=MTLCommandBufferStatusCompleted)stop(@"GPU",a.cmd.error);
+
+ int bytes=width*height*4;
+ if(path=="-"){
+  if(fwrite(a.bgra.contents,1,bytes,stdout)!=(size_t)bytes)stop(@"frame pipe");
+ }else if(path!="bench"){
+  char file[2048];snprintf(file,sizeof(file),"%s/f%05d.jpg",path.c_str(),a.frame);
+  CFURLRef url=CFURLCreateFromFileSystemRepresentation(NULL,(UInt8*)file,strlen(file),false);
+  CGColorSpaceRef cs=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGDataProviderRef dp=CGDataProviderCreateWithData(NULL,a.bgra.contents,bytes,NULL);
+  CGImageRef img=CGImageCreate(width,height,8,32,width*4,cs,kCGBitmapByteOrder32Little|kCGImageAlphaNoneSkipFirst,dp,NULL,false,kCGRenderingIntentDefault);
+  auto dst=CGImageDestinationCreateWithURL(url,CFSTR("public.jpeg"),1,NULL);
+  NSDictionary* props=@{(__bridge NSString*)kCGImageDestinationLossyCompressionQuality:@.95};
+  CGImageDestinationAddImage(dst,img,(__bridge CFDictionaryRef)props);
+  if(!CGImageDestinationFinalize(dst))stop(@"write image");
+  CFRelease(dst);CGImageRelease(img);CGDataProviderRelease(dp);CGColorSpaceRelease(cs);CFRelease(url);
+ }
+ a.cmd=nil;
+}
+int main(int argc,char** argv){
+ @autoreleasepool{
+  if(argc<5){fprintf(stderr,"film width MSAA dest frame [frame ...] OR film width MSAA - range start end step\n");return 1;}
+  width=atoi(argv[1]);height=width*3/4;samples=atoi(argv[2]);shadowRes=width>=3840?4096:width>=2048?3072:2048;
+  if(width<128||width%64!=0||width>3840||samples<1||samples>4)return 3;
+  std::string dest=argv[3];
+  vector<int> frames;
+  if(std::string(argv[4])=="range"&&argc>=8){for(int f=atoi(argv[5]);f<atoi(argv[6]);f+=std::max(1,atoi(argv[7])))frames.push_back(f);}
+  else for(int i=4;i<argc;i++)frames.push_back(atoi(argv[i]));
+  initGeo();initAssets();initGPU();double start=nowTime();int count=0;int maxGeom=0;
+  for(int f:frames)@autoreleasepool{
+   auto &a=pages[count%FramesInFlight];if(a.cmd)deliver(a,dest);
+   int n=sendFrame(a,f);maxGeom=max(n,maxGeom);count++;
+   if(count%120==0||count==12)fprintf(stderr,"frame %d n %d  %d/%zu  %.2f fps %.2fs\n",f,n,count,frames.size(),count/(nowTime()-start),nowTime()-start);
+  }
+  for(int i=std::max(0,count-FramesInFlight);i<count;i++)@autoreleasepool{deliver(pages[i%FramesInFlight],dest);}
+  fprintf(stderr,"frames %d, max objects %d, %.2f fps, %.3f s\n",count,maxGeom,count/(nowTime()-start),nowTime()-start);
+ }
+ return 0;
+}

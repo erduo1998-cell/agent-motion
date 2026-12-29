@@ -1,0 +1,197 @@
+#pragma once
+#include "traveler.hpp"
+inline void pearLamp(M m,float t,Brush b=light){
+ int id=art.cached("pear",[](G&g){
+  g.revolve({D{.001,0},D{.097,.036},D{.176,.125},D{.191,.197},D{.163,.281},D{.092,.354},D{.019,.52},D{0,.625}},22);
+ });
+ draw(id,m*S(1,1+.017f*sinf(t*5),1),b);
+ for(int j=0;j<6;j++)cubic(m*RY(60*j),O,V{0,.012,.289},V{0,.216,.324},V{0,.447,0},.009,bronze,9);
+ drum(m*T(0,.48,0),.079,.08,gold);rod(m*T(0,.57,0),.013,.121,gilt);
+}
+inline void swan(M m,float t,float h){
+ rod(m*T(0,h*.5f,0),.034,h,gold);
+ for(float y:{.11f,.25f,.29f,h-.17f})drum(m*T(0,y,0),y<.2f?.213:.103,.08,bronze);
+ draw(art.cone,m*T(0,.32,0)*S(.17,.72,.17),gold);
+ cubic(m,V{0,h,0},V{0,h+.74f,0},V{.875f,h+.625f,0},V{.875f,h-.037f,0},.032,gold);
+ pearLamp(m*T(.875,h-.038,0)*RZ(3.1*sinf(t*1.8f))*T(0,-.618,0),t);
+}
+inline void spindle(M m,float r,float h,Brush c=gold){
+ static int id=art.cached("spindle",[](G&g){
+  g.revolve({D{0,0},D{.89,0},D{1,.03},D{1,.069},D{.64,.103},D{.51,.16},D{.64,.19},D{.48,.215},D{.27,.27},D{.28,.50},D{.44,.562},D{.47,.591},D{.29,.615},D{.28,.78},D{.43,.811},D{.34,.875},D{.84,.94},D{.96,.98},D{0,1}},26);
+ });
+ draw(id,m*S(r,h,r),c);
+}
+inline void clock(M m,float r,float time,int type=0,Brush face=Brush(0x173552,0,.1),int count=60){
+ M a=m*S(r);
+ if(type!=2){
+  dial(a,1,.126,bronze);dial(a*T(0,0,.059),.944,.059,face);
+  dotring(a*T(0,0,.103),.804,gold,1);
+ }
+ dotring(a*T(0,0,.06),.992,gold);
+ dotring(a*T(0,0,.116),.949,gilt,1);
+ for(int j=0;j<count;j++){
+  M g=a*RZ(360.f*j/count);
+  bool large=(j%5==0);
+  if(large){
+   draw(art.gem,g*T(0,.851,.113)*S(.027,.084,.022),gilt);
+   if(type!=2)bead(g*T(0,.723,.112),.016,gilt.light(.37));
+  }else box(g*T(0,.894,.107),V{.0081,.043,.018},gold);
+ }
+ if(type==0){
+  dotring(a*T(0,0,.101),.622,bronze,1);
+  dotring(a*T(0,0,.116),.218,gilt,1);
+  for(int j=0;j<12;j++){
+   M l=a*RZ(j*30);
+   draw(art.spark,l*T(0,.433,.136)*S(.023,.178,.013),gilt);
+  }
+  for(int i:{0,1,2}){
+   float k=i==0?1:i==1?12:72;
+   M b=a*T(0,0,.162+.039*i)*RZ((i==0?37:i==1?-68:-171)-k*time);
+   float l=i==0?.49f:i==1?.725f:.855f;
+   Brush c=i==2?red.light(.53):gilt;
+   box(b*T(0,l*.37,0),V{i==2?.012f:.021f,l*1.15f,.018f},c);
+   draw(art.gem,b*T(0,l*.76,0)*S(i==2?.023:.047,l*.275,.018),c);
+   if(i<2)dotring(b*T(0,l*.59,.001)*S(1,1.4,1),.041,bronze,2);
+   bead(b*T(0,-l*.15,0),.039,c);
+  }
+  bulb(a*T(0,0,.238),.092,gilt);bead(a*T(0,0,.319),.034,light);
+ }
+}
+inline void gear(M m,float r,int teeth,Brush c,int spokes=6,bool fill=false){
+ M p=m*S(r);
+ dotring(p,.864,c,2);dotring(p*T(0,0,.104),.865,gilt,1);
+ for(int j=0;j<teeth;j++)box(p*RZ(360*j/float(teeth))*T(0,.996,0),V{2.75f/teeth,.146,.153},c);
+ if(fill)dial(p,.83,.088,c);
+ for(int j=0;j<spokes;j++)box(p*RZ(360*j/float(spokes))*T(0,.442,0),V{.101,.667,.09},c);
+ dial(p,.215,.193,c);dotring(p*T(0,0,.112),.144,gilt,2);
+}
+inline void button(M m,float press,float shine,bool title=true,float age=0,float time=0){
+ clock(m,1.45,0,1,Brush(0x153247,4,.041,.098,1.12));
+ // sunburst radiates from the same centre in the three visits, not an overlaid caption
+ for(int i=0;i<72;i++){
+  if(title&&abs(sinf(i*pi/36))<.53&&cosf(i*pi/36)<0)continue;
+  M k=m*RZ(5*i);
+  draw(art.gem,k*T(0,.934,.156)*S(.015,i%3?.12:.167,.014),gold.tint(i%3?.66f:1.1f));
+ }
+ if(title){
+  M p=m*T(0,-.88,.18);
+  box(p,V{1.594,.425,.058},night);
+  for(float y:{-.219f,.219f})box(p*T(0,y,.037),V{1.618,.009,.01},gilt);
+  for(float x:{-.812f,.812f})draw(art.spark,p*T(x,0,.044)*S(.068),gilt);
+  relief(p*T(0,0,.055),0,1.338,gilt.light(.4));
+ }
+ M c=m*T(0,title?.127:0,0);
+ dial(c*T(0,0,.173),.796,.157,bronze);
+ dial(c*T(0,0,.231),.755,.112,ebony);
+ dotring(c*T(0,0,.279),.731,gilt);dotring(c*T(0,0,.31),.607,bronze,2);
+ M h=c*T(0,0,.38-.131f*press);
+ dial(h,.55,.25,Brush(0x722222,2,.07,.41));
+ egg(h*T(0,0,.111),V{.535,.535,.17},Brush(0xb91c16,0,.134f+.25f*shine,.62f,2));
+ dotring(h*T(0,0,.204),.435,gold,1);
+ draw(art.star,h*T(0,0,.278)*RZ(-6*time)*S(.158,.191,.028),gilt.light(.14+.5f*shine));
+ if(shine>0)dotring(h*T(0,0,.203),.44,Brush(0xff9647,9,shine*.9f),1);
+ if(age>0)relief(m*T(0,.918,.224),age>40?3:2,1.68);
+}
+inline void reachArm(M m,float p,float lift,float turn,float t){
+ // the tip of index finger lands at Z = .66 when p reaches 1
+ M local=m*T(.014f+lift*.88f,.101f-lift*.31f,.649f+lift*1.13f-p*.131f)*RZ(180+turn)*RY(-29)*RX(-126)*RY(146)*S(1.81f)*T(.101,-.397,.007);
+ watchHand(local,t,1.,.12f,Brush(0x143155,3,.019,.113));
+}
+inline void vessel(Stage&s,float t,float h,float xp=0,float yp=0){
+ M p=T(xp,yp,0);
+ for(int i=0;i<7;i++){
+  float a=i*pi/3;
+  gear(p*T(1.85f*sinf(a),2.1f*cosf(a),-1.21f-.18f*(i%2))*RZ(t*(i%2?28:-28)),.935,20,i%2?gold:bronze);
+ }
+ clock(p,2.452f,0,2,bronze,60);
+ for(int k:{-1,1}){
+  M a=p*T(k*1.892f,-2.45f,.32);
+  spindle(a,.331,3.25,bronze);
+  pearLamp(a*T(0,3.25,0)*S(.91),t);
+ }
+ drum(p*T(0,-2.57,0),3.035,.21,gold);drum(p*T(0,-2.44,0),2.97,.114,Brush(0x203947,1,.053,.13));
+ for(int j=0;j<8;j++){
+  float a=twopi*j/8;
+  bulb(p*T(1.731*sinf(a),1.73*cosf(a),0),.078f,gilt.light(.14));
+ }
+}
+inline void innerSky(Stage&s,float t,Brush color=Brush(0x16547a)){
+ s.air(0x09132d,0x344360,0x283749,.038,-.046,1);
+ s.sunlight(V{-.56,1,.59},V{0,0,0},6,V{.85,.69,.58},V{.481,.548,.68});
+ s.u.post={.27,.91,1.,0};
+}
+inline void cabinet(Stage&s,float t,float press,float lift,float lean=0,float curtainP=1){
+ innerSky(s,t);vessel(s,t,0);
+ button(I,press,.32f+.56f*press,true,0,t);
+ if(lift<2.32)reachArm(I,press,lift,lean,t);
+ for(int j:{-1,1}){
+  float x=j*(1.64f+1.9f*curtainP);
+  M k=T(x,-3.57,2.05)*RZ(j*7.f*curtainP);
+  curtain(k,3.46,7.7,t,Brush(0x711720,3,.018,.162),.152f,78,true,-.242*j*curtainP);
+  curtain(T(j*4.17,-4,-2.97)*RY(-12*j),6.2,9,t+j,Brush(0x661522,3,0,.11),.21,76,true);
+ }
+ cluster(s,O,24,24,1,600);
+ s.lamp(V{-1.84,.86,.369},3.1,0xffad5b,1.29);s.lamp(V{1.89,.83,.477},3.4,0xffa84d,1.46);
+ s.lamp(V{1.35f,.622f,2.5f},3.3,0xffd5a3,.58);
+ s.lamp(V{0,.19,1.013},1.35,0xff6338,.11+.624*press);
+ motes(s,V{0,0,.1},V{4,4,2.1},241,.5f);
+}
+inline void colonnade(M m,float time,int n,float radius,float h,Brush c,float w=.35f,int lantern=1){
+ for(int i=0;i<n;i++){
+  M p=m*RY(360.f*i/n)*T(0,0,-radius);
+  drum(p*T(0,h*.5f,0),w,h,c);
+  for(float y:{.0f,.158f,h-.4f,h-.25f})drum(p*T(0,y,0),w*1.47,.15f,bronze);
+  for(float y:{.21f,.29f,h-.57f})drum(p*T(0,y,0),w*1.22,.027f,gilt);
+  draw(art.cone,p*T(0,h+.39,0)*S(w*1.64f,1.37,w*1.64f),c);
+  if(lantern){
+   M lamp=p*T(0,2.9f+.42f*sinf(i),w*1.91);
+   bulb(lamp,.129,light);
+   box(lamp*T(0,-.18,-w*.47f),V{.094,.065,w*1.53f},gold);
+   draw(art.gem,p*T(0,h+1.17,0)*S(.082,.221,.082),gilt);
+  }
+ }
+}
+inline void spire(M m,float h,float w,int key=1,Brush walls=Brush(0x36706f,7,.067,.19,.9),bool bells=true){
+ M a=m;
+ box(a*T(0,.37*h,0),V{2*w,.74f*h,2*w},walls);
+ for(int j:{-1,1})for(int k:{-1,1}){
+  M b=a*T(j*w,0,k*w);
+  rod(b*T(0,h*.40,0),w*.125,h*.8,gold.tint(.69));
+  draw(art.cone,b*T(0,.837*h,0)*S(.203*w,h*.15,.203*w),jade);
+  bead(b*T(0,h*.911,0),.074*w,gilt);
+ }
+ for(float y:{.42f,.48f,.725f})box(a*T(0,h*y,0),V{2.252f*w,.091f*w,2.252f*w},gold);
+ draw(art.pyramid,a*T(0,h*.866,0)*RY(45)*S(w*1.51f,h*.275f,w*1.51f),Brush(key%2?0x193948:0x822b23,6,.054));
+ for(int i=0;i<4;i++){
+  M p=a*RY(i*90)*T(0,0,w*1.011f);
+  for(int j:{-1,0,1}){
+   M b=p*T(j*w*.464f,.088*h,0);tablet(b,.264*w,.298*h,Brush(j==0?0xffb955:0x18293c,j==0?10:0,.25));
+  }
+  if(bells&&i==0)clock(p*T(0,.598*h,.044),w*.742f,28,0,Brush(0x34515a,0,.25));
+  else for(int j:{-1,0,1})tablet(p*T(j*.463*w,.516*h,0),.201*w,h*.17,night);
+ }
+ rod(a*T(0,h*1.044,0),.014*w,h*.103,gilt);
+ draw(art.star,a*T(0,h*1.099,0)*S(w*.23f),light);
+}
+inline void skyline(M m,float t,int count,float spread,float depth,int seed=775,int day=0){
+ for(int i=0;i<count;i++){
+  int ix=189*i+seed;
+  float w=.38f+rnd(ix)*.89f,h=2.74f+6.55f*rnd(ix+1);
+  int mode=int(6*rnd(ix+4));
+  float dx=rn(ix+2)*spread,dz=-depth*rnd(ix+3);
+  M a=m*T(dx,0,dz);
+  Brush c=Brush(mode%3==0?(day?0xd67d48:0x1d334e):mode%3==1?(day?0xe6c692:0x437377):(day?0x376d68:0x525277),0,.064,.13);
+  if(mode==0&&i<21)spire(a,h,w,i,c,false);
+  else{
+   box(a*T(0,h*.5f,0),V{w*2,h,w*1.62f},c);
+   if(i%2==0)draw(art.pyramid,a*T(0,h+w*.637,0)*RY(45)*S(1.51*w,1.37*w,1.43*w),Brush(day?0x973b30:0x2d4354));
+   else{
+    egg(a*T(0,h,0),V{w,w*1.25f,w*.816f},i%3==0?gold:jade);
+    rod(a*T(0,h+w*1.38f,0),w*.027,.97*w,gilt);
+   }
+   for(int k=-1;k<=1;k++)for(int j=0;j<4;j++){
+    panel(a*T(k*w*.42f,h-.81f-j*.97f,w*.823f),w*.195f,.47f,rnd(ix+24+k*37+j)>.46?Brush(day?0x985235:0xe69a4e,10,.29):Brush(day?0x1d555a:0x121e2b));
+   }
+  }
+ }
+}

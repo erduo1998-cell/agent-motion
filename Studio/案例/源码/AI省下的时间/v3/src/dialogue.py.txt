@@ -1,0 +1,127 @@
+"""客厅的四句实声对白。沿用本期旁白中文栅格、纹理、字距和柔影。"""
+from pathlib import Path
+from functools import lru_cache
+import hashlib, json, re, sys, subprocess as sp
+import numpy as np
+from PIL import Image, ImageFilter
+from stage import ROOT,sm
+sys.path.insert(0,str(ROOT/'captions/排字'))
+from render_alpha import load_type
+from 原版.typography_final import COLORS,TRACKING
+
+DATA=ROOT/'captions/对白.json'
+CFG=json.loads(DATA.read_text())
+A,B=CFG['start'],CFG['end']
+X,Y,W,H=CFG['tile']
+OUT=ROOT/CFG['path']
+SCALE=json.loads((ROOT/'captions/旁白区间.json').read_text())['scale_percent']/100.
+RENDER,MEASURE=load_type()
+EXTRA=TRACKING['zh']
+STEP=(87+EXTRA)*SCALE*4/3
+cue_list=CFG['cues']
+def check():
+    dialog=[k for k in json.loads((ROOT/'edit/实声.json').read_text()) if k['role']!='旁白']
+    assert [q['id'] for q in cue_list]==[k['id'] for k in dialog]==[35,37,38,39]
+    plain=lambda word:re.sub('[，。？！…]','',word)
+    narr=json.loads((ROOT/'captions/cues.json').read_text())
+    cursor=A
+    for item,source in zip(cue_list,dialog):
+        actual=''.join(r['text'] for r in item['rows'])
+        times=sum((r['onsets'] for r in item['rows']),[])
+        assert plain(actual)==plain(source['line'])
+        assert len(times)==len(actual) and all(t2>t1 for t1,t2 in zip(times,times[1:]))
+        assert cursor<=times[0]==source['frames'][0] and times[-1]<=source['frames'][1]
+        assert source['frames'][1]+10<=item['end']<=B
+        assert not any(c['start']<item['end'] and c['end']>times[0] for c in narr)
+        cursor=item['end']
+    assert B-A==461 and SCALE==.9 and abs(STEP-111.6)<1.e-6
+@lru_cache(None)
+def glyph(c):
+    # Use the actual upper mask from the bilingual typesetter with no second line in the action area.
+    (top,mask,_),_,_=MEASURE(c,'He')
+    cell=Image.new('RGBA',(160,160))
+    pos=((160-mask.width)//2,110+top)
+    matte=Image.new('L',(mask.width+24,mask.height+24))
+    matte.paste(mask,(12,16))
+    halo=Image.new('RGBA',matte.size)
+    halo.putalpha(matte.filter(ImageFilter.GaussianBlur(3)).point(lambda v:round(v*.30)))
+    cell.alpha_composite(halo,(pos[0]-12,pos[1]-12))
+    ink=Image.new('RGBA',mask.size,(*COLORS['white'],0))
+    ink.putalpha(mask)
+    cell.alpha_composite(ink,pos)
+    return cell.resize((144,144),Image.Resampling.LANCZOS).resize((192,192),Image.Resampling.LANCZOS)
+@lru_cache(500)
+def pop(c,t):
+    mark=c in '…？'
+    motion=[(.77,22,.48),(.945,3,.94),(1.035,-9,1),(1.058,-13,1),(1.035,-9,1),(1.01,-4,1),(1,-1,1),(1,0,1)]
+    size,dy,opacity=motion[t]
+    if mark:
+        size=1.+.6*(size-1.)
+        dy=round(dy*.36)
+        if c=='…': opacity=(.30,.65,.87,1.,1.,1.,1.,1.)[t]
+    tile=glyph(c)
+    if size!=1:
+        w=round(96*size)*2
+        tile=tile.resize((w,w),Image.Resampling.LANCZOS)
+    if opacity<1:
+        tile=tile.copy()
+        tile.putalpha(tile.getchannel('A').point(lambda v:round(v*opacity)))
+    return tile,dy
+def words(f):
+    for q in cue_list:
+        if f<q['rows'][0]['onsets'][0] or f>=q['end']:continue
+        # Avoid the eye as the sleeping figure sits up. After that gesture the anchor is fixed.
+        x=q['x']+round(96*sm(f,5118,5143)) if q['id']==35 else q['x']
+        for line in q['rows']:
+            for i,(c,n) in enumerate(zip(line['text'],line['onsets'])):
+                if n>f:break
+                yield c,n,round(x+STEP*(i+.5)),line['y'],q['end']
+def draw(f):
+    out=Image.new('RGBA',(W,H))
+    end=0
+    for c,on,cx,cy,end in words(f):
+        sprite,dy=pop(c,min(f-on,7))
+        out.alpha_composite(sprite,(cx-X-sprite.width//2,cy-Y+dy-sprite.height//2))
+    if end and f>=end-5:
+        alpha=1.-sm(f,end-6,end)
+        out.putalpha(out.getchannel('A').point(lambda v:round(v*alpha)))
+    return out
+
+def make():
+    check()
+    path=OUT.with_suffix('.partial.mov')
+    proc=sp.Popen(['ffmpeg','-v','error','-nostdin','-y','-f','rawvideo','-pix_fmt','rgba','-s',f'{W}x{H}','-framerate','60','-i','-','-an','-c:v','qtrle','-pix_fmt','argb','-video_track_timescale','60000','-movflags','+faststart',str(path)],stdin=sp.PIPE)
+    sha=hashlib.sha256()
+    track=[]
+    for f in range(A,B):
+        frame=draw(f)
+        bbox=frame.getbbox()
+        if bbox:
+            assert bbox[0]>0 and bbox[1]>0 and bbox[2]<W and bbox[3]<H
+            track.append([f,list(bbox),''.join(c for c,*_ in words(f))])
+        buf=frame.tobytes()
+        sha.update(buf);proc.stdin.write(buf)
+    proc.stdin.close()
+    assert proc.wait()==0
+    decoded=sp.check_output(['ffmpeg','-v','error','-i',str(path),'-map','0:v','-pix_fmt','rgba','-f','hash','-hash','sha256','-']).decode().split('=')[-1].strip()
+    assert decoded==sha.hexdigest(),(decoded,sha.hexdigest())
+    path.replace(OUT)
+    proof=dict(source=str(DATA.relative_to(ROOT)),plate=CFG['path'],start=A,end=B,tile=CFG['tile'],ink_frames=len(track),frames=B-A,raw_hash=decoded,sha256=hashlib.sha256(OUT.read_bytes()).hexdigest(),typeface='STHeiti Medium.ttc',face_index=1,size_design=87,scale=SCALE,step=STEP,tracking=EXTRA,stationary_size=104.4,track=track)
+    (ROOT/'review/对白透明层.json').write_text(json.dumps(proof,ensure_ascii=False))
+    print({k:v for k,v in proof.items() if k!='track'})
+def mock():
+    import rushes
+    check()
+    data=np.load('tmp/room.npz')
+    imgs={}
+    for f,px in zip(data['ids'],data['frames']):
+        pic=Image.fromarray(px)
+        ink=draw(int(f)).resize((W//6,H//6),Image.Resampling.LANCZOS)
+        pic.paste(ink,(X//6,Y//6),ink)
+        imgs[int(f)]=np.asarray(pic)
+    ids=[5104,5120,5134,5143,5187,5212,5232,5265,5314,5329,5398,5412,5431,5443,5454,5475]
+    rushes.sheet(imgs,ids,4,'客厅试排',(.51,.96))
+    rushes.sheet(imgs,[5143,5265,5329,5443],2,'出字构图')
+if __name__=='__main__':
+    if '--mock' in sys.argv:mock()
+    else:make()

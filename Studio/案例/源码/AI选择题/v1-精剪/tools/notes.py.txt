@@ -1,0 +1,56 @@
+"""将实际分段、声部与导演表合在同一时钟，以供复看和点修。"""
+import sys
+sys.path.insert(0,'src')
+from timing import *
+from collections import defaultdict
+def load(f):return json.load(open(f))
+def tm(t):
+ u=round(t*1000)
+ m,k=divmod(u,60000)
+ return f'{m:02}:{k//1000:02}.{k%1000:03}'
+def span(a,b):return tm(a)+'–'+tm(b)
+score=load('music/乐谱.json')
+info=Path('plan/段落设计.tsv').read_text().splitlines()
+m=load('edit/镜头表.json')['parts']
+assert len(info)==len(m)
+rx=load('mix/反应与环境.json');fx=load('mix/动作拟音.json')
+table=['# AI 选择题 · v1 导演表','','有人一眼就能否决 AI 给出的结果，轮到自己描述却只能说“高级一点”。先让观众和那根光标一起卡住，再给他两段六秒的片子。等观众亲自选过一遍，再告诉他 AI 还可以出题，连他自己都能想出第三种拍法。','',
+'两次出现的那只眼睛负责开头和收尾。第一次倒映着观众还没见过的小鱼，第二次观众已经知道小鱼从哪里来。手写字、阅读锚点和字形代码见[字稿](字稿.md)。','',
+'## 一条时间线','','源时间指指定 r3 文件内的时间。镜头范围以成片零基帧为准，包含起点，去掉终点。口播与原声之外的空隙可在[样本映射](../edit/映射.json)中定位。动作说明内的秒数按成片近似阅读，具体音头按逐帧表。每行的函数名指向同一位导演维护的镜头程序。','',
+'|成片时码与段号|源时码|观众此刻的问题|画面依据和动作|看清与交接|听见什么|画面程序|',
+'|---|---|---|---|---|---|---|']
+json_rows=[]
+for i,(p,s) in enumerate(zip(m,info)):
+ q,action,read,sound=s.split('\t')
+ a,b=p['first']/F,p['end']/F
+ aa,bb=position(a),position(b)
+ if i==4:source='停在 00:40.350'
+ else:source=span(aa,min(bb,326.546))
+ fn,sub=p['script'].split('.')
+ table.append(f"|**{i+1:02d}　{p['name']}**<br>{span(a,b)}|{source}|{q}？|{action}|{read}|{sound}|[{sub}](../src/{fn}.py)|")
+ row=dict(**p,source_time=source,program_time=span(a,b),question=q,action=action,read=read,sound=sound)
+ row['reaction']=[dict(frame=j['落点帧'],name=j['动作']) for j in rx if p['first']<=j['落点帧']<p['end']]
+ row['action_audio']=[dict(frame=j['落点帧'],name=j['动作']) for j in fx if p['first']<=j['落点帧']<p['end']]
+ row['music']=[v['name'] for v in score['cues'] if v['start']<b and v['release']>a]
+ json_rows.append(row)
+write('edit/逐镜声画表.json',json_rows)
+table+=['','## 声音留出的时间','','|r3 的切点|成片时间|增加秒数|用途|','|---|---|---:|---|']
+for t,d,s in GAPS:table.append(f'|{tm(t)}|{span(shift(t),shift(t)+d)}|{d:.2f}|{s}|')
+table+=['','所有人声原速保留。最后一句后只放按下发送、回到眼睛的声音和水下余响。末尾的光屑相位接回开场。','',
+'## 证据和创意边界','','- 微信段只用录屏中选出的独立原气泡。匿名位置为重新生成的遮挡纹理。蓝色原话和另外几处模型界面取自用户提供的截图。画面用这些资料解释收到什么要求，不把合成的转场当作现场操作速度。','- 雪镇的取景、光线变化和后续质感演示在后期完成，画面只接入雪景切片。','- 00:40.950 开始的 A 和 B 分别完整放映六秒。后续复看为剪辑引用。五幅试镜来自本次另外制作的两张图。第三条是按旁白想象剪出的效果，用两条原片、单独的海面和小金鱼动效组合。','- 音源记录见[本期音源](../mix/本期音源.md)。分镜、动作声和乐段可在[逐镜声画表](../edit/逐镜声画表.json)同时查看。']
+Path('plan/导演表.md').write_text('\n'.join(table)+'\n')
+score_notes=['# AI 选择题 · 配乐与混音','',
+'原配音的三个人声位置安排在画面中间和微信两侧。声像略分开，旁白正中，发问时让前面的鼓点退一步。近场的光标负责短促应答，远处的人声负责犹豫、惊讶和笑。','',
+'## 四个原创主题','','- **游标**在问答时留出空拍。以短琴音、干鼓和切分的吉他跟着“退格”“发送”走，笑声在第四个字打完后回答。','- **第五格**在两条样片都放完后才起，试镜与第三种选择再次出现。吉他和电琴负责拍点，低音保留向前的感觉，选项停稳就减密度。','- **隔窗**给雪镇、看到以后和结尾。放慢和弦更换，给“我也不知道”的停顿留空间。','- **潮线**从 04:17.340 开始逐步压缩节拍。钢琴、弦乐、通鼓和环境声叠到风暴最高处，04:30 左右撤去主节奏，04:33.600 把重音留给喷嚏。','',
+'前期参考《豆包真人带货》和《登月》里的问答、转折和乐器收尾。本期沿用问完等回应、样片原声独占、停鼓保留尾音的处理，重新按定剪时长谱曲。','',
+'|乐段|成片区间|速度 BPM|','|---|---|---:|']
+for v in score['cues']:
+ tempo='渐快' if v['bpm']=='accelerando' else v['bpm']
+ score_notes.append(f"|{v['name']}|{span(v['start'],v['release'])}|{tempo}|")
+score_notes+=['','以上为编曲起点与放音结束点。乐器延音和小提示音可位于区间以外，实际以[配乐轨](../mix/05-原创配乐.wav)为准。首映 00:40.950 至 00:52.950 被完整保护。','',
+'## 重做声音时','','[乐谱](乐谱.json)共 %d 个音符或击打事件。四组等长编曲分轨见 [stems](stems)，供重新编曲使用。它们还要经过配乐总线、旁白避让和最终平衡，不要与 05 配乐重叠播放。'%len(score['notes']),'',
+'剪辑工程默认只响 09 总混。要独立修改，在关闭 09 后启用 01 至 08，所有轨道保持起点相同，初始增益 0 dB、声像居中。编曲与采样详见 [write.py](write.py) 和 [录音来源](录音来源.md)。逐段音量、闪避和总线处理留在 [balance.py](../src/balance.py) 与 [分轨参数](../mix/分轨.json)。','',
+'29 段画面本身都没有音轨。04 包括样片首映和后续原声复看，06 是动作拟音，07 是环境，08 是表情反应与观众。要降低台下的笑声，先按[反应与环境](../mix/反应与环境.json)找时间，只在 08 调整。']
+Path('music/本期说明.md').write_text('\n'.join(score_notes)+'\n')
+print('导演表',len(json_rows),'乐段',len(score['cues']),'留白',sum(z[1] for z in GAPS))
+

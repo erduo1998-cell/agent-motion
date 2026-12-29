@@ -1,8 +1,24 @@
-# Agent Motion · 简体中文
+# Agent Motion · Studio
 
-[打开中文作品展厅](../../README.md) · [看全部样片](../../examples/gallery/README.md) · [安装说明](../getting-started.md)
+[![Echo · 9 s](../studio/echo.gif)](../studio/echo.mp4)
 
-五套流程独立使用。你选效果、风格和时窗，Agent 在范围内设计、制作、检查和返修。查库只给候选，按需授权套用和组合。
+[下载 Studio · 3.4 MiB](../../downloads/studio.zip?raw=1) · [安装说明](../getting-started.md)
+
+新建「我的视频制作」文件夹，用本机 Agent 打开并新开会话。把项目名换成自己的，复制整段发送。
+
+```text
+请把 Agent Motion 的完整视频制作工作区 Studio 配置到我当前打开的「我的视频制作」项目里。
+仓库地址是 https://github.com/erduo1998-cell/agent-motion
+请按仓库的安装指南只安装 Studio，保留已有文件，不下载其他工作流或样片包。
+检查本机环境，补齐项目依赖，给我看四款字幕实样，再问我配乐、字幕和混音偏好。
+保存我的选择，跑一次自检，告诉我素材放在哪里。等我交第一期素材再开始制作。
+```
+
+正式制作须使用 **6.3 Astra** 并开启 **持续模式**。作者制作 3 分钟视频约需 1 小时。保留模型的设计自由，谨慎添加长期规则。
+
+## 五套专项工作流，按需单独安装
+
+[template-library](../../downloads/template-library.zip?raw=1) · [talk-motion](../../downloads/talk-motion.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
 
 ## [给口播加包装](../../02-口播动效/README.md)
 

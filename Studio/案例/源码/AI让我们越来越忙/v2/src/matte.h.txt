@@ -1,0 +1,9 @@
+#pragma once
+// Independent backplate for the view behind the aircraft. No plane is
+// baked into it, so the open engine, wheels and wings cast their own shadows.
+inline void harbour(){
+ Air::seashore(.6);
+ camera(v(.092,2.39,4.123),v(-.136,2.014,-3.484),42.3,.0025,0,-.025);
+ C.dust=.09;C.glow=.111;C.vignette=.16;C.lower=.09;C.rim=rgb(0xffbf68)*1.72;
+ C.haze=rgb(0xffd19b)*.44;C.sun=.74;
+}

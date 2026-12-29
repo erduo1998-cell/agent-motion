@@ -1,0 +1,137 @@
+"""Two doors. First 54 seconds."""
+from office import *
+from clockwork import HONEY,MINT
+from composite import quickframe
+def calendar(p,m,t):
+ n=m
+ y=E['year']
+ p.box(n@T(0.,0.,-.05),(2.764,1.83,.144),'853e24',.064,kind=1)
+ p.box(n@T(0.,.0,.04),(2.642,1.74,.097),'f1d5a7',.045,kind=5,rate=114.)
+ p.box(n@T(0,.684,.11),(2.622,.355,.038),'b63821',.013,kind=11,rate=24)
+ for i in range(10):p.ring(n@T(-1.+2*i/9,.907,.083)@RY(90),.138,.023,GOLD,nn=32,kk=8,**BRASS)
+ label(p,n@T(0,-.021,.107),'一年后',.564,'422428',weight=1.17)
+ for i in [-1,1]:
+  p.box(n@T(i*.832,-.56,.11),(.479,.016,.012),'843c22',.005)
+ label(p,n@T(0,-.566,.108),'365',.173,'a33d23',face='din')
+ # sheets hinged at the punched edge in deliberate succession
+ for j in reversed(range(5)):
+  u=sm(t,y[0]+.116*j,y[1]-.116*(4-j))
+  if u>=1:continue
+  a=n@T(0,.77,.163+.029*(4-j))@RX(-171*u)@T(0,-.793,0)
+  p.box(a,(2.588,1.595,.024),'f5ddb2',.011,kind=5,rate=144)
+  p.box(a@T(0,.638,.016),(2.598,.304,.008),'b83a2a',.004,flags=3)
+  number(p,a@T(0,-.064,.021),['01','04','07','10','12'][j],.812,'532c21')
+  for i in range(-3,4):p.box(a@T(.173*i,-.634,.020),(.061,.031,.009),'9f5536',.004,seg=1)
+def duet(p,t,fn):
+ # Two views retain their own camera parallax. Brass divider pins the shared centre.
+ out=np.zeros_like(p.pixels);n=p.w//4
+ for i in [0,1]:
+  p.begin(t)
+  fn(p,t,i)
+  dest=out[:,2*i*n:2*(i+1)*n]
+  dest[:]=p.flush()[:,n:3*n]
+ k=max(1,p.w//950)
+ out[:,n*2-k*2:n*2+k*2]=[51,27,21,255]
+ out[:,n*2-k:n*2+k]=[198,147,77,255]
+ return out
+def nameplate(p,m,it):
+ for s in [-1,1]:p.box(m@T(.671*s,.0,0.),(.008,.252,.014),GOLD,.004)
+ label(p,m@T(0,0,0),it,.186,IVORY,weight=1.18,em=.257)
+def mast(p,t,id):
+ # Tactile oversized AI toggle and an adjustable shade, photographed from the same sockets.
+ v=sm(t,E['ai'][id]-.173,E['ai'][id])
+ d=p
+ room(p,I,t,id,header=False);wall(p,I)
+ chair(p,T(0,0,-.2),id)
+ sitter(p,I,t,id,chairOn=False)
+ desk(p,I,t,id,lit=False)
+ m=T(-1.415,1.265,1.162)@S(.877)
+ lamp(p,m,v)
+ a=m@T(0,.211,.156)@RX(-18+8*v)
+ p.box(a,(.622,.419,.132),'9d6936',.063,kind=1)
+ p.box(a@T(0,.0,.072),(.573,.356,.071),'d5a255',.035,**BRASS)
+ b=a@T(0,0,.149-.044*v+.014*hit(t,E['ai'][id],17,39))
+ p.box(b,(.483,.306,.113),['175458','983a1a'][id],.05,kind=11,rate=22.)
+ label(p,b@T(0,.0,.059),'AI',.241,'ffe9aa',face='avb',em=.12+1.71*v)
+ for s in (-1,1):screw(p,a@T(.264*s,.005,.113),.018)
+ atmosphere(p,t,c=(-1.43,1.672,1.26),width=4.,floor=.77)
+ k=sm(t,5.087,7.421)
+ eye=(-1.89+.558*k,2.19-.254*k,3.85-.47*k)
+ p.camera(eye,(-1.415,1.65,1.227),32.,(-1.415,1.435,1.52),.048)
+def portrait(p,t,id):
+ atmosphere(p,t,c=(0.,2.4,0.),width=7.2,floor=.75)
+ wall(p,I)
+ room(p,I,t,id,header=False)
+ desk(p,I,t,id)
+ k=sm(t,.01,1.404)
+ side=1-2*id
+ u=sm(t,.454+.309*id,1.237+.18*id)
+ sitter(p,I,t,id,'open',look=(-1.+9.*u,16*side*(1-u),side*(-6+5*u)),gaze=(side*.594*(1-u),-.522*u),smile=.986-.24*u)
+ eye=(.076*side,3.08-.112*k,4.81+1.86*k)
+ tar=(.0,2.352-.264*k,.158)
+ p.camera(eye,tar,34,(0,2.386,.63),.045)
+def double(p,t,q=0):
+ # Both calendars and the work tiles stay legible in the two-shot.
+ atmosphere(p,t,width=17.8,dual=True,floor=.688,ev=.933)
+ wall(p,I,True)
+ for id in [0,1]:
+  m=T((id*2-1)*R,0,0)
+  room(p,m,t,id,dual=True)
+  desk(p,m,t,id)
+  if t<24.317:sitter(p,m,t,id,'open')
+  elif id==0:
+   a=sm(t,24.327,25.62);b=sm(t,27.03,28.1);c=sm(t,29.52,30.12)
+   sitter(p,m,t,id,'calm',look=(5-9*a+9*c,18*a-17*b,3*a-7*b+5*c),gaze=(.615*a-.588*b,-.426+.56*a),smile=.74)
+  else:
+   a=sm(t,24.34,25.48);b=sm(t,27.347,28.24);c=sm(t,29.583,30.12)
+   chair(p,m@T(-.536,0,-.61)@RY(-16),1)
+   actor(p,m@T(1.67,.013,-.847)@RY(105.-118*a),1,t,look=(-3.,-23.*a+23*b,-7.*a+6*b),gaze=(-.62*a+.58*b,.06),smile=.62+c*.26)
+ if t<7:
+  u=sm(t,1.324,5.145)
+  p.camera((-.211+.361*u,5.517-.272*u,18.68-.69*u),(0.,2.641-.229*u,0.),34.4,focus=(0,2.74,1.256),dof=.006)
+ else:
+  u=sm(t,24.17,27.07);b=sm(t,29.5,31.07)
+  p.camera((.22-.36*u,4.882+.29*u,18.836-.606*b),(0.,2.24+.78*u,.024),34.32,focus=(0,2.449,1.3),dof=.006)
+  if t<31.118:
+   from choices import sign
+   sign(p,t,False)
+def salary(p,t):
+ id=int(t>=13.36)
+ atmosphere(p,t,c=(0,2.94,0),width=10.5,floor=.679,ev=.874)
+ wall(p,I);room(p,I,t,id)
+ desk(p,I,t,id)
+ sitter(p,I,t,id,'open')
+ # hero reaction to the flip; then wait for the second person's unchanged figure
+ if t<10.57:
+  k=sm(t,8.46,10.68)
+  eye=(2.98-.96*k,3.41-.33*k,5.84+.918*k)
+  p.camera(eye,(.026,2.14,.297),32.,(0.,2.42,.719),.044,roll=-1.278*(1.-k))
+ elif t<13.36:
+  v=sm(t,10.53,12.84)
+  p.camera((-.418+.392*v,4.25-.171*v,11.91-.332*v),(.02,2.694+.073*v,.73),33.49,(0.,3.65,1.32),.012)
+ elif t<15.98:
+  u=sm(t,13.36,15.98)
+  p.camera((-2.381+.79*u,2.706+.478*u,6.046+.681*u),(.012,2.06,.41),32.,(0.,2.35,.739),.038,roll=1.291*(1.-u))
+ elif t<21.52:
+  u=sm(t,15.95,19.17);v=sm(t,19.45,21.413)
+  p.camera((.568-.637*u,4.196+.643*v,11.77+.29*v),(.028,2.722-.193*v,.7),33.5,(0.,3.2,1.24),.009)
+ else:
+  u=sm(t,21.504,24.333)
+  eye=(-.72+1.076*u,2.862+.737*u,8.847-2.238*u)
+  p.camera(eye,(.087+1.428*u,1.94+.355*u,.148-.70*u),29.678,(.014+1.9*u,2.348,-.083-.794*u),.036)
+def draw(p,t):
+ if t<1.358:return duet(p,t,portrait)
+ if t<5.26:double(p,t)
+ elif t<7.397:return duet(p,t,mast)
+ elif t<8.56:
+  k=sm(t,7.357,8.55)
+  p.camera((.198-.161*k,2.999-.471*k,4.55-.61*k),(0,2.011,.0),34.54,(0,2.151,.114),.051,roll=3.74*(1.-k))
+  p.lighting((0.,2.17,.0),7,soft=(.17,.139),floor=.83,upper=(.23,.275,.32),lower=(.168,.116,.081),gain=.858)
+  world(p,I,0,t,width=9.)
+  calendar(p,T(0,2.241,.193),t)
+ elif t<24.32:salary(p,t)
+ elif t<31.118:double(p,t)
+ else:
+  from choices import questions
+  return questions(p,t)
+

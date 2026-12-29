@@ -1,0 +1,28 @@
+"""留存实用的原始图层、配音时间线和插片。源文件只读，已归档内容有差异即停。"""
+from pathlib import Path
+import shutil,json,hashlib
+R=Path(__file__).resolve().parents[1]
+handoff=R.parent/'交接-1216'
+idx=json.load(open(handoff/'素材索引.json'))
+home=Path(idx['插片原始工程'][0]['path']).parent
+def sha(p):
+ with open(p,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def keep(src,dest):
+ dest.parent.mkdir(parents=True,exist_ok=True)
+ if not dest.exists():shutil.copy2(src,dest)
+ a=sha(src)
+ assert a==sha(dest),str(dest)
+ lines.append(dict(file=str(dest.relative_to(R)),bytes=dest.stat().st_size,sha256=a))
+lines=[]
+if __name__=='__main__':
+ for row in idx['正式声音与同版字幕']:
+  src=Path(row['path']);assert sha(src)==row['sha256'];keep(src,R/'media/clock'/src.name)
+ for rel in [Path(f) for f in ('film.mp4','film.camera.json','input/narration.srt','input/voice.wav','direction/board.json','direction/content.json')]:
+  keep(home/rel,R/'media/film'/rel)
+ for name in ('artemisCrew4','earthGazer','earthrisePrint','farSideBasin','lunarRidge','openingMoon','orionCraft','padGrate','plumePrint','slsRocket','spaceCoast'):
+  keep(home/'art'/(name+'.png'),R/'media/film/art'/(name+'.png'))
+  if (home/'direction/art-receipts'/(name+'.json')).is_file():keep(home/'direction/art-receipts'/(name+'.json'),R/'media/film/direction/art-receipts'/(name+'.json'))
+ assert sha(R/'media/film/film.mp4')==idx['插片原始工程'][0]['sha256']
+ assert sha(R/'media/film/direction/content.json')==json.load(open(R/'screen/process/artemis-source.json'))['sha256']
+ (R/'media/manifest.json').write_text(json.dumps(lines,ensure_ascii=False,indent=2))
+ print('verified local archive',len(lines),sum(q['bytes'] for q in lines))

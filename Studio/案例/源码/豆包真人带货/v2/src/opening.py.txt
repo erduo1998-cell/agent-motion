@@ -1,0 +1,134 @@
+from studio import *
+THUMBS=[(3,246),(0,38),(1,200),(2,62),(4,312),(3,61),(0,179),(2,42),(3,81),(4,17),(1,314),(0,116),(3,261),(2,200),(5,197),(0,291)]
+def eyes(p,x,y,t,s=1,alpha=1):
+ # Ocular saccades anticipate the changing cards. Lids close over the iris instead of scaling it.
+ scan=inter(t,0,.19,.335,.16,.434,-.256,.715,-.28,.845,.325,1.12,.2,1.27,-.27,1.6,-.23,1.72,.294,2.01,-.23,2.15,.26,2.47,-.216,2.56,.18,2.89,-.13,3.14,-.16,3.31,.14,3.72,.16,3.83,.35,4.04,.32,4.29,0,4.81,0)
+ look=inter(t,0,.19,.32,.26,.74,.32,1.7,.24,2.52,.3,2.99,-.016,3.68,-.096,3.88,-.02,4.2,.088,4.8,.15)
+ shut=inter(t,0,.88,.25,1,1.34,.97,1.405,0,1.529,1,2.29,.956,2.69,.72,3.11,.32,3.42,.27,3.8,.33,4.23,1.,4.75,1)
+ amp=1+.055*bump(t,4.23,.17)
+ with p.group(x,y,s=s*amp,rz=-5.3*bump(t,3.33,.36),a=alpha):
+  for i in [-1,1]:
+   xx=155*i
+   u=shut
+   y1=6*i*bump(t,3.3,.45)
+   p.box(xx+7,y1+123*u,240,84,'#274883',39,.136,soft=27,ellipse=1)
+   p.glow(xx-6,y1+33,390,388,'#6b91e2',.28)
+   p.box(xx,y1,306,350,'#FFFFFF',0,1,mode=18,ellipse=1,params=(scan-i*.07,look,max(.015,u),-i*.113*(1-u)),aux=(.48+.067*bump(t,4.31,.21),0,0,0))
+def lettering(p,t):
+ a=accent(t,4.23,4.72)
+ with p.group(800,547,s=1+.033*bump(t,5.51,.36),rz=-3*(1-a),ry=-16*(1-a),a=a):
+  for j,mark in enumerate([4.79,4.99,5.20,5.43]):
+   z=rise(t,mark-.17,mark+.17);e=pop(t,mark-.15,mark+.25,.94)
+   if z<.01:continue
+   k=1-(1-e)*.25
+   x=(j-1.5)*269
+   c=DARK if j<2 else SAPPHIRE
+   with p.group(x,88*(1-e),s=k,a=z,rx=24*(1-e)):
+    p.img('art/word%d.png'%j,0,0,274,274,mask=True,c=c,to=('#212634' if j<2 else '#126afa'),ang=34)
+    if j==1:
+     for l,col in enumerate(['#4889ff','#22babb','#ffb23c','#ef5b58']):
+      q=pop(t,4.9+l*.047,5.24+l*.047,1.42)
+      p.circle((l-1.5)*57.5,87+(1-q)*28,32*q,col)
+ c=inter(t,4.48,277,4.78,538,5.01,796,5.26,1070,5.51,1358)
+ p.box(c,542,7,214,SAPPHIRE,4,swell(t,4.44,4.59,5.62,5.74)*(1-.97*swell(t,4.57,4.68,5.48,5.55)))
+def opening(p,t):
+ light(p,amt=1.46)
+ intro=accent(t,.06,.68)
+ squint=accent(t,2.44,3.2);dis=accent(t,3.98,4.72)
+ p.glow(800,548,1320,810,W,.64)
+ # An infinite reel bends around the same pair of eyes.
+ if t<3.63:
+  step=inter(t,-.18,.07,.4,.82,.738,1.08,1.22,2.37,1.72,3.55,2.38,8.81,2.99,12,3.49,12.54)
+  speed=inter(t,0,.62,.39,0,1.1,.2,1.42,.1,2.04,1,2.46,.64,2.92,.07)
+  step+=.081*sin(t*4.3)
+  for j in sorted(range(-4,len(THUMBS)),key=lambda j:-abs(j-step)):
+   f=j-step
+   if abs(f)>4.2:continue
+   ex=accent(t,2.48+.055*(f+2.4),3.20+.048*(f+2.4))
+   x=800+f*317
+   y=826+32*abs(f)**1.64+(1-intro)*340+644*ex
+   z=-52*f*f+43*exp(-f*f*2)
+   with p.group(x,y,z,ry=-13*f,rz=6*f-11*ex,rx=-7+14*ex,a=1-ex,s=.96-.08*min(2,abs(f))):
+    k=still(p,*THUMBS[j])
+    p.shade(0,2,277,333,42,.73,.67)
+    pic(p,k,0,0,277,333,42,v=.397,lod=min(4.75,abs(f)*.97+speed*1.2),rim=2)
+ # clear bottom of frame
+ p.box(800,1080,1620,274,opa('#f9faff',0),0,1,to='#f9faff',ang=90)
+ p.box(800,1160,1620,202,opa('#f9faff',0),0,1,to='#f9faff',ang=90)
+ if t<4.8:
+  x=800-176*squint-688*dis;y=555-203*intro+186*squint-131*dis
+  mag=1.56-.66*intro+.18*squint-.35*dis
+  eyes(p,x,y,t,mag,1-dis)
+  u=pop(t,3.05,3.53,1.16)*(1-sm(t,4.48,4.65))
+  if u>.02:
+   roll=accent(t,4.01,4.655)
+   with p.group(1174-806*roll,424+35*(1-u)+119*roll+51*sin(pi*roll),s=1+.39*roll if t>4 else u,a=u,rz=2.5*(1-u)-7*sin(pi*roll),ry=-19*sin(pi*roll)):
+    glass(p,0,0,384,179,89,.76,t)
+    p.txt('就这？',24,0,88,DARK,'pm',1-sm(t,4.1,4.52))
+    p.circle(-183,95,40,W,1-roll);p.circle(-227,129,21,'#d0deff',1-roll)
+  if t>3.77:
+   e=accent(t,3.84,4.69)
+   p.glow(740,530,1100,510,'#87abff',.27*sin(e*pi))
+ a=swell(t,4.45,4.60,5.79,6)
+ if a:
+  w=inter(t,4.39,464,4.78,725,5.03,982,5.24,1244,5.5,1371,5.79,1324,6,1855)
+  h=inter(t,4.36,211,4.84,391,5.56,397,5.8,412,6,1100)
+  x=inter(t,4.41,455,4.61,386,4.78,464,5.03,579,5.24,716,5.51,800)
+  glass(p,x,543,w,h,h/2,1.0,t*1.82,a)
+ if t>=4.33:lettering(p,t)
+ # Fast iris opens from the last colored dot, ending exactly on the first kick.
+ if t>5.71:
+  r=fall(t,5.71,6,2.84)
+  x=mix(752,800,r);y=mix(635,600,r)
+  p.circle(x,y,34+r*2181,'#ed433a',.96)
+  if r>.083:
+   w=r*2035;pic(p,still(p,5,24),800,600,1600,1200,v=.35,z=1.108+.086*(1-r),clip=(x-800,y-600,w,w),cr=w*.5)
+def runway(p,t):
+ t0=p.tick/F
+ row=next(q for q in EDL if q['start']<=t0<q['end'])
+ a,b=row['start'],row['end']
+ u=lin(t,a,b);f=(p.tick-row['first'])//2
+ n=(row['endframe']-row['first'])//2
+ beat=row['beat']
+ p.box(800,600,1600,1200,'#0c0d0f')
+ def take(j,w,h,x,y,filling=False):
+  k,s,z,v,mag=row['rolls'][j];p0=f/max(1,n-1)
+  tx=raw(p,k,round(mix(s,z,p0)),j)
+  if filling:v=v*max(0,(w-657)/943)+.5*min(1,(1600-w)/943)
+  mag+=.032*u if not j else .013*u
+  if beat==0:mag+=.108*(1-rise(u,0,.61))
+  pic(p,tx,x,y,w,h,v=v,z=mag)
+ if len(row['rolls'])==1:
+  take(0,1601,1201,800,600)
+ else:
+  # No duplicated edges. The side wings have their own real takes, all meet on the same footfall.
+  enter=accent(u,0,.24) if beat in (2,12,24,33.5) else 1
+  split=inter(u,0,548,.48,575,1,609,fn=lin)
+  if beat in (26,28):split=inter(u,0,604,1,560,fn=lin)
+  core=mix(1600,split,enter)
+  if enter>.001:
+   gap=5;edge=(1600-core)/2
+   if edge>gap:
+    take(1,edge-gap,1200,edge*.5-gap*.5,600)
+    take(2,edge-gap,1200,1600-edge*.5+gap*.5,600)
+  take(0,core,1200,800,600,True)
+def headline(p,t):
+ light(p)
+ q=accent(t,26.03,26.93)
+ i=248+min(18,max(0,round((t-26)*24)))
+ if t>=26.77:i=min(355,267+int((t-26.77)*24))
+ with p.group(mix(800,1163,q),mix(600,541,q),ry=9*bump(t,26.48,.21),rz=2.3*bump(t,26.55,.25)):
+  w=mix(1600,556,q);h=mix(1200,908,q)
+  if q:p.shade(0,0,w,h,58*q,.72*q,.64)
+  pic(p,raw(p,6,i),0,0,w,h,58*q,v=mix(.32,.5,q),z=mix(1.031,1.,q))
+ if q>0:
+  with p.group(444,541,a=accent(t,26.33,26.81)):
+   p.img('art/logo.png',-110,-213,77,77,r=38)
+   p.txt('豆包工作',45,-211,51,DARK,'pm')
+   for j in range(3):
+    a=rise(t,27.18+.15*j,27.85+.15*j)
+    with p.group((j-1)*221,84*(1-a),s=.73+.27*a,a=a,ry=-31*(1-a),rz=-5*(1-a)):
+     p.img('art/letter%d.png'%j,0,0,221,221,mask=True,c=DARK if j!=1 else SAPPHIRE)
+   a=rise(t,27.97,28.51)
+   p.txt('服装带货视频',0,203+18*(1-a),62,DARK,'pm',a,track=.08)
+ floor(p,1-sm(t,26,26.46))

@@ -1,0 +1,15 @@
+from grab import *
+def window(i,start,stop,fps,roi,scale=1,c=4):
+ x,y,w,h=roi; W=int(w*scale)//2*2;H=int(h*scale)//2*2
+ root=Path('thumbs')/f'win{i}_{int(start)}'
+ root.mkdir(exist_ok=True)
+ cmd=['ffmpeg','-v','error','-threads','3','-ss',str(start),'-t',str(stop-start),'-i',src[i-1]['path'],'-map','0:v:0','-an','-vf',f'crop={w}:{h}:{x}:{y},fps={fps}:round=up,scale={W}:{H}:in_color_matrix=bt709:out_range=pc,format=rgb24','-threads','1','-compression_level','3','-y',str(root/'%03d.png')]
+ subprocess.run(cmd,check=True)
+ frames=sorted(root.glob('*.png'))
+ ts=[start+j/fps for j,_ in enumerate(frames)]
+ tile(i,ts,frames,limit=20,c=c,name=f'win{int(start)}',W=W,H=H)
+if __name__=='__main__':
+ window(3,49,57,2.5,(604,500,780,620),.55)
+ window(4,280,286,3,(580,124,2440,1336),.18)
+ window(3,1,5,5,(596,138,952,1308),.30)
+ window(4,228,232,5,(596,500,952,1036),.35)

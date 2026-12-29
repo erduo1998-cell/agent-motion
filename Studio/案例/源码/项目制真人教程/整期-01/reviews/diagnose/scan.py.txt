@@ -1,0 +1,79 @@
+from pathlib import Path
+import cv2,numpy as np,sys
+from PIL import Image, ImageDraw
+from subs.overlay import apply,at_frame
+from director.stage import lower
+cv2.setNumThreads(1)
+groups={
+'open':[19345,19348,19349,19354,19360,19365,19377,19385,19396,19402,19408,19413,19430,19449,19473,19490,19505,19524,19539,19570],
+'real':[19571,19572,19587,19618,19642,19665,19666,19667,19668,19688,19710,19723,19724,19726,19728,19730,19731,19737,19748,19767],
+'trace':[19776,19791,19806,19816,19822,19832,19842,19881,19896,19906,19928,19948,19960,19970,19990,19998,20007,20014,20023,20030],
+'gap':[20041,20049,20058,20065,20071,20075,20081,20092,20097,20106,20113,20140,20160,20161,20168,20174,20210,20247,20279,20307],
+'cause':[20330,20339,20340,20358,20376,20391,20400,20412,20442,20448,20453,20458,20472,20512,20524,20534,20557,20581,20592,20607],
+'pair':[20621,20632,20637,20647,20655,20661,20685,20724,20735,20747,20758,20776,20784,20790,20805,20819,20839,20854,20874,20883],
+'four':[20889,20896,20899,20908,20925,20936,20945,20958,20975,21014,21048,21068,21081,21087,21106,21121,21135,21166,21177,21185],
+'tool':[21197,21217,21241,21265,21287,21326,21343,21350,21364,21387,21404,21416,21437,21458,21475,21485,21499,21520,21552,21584],
+'finish':[21600,21607,21617,21620,21628,21636,21641,21648,21652,21658,21663,21671,21678,21684,21704,21716,21747,21748,21749,21756]
+}
+detailed={19449,19567,19665,19667,19910,20065,20113,20160,20161,20458,20661,20758,20862,20975,21140,21295,21425,21561,21648,21718,21747,21748}
+dst=Path('reviews/diagnose')
+which={f:g for g,arr in groups.items() for f in arr}
+width=368;height=276
+canvases={}
+deltas=[]
+previous=None
+for name,a,b,base in [('cycle',19345,19349,16206),('diagnose',19349,21748,19349),('proof',21748,21757,21748)]:
+ c=cv2.VideoCapture(f'stage/native/{name}.mkv')
+ if a>base:c.set(cv2.CAP_PROP_POS_FRAMES,a-base)
+ for f in range(a,b):
+  ok,arr=c.read();assert ok and arr.shape==(720,960,3),(name,f)
+  tiny=cv2.resize(arr[:590],(200,120),interpolation=cv2.INTER_AREA)
+  if previous is not None:
+   d=cv2.absdiff(tiny,previous)
+   deltas.append((f,round(float(d.mean()),3),round(float(np.mean(d>40)),4)))
+  previous=tiny
+  if f not in which and f not in detailed:continue
+  img=apply(lower(Image.fromarray(cv2.cvtColor(arr,cv2.COLOR_BGR2RGB)),.8),f)
+  if f in detailed:img.save(dst/f'{f}.jpg',quality=96)
+  if f not in which: continue
+  group=which[f];i=groups[group].index(f);x,y=i%4*width,i//4*(height+18)
+  if group not in canvases:canvases[group]=Image.new('RGB',(4*width,5*(height+18)))
+  canvas=canvases[group]
+  canvas.paste(img.resize((width,height),Image.Resampling.LANCZOS),(x,y))
+  ImageDraw.Draw(canvas).text((x+5,y+height+1),str(f),'white')
+  if i==19:canvas.save(dst/(group+'.jpg'),quality=94)
+ if name=='diagnose':assert not c.read()[0]
+ c.release()
+print('top motion',sorted(deltas,key=lambda x:-x[1])[:40])
+(dst/'motion.tsv').write_text('\n'.join(f'{i}\t{d}\t{p}' for i,d,p in deltas))
+from director.stage import Plates,Kit,source,crop,u,mix
+from shots.diagnose.scene import _live
+from pathlib import Path
+import json
+k=Kit();p=Plates(k)
+c=cv2.VideoCapture('stage/native/diagnose.mkv')
+stats=[]
+for start,end in [(19572,19724),(20161,20340)]:
+ while c.get(cv2.CAP_PROP_POS_FRAMES) < start-19349: assert c.grab()
+ for f in range(start,end):
+  ok,arr=c.read();assert ok
+  expected=_live(k,f,p(f))
+  aa=cv2.cvtColor(arr,cv2.COLOR_BGR2GRAY)
+  bb=cv2.cvtColor(np.asarray(expected),cv2.COLOR_RGB2GRAY)
+  def thumb(gray):
+   return cv2.resize(gray[75:384,255:688],(140,100),interpolation=cv2.INTER_AREA)
+  a,b=thumb(aa),thumb(bb)
+  stats.append((f,source(f),a,b))
+c.release();p.close()
+bad=[];measure=[]
+for j,(f,s,a,b) in enumerate(stats):
+ diffs=[(cv2.absdiff(a,bb).mean(),ff-f) for ff,ss,aa,bb in stats[max(0,j-3):j+4] if abs(ff-f)<=3]
+ best=min(diffs)
+ if best[1]!=0:bad.append((f,best))
+ measure.append((f,s,round(cv2.absdiff(a,b).mean(),2),best[1]))
+print('live face nearest within +/-3 frames',len(stats),len(bad),bad[:15])
+print('live face mean error distribution',np.percentile([m[2] for m in measure],[0,50,90,100]))
+print('live source cut',[(f,s) for f,s,a,b in stats if 19662<=f<=19671])
+(dst/'livecheck.tsv').write_text('\n'.join(f'{i}\t{s}\t{d}\t{p}' for i,s,d,p in measure))
+print('gap sub coverage',[(a,b,sum(at_frame(f) is not None for f in range(a,b))) for a,b in [(20065,20161),(20758,20886),(21620,21748)]])
+print('edges',[(f,x,p) for f,x,p in deltas if f in [19348,19349,19350,21747,21748,21749]])

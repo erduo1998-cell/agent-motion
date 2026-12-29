@@ -1,0 +1,33 @@
+#pragma once
+#include "craft.h"
+#include "cinema.h"
+#include "studio.h"
+#include "report.h"
+void initAssets(){
+ actorMeshes();Craft::init();Cinema::init();Studio::init();Report::init();
+}
+enum Story{DESK=1,CRAFT,HBR,CINEMA,TURN,SLIP,HOUSE,EDGE};
+Bridge sequence(float s){
+ int f=frameIndex;
+ // Let the page bow over the whole lens, then recover focus on the research folder.
+ if(f>=5879 && f<5888)return {TURN,HBR,V4{(f-5878)/10.f,1,.57,.39}};
+ if(f>=7422 && f<7437)return {SLIP,HBR,V4{(f-7421)/16.f,1,.48,.46}};
+ if(f>=11076 && f<11088)return {HOUSE,DESK,V4{(f-11076)/12.f,0,.5,.5}};
+ if(f>=14251 && f<14268)return {EDGE,DESK,V4{(f-14250)/18.f,4,.5,.5}};
+ int k=f<1932?DESK:f<5880?CRAFT:f<8385?HBR:f<9681?CINEMA:f<10140?DESK:f<11076?CINEMA:f<11376?DESK:f<12036?CINEMA:DESK;
+ return {k,k,V4{}};
+}
+void prepareScene(int idx,float s){
+ int f=frameIndex;float prev=t;
+ switch(idx){
+  case CRAFT: Craft::draw(s);break;
+  case TURN:frameIndex=5879;t=5879/60.f;Craft::draw(t);break;
+  case HBR: Report::draw(f>=7422&&f<7428?123.8f:s);break;
+  case SLIP:Report::draw(min(123.7833f,s));break;
+  case CINEMA:Cinema::draw(s);break;
+  case HOUSE:frameIndex=11076;t=184.6;Cinema::draw(t);break;
+  case EDGE:Studio::pressure(s);break;
+  case DESK:if(f>=14251&&f<14268)Studio::morning(s);else Studio::draw(s);break;
+ }
+ frameIndex=f;t=prev;
+}

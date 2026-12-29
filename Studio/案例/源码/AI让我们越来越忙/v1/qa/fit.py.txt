@@ -1,0 +1,73 @@
+"""Target local pose adjustments. Source archive is read only."""
+from pathlib import Path
+from shutil import copyfile
+base=Path('edit/试合留存/源文件')
+d=Path('qa/fit');d.mkdir(exist_ok=True)
+def adjust(scene,changes):
+ p=scene+'.h';s=(base/p).read_text()
+ for a,b in changes:
+  assert s.count(a)==1,(p,a)
+  s=s.replace(a,b)
+ (d/p).write_text(s)
+adjust('studio_hook',[
+ (' p.lean=.115+.021',' p.lean=.115-.096*(1-shock)+.021'),
+ (' p.nod=.362-', ' p.nod=.362+.056*(1-shock)-'),
+ ('  // Broad vinyl','  p.guides[j]=v(f*(.414+.058*shock),.895,.165-.063*shock);\n  // Broad vinyl')
+])
+adjust('craft_rush',[
+ ('p.lean=.171-.319*rag-.215*press;', 'p.lean=.109-.257*rag-.245*press;')
+])
+adjust('craft_ticket',[
+ ('p.lean=.077-.186*glee-.085*grip-.083*audience-.035*wait;', 'p.lean=-.042-.106*glee-.048*grip-.054*audience-.021*wait;'),
+ ('p.nod=.277','p.nod=.321'),
+ ('v(.462+.206*glee,1.043+.352*glee+.06*audience,.191+.12*glee)','v(.588+.136*glee,1.018+.314*glee+.015*audience,.236+.118*glee)'),
+ ('v(.43+.107*glee,.951+.112*glee,.174)','v(.451+.185*glee,.958+.092*glee,.219)'),
+ ('v(-.318-.133*glee+.151*audience,.958+.166*glee+.085*grip+.106*jolt-.094*audience,.146+.113*grip-.157*audience)','v(-.414-.242*glee+.172*audience,.939+.072*glee+.031*grip+.033*jolt-.011*audience,.238+.192*grip-.059*audience)'),
+ ('v(-.365-.232*glee,1.036+.371*glee,.261+.164*glee)','v(-.469-.245*glee,1.036+.338*glee,.352+.105*glee)')
+])
+adjust('craft_pause',[
+ ('v(.642,1.194,-.087-.122*hover)','v(.782,1.194,.065-.07*hover)'),
+ ('v(sd*(.393+.154*hover*k-.112*rest),.923-.182*rest,.093-.084*rest)','v(sd*(.433+.249*hover*k-.151*rest),.905-.164*rest,.147-.138*rest)'),
+ ('sd*.393,.964','sd*.462,.955')
+])
+adjust('craft_studio',[
+ ('sd*(.438+.184*delight-.264*look),.936+.093*grin+.318*delight-.514*look,.345-.16*look','sd*(.485+.267*delight-.394*look),.928+.068*grin+.332*delight-.502*look,.389-.172*look'),
+ ('sd*(.377+.116*delight-.187*look),.873+.085*delight-.157*look,.066','sd*(.431+.191*delight-.265*look),.887+.048*delight-.148*look,.202')
+])
+adjust('studio_screen',[
+ ('+.089*reach;', '-.048*reach;'),
+ ('V wrist=v(.241+.232*palm','V wrist=v(.241+.324*palm')
+])
+adjust('studio_steps',[
+ ('p.lean=.128+.016*sin(speed*1.413);','p.lean=.053+.016*sin(speed*1.413);'),
+ ('p.nod=.211+.046','p.nod=.236+.046'),
+ ('v(.136*j,.945+.031*sin(speed*1.274+j),.416)','v(.136*j,.926+.026*sin(speed*1.274+j),.432)')
+])
+adjust('studio_flow',[
+ ('q.lean=.043+.074*travel','q.lean=.043-.042*pulse(230.06,232.26,.236,s)+.074*travel'),
+ ('V idle=v(.287*f-(n==0?.51:0)*around,.966,.243-.071*around);','V idle=v((.287+.05*(1-around))*f-(n==0?.51:0)*around,.95,.243-.071*around);')
+])
+adjust('studio_morning',[
+ ('p.set(1,v(.203+.012*sin(s),.919+.104*r.bright+.049*r.arm,.308-.107*r.bright-.094*r.still),','p.set(1,v(.203+.012*sin(s)+.066*r.bright+.074*r.arm,.919+.079*r.bright-.048*r.arm,.308+.045*r.bright+.025*r.arm-.094*r.still),')
+])
+def refine(name,pairs):
+ p=d/(name+'.h')
+ s=p.read_text()
+ for x,y in pairs:
+  assert s.count(x)==1,x
+  s=s.replace(x,y)
+ p.write_text(s)
+refine('studio_hook',[('p.lean=.115-.096','p.lean=.115-.134')])
+refine('studio_screen',[('-.048*reach;', '-.048*reach-.127*sinf(reach*PI);')])
+refine('craft_pause',[('.433+.249*hover*k-.151*rest','.455+.274*hover*k-.173*rest'),('sd*.462,.955','sd*.489,.955')])
+refine('craft_studio',[('.431+.191*delight-.265*look','.456+.22*delight-.319*look'),('.485+.267*delight-.394*look','.513+.282*delight-.437*look')])
+refine('studio_steps',[('.926+.026*sin(speed*1.274+j),.432','.948+.024*sin(speed*1.274+j),.436'),('p.lean=.053','p.lean=.011')])
+refine('craft_ticket',[
+ ('.939+.072*glee+.031*grip+.033*jolt-.011*audience,.238+.192*grip-.059*audience','.959+.048*glee+.136*grip+.014*jolt-.023*audience,.232+.248*grip-.049*audience'),
+ ('-.042-.106*glee-.048*grip','-.042-.106*glee-.087*grip'),
+])
+refine('studio_screen',[('V wrist=v(.241+.324*palm','V wrist=v(.241+.232*palm')])
+refine('craft_ticket',[
+ ('.136*grip+.014*jolt-.023*audience','.154*grip+.014*jolt+.068*audience'),
+ ('.248*grip-.049*audience','.238*grip-.088*audience')
+])

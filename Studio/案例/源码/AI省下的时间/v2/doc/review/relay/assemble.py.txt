@@ -1,0 +1,30 @@
+"""One-time replacement of 177..206 with the earlier canopy arrival.
+The reproducible film.py already has the final arrival curve."""
+import subprocess as sp,json,sys,os
+from pathlib import Path
+def assemble(a,b,out):
+ src,patch,out=map(lambda s:Path(s).resolve(),(a,b,out))
+ plan=out.with_suffix('.ffconcat')
+ def ref(target):
+  return os.path.relpath(target,start=plan.parent)
+ plan.write_text("\n".join(['ffconcat version 1.0',
+  f"file '{ref(src)}'",'outpoint 2.950','duration 2.950',
+  f"file '{ref(patch)}'",'duration 0.500',
+  f"file '{ref(src)}'",'inpoint 3.450','duration 9.550','']))
+ sp.run(['ffmpeg','-v','error','-nostdin','-n','-f','concat','-safe','0','-i',str(plan),'-map','0:v:0','-an','-c:v','copy','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+write_colr+faststart','-video_track_timescale','60000',str(out)],check=True)
+ def packet_list(path):
+  return json.loads(sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','packet=pts,dts,duration,pos,size','-of','json',str(path)]))['packets']
+ spec,changed,result=map(packet_list,(src,patch,out))
+ assert len(spec)==780 and len(changed)==30 and len(result)==780
+ def read_frame(f,p):
+  f.seek(int(p['pos']))
+  return f.read(int(p['size']))
+ with src.open('rb') as A,patch.open('rb') as B,out.open('rb') as F:
+  for i,p in enumerate(result):
+   assert int(p['pts'])==int(p['dts'])==i*1000
+   assert int(p['duration'])==1000
+   f,record=(B,changed[i-177]) if 177<=i<207 else (A,spec[i])
+   assert read_frame(f,record)==read_frame(F,p),i
+ print('780 compressed frames in order and unchanged, 30 replaced with new coverage.')
+if __name__=='__main__':
+ assemble(*sys.argv[1:])

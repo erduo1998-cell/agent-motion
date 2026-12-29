@@ -1,0 +1,37 @@
+"""Retain the distant recorded location through two brief gaps. No new musical cues."""
+from master_audio import hashfile,measure
+from stage import ROOT
+import numpy as np, soundfile as sf,subprocess as sp,csv,json
+def apply():
+ src=ROOT/'foley/air.wav';dst=ROOT/'mix/06-环境.wav'
+ A,s=sf.read(src,dtype='float32')
+ assert A.shape==(8861600,2) and s==48000
+ records={x['源编号']:x for x in csv.DictReader(open('foley/report/素材来源与许可.tsv'),delimiter='\t')}
+ details=[]
+ for key,source_at,start,end,high,low,level,ramps,label in [
+  ('409',2.17,22.105,35.088,108,2240,-50.2,[(22.105,-96),(23.01,0),(32.69,0),(34.51,-1.5),(35.088,-96)],'两次提问延续原有窗外底声'),
+  ('407',.733,123.718,139.854,116,1835,-50.4,[(123.718,-96),(124.624,0),(133.58,0),(135.45,2.1),(136.17,5.5),(136.81,4.1),(137.54,0),(139.079,0),(139.854,-96)],'印章悬停，打印头短停时留下远街')]:
+  r=records[key];path=ROOT/'foley'/r['工作副本'];sha=hashfile(path)
+  assert sha==r['SHA256']
+  clip=np.frombuffer(sp.check_output(['ffmpeg','-nostdin','-v','error','-i',str(path),'-af',f'highpass=f={high},lowpass=f={low}:p=2,aresample=48000','-ac','2','-ar','48000','-f','f32le','-']),'<f4').reshape(-1,2)
+  a=round(start*s);b=round(end*s);c=round(source_at*s)
+  real=clip[c:c+b-a].copy()
+  gain=level-10*np.log10(np.mean(real**2))
+  x=np.arange(a,b,dtype=np.float64)/s
+  env=np.interp(x,[z[0] for z in ramps],[0 if z[1]==-96 else 10**(z[1]/20) for z in ramps])
+  real*=(env*10**(gain/20)).astype('f')[:,None]
+  A[a:b]+=real
+  details.append(dict(key=key,file=str(path.relative_to(ROOT)),sha=sha,source_start=source_at,source_end=source_at+(b-a)/s,start=a,end=b,fade_db=ramps,hp=high,lp=low,gain_db=float(gain),action=label))
+ assert np.abs(A).max()<.78
+ sf.write(dst,A,s,subtype='PCM_24')
+ B=sf.read(dst,dtype='float32')[0]
+ assert np.max(abs(B-A))<.00000014
+ windows=[]
+ for a,b in [(26.58,27.68),(31.9,32.018),(33.05,34.7),(92.55,93.9),(136.27,136.895)]:
+  val=round(10*np.log10(float(np.mean(B[round(a*s):round(b*s)]**2))+1e-14),2)
+  windows.append([a,b,val])
+  assert -54<val<-35
+ report=dict(source=hashfile(src),cut=hashfile(dst),levels=measure(dst),items=details,air_windows_dBFS=windows)
+ (ROOT/'mix/停顿底声.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+ print(windows)
+if __name__=='__main__':apply()

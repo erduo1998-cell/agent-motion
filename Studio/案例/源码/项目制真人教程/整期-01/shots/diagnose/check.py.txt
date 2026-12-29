@@ -1,0 +1,83 @@
+"""Run from 整期-01/ as /opt/homebrew/bin/python3 -m shots.diagnose.check"""
+from .scene import *
+import time, hashlib
+from subs.overlay import apply
+
+D=Path(__file__).resolve().parent
+SHOW=[19349,19383,19462,19548,19647,19753,19859,19920,19982,20032,20066,20122,
+      20267,20362,20467,20564,20612,20676,20762,20823,20919,21025,21159,21305,
+      21432,21564,21619,21651,21673,21685,21716,21747]
+def run():
+    k=Kit()
+    p=Plates(k)
+    stamps={}
+    check=[]
+    tail=[]
+    diff=[]
+    hashes={}
+    runs=[]
+    w=380; h=285
+    grid=Image.new('RGB',(4*w,8*(h+19)))
+    d=ImageDraw.Draw(grid)
+    a0=FIRST
+    events=json.loads((D/'events.json').read_text())
+    assert all(FIRST<=r['f']<r['end']<=LAST and 1<=r['weight']<=3 for r in events)
+    assert [r['f'] for r in events]==sorted(r['f'] for r in events)
+    before=None
+    live_count=0
+    gaps=0
+    t0=time.perf_counter()
+    for f in range(FIRST,LAST):
+        islive=19572<=f<19731 or 20161<=f<20340
+        if islive:
+            plate=p(f);live_count+=1
+            assert plate is not None
+        else:plate=None
+        if source(f) is None:
+            gaps+=1
+            assert not islive
+        t=time.perf_counter()
+        im=render(k,f,plate)
+        check.append((time.perf_counter()-t)*1000)
+        assert im.mode=='RGB' and im.size==k.size
+        if f==FIRST:
+            ref=k.bg(f/30)
+            b=(64,81,896,549)
+            k.fit(ref,pic('snow_02_before',832),b,22)
+            snowtype(k,ref,b)
+            assert ref.tobytes()==im.tobytes()
+        if f==LAST-1:
+            ref=k.bg(f/30)
+            k.paper(ref,480,315,686,382)
+            k.text(ref,'构图步骤',480,239,26,INK,'medium','mm')
+            k.text(ref,'先框出标题区，再放主体',480,325,42,INK,'bold','mm')
+            assert ref.tobytes()==im.tobytes()
+        sm=cv2.resize(np.asarray(im),(160,120),interpolation=cv2.INTER_AREA)
+        if before is not None:
+            change=float(cv2.mean(cv2.absdiff(sm,before))[1])
+            diff.append((round(change,3),f))
+        before=sm
+        if f in SHOW:
+            j=SHOW.index(f)
+            hashes[f]=hashlib.sha256(im.tobytes()).hexdigest()
+            x,y=(j%4)*w,(j//4)*(h+19)
+            top=apply(lower(im,.8),f)
+            grid.paste(top.resize((w,h),Image.Resampling.LANCZOS),(x,y))
+            d.text((x+9,y+h+2),str(f),fill=WHITE)
+    p.close()
+    t1=time.perf_counter()
+    for f in reversed(SHOW):
+        if 19572<=f<19731 or 20161<=f<20340:continue
+        assert hashlib.sha256(render(k,f,None).tobytes()).hexdigest()==hashes[f], f
+    grid.save(D/'sample.jpg',quality=94)
+    report={'range':[FIRST,LAST],'frames':len(check),'seconds':round((LAST-FIRST)/30,6),
+      'voice_free_frames':gaps,'live_count_including_transition':live_count,'live_ranges':[[19572,19731],[20161,20340]],
+      'first_and_last_exact':True,'all_rgb_960_720':True,'nonlive_reverse_samples_verified':len(SHOW)-2,
+      'timeline_events':len(events),'render_ms_mean':round(float(np.mean(check)),3),
+      'p95_ms':round(float(np.percentile(check,95)),3),'overall_s':round(t1-t0,2),
+      'green_channel_mean_abs_diff_highest':sorted(diff,reverse=True)[:14],
+      'scene_sha256':hashlib.sha256((D/'scene.py').read_bytes()).hexdigest(),
+      'sample_frames':SHOW}
+    print(json.dumps(report,ensure_ascii=False,indent=2))
+    (D/'test.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+if __name__=='__main__': run()

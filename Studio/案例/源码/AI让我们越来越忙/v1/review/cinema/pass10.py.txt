@@ -1,0 +1,21 @@
+from pathlib import Path
+p=Path("src/cinema_people.h");x=p.read_text()
+x=x.replace('low.z+=.486*pull;', 'low.z+=.097*pull;')
+p.write_text(x)
+p=Path("src/cinema.h");x=p.read_text()
+x=x.replace('Cut on the lift to the other side of the folding seat. For eight tenths\n  // of a second we see the actual grip, not the back of the coat.', 'The first grip is framed from just above the folding seat.')
+x=x.replace('171.354,v(-.141,.937,.023)},{171.731,v(-.211,1.237,-.053)},{172.013,v(-.184,1.469,-.406)', '171.354,v(-.161,1.062,.023)},{171.731,v(-.211,1.248,-.068)},{172.013,v(-.184,1.541,-.283)')
+x=x.replace('171.354,v(.003,.359,.448)},{171.714,v(.026,.701,.512)','171.354,v(.003,.364,.291)},{171.714,v(.026,.701,.394)')
+x=x.replace(' if(shot==15){\n  V focus=C.eye', ''' if(shot==9&&s<171.983f){
+  V q=C.target;
+  key(q+v(1.142,1.419,1.641),q,0xffbd71,4.786,22,3.107,2.47);
+  C.bulb(0,q+v(-.456,.637,-.533),0xffd294,1.582,1.409);
+  C.bulb(1,q+v(.677,.214,-.514),0x95dfff,1.362,1.113);
+  C.rimDir=v(1.195,.437,.857);C.rim*=.717;
+  C.exposure=.808;C.glow=.079;
+ }
+ if(shot==15){
+  V focus=C.eye''')
+p.write_text(x)
+p=Path("review/cinema/pixels.py");x=p.read_text().replace('[10282,10444,10596','[10282,10319,10444,10596')
+p.write_text(x)

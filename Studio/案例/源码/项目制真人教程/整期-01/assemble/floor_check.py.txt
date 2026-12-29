@@ -1,0 +1,39 @@
+"""Before/after grade on current native RGB, under the same subtitle raster."""
+import sys
+sys.dont_write_bytecode=True
+import assemble as a
+from PIL import Image
+import numpy as np
+
+out=a.HERE/'lower'
+out.mkdir(exist_ok=True)
+result={}
+for frames in [[24460,24480,24500,24510],[12792,12861]]:
+    p,=a.check_stage(min(frames),max(frames)+1)
+    for f,rgb in enumerate(a.native(p),min(frames)):
+        if f not in frames:continue
+        u=Image.frombytes('RGB',(a.W,a.H),rgb)
+        v=a.floor(u.copy())
+        before,after=np.asarray(u),np.asarray(v)
+        light=np.asarray(u.convert('L',a.REC709))
+        lower=np.asarray(v.convert('L',a.REC709))
+        a.require(np.array_equal(before[:536],after[:536]),'Change above floor')
+        a.require(np.array_equal(before[light<60],after[light<60]),'Change to dark pixels')
+        m=(np.arange(a.H)[:,None]>=612)&(light>=a.LOWER['bright'])
+        r=a.overlay.at_frame(f)
+        x,y,X,Y=r['bbox']
+        mask=np.asarray(a.overlay._read(a.overlay._index(1)[0]/r['file']))[:,:,3]>192
+        metrics=dict(bright_pixels=int(m.sum()),bright_reduction_pct=round(100*(1-float(lower[m].mean()/light[m].mean())),2) if m.any() else None,
+              brightest_behind_text_before_after=[int(L[y:Y,x:X][mask].max()) for L in [light,lower]],
+              max_difference_above_floor=0,max_difference_darks=0)
+        result[f]=metrics
+        print(f,metrics)
+        a.overlay.apply(u,f)
+        a.overlay.apply(v,f)
+        u.save(out/f'before-{f}.png')
+        v.save(out/f'after-{f}.png')
+        pair=Image.new('RGB',(960,2*235))
+        for i,im in enumerate([u,v]):
+            pair.paste(im.crop((0,485,960,720)),(0,235*i))
+        pair.save(out/f'compare-{f}.png')
+a.save(out/'metrics.json',result)

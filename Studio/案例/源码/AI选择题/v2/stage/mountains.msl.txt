@@ -1,0 +1,23 @@
+ if(mode==29){
+  constexpr sampler S(coord::normalized, address::clamp_to_edge,filter::linear, mip_filter::linear);
+  float2 st=uv*a.uv.zw+a.uv.xy;
+  float x=clamp(st.x*1920.-.5,0.,1918.99);
+  float ridge=mix(skyline[int(x)],skyline[int(x)+1],fract(x));
+  float d=st.y*804.-ridge;
+  float3 col=img.sample(S,st).rgb;
+  float t=a.params.x;
+  float light=a.params.y;
+  float fog=a.params.z;
+  float alpha=smoothstep(-1.,1.72,d);
+  float h=st.x*6.-t*.05;
+  float clouds=noise(float2(h,st.y*13.+2.*h))*.5+.5*noise(float2(h*3.,st.y*42.+h*.3));
+  float a1=smoothstep(-96.,24.,d+35.*(clouds-.5))*fog*(.44+.31*clouds);
+  float a2=exp(-pow(abs(d-46.)*.015,2.))*clouds*.16;
+  float3 mist=mix(float3(.47,.56,.61),float3(.13,.247,.327),st.x);
+  col=mix(col,mist,a2);
+  float3 base=mix(col*alpha,mist,min(.84,a1)*(1.-alpha));
+  float opacity=alpha+(1.-alpha)*a1;
+  base+=light*float3(.19,.31,.36)*opacity;
+  return half4(float4(base,opacity)*a.tag.w);
+ }
+

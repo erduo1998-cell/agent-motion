@@ -1,0 +1,19 @@
+from audio_window import *
+def dec(p):
+ return np.frombuffer(sp.check_output(['ffmpeg','-nostdin','-v','error','-xerror','-i',p,'-vn','-acodec','pcm_f32le','-f','f32le','-']),np.float32).reshape(-1,2)
+def score(old,x,start,length=2048):
+ z=old[start:start+length]-x[start:start+length]
+ return round(float(20*np.log10(np.max([1.e-10,np.mean(z**2)**.5]))),1)
+m=dec('mix/总混.wav');v3=dec(plan['v3']);lat=dec('review/codec/locked.aac')[1024:];mod=dec('edit/配音.m4a')
+out=adts(Path('review/codec/locked.aac').read_bytes())
+print(v3.shape,lat.shape)
+z=0
+for a,b in bands:
+ u=(a-1)*1024;n=(b-1)*1024
+ print('identity to next',float(np.max(abs(v3[z:u]-lat[z:u]))),round(u/48000,2))
+ assert np.array_equal(v3[z:u],lat[z:u])
+ print('comparisons to source',[(i-a,score(m,mod,(i-1)*1024),score(m,lat,(i-1)*1024))for i in range(a,b) if edited[i]!=out[i]])
+ z=n
+print('rest',np.max(abs(v3[z:]-lat[z:])),(z/48000))
+assert np.array_equal(v3[z:],lat[z:])
+print('peak',float(abs(lat).max()))

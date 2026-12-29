@@ -1,0 +1,19 @@
+// Unmodified still source, uploaded once. Each print is mounted on the wall in model space.
+// No video, generated movement or post-render screen overlay.
+struct PhotoStock{
+ vector<unsigned char> pixels;
+ int sw=0,sh=0;
+ void read(){
+  NSString *file=@"assets/双头像.png";
+  CGImageSourceRef in=CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:file],0);
+  if(!in){fprintf(stderr,"missing studio photo\n");exit(5);}
+  CGImageRef original=CGImageSourceCreateImageAtIndex(in,0,0);
+  CGColorSpaceRef cs=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  sw=CGImageGetWidth(original);sh=CGImageGetHeight(original);
+  if(sw!=2*sh)exit(6);
+  pixels.resize(sw*sh*4);
+  CGContextRef ctx=CGBitmapContextCreate(pixels.data(),sw,sh,8,4*sw,cs,kCGBitmapByteOrder32Little|kCGImageAlphaPremultipliedFirst);
+  CGContextDrawImage(ctx,CGRectMake(0,0,sw,sh),original);
+  CGContextRelease(ctx);CGColorSpaceRelease(cs);CGImageRelease(original);CFRelease(in);
+ }
+};

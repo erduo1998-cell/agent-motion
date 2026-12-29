@@ -1,0 +1,72 @@
+from shared import *
+import hashlib,os
+def measured(im):
+ a=im.getchannel('A');bbox=a.getbbox()
+ return [bbox[0],bbox[1],bbox[2]-bbox[0],bbox[3]-bbox[1]]
+def output(mark,kind,unit=1,do_photo=True):
+ w=round(mark.width*unit);h=round(mark.height*unit)
+ fn='lower-'+mark.name if kind=='glyphs' and mark.name in ('a','p') else mark.name
+ base='composite/'+kind+'/'+fn+'.png';sp='svg/'+kind+'/'+fn+'.svg'
+ content=vector([(mark,0,0,1,NAVY)],mark.width,mark.height,NAVY)
+ f=DIR/sp; f.write_text(content)
+ stage=[(mark,0,0,unit,'#FFFFFF')]
+ im=render(stage,w,h,alpha=True,supersample=2)
+ bbox=measured(im);assert min(bbox[:2])>0 and bbox[0]+bbox[2]<w and bbox[1]+bbox[3]<h,(mark.name,w,h,bbox)
+ png=DIR/base;tmp=png.with_suffix('.partial.png');im.save(tmp,compress_level=6);tmp.replace(png)
+ desc={'name':mark.name,'box':[w,h],'ink_xywh':bbox,'image':base,'paths':sp}
+ if do_photo and kind=='words':
+  p='preview/'+mark.name+'.jpg';g='archive/'+mark.name+'.png'
+  jpg(DIR/p,[fit(mark,160,160,1480,1480,NAVY)],1800,1800,DIR/g)
+  desc['white_jpg']=p;desc['white_png']=g
+ return desc
+def check(d):
+ rep={}
+ for kind in ['glyphs','words']:
+  unique=set()
+  for k,record in d[kind].items():
+   path=DIR/record['image']
+   assert path.exists() and path.name.casefold() not in unique
+   unique.add(path.name.casefold())
+   doc=ET.parse(DIR/record['paths'])
+   assert len(doc.findall('.//{http://www.w3.org/2000/svg}path'))
+   assert not doc.findall('.//{http://www.w3.org/2000/svg}text')
+   im=Image.open(path);assert im.mode=='RGBA' and list(im.size)==record['box']
+   w,h=im.size;pixels=np.asarray(im)
+   assert pixels[:,:,3].max()==255
+   assert pixels[0,:,3].max()==pixels[-1,:,3].max()==pixels[:,0,3].max()==pixels[:,-1,3].max()==0
+   assert np.all(pixels[pixels[:,:,3]>0,:3]==255)
+   item=rep[kind+'/'+k]={'sha256':hashlib.sha256(path.read_bytes()).hexdigest()}
+   if kind=='words':
+    p=Image.open(DIR/record['white_jpg']);q=Image.open(DIR/record['white_png'])
+    assert p.mode==q.mode=='RGB' and p.getpixel((1,1))==q.getpixel((1,1))==(255,255,255)
+    assert p.size==q.size
+    if all(t['scale']==1 for t in record['letters']):
+     ref=np.zeros((h,w),np.uint8)
+     for t in record['letters']:
+      x,y=t['origin']
+      piece=np.asarray(Image.open(DIR/t['image']))[:,:,3]
+      ref[y:y+piece.shape[0],x:x+piece.shape[1]]=np.maximum(ref[y:y+piece.shape[0],x:x+piece.shape[1]],piece)
+     delta=np.abs(ref.astype(np.int16)-pixels[:,:,3])
+     item['pixel_match_fraction']=round(float(np.mean(delta==0)),8)
+     item['mean_alpha_delta']=round(float(np.mean(delta)),8)
+     item['peak_alpha_delta']=int(delta.max())
+     assert item['peak_alpha_delta']==0,(k,'unexpected compositing gap')
+ print('Layers',len(rep),'Max absolute alpha error',max(z.get('peak_alpha_delta',0) for z in rep.values()))
+ (DIR/'check.json').write_text(json.dumps(rep,ensure_ascii=False,indent=2)+'\n')
+def release(marks,reset=False):
+ docpath=DIR/'layout.json'
+ if not reset and docpath.exists(): d=json.loads(docpath.read_text())
+ else:d={'design_height':1000,'units':'px','origin':'upper-left','colour':'straight white on alpha; use alpha for all tinting','glyphs':{},'words':{}}
+ for mark in marks:
+  for g,x,y,s in mark.layers:
+   if g.name not in d['glyphs']: d['glyphs'][g.name]=output(layout(g.name),'glyphs')
+  entry=output(mark,'words'); lines=entry['letters']=[]
+  for i,(g,x,y,s) in enumerate(mark.layers):
+   rec=d['glyphs'][g.name];ix,iy,iw,ih=rec['ink_xywh']
+   advance=mark.layers[i+1][1]-x if i+1<len(mark.layers) and mark.layers[i+1][2]==y else g.width*s
+   lines.append({'glyph':g.name,'image':rec['image'],'paths':rec['paths'],'origin':[x,y],'scale':s,'cell_xywh':[x,y,g.width*s,1000*s],'ink_xywh':[x+ix*s,y+iy*s,iw*s,ih*s],'advance_x':advance,'center':[x+.5*g.width*s,y+500*s]})
+  assert ''.join(line['glyph'] for line in lines)==mark.name.replace(' ','').replace('-','')
+  d['words'][mark.name]=entry
+  print(mark.name,entry['box'],flush=True)
+ tmp=docpath.with_suffix('.partial.json');tmp.write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n');tmp.replace(docpath)
+ return d

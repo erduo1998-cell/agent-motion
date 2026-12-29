@@ -1,0 +1,115 @@
+// Cut masonry, piers, windowboxes and lights. Generation kept on local, fixed seeds.
+struct Seed {
+ mt19937 state=rng;
+ Seed(int n){rng.seed(n);}~Seed(){rng=state;}
+};
+void planter(float width,bool ivy){
+ Seed sprout(113+int(abs(pose.off.x)*2233.f));
+ float y=-1.225;
+ slab(0,y,.224,width+.139,.296,.46,brick);
+ slab(0,y+.172,.243,width+.204,.081,.487,Mat(0xf48541,6));
+ for(int i=0;i<44;i++){
+  float x=rnd(-.5,.5)*width;
+  V p=v(x,y+.21+rnd(0,.21),rnd(.174,.545));
+  if(ivy&&x>.16)p.y-=rnd(0,.62);
+  Mat m(palette({0x9aa637,0x3b783f,0x6f8c35,0x35592f,0x23432f}),10);
+  if(i%4==0)m=Mat(choose({0xf05c33,0xff6655,0xf88574}),6);
+  for(int j=0;j<3;j++){
+   V e=ry(ex*.123,rnd(0,6.2));V f=rz(ey*rnd(.111,.173),rnd(-1.2,1.24));
+   tri(p-e,p+f,p+e,m);
+  }
+ }
+}
+void underwalk(float w,int n){
+ Seed r(741+int(abs(pose.off.x*5+pose.off.z*2)));
+ Mat side(0x665246,6);
+ slab(0,-2.5,0,w,5,.489,side);
+ for(int j=0;j<4;j++)slab(0,-.37f-j*.787,.269,w,.147,.199,Mat(0x92684b,6));
+ for(int i=0;i<n;i++){
+  float lw=w/n;float x=lw*(i+.5)-w*.5;
+  Scope gap(v(x,-4,.42));
+  slab(0,-8.51,0,lw*.69,17,.128,ash);
+  archTop(lw*.69,1.71,.062,wireblack);
+  arc(lw*.79,1.98,.15,.267,side,12);arc(lw*.795,1.96,.14,.116,stoneColor(),12);
+  for(int j:{-1,1})slab(j*.376*lw,-8.3,.163,.449,16.66,.397,side);
+  slab(0,2,.113,.391,.667,.395,stoneColor());
+  for(int j=0;j<9;j++)slab((j-4)*lw*.074,-4.96,.191,.061,10.1,.145,wireblack);
+  if(rnd()<.591)stick(v(-lw*.5,.19,.27),v(-lw*.5,.65,.27),.157,glow,6);
+ }
+ slab(0,.073,.419,w+.1,.246,.612,stoneColor());
+ slab(0,1.02,.436,w,.076,.081,wireblack);
+ for(float j=-w*.5;j<=w*.5;j+=.572)slab(j,.536,.416,.065,.96,.072,wireblack);
+}
+void edgeLamp(V p,float h){
+ Scope X(p);
+ cyl(z0,ey*h,.082,.062,wireblack,7);
+ stick(z0,ey*.472,.129,tin,8);
+ stick(ey*h,ey*(h+.085f),.246,forest,8);
+ cyl(ey*(h+.09f),ey*(h+.751f),.187,.284,Mat(0xffcc80,5,6),6);
+ cyl(ey*(h+.748f),ey*(h+.971f),.424,.08,forest,7);
+}
+void harborCrane(V p,float h,float yaw){
+ Scope O(p,yaw,0,0,h/26.f);
+ const Mat rust(0x975a45,6);
+ for(int s:{-1,1})for(int j:{-1,1}){
+  stick(v(j*4.2,0,s*2.12),v(j*.82,14,s*.67),.291,rust);
+  stick(v(j*2.9,5,s*1.56),v(-j*.82,14,s*.67),.129,ash);
+ }
+ slab(0,8,0,6.5,3.27,4.43,rust);
+ slab(0,15,0,4.1,1.89,4.43,chalk);
+ slab(0,15.37,2.284,4.05,.71,.09,ash);
+ V a=v(-6.5,14.5,0),b=v(18.7,27,0);
+ stick(a,b,.194,rust);stick(a+ey*1.4,b+ey*.156,.151,ash);
+ for(int j=0;j<23;j++){V u=mix(a,b,j/23.f),x=mix(a,b,(j+1)/23.f);stick(u,x+ey*(1.58-.062*j),.063,ash);}
+ stick(v(0,15,0),v(-2.1,26.7,0),.28,rust);
+ stick(v(-2.1,26.7,0),b,.059,wireblack);
+ stick(v(-2.1,26.7,0),a,.063,wireblack);
+ block(a,3.2,4.1,3,rust);
+ stick(b,b-ey*18,.052,wireblack);block(b-ey*18,.72,.79,.73,ash);
+ ball(v(-2.1,26.87,0),.18,Mat(0xff5e31,5,8.3));
+}
+void distantBank(){
+ Seed r(667);
+ slab(67,-1.39,-286,278,4.86,88.,Mat(0x635356,6));
+ for(int i=0;i<134;i++){
+  float x=rnd(-142,215),z=rnd(-287,-248);
+  float h=rnd(2,12.238)*(.23+1.23*powf(abs(x-31)/170,2));
+  Mat col(palette({0x686469,0x835b59,0x756056,0x4a565c,0x606466}),18);
+  float w=rnd(3.2,15.4);
+  slab(x,h*.5-.514,z,w,h+1.29,6.46,col);
+  for(int j=0;j<5;j++){
+   float y=rnd(1,h);
+   slab(x+rnd(-.5,.5)*w,y,z+3.31,rnd(.141,.79),.23,.12,Mat(0xffab5b,5,rnd(.53,5.8)));
+  }
+ }
+ for(int j:{-1,0,1,2}){
+  harborCrane(v(77.4+j*17.3,0,-254.-j*4.2),rnd(14,26),rnd(-.24,.54));
+ }
+ for(int j=0;j<3;j++){
+  float x=5+38*j,z=-205-3*j,h=rnd(1.7,2.4);
+  slab(x,h*.47,z,19.8,h,3.28,Mat(0x3f4548,6));
+  for(int i=0;i<7;i++)slab(x-2.5f+i*1.777,h+.46,z,1.679,.884,1.83,brick);
+  tri(v(x+9.9,0,z+1.61),v(x+13.25,h+.342,z+1.61),v(x+9.9,h,z+1.61),ash);
+  slab(x-6,h+1.4,z,4.5,2.83,2.87,stoneColor());
+  stick(v(x-6,h+2,z),v(x-6,h+5.9,z),.083,ash,6);
+  ball(v(x-6,h+5.9,z),.166,glow,7);
+ }
+}
+void cluster(V p,float radius,Mat m){
+ Seed r(11173+int(abs(p.x*157.1+p.z*38.6+p.y*11)));
+ for(int j=0;j<84;j++){
+  float a=j*2.399962f,b=1-j/41.5f;
+  V d=ry(v(sqrtf(1-b*b),b,0),a);
+  float l=rnd(.72,1.1);
+  V u=p+d*(radius*l);
+  Mat leaf(m.rgb*rnd(.63,1.5),10);
+  if(leaf.rgb.x<.02)leaf.rgb.x=.025;
+  auto add=[&](float t,float q){
+   V x=ry(ex*(radius*.22f),t),y=rz(ey*(radius*.17f),q);
+   tri(u-x,u+y,u+x*.81f,leaf);
+   tri(u-x,u+x*.81f,u-y,leaf.scale(.8f));
+  };
+  add(rnd(-3,3),rnd(-1,1)); add(rnd(-3,3),rnd(-1,1));
+ }
+}
+

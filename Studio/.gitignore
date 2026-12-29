@@ -1,0 +1,12 @@
+work/
+outputs/
+.runtime/
+.DS_Store
+__pycache__/
+*.pyc
+
+/本地素材/
+/素材/*
+!/素材/放入素材.md
+/.venv/
+/案例/样片/

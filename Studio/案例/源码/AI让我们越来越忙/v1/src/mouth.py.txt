@@ -1,0 +1,10 @@
+"""Small syllabic movement for the single on-camera line. No synthetic voice."""
+import numpy as np,soundfile as sf
+start=9681;end=10142
+x,sr=sf.read('mix/01-旁白.wav',start=(start-3)*800,stop=(end+4)*800)
+r=np.sqrt(np.mean(x.reshape(-1,800)**2,axis=1))
+db=20*np.log10(r+1.e-7)
+vol=np.clip((db+41)/25,0,1)
+a=np.convolve(vol,[.085,.215,.449,.208,.043],mode='same')[3:-4]
+a*=.72+.28*np.clip(np.diff(vol,prepend=vol[0])[3:-4]+.77,0,1)
+open('src/mouth.h','w').write('#pragma once\nstatic constexpr float syllables[]={'+','.join(f'{z:.4f}f' for z in a)+'};\n')

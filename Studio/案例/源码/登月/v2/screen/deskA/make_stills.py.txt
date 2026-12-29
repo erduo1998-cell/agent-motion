@@ -1,0 +1,62 @@
+"""Full-size, unscaled UI stills. Read-only source and v1 manifests; all writes stay here."""
+from plates import *
+import concurrent.futures
+cv2.setNumThreads(1)
+jobs=[]
+def add(key,*keys,n=None,k=None,t=None,txt=None,other=None):
+ source=v1[key]
+ jobs.append((n or key,k or source['source'],source['t'] if t is None else t, [key]+list(keys),txt or source['description'],other))
+def original(name,k,t,other,txt):
+ jobs.append((name,k,t,[],txt,other))
+add('chat');add('chat_hover')
+add('work_clear','work','work_avatar',n='work',txt='已切至豆包工作。空白输入框，无鼠标。')
+add('work','work_avatar','work_input',n='work_rest',txt='已切至豆包工作。中心标题和切换组件落定。')
+add('work_input','work','work_avatar')
+add('auto_input','auto')
+add('menu_top','menu_offer')
+add('menu_m4','m4_line')
+add('m4_line','menu_m4')
+add('menu_hover','m4_line')
+add('selected','selected_input')
+add('install_draft')
+add('install_command','clone')
+add('copy_skill')
+add('verify_skill')
+add('install_steps')
+original('install_reveal',1,227.42,{'installed':[804,330,568,120]},'装好提示刚给出，安装位置还在输出。')
+add('installed','requirements','installed_info')
+add('srt_request','audio_file','srt_success','srt_file',other={'audio_preview':[1700,712,1244,699]})
+add('srt_reveal',other={'research_subagents':[2552,486,464,280]})
+original('srt_wide',1,298,{'audio_file':[2037,138,440,152],'srt_request':[1692,740,788,136],'srt_file':[614,1154,844,188],'research_subagents':[2552,486,464,280]},'旧会话，MP3、转写请求、SRT 回执和子智能体栏。右侧后台任务路径局部去识别。')
+add('attach_srt','attach_both_bar')
+add('attach_audio','attach_both_bar')
+add('attach_both','attach_both_bar')
+add('dictate','recognizing')
+add('recognizing')
+delivered=['sent','sent_files','sent_srt','sent_audio','sent_request','uploaded_file']
+def move(crop,dy):
+ x,y,w,h=crop;return [x,y+dy,w,h]
+original('sent_first',1,350.275,{a:move(v1[a]['crop_xywh'],108) for a in delivered},'首个双附件已发送帧。此刻气泡相对稳定位置向下 108 像素。')
+add(*delivered)
+for s in ['read_rules','visual','keyword','search','artemis','crew_cue','pcm','word','voice','rhythm','offset','read_skill','generate']:add(s)
+add('generation_crew','generation')
+original('expand',2,7.85,{'assets':[585,135,685,1400],'first_row':[614,515,504,156]},'第一组原生纸艺图片生成记录展开。')
+original('generation_lander',2,8.5,{'lander':[1128,527,768,768]},'粉色背景登月舱。底部原生相册缩略图完整。')
+original('generation_rocket',2,10.5,{'rocket':[1256,527,512,768]},'粉色背景火箭，带原生缩略图。')
+add('generation_capsule')
+add('generation',t=27,n='gallery',txt='完整图片生成记录及任务摘要。')
+add('generation',t=41,txt='第二段录屏中图片生成记录，避开系统顶部栏。')
+def run(j):
+ name,k,t,rois,notes,additional=j
+ if Path('still/index.json').exists() and (Path('still')/(name+'.png')).exists():
+  old=json.loads(Path('still/index.json').read_text())[name]
+  if old['requested_s']==t and old['source']==k and old['sha256']==hashlib.sha256(Path(old['file']).read_bytes()).hexdigest():
+   old['rois']={i:v1[i]['crop_xywh'] for i in rois}|(additional or {})
+   old['notes']=notes
+   return old
+ r=plate(*j)
+ print(r['id'],r['actual_s'],flush=True)
+ return r
+if __name__=='__main__':
+ with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:results=list(ex.map(run,jobs))
+ Path('still/index.json').write_text(json.dumps({r['id']:r for r in results},ensure_ascii=False,indent=2)+'\n')

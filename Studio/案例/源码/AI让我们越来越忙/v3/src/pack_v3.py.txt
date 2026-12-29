@@ -1,0 +1,34 @@
+"""Single bilingual review master. Preserve final H.264 picture packets and use only this print's audio."""
+from pathlib import Path
+import subprocess as sp, json, os, hashlib
+from colour import check, inspect, coded
+os.chdir(Path(__file__).resolve().parents[1])
+name='AI让我们越来越忙'
+dest=Path('delivery')/(name+'-v3-4K60-中英字幕.mp4')
+approved=Path('../v2/delivery')/(name+'-v2-4K60-中英字幕.mp4')
+picture=approved if approved.exists() else Path('../v2/edit/校对汇合/合字无声.mp4')
+a=Path('edit')/(name+'·混音.m4a')
+tmp=Path('edit/校验中·单版合成.mp4')
+raw=Path('mix/终混.wav')
+ref=json.loads(Path('../v2/qa/封装比对.json').read_text())
+def ff(*argv):
+ sp.run(['ffmpeg','-nostdin','-xerror','-v','error','-n',*map(str,argv)],check=True)
+def sha(p):
+ with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+if __name__=='__main__':
+ assert picture.is_file() and not tmp.exists() and not dest.exists()
+ if not a.exists():
+  ff('-i',raw,'-c:a','aac','-b:a','320k','-ar','48000','-ac','2','-movie_timescale','240000','-movflags','+faststart',a)
+ assert a.stat().st_mtime>=raw.stat().st_mtime
+ tag=[] if picture==approved else ['-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1']
+ ff('-i',picture,'-i',a,'-map','0:v:0','-map','1:a:0','-map_metadata','-1','-map_chapters','-1','-c','copy',*tag,'-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart+write_colr','-video_track_timescale','60000','-movie_timescale','240000','-metadata:s:a:0','language=zho','-metadata','title='+dest.stem,tmp)
+ info=inspect(tmp)
+ assert check(info)
+ v=coded(tmp,'v')
+ x=coded(tmp,'a')
+ assert v==ref['v']['sha256'] and x==coded(a,'a') and x!=ref['a']['sha256']
+ data={'file':str(dest),'bytes':tmp.stat().st_size,'streams':info,'v':{'unchanged_from':str(picture),'sha256':v},'a':{'unchanged_from':str(a),'sha256':x},str(dest):sha(tmp),'pcm':sha(raw)}
+ assert not dest.exists()
+ tmp.rename(dest)
+ Path('qa/封装比对.json').write_text(json.dumps(data,ensure_ascii=False,indent=2))
+ print(dest,data['bytes'],v,x)

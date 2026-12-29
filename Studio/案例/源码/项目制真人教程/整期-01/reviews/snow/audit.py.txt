@@ -1,0 +1,105 @@
+"""Run from any directory via /opt/homebrew/bin/python3 -B reviews/snow/audit.py.
+Reads only the completed snow component and writes local audit evidence.
+"""
+from pathlib import Path
+import hashlib, importlib, json, sys
+import numpy as np
+from PIL import Image, ImageOps
+import cv2
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0,str(ROOT))
+from snow.scene import frame01,frame,frame03
+Q = ROOT / 'snow'
+W,H=2880,1620
+T=(1656,162,2736,680)
+checks={}
+def mm(q):return [round(float(a),4) for a in (np.min(q),np.max(q))]
+def region(im,box):
+ a=np.asarray(im.crop(box),np.float32)/255.
+ a=np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4)
+ c=1.05/(LOCAL_CONTACT([.2126,.7152,.0722]))
+ return {'percentiles1_5_50':[round(float(x),3) for x in np.percentile(c,[1,5,50])], 'below3_pct':round(float(100*np.mean(c<3)),5),'below4.5_pct':round(float(100*np.mean(c<4.5)),5)}
+def check_tower():
+ im=Image.open(Q/'sea_01.png')
+ m=Image.open(Q/'layers/beacon.png').getchannel('A')
+ a=Image.fromarray(np.array(m)>127)
+ b=np.array(a.getbbox()) + [473,348,473,348]
+ ka=dict(size=im.size,mode=im.mode,alpha_bbox_px=b.tolist(),alpha_bbox_pct=(100*b/np.array([W,H,W,H])).round(4).tolist(),title=region(im,T),beacon_rgb=np.round(np.array(im.crop((753,541,803,591))).mean((0,1)),1).tolist(),water_rgb=np.round(np.array(im.crop((1656,1070,2640,1510))).mean((0,1)),1).tolist())
+ return ka
+def check_animation(name,fn,sprite):
+ m=Image.open(Q/('layers/'+sprite+'.png')).getchannel('A')
+ a=Image.fromarray(np.array(m)>127)
+ ka=dict(primary_alpha_bbox=a.getbbox(),sprite_size=m.size,lastrow_solid=int((np.asarray(m)[-1]>127).sum()),endpoints=[])
+ x0,x1,y0,y1=(0,0,0,0)
+ for j in (0,1):
+  f=Q/f"snow_{name}{'_before' if not j else '_after' if name=='02' else ''}.png"
+  im=Image.open(f)
+  rendered=fn(2880,j,0)
+  diff=cv2.absdiff(np.asarray(im),np.asarray(rendered))
+  im.resize((960,540),Image.Resampling.LANCZOS).save(HERE/(f.stem+'.png'))
+  ka['endpoints'].append(dict(file=f.name,size=im.size,mode=im.mode,changed_pixels=int(np.any(diff,axis=2).sum()),title=region(im,T)))
+ bbox=Image.new('RGB',(5*400,3*225))
+ obj=Image.open(Q/('layers/'+sprite+'.png'))
+ fg=obj.resize((round(obj.width/3),round(obj.height/3)),Image.Resampling.LANCZOS)
+ aw=np.asarray(fg.getchannel('A'))>220
+ x,y,w,h=cv2.boundingRect(np.uint8(aw))
+ if name=='01': x,y,w,h=(4,2,130,82)
+ if name=='02': x,y,w,h=(18,85,197,137)
+ if name=='03': x,y,w,h=(17,12,164,221)
+ tmp=cv2.cvtColor(np.asarray(fg.crop((x,y,x+w,y+h))),cv2.COLOR_RGBA2GRAY)
+ mask=np.uint8(aw[y:y+h,x:x+w])*255
+ positions=[]; score=[]; mad=[]; last=None; sample=None
+ for i in range(61):
+  p=i/60
+  cur=fn(960,p,i/30)
+  assert cur.mode=='RGB' and cur.size==(960,540)
+  if i==30: sample=cur.tobytes()
+  if i%5==0 or i in (1,59):
+   k=i//5+(1 if i>0 else 0)+(1 if i>59 else 0)+(1 if i in (1,59) else 0)
+   if i==1:k=1
+   if i==59:k=13
+   bbox.paste(cur.resize((400,225),Image.Resampling.LANCZOS),(k%5*400,k//5*225))
+  grey=cv2.cvtColor(np.array(cur),cv2.COLOR_RGB2GRAY)
+  if name=='02' or name=='03':
+   roi=grey[:345,:]
+   r=cv2.matchTemplate(roi,tmp,cv2.TM_CCORR_NORMED,mask=mask)
+   _,v,_,(u,t)=cv2.minMaxLoc(r)
+   positions.append([u-x,t-y])
+   score.append(v)
+  if last is not None:mad.append(float(np.mean(cv2.absdiff(last,grey))))
+  last=grey
+ bbox.save(HERE/('frames_'+name+'.jpg'),quality=96,subsampling=0)
+ ka['repeatable']=fn(960,.5,1).tobytes()==sample
+ ka['moving_ambient']=fn(960,.5,1.25).tobytes()!=sample
+ ka['difference_8bit_mean_minmax']=mm(mad)
+ if positions:
+  pos=np.array(positions)
+  ka['matched_sprite_start_end']=[positions[0],positions[-1]]
+  ka['matched_score_minmax']=mm(score)
+  ka['dx_px_minmax']=mm(np.diff(pos[:,0]))
+  ka['dy_px_minmax']=mm(np.diff(pos[:,1]))
+  if name=='02':
+   main=np.array(Image.open(Q/'layers/cable.png').getchannel('A'))
+   sx=np.rint(pos[:,0]*3+452).astype(int)
+   sy=pos[:,1]*3+142
+   track=np.array([np.flatnonzero(main[:,xx]>127)[0]+5 for xx in sx])
+   ka['cable_trolley_error_960px']=mm((sy-track)/3)
+ if name=='01':
+  o=Image.new('RGB',(960,660))
+  for i,(f,x) in enumerate([('snow_01',300),('snow_01_before',2580)]):
+   im=Image.open(Q/(f+'.png')).crop((x-120,750,x+120,915))
+   o.paste(im.resize((480,330)),(i*480,0))
+   br=obj if i==0 else ImageOps.mirror(obj)
+   temp=Image.new('RGB', (240,165),'#a0cfea')
+   x0=x if i==0 else x-1680
+   br=br.crop((x0-120,750,x0+120,915))
+   temp.paste(br,(0,0),br)
+   o.paste(temp.resize((480,330)),(i*480,330))
+  o.save(HERE/'branch_current.png')
+ return ka
+for name,fn,sprite in [('01',frame01,'bough'),('02',frame,'car_lit'),('03',frame03,'balloon'),('sea',None,'beacon')]:
+ if len(sys.argv)>1 and name not in sys.argv[1:]:continue
+ data=check_animation(name,fn,sprite) if fn else check_tower()
+ print(name,json.dumps(data,ensure_ascii=False),flush=True)
+ (HERE/f'audit_{name}.json').write_text(json.dumps(data,indent=2,ensure_ascii=False)+'\n')

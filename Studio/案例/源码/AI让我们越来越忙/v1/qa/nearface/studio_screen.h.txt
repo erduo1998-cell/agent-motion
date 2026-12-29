@@ -1,0 +1,187 @@
+#pragma once
+#include "mouth.h"
+void mic(M m,float signal){
+ cyl(m,Y*.018,.149,.039,night);ring(m,Y*.036,.133,.006,brass);
+ cyl(m,Y*.159,.022,.277,brass);cyl(m,Y*.143,.028,.173,teal);
+ ring(m,Y*.205,.028,.006,bright);
+ M a=m*T(0,.351,0)*Rx(.205);
+ for(int j:{-1,1}){
+  pipe3(m,Y*.233,v(.156*j,.229,0),v(.164*j,.353,.003),.012,brass,11);
+  cyl(m*T(.142*j,.364,0)*Rz(PI*.5),O,.028,.071,brass);
+ }
+ block(a,Y*.071,v(.251,.332,.187),bright,.079);
+ block(a,Y*.071,v(.233,.319,.202),Mat(0x162932,.44,.26,MESH),.082);
+ for(int j=-4;j<=4;j++){
+  float d=.032*j;
+  M r=a*T(0,.073+d,0);
+  rod(r,v(-.099+abs(d)*.174,0,.093),v(.099-abs(d)*.174,0,.093),.008,tin);
+ }
+ block(a,v(0,.068,.105),v(.023,.298,.022),bright,.008);
+ disk(a,v(0,.065,.116),.046,.017,teal);
+ txt(a,EAR,0,.063,.128,.042,toast);
+ disk(m,v(0,.137,.028),.009,.004,lamp(0xff4127,.88+1.6*signal));
+ pipe4(m,v(.004,.021,0),v(.234,.007,-.017),v(.11,.004,.247),v(.315,.006,.342),.007,carbon);
+}
+V knob(float u){return v(.0,.107+.155*sin(u),-.164*cos(u));}
+void projectorSwitch(M m,float a,float done){
+ block(m,v(0,.056,.0),v(.339,.108,.519),wood(0x76271e),.027);
+ block(m,v(0,.112,.0),v(.322,.028,.501),oldBrass,.013);
+ block(m,v(0,.129,.0),v(.298,.014,.466),night,.007);
+ for(int j:{-1,1})for(int k:{-1,1})pin(m*Rx(-PI*.5),v(.129*j,.213*k,.139),.009);
+ block(m,v(0,.141,.0),v(.067,.014,.286),carbon,.005);
+ M lever=m*T(0,.152,0)*Rx(-1.571+a);
+ V pos=knob(a);
+ rod(m,v(0,.124,0),pos,.025,brass);
+ cyl(m*T(pos)*Rz(PI*.5),O,.052,.187,lava);
+ for(int j:{-1,1}){
+  cyl(m*T(pos+X*(j*.091))*Rz(PI*.5),O,.056,.016,brass);
+  cyl(m,v(j*.103,.146,.186),.018,.014,lamp(done>.4?0x70ffba:0xff7331,.23+done*1.14));
+ }
+ flat(m,AI,v(0,.141,.174),.12,cream.hot(.35));
+ rect(m,0,.051,.258,.216,.076,tile,.016,.007);
+ txt(m,AI,0,.049,.269,.077,lamp(0xb5fdf5,.45+done*1.13));
+ witness("AI_SWITCH",m*T(pos),.24);
+}
+void onAir(float s){
+ float palm= e5(163.856,164.523,s)*(1-e(165.42,166.417,s));
+ float blink1=tap(s,163.48,.09,.127),blink2=tap(s,166.69,.084,.139);
+ float idea=e5(167.183,167.743,s),reach=e5(167.643,168.439,s),switchOn=e5(168.408,168.782,s);
+ float a=1.155+.926*switchOn+.168*settle(s,168.782,15,31);
+ float syllable=syllables[max(0,min(int(sizeof(syllables)/sizeof(float))-1,frameIndex-9681))];
+ float nod=.098*tap(s,162.819,.276,.332)+.089*tap(s,164.216,.285,.392)+.103*tap(s,166.205,.221,.334);
+ litRoom(s);windowLight(s,0,.32);chair(Id);desk(Id);
+ C.keyP=v(1.875,3.737,-1.512);C.keyAt=v(.117,1.261,.058);
+ C.clock=-.56;C.beam=.089;C.ambient*=.618;C.rim*=1.237;C.cone=.585;C.key=rgb(0xffbb73)*6.15;C.rim=rgb(0xffb559)*5.716;
+ C.bulb(0,v(-.526,1.38,.787),0x83d7fc,1.752,.802);
+ C.bulb(1,v(.623,1.464,.601),0xffae52,1.547+1.372*idea,.686);
+ C.lower=.742;
+ Pose p;p.observer=true;p.sit=1;p.time=s;p.nod=.046+nod-.174*idea+.263*reach+.048*syllable;p.lean=.037+.048*nod-.122*palm-.048*reach-.127*sinf(reach*PI);
+ p.yaw=-.287+.199*e(161.62,162.77,s)+.148*palm+.072*sin(3.8*s)+.718*idea;
+ p.roll=-.069+.154*palm-.148*idea;p.gaze=-.571+.782*e(161.856,162.49,s)+.819*e(167.173,167.433,s);
+ p.eyeY=-.353+.311*palm+.914*idea-1.395*reach;
+ p.smile=.322+.179*palm+.436*idea;p.open=(1-.982*max(blink1,blink2))*(1+.172*idea);
+ p.talk=syllable;p.forearmRoom=1.;
+ p.set(0,v(-.234,.889+.028*sin(7*s),.351),v(-.73,-.29,.026));
+ M control=T(.523,.804,.558)*Ry(-.287);
+ V wrist=v(.241+.232*palm,.892+.227*palm+.026*sin(s*9),.335-.164*palm);
+ // Palm approaches from the back. The fingers close over the red lever before
+ // the lever starts moving. Retain the arm and finger count in the insert shot.
+ V pos=knob(a);
+ V handOrigin=mix(wrist,pt(control,pos+v(-.011,.096,-.153)),reach)+Y*(.134*sinf(reach*PI)+.016*tap(s,168.316,.168,.157)+.001*reach);
+ p.set(1,handOrigin,v(.73,-.41,.134));p.carry[1]=2;
+ M grip=T(handOrigin)*Ry(-.287*reach-.103*(1-reach))*Rx(-.162*palm*(1-reach));
+ float wrap=e5(168.231,168.467,s);
+ Mat skin=toySkin();
+ savePart(true); inspectPart("knob_grip",control*T(pos),O,1);
+ ell(grip,v(0,.019,.086),v(.085,.062,.099),skin,faceID);
+ ell(grip*T(-.064,.001,.073)*Rx(.209),O,v(.035,.044,.061),skin,faceID);
+ for(int j=-1;j<=1;j++){
+  V base=v(.048*j,.017,.108);
+  V mid=mix(v(.049*j,.009,.15-.009*abs(j)),v(.051*j,-.011,.188),wrap);
+  V end=mix(v(.052*j,-.025,.182-.015*abs(j)),v(.051*j,-.066,.229-.003*abs(j)),wrap);
+  softly(grip,base,mid,.027,.026,skin,limbID,.044);
+  ball(grip,mid,.026,skin,smallID);
+  softly(grip,mid,end,.026,.026,skin,limbID,.043);
+  ball(grip,end,.026,skin,smallID);
+ }
+ inspectPart(nullptr);
+ savePart(false); Actor actor=castMember(Id,p);
+ M m=T(-.457,.803,.537)*Ry(.2);
+ mic(m,syllable);
+ projectorSwitch(control,a,switchOn);
+ M tally=T(-.967,1.02,.608)*Ry(.117);
+ block(tally,v(0,-.093,.0),v(.102,.331,.095),oldBrass,.024);
+ rect(tally,0,0,0,.475,.179,night,.129,.034);
+ rect(tally,0,0,.068,.43,.141,lamp(0xaa130a,.56+.136*syllable),.021,.008);
+ txt(tally,ST_DARK,0,0,.081,.336,lamp(0xffebc0,1.213));
+ for(int j=0;j<3;j++)book(T(1.016,.782+.108*j,.615)*Ry(j*.16-.163)*S(.946),colour(j),-1);
+ cup(T(-1.21,.782,.925),s);
+ // Begin on the real microphone, then reframe as if the narrator were speaking straight to us.
+ if(s<167.946){
+  float travel=e5(161.52,162.697,s),q=drift(162.583,165.522,s),d=e(165.726,166.645,s),h=drift(166.62,168.066,s);
+  V from=mix(v(-.711,1.474,1.179),v(.03,1.503,2.456),travel)+v(.463*q-.215*h,.331*q-.231*d,1.18*q-.82*d-.428*h);
+  V aim=mix(v(-.482,1.224,.535),v(-.061,1.326,.158),travel)+v(.049*q+.081*h,-.148*q+.109*d,.041*sin(s*.821));
+  camera(from,aim,32.5,.022,0,-.044+.072*q-.061*h);
+  focus(mix(v(-.457,1.192,.615),actor.eye,e(161.69,162.375,s)));
+ }else{
+  float u=drift(167.946,169,s);
+  V aim=pt(control,knob(a)) + v(.009,-.056,.075);
+  camera(v(.909-.399*u,1.667+.121*u,1.487-.128*u),aim,32,.016,0,.079-.081*u);
+  C.bulb(0,v(.243,1.498,.848),0xc3dcff,1.311,.643);
+  C.bulb(1,v(.693,1.384,.59),0xffb448,1.185,.525);
+  C.lower=.745;C.clock=-.11;C.beam=.047;
+ }
+}
+void screenCabinet(M m,float s,int idx,float glow=1){
+ block(m,v(0,0,-.193),v(1.489,1.163,.359),wood(0x5e3225),.076);
+ rect(m,0,0,-.062,1.444,1.102,brass,.109,.046);
+ rect(m,0,0,-.022,1.395,1.077,night,.034,.016);
+ rect(m,0,0,-.01,1.302,.994,black,.017,.008);
+ for(int j:{-1,1}){
+  for(int k:{-1,1})pin(m,v(j*.681,k*.511,-.001),.014);
+  for(int i=-10;i<=10;i++)rect(m,j*.675,i*.039,.001,.026,.014,steel,.003,.001);
+ }
+ filmScreen(m,O,1.28,.96,idx,glow);
+ witness("EDIT_MONITOR",m,1.28);
+}
+void mirror(float s){
+ float reveal=drift(184.63,186.137,s),wide=e5(185.956,187.67,s),discover=e(186.457,187.499,s);
+ float beam=e5(186.49,187.308,s),tremor=settle(s,188.738,6.766,20),lean=.021*settle(s,187.444);
+ float wiggle=.031*tremor+lean;
+ M screen=T(-.699,2.563,-.275)*Ry(.399);
+ M foot=T(.488,0,.203)*Rz(wiggle);
+ M root=foot*T(0,Cinema::ladderTop(),0)*Ry(-.787+.563*discover);
+ Pose p;p.time=s;p.observer=true;p.lean=.102-.199*discover+.052*tremor;p.yaw=-.441+.356*e(185.373,186.534,s)+.124*discover+.178*e(188.084,188.78,s);
+ p.nod=-.071+.497*discover+.061*tremor-.269*e(188.088,188.89,s);p.roll=.063-.184*discover+.055*tremor;
+ p.gaze=-.95+.783*discover;p.eyeY=.233-1.227*discover+.77*e(188.062,188.86,s);
+ p.open=1-.98*tap(s,186.44,.126,.113)-.816*tap(s,188.748,.089,.124);p.smile=.984-1.763*discover;
+ p.uneasy=.938*discover;
+ float arms=e(186.528,187.43,s)+.089*tremor;
+ for(int j:{-1,1})p.set(j>0,v(j*(.267+.195*arms),.886-.193*arms+.041*sin(s*3.582+j*2),.314-.19*arms),v(j*.623,-.487,-.117));
+ Actor a=castMember(root,p);
+ Cinema::ladder(foot);
+ witness("FIRST_LADDER",foot,1);
+ screenCabinet(screen,s,120,.29);
+ block(screen,v(0,-.609,-.023),v(1.726,.08,.731),wood(0x613126),.031);
+ for(int j:{-1,1}){
+  M h=screen*T(j*.573,-1.585,-.175);
+  block(h,O,v(.109,1.878,.115),spruce,.021);
+  for(int q:{-1,1})block(h,v(0,.862*q,0),v(.139,.119,.133),brass,.015);
+  block(h,v(0,-.91,0),v(.229,.046,.689),steel,.014);
+ }
+ // Full size preview token on the on-stage cutting table.
+ M f=screen*T(.019,-.542,.228)*Rx(-.826);
+ rect(f,0,0,0,1.372,.151,tile,.066,.019);
+ for(int i=0;i<22;i++){
+  float x=-.593+i*.0534;
+  block(f,v(x,.021,.038),v(.043,.066,.024),i%6==0?orange:cream,.006);
+ }
+ disk(f,v(.597,0,.052),.058,.051,brass);cog(screen*T(-.348,-.884,-.204),.243,-.43,brass,14);
+ // A circular rostrum in black space, stepped edge matched to the next frame.
+ cyl(Id,-Y*.093,2.172,.184,Mat(0x311a1e,.677,.01,BOARDS));
+ ring(Id,-Y*.042,2.159,.019,brass);
+ ring(Id,-Y*.118,2.174,.026,oldBrass);
+ for(int j=0;j<33;j++){
+  M front=Ry((j-16)*.089);
+  ball(front,v(0,-.083,2.172),.013,lamp(0xffac54,.86),tinyID);
+ }
+ for(int i:{-1,1}){
+  M bar=T(1.947*i,1.101,-1.815);
+  rod(bar,O,Y*2.11,.009,oldBrass);
+  rod(bar,Z*-.036,Y*2.11-Z*.036,.009,lamp(0xf7914b,.597*beam));
+ }
+ // An isolated pool around the feet is the punchline. Its light only comes up on 梯子.
+ stage(v(.038,1.714,-.016),1.44,1.);
+ key(v(1.224,5.565,-.859),v(.368,1.412,.061),0xffc179,5.88,13.258,3.646,1.399);
+ C.beam=.103+.141*beam;C.cone=.507;C.place=.018+.452*beam;C.rim=rgb(0xffbb66)*(3.62+2.255*beam);C.rimDir=v(.809,.617,-.912);
+ C.bulb(0,v(-.373,2.715,.631),0x92deff,2.393,1.316);
+ C.bulb(1,v(.682,1.042,1.083),0xffb253,.094+2.179*beam,.856);
+ C.ambient=rgb(0x629fd9)*.071;C.haze=rgb(0x273045);C.density=.022;C.glow=.159;
+ C.sky=rgb(0x061123);C.below=rgb(0x101c2b);
+ C.exposure=.92;C.vignette=.411;C.lower=.665;
+ V anchor=pt(screen,O),against=pt(screen,v(0,0,1.4732)); // .96/(2*tan(18 degrees))
+ V eye=rail(s,{{184.6,against},{184.756,against+v(.008,.002,.021)},{185.666,v(.416,2.841,2.835)},{186.126,v(.892,2.715,3.112)},{187.563,v(.866,1.731,6.252)},{188.624,v(.233,1.391,6.236)},{189.6,v(-.347,1.714,6.304)}});
+ V target=rail(s,{{184.6,anchor},{184.752,anchor+v(.008,0,0)},{185.793,v(-.094,2.532,-.074)},{186.243,v(.013,2.411,.05)},{187.449,v(.003,1.451,.087)},{188.464,v(-.038,1.479,.092)},{189.6,v(-.069,1.502,.114)}});
+ camera(eye,target,36,.006+.005*reveal,0,.022*sin(wide*PI));
+ C.glow*=reveal;C.vignette*=reveal;C.lower*=e(184.62,184.85,s);C.beam*=reveal;
+}

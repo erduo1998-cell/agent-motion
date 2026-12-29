@@ -1,0 +1,131 @@
+"""Physical comparisons. All flap leaves rotate in space about the split line."""
+from stage import *
+from decor import *
+from letters import *
+MATT='1a242d'
+HONEY='ffc36c'; MINT='89dbbf'
+def flap(p,m,t,marks,c='fff2d0',base='18212c',h=.734):
+ w=.633*h
+ current=marks[0][1]
+ nextChar=current;angle=0.
+ for tm,letter,length in marks[1:]:
+  if t>=tm:current=letter
+  elif t>tm-length:
+   nextChar=letter;angle=sm(t,tm-length,tm)*180;break
+  else:break
+ if angle==0.:nextChar=current
+ def piece(mat,a,ch,up=0.):
+  pivot=mat@T(0.,a*.252*h,up)
+  p.box(pivot,(w,h*.486,.038),base,.017,seg=2,rough=.52,flags=3)
+  if ch!=' ':
+   tex=p.texture(('digital',ch,10),lambda:figure(ch,ink='white'))
+   p.panel(pivot@T(0.,0.,.021),.921*w,h*.462,tex,c,em=.221,tile=(0,0 if a>0 else .5,1.,.5),flags=3)
+ piece(m,1,nextChar);piece(m,-1,current)
+ if angle:
+  a=1 if angle<90 else -1
+  mm=m@T(0,0,.043)@RX(angle if a==1 else angle-180)
+  piece(mm,a,current if a==1 else nextChar)
+ for s in [-1,1]:p.box(m@T(w*.49*s,0,.024),(.031,.087,.041),'594739',.008,seg=2,flags=3,**BRASS)
+def screw(p,m,r=.039):
+ p.disk(m@RX(90),r,.026,'c88e49',b=.19,detail=18,flags=3,**BRASS)
+ p.box(m@T(0,0,.015)@RZ(38),(1.51*r,.25*r,.006),'352028',.002,seg=1,flags=3)
+def indicator(p,m,t,id,stage='normal'):
+ a,b,c,d=E['digits1'];pa,pb=E['pay'];a0,b0=E['stay'];sa,sb=E['hours']
+ seen=t>=6
+ shade=['87341f','174142'][id]
+ p.box(m,(5.874,1.642,.262),'78432c',.129,kind=1,flags=3)
+ p.box(m@T(0,0,.129),(5.732,1.53,.059),'df9650',.026,flags=3,**BRASS)
+ p.box(m@T(0,0,.161),(5.674,1.461,.072),shade,.035,flags=3,rough=.43)
+ for x in [-2.744,2.744]:
+  for y in [-.61,.61]:screw(p,m@T(x,y,.207),.038)
+ p.box(m@T(-1.456,0,.201),(.018,1.16,.024),GOLD,.009,seg=1,flags=3)
+ y=.373
+ label(p,m@T(-2.13,y,.210),'日工时',.303,'ffe7ac',em=.25,weight=1.14)
+ label(p,m@T(.577,y,.210),'月收入',.303,'ffe7ac',em=.25,weight=1.14)
+ for x in [-.947,2.054]:
+  for xx in [-.204,0,.204]:
+   p.box(m@T(x+xx,.37,.212),(.113,.013,.011),'e9a956',.005,seg=1,flags=3)
+ # hour
+ marks=[(-10,' ',0),(b if id else a,'8',.28)]
+ if id==1:
+  marks.extend([(mix(sa,20.33,j/6),str(8-j),.105) for j in range(1,7)])
+ flap(p,m@T(-2.216,-.205,.227),t,marks,MINT if id and t>sa else 'ffebc7',h=.814)
+ label(p,m@T(-1.787,-.31,.235),'h',.312,'ffd280',face='din',em=.23)
+ # salary
+ for j in range(5):
+  Ch='20000'[j];intro=(d if id else c)-(4-j)*.043
+  nums=[(-10,' ',0),(intro,Ch,.302)]
+  if j==0:
+   if id==0:nums.extend([(mix(pa,pb,k/6),str(k+2),.227) for k in range(1,7)])
+   elif id==1:nums.extend([(a0+.245,' ',.156),(b0-.129,'2',.422),(b0,'2',.119)])
+  flap(p,m@T(-.629+.621*j+(.104 if j>=2 else 0.),-.205,.227),t,nums,HONEY if id==0 and t>pa else 'fff2da',h=.814)
+ if t>(d if id else c)-.12:
+  p.ell(m@T(.364,-.431,.238)@RZ(-19),(.029,.069,.021),'ffd98a',detail=12,flags=3)
+ label(p,m@T(-1.094,-.241,.241),'¥',.352,face='av',em=.234)
+ screw(p,m@T(2.533,-.205,.225),.044)
+def ruler(p,m,t,id,mode=0,compact=False):
+ # Row of physical hour tiles. Six remain as empty recesses.
+ v=E['hours'];u=E['shrink'];k=E['stack']
+ p.box(m,(3.352,.466,.128),'64412a',.063,flags=3,**WOOD)
+ p.box(m@T(0,0,.067),(3.235,.392,.056),'24313a',.025,flags=3)
+ for j in range(8):
+  n=m@T((j-3.5)*.393,0,.11)
+  p.box(n,(.367,.336,.044),'141c21',.019,flags=3)
+  off=0.
+  shade='ffc669' if id==0 else '87d2c0'
+  mark=['ffae4e','7ee3c3','74a1ce','dc6a4c']
+  if mode==1:
+   if j>=2:
+    off=sm(t,u[1]-.74-.086*(7-j),u[1]-.086*(7-j))
+    if t>k[j//2-1]-.23:
+     off*=1.-sm(t,k[j//2-1]-.221,k[j//2-1])
+     shade=mark[j//2]
+  elif id==1 and j>=2:
+   a=v[1]-[.65,.55,.45,.33,.18,0.0][7-j]
+   off=sm(t,a-.18,a)
+  if mode==2:off=float(j>=2)
+  r=sm(t,1.61+.082*j,2.31+.082*j)*(1.-off)
+  if r>.006:
+   p.box(n@T(.0,.0,-.055+.087*r)@RX((1.-r)*90)@S(1,r,1),(.333,.281,.045),shade,.022,seg=3,em=.48*r,rough=.43,flags=3)
+   p.box(n@T(.0,.0,-.055+.087*r)@RX((1.-r)*90)@S(1,r,1)@T(0,0,.027),(.012,.123,.008),mixc(shade,'774923',.64),.003,seg=1,flags=3)
+def filepile(p,m,j,amount=1.):
+ c=['d88035','418b80','6486ae','b63c26'][j%4]
+ h=.224*amount
+ p.box(m@T(0,.021,0),(1.174,.037,.766),c,.018,kind=5,rate=99)
+ p.box(m@T(0,h*.5+.023,.0),(1.119,h,.733),'ecd5ad',.016,kind=5,rate=166)
+ for k in [0,1,2]:
+  p.box(m@T(0,.034+h*(k+1)*.214,.365),(1.081-.023*k,.006,.006),'cfa279',.001,seg=1)
+ p.box(m@T(0,h+.048,0),(1.177,.042,.769),c,.016,kind=5,rate=82)
+ p.box(m@T(0,h*.5+.031,.381),(.384,h*.88,.031),'f8e3bc',.014,kind=5,rate=133)
+ for k in (0,1):
+  p.box(m@T(0,h*(.425+.226*k)+.029,.401),(.259-.104*k,.012,.011),'75422a',.004,seg=1)
+ p.box(m@T(-.493,h*.5+.028,.001),(.146,h+.074,.786),c,.029,kind=1)
+ p.box(m@T(.014,h+.072,.064),(.55,.019,.298),'f2dbb2',.009,kind=5,rate=111)
+ label(p,m@T(.017,h+.083,.064)@RX(-90),f'0{j+1}',.201,'5f2e17',face='din',em=.06)
+def paperstamp(p,m,t,event):
+ a,b,c=E[event];z=.964*(1.-sm(t,a,b))+.842*sm(t,b+.103,c)+.03*hit(t,b,11,29)
+ n=m@T(0,0,z+.007)@RZ(-7)@RX(90)
+ p.box(n@T(0,.028,0),(1.47,.056,.657),'762926',.022)
+ p.box(n@T(0,.133,0),(1.54,.182,.697),'985430',.079,kind=1)
+ p.box(n@T(0,.211,0),(1.536,.031,.699),'e39e4c',.013,**BRASS)
+ p.disk(n@T(0,.259,0),.272,.096,'6d3825',b=.21,kind=1)
+ p.disk(n@T(0,.318,0),.191,.072,'e59d44',b=.116,**BRASS)
+ p.disk(n@T(0,.493,0),.132,.339,'663023',top=1.236,b=.14,kind=10)
+ p.ell(n@T(0,.79,0),(.327,.296,.315),'ad3f27',e=.88,kind=1,rough=.34)
+ p.disk(n@T(0,1.08,0),.142,.021,'de9336',b=.26,**BRASS)
+def imprint(p,m,t,event):
+ if t<E[event][1]-1e-6:return
+ c='b12f1e'
+ a=m@RZ(-7)
+ for y in [-.242,.242]:
+  p.box(a@T(0,y,0),(1.358,.029,.004),c,.002,seg=1,flags=3)
+ for s in [-1,1]:
+  p.box(a@T(.673*s,0,0),(.028,.494,.005),c,.002,seg=1,flags=3)
+  p.ell(a@T(.525*s,0,.003),(.031,.031,.003),c,detail=14,flags=3)
+ label(p,a@T(0,0,.007),'成功',.399,c,weight=1.17)
+def display(p,t):
+ p.camera((.021,4.66,9.08),(0,4.3,1.15),35.,(0.,4.4,1.2),.012)
+ p.lighting(center=(0.,4.,.4),width=7.6,key=(-.67,.794,1.38),keyC=(.786,.72,.66),rimC=(.49,.35,.216),upper=(.23,.26,.34),gain=.94,ev=(1.,.98,.98),haze=(.081,.063,.047,.002))
+ indicator(p,T(0.,4.64,1.),t,int(t>13.36))
+ ruler(p,T(0,3.342,1.13),t,int(t>13.36))
+def draw(p,t):display(p,t)

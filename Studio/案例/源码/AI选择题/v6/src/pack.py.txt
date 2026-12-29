@@ -1,0 +1,109 @@
+"""小红书专用 4K mp4。V5 原件只读，按 PTS 替换已复核图层。"""
+from sheets import *
+import os,time,hashlib,argparse,json
+os.chdir(R)
+B=R/'build'
+src=R.parent/'v5'
+def cmd(*args):
+ return ['ffmpeg','-v','error','-nostdin','-hide_banner','-xerror','-y']+list(map(str,args))
+def inputs(extra=(),at=0):
+ patches=[(4165,5032,B/'refs.mkv',0),*extra]
+ ff=cmd() + (['-ss','%.9f'%(at/60)] if at else []) +['-threads','7','-i',str(OLD)]
+ chain=[]
+ v='0:v:0'
+ for i,(start,stop,path,y) in enumerate(patches,1):
+  assert path.is_file()
+  assert int(sp.check_output(['ffprobe','-v','error','-count_packets','-select_streams','v:0','-show_entries','stream=nb_read_packets','-of','csv=p=0',str(path)]))==stop-start
+  ff += ['-threads','4','-i',str(path)]
+  source_idx=ff.count('-i')-1
+  if i==1:
+   ff+=['-threads','2','-i',str(B/'matte.mkv')]
+   chain+=[f'[{source_idx}:v]settb=1/60000,setpts=N*1000,format=yuva420p[redo]',
+     f'[{source_idx+1}:v]settb=1/60000,setpts=N*1000,scale=3840:2880:in_range=full:out_range=full:flags=bilinear,format=gray,setparams=range=tv[matte]',
+     f'[redo][matte]alphamerge=shortest=1,settb=1/60000,setpts=(N+{start-at})*1000[r{i}]']
+  else:
+   chain.append(f'[{source_idx}:v]settb=1/60000,setpts=(N+{start-at})*1000,format=yuva420p[r{i}]')
+  chain.append(f'[{v}][r{i}]overlay=0:{y}:eval=init:format=yuv420:repeatlast=0:eof_action=pass:alpha=straight,format=pix_fmts=yuv420p:color_ranges=tv,setsar=1[v{i}]')
+  v='v'+str(i)
+ ff+=['-filter_complex_threads','5','-filter_complex',';'.join(chain),'-map','['+v+']']
+ return ff
+def pieces():
+ f=R/'edit/revision.json'
+ if not f.exists():return [],None
+ b=json.loads(f.read_text())
+ return [(s,e,B/n,y) for s,e,n,y in b['patches']],B/b['audio']
+def audit():
+ import numpy as np,cv2
+ cv2.setNumThreads(2)
+ a,b=4156,5040
+ transform='extractplanes=y,scale=960:720:flags=area+bitexact+accurate_rnd'
+ args=inputs(at=a)
+ args[-3]+=';[v1]'+transform+'[m]'
+ args[-1]='[m]'
+ test=args
+ orig=cmd('-ss',a/60,'-threads',5,'-i',OLD,'-map','0:v:0','-filter_threads',5,'-vf',transform)
+ other=cmd('-threads',4,'-i',B/'refs.mkv','-map','0:v:0','-filter_threads',5,'-vf',transform)
+ procs=[sp.Popen(job+['-an','-frames:v',str(b-a if i!=2 else 867),'-fps_mode','passthrough','-threads','2','-f','rawvideo','-'],stdout=sp.PIPE) for i,job in enumerate([test,orig,other])]
+ def row(p):return np.frombuffer(p.stdout.read(960*720),dtype=np.uint8).reshape(720,960)
+ tr=json.loads((R/'edit/位置.json').read_text())
+ allres=[]
+ for f in range(a,b):
+  out=row(procs[0]);o=row(procs[1]);diff=cv2.absdiff(o,out)
+  if not 4165<=f<5032:
+   assert not diff.any(),(f,'out of bounds',diff.max())
+   continue
+  cand=row(procs[2])
+  ico=np.zeros_like(out)
+  for entry in tr[str(f)]:
+   xy=np.rint(np.array(entry[-1])*4).astype('i')
+   cv2.fillConvexPoly(ico,xy,255,shift=4)
+  if 4774<=f<4962:assert not diff[385:].any(),f
+  core=cv2.erode(ico,np.ones((3,3),np.uint8))
+  cd=cv2.absdiff(cand,out)
+  cd[core==0]=0
+  diff[cv2.dilate(ico,np.ones((15,15),np.uint8))>0]=0
+  allres.append([f,int(diff.max()),int(cd.max())])
+ for p in procs:
+  p.stdout.close();assert p.wait()==0
+ assert len(allres)==867
+ print('片段核对',b-a,'帧，帧号、遮罩外差值和字框内差值三个最大值',np.max(allres,axis=0),flush=True)
+ (R/'review/局部复合核对.json').write_text(json.dumps(allres))
+ assert np.max(allres,axis=0)[1]<=1 and np.max(allres,axis=0)[2]<=2
+def compress(rate,preset,phase):
+ extras,track=pieces()
+ inargs=inputs(extras)
+ part=B/'compress.tmp.mp4'
+ common=['-map_metadata','-1','-map_chapters','-1','-pix_fmt','yuv420p','-c:v','libx264','-threads:v','16','-fps_mode:v','passthrough','-preset',preset,'-profile:v','high','-level:v','6.0','-b:v',str(rate)+'k','-maxrate:v','57000k','-bufsize:v','76000k','-g','144','-keyint_min','15','-x264-params','aq-mode=3:aq-strength=0.82:deblock=-1,-1:rc-lookahead=52','-color_primaries:v','bt709','-color_trc:v','bt709','-colorspace:v','bt709','-color_range:v','tv','-passlogfile','build/xhs']
+ meta=['-metadata','title=AI 选择题 · 小红书版','-metadata:s:a:0','language=zho','-metadata:s:a:0','handler_name=耳朵 · 完整混音','-metadata:s:v:0','handler_name=AI 选择题','-video_track_timescale','60000','-movie_timescale','240000','-movflags','+faststart+write_colr']
+ sf=R/'review/导出参数.json'
+ jobs=[]
+ for n in (1,2):
+  ff=inargs.copy()
+  if n==2:
+   if track:
+    idx=ff.count('-i')
+    i=ff.index('-filter_complex_threads')
+    ff=ff[:i]+['-i',str(track)]+ff[i:]+['-map',f'{idx}:a:0','-c:a','aac','-ar','48000','-ac','2','-b:a','320k']
+   else:
+    ff+=['-map','0:a:0','-c:a','copy']
+  ff+=common+['-pass:v',str(n),'-stats_period','3','-progress',f'review/encode{n}.txt']
+  ff+=['-an','-f','null','/dev/null'] if n==1 else meta+[str(part)]
+  jobs.append(ff)
+ sf.write_text(json.dumps(jobs,ensure_ascii=False,indent=2))
+ for n,ff in enumerate(jobs,1):
+  if phase!=0 and phase!=n: continue
+  print(time.strftime('%T'),'开始第',n,'遍',flush=True);t=time.monotonic()
+  sp.run(ff,check=True)
+  print('pass',n,round(time.monotonic()-t,1),'s',flush=True)
+  assert 'frame=19080' in (R/f'review/encode{n}.txt').read_text()[-700:]
+  if n==2:
+   print('bytes',part.stat().st_size,flush=True)
+   assert 0<part.stat().st_size<1000000000
+   os.replace(part,TEMP)
+if __name__=='__main__':
+ ap=argparse.ArgumentParser();ap.add_argument('--audit',action='store_true');ap.add_argument('--run',action='store_true')
+ ap.add_argument('--rate',type=int,default=23800);ap.add_argument('--preset',default='fast')
+ ap.add_argument('--phase',type=int,default=0)
+ a=ap.parse_args()
+ if a.audit:audit()
+ if a.run:compress(a.rate,a.preset,a.phase)

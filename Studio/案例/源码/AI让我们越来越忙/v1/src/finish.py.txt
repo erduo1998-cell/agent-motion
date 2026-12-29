@@ -1,0 +1,138 @@
+"""Reassemble the corrected shots at closed keyframes. No change to sound or subtitle exposure."""
+from pathlib import Path
+import os,sys,json,hashlib,subprocess as sp,bisect
+from colour import inspect,check
+N=15840
+p=Path('edit')
+source=p/'AI让我们越来越忙·底片.mp4'
+pad=p/'校对汇合'
+archive=p/'试合留存'
+captions='captions/合字缓存.mov'
+clean='AI让我们越来越忙-v1-4K60-无字幕.mp4'
+title='AI让我们越来越忙-v1-4K60-中英字幕.mp4'
+stem=p/'AI让我们越来越忙·混音.m4a'
+dest=Path('delivery')
+ranges=[(0,227),(1932,3428),(3787,4276),(5222,5888),(9681,10140),(12550,12757),(13771,14268),(14891,15096)]
+keepers=[(0,341),(1932,3428),(3787,4276),(5222,5887),(5887,6007),(9681,10140),(12434,12757),(13771,14387),(14821,15096)]
+ff=['ffmpeg','-hide_banner','-nostdin','-v','error','-n','-xerror']
+def r(a):
+ sp.run([str(z) for z in a],check=True)
+def fast(f,tests):
+ dat=json.loads(sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=nb_frames,width,height,r_frame_rate,time_base,start_pts','-of','json',f]))
+ v=dat['streams'][0]
+ assert [v[k] for k in ('width','height','r_frame_rate','start_pts','time_base','nb_frames')]==[3840,2880,'60/1',0,'1/60000',str(tests)],(f,v)
+def index(f,full=False):
+ opts=['-show_data_hash','sha256'] if full else []
+ dat=json.loads(sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_packets','-show_entries','packet=pts,dts,duration,flags,data_hash',*opts,'-of','json',f]))['packets']
+ assert sorted(int(i['pts']) for i in dat)==list(range(0,len(dat)*1000,1000))
+ keys=[]
+ for pos,x in enumerate(dat):
+  assert int(x['dts'])==(pos-2)*1000 and int(x['duration'])==1000 and not 'C' in x['flags']
+  if 'K' in x['flags']:
+   assert int(x['pts'])==pos*1000
+   keys.append(pos)
+ return (keys+[len(dat)],[(int(i['pts'])//1000,i.get('data_hash')) for i in dat])
+def signature(path):
+ return sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=extradata','-show_data','-of','csv=p=0',path],text=True).strip()
+def input_for(name):
+ old=archive/name
+ return old if old.exists() else dest/name
+def initial():
+ old=archive/source.name
+ return old if old.exists() else source
+def plate():
+ return source if (archive/source.name).exists() else pad/source.name
+def reserve(a,b):
+ assert a.is_file() and not b.exists()
+ os.link(a,b)
+def update(original,revised):
+ target=archive/original.name
+ if target.exists() and not revised.exists():return
+ reserve(original,target)
+ os.replace(revised,original)
+def measure():
+ path=Path('qa/poses')
+ changed=set()
+ for key in ('world','camera'):
+  def load(f):
+   a=[[] for i in range(N)]
+   for row in f.read_text().splitlines()[1:]:
+    a[int(row.split()[0])].append(row)
+   return a
+  g=path/('master.'+key+'.tsv')
+  before=load(path/'old'/g.name);after=load(g)
+  changed.update(i for i in range(N) if before[i]!=after[i])
+ covered={i for a,b in ranges for i in range(a,b)}
+ assert changed<=covered and covered<={i for a,b in keepers for i in range(a,b)}
+ print('Audited changes',len(changed),'source range frames',len(covered),flush=True)
+ return len(changed)
+def combine(old,new,spans,folder):
+ fast(old,N);expected=signature(old);keys,pkt=index(old)
+ args=['build/join',old,new]
+ for a,b in spans:
+  replacement=p/folder/f'{a}-{b}.mp4'
+  fast(replacement,b-a)
+  assert signature(replacement)==expected,('sample description mismatch',replacement)
+  assert a in keys and b in keys and b>a
+  args.extend([a,replacement])
+ if not new.exists():r(args)
+ fast(new,N)
+ print(new,'ready',flush=True)
+def encode(fname,spans,base):
+ # Locate a preceding keyframe in the corrected plate. Cut by decoded frame count from that key.
+ # Both tracks stay at their absolute 60Hz timestamps until after compositing.
+ keys,_=index(base)
+ original=signature(fname)
+ for a,b in spans:
+  k=keys[bisect.bisect_right(keys,a)-1];t=max(k-.25,0)/60
+  out=p/'校对字幕'/f'{a}-{b}.mp4'
+  if not out.exists():
+   args=ff+['-threads','6','-ss',f'{t:.9f}','-i',base,'-threads','2','-i',captions,
+    '-filter_complex_threads','4','-filter_complex',f'[0:v]trim=start_frame={a-k}:end_frame={b-k},settb=1/60,setpts=N+{a}[base];[1:v]crop=3840:320:0:2560,format=yuva420p[sub];[base][sub]overlay=x=0:y=2560:format=yuv420:alpha=straight:repeatlast=1,setpts=PTS-STARTPTS[v]',
+    '-map','[v]','-frames:v',str(b-a),'-an','-map_metadata','-1','-c:v','libx264','-profile:v','high','-level:v','6.0','-preset','medium','-crf','16.5','-maxrate','72M','-bufsize','135M','-threads','12','-g','120','-pix_fmt','yuv420p','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-video_track_timescale','60000','-movie_timescale','240000','-movflags','+faststart',out]
+   print('Burn',a,b,k,flush=True);r(args)
+  fast(out,b-a)
+  assert signature(out)==original,(out,signature(out),original)
+  print('Checked',out,flush=True)
+def mux(video,name):
+ out=pad/name
+ if not out.exists():
+  r(ff+['-i',video,'-i',stem,'-map','0:v:0','-map','1:a:0','-map_metadata','-1','-c','copy','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart+write_colr','-video_track_timescale','60000','-movie_timescale','240000','-metadata:s:a:0','language=zho','-metadata','title='+name[:-4],out])
+ assert check(inspect(out));print('Mux OK',out,flush=True)
+ return out
+def photo():
+ n=measure()
+ combine(initial(),pad/source.name,keepers,'校对底片')
+ mux(pad/source.name,clean)
+ Path('qa/底片更正.json').write_text(json.dumps(dict(checked_changes=n,affected=ranges,encoded=keepers,frames=N),indent=2))
+def sub():
+ movie=input_for(title)
+ fast(movie,N)
+ keys,_=index(movie)
+ cuts=[]
+ for a,b in ranges:
+  start=keys[bisect.bisect_right(keys,a)-1]
+  stop=keys[bisect.bisect_left(keys,b)]
+  if cuts and cuts[-1][1]>=start:cuts[-1][1]=stop
+  else:cuts.append([start,stop])
+ print('Subtitle replacements',cuts,sum(b-a for a,b in cuts),flush=True)
+ Path('qa/合字更正.json').write_text(json.dumps(dict(affected=ranges,encoded=cuts,frames=N),indent=2))
+ encode(movie,cuts,plate())
+ temp=pad/'合字无声.mp4'
+ combine(movie,temp,cuts,'校对字幕')
+ mux(temp,title)
+def install(kind):
+ name=clean if kind=='clean' else title
+ assert check(inspect(pad/name))
+ if kind=='clean':
+  fast(pad/source.name,N)
+  update(source,pad/source.name)
+ update(dest/name,pad/name)
+ print('Installed',dest/name,flush=True)
+if __name__=='__main__':
+ what=sys.argv[1]
+ if what=='photo':photo()
+ elif what=='sub':sub()
+ elif what in ('clean','title'):install(what)
+ elif what=='measure':measure()
+ else:raise ValueError(what)

@@ -1,0 +1,33 @@
+"""Measure the repaired moves on the same frames and compare the handle or neighbouring frames."""
+import json, numpy as np
+from pathlib import Path
+from stage import ROOT
+def load(f):return json.loads((ROOT/'review'/f).read_text())
+def diagnostics():
+ results=[]
+ for i,t,action in [(2,538,'第一人收入牌'),(3,813,'第二人收入牌'),(9,3384,'近看童年相机'),(11,4045,'推进摄影机镜片'),(16,5979,'第一张照片'),(16,6096,'第二张照片'),(16,6233,'第三张照片')]:
+  path=f's{i:02d}.json'
+  row={'action':action,'frame':t}
+  for src,key in [('镜头速度/','before'),('','after')]:
+   xs=np.array([x[1] for x in load(src+path)['frames'] if abs(x[0]-t)<=3])
+   assert len(xs)==7
+   row[key]=xs.round(3).tolist()
+   row[key+'_step']=round(float(abs(xs[3]-(xs[2]+xs[4])/2)),4)
+  assert row['after_step']<row['before_step'] and row['after_step']<1.,row
+  results.append(row)
+ for i,f in [(14,4931),(15,5464)]:
+  q=load(f's{i:02d}.json')
+  p=load(f'镜头速度/s{i:02d}.json')
+  def changes(x):
+   a=[s[2] for s in x['frames'] if abs(s[0]-f)<=4]
+   return round(float(abs(a[4]-a[3])),3)
+  assert changes(q)<changes(p)
+  results.append(dict(action='雨窗光比',frame=f,before_luma=changes(p),after_luma=changes(q)))
+ edges=load('镜头接点.json')
+ for frame in [1094,6328,7131,9864]:
+  edge=next(x for x in edges if x['frame']==frame)
+  assert not edge['review'] and edge['step']<1.0
+  results.append(edge)
+ (ROOT/'review/推镜与实物运动.json').write_text(json.dumps(results,ensure_ascii=False,indent=2))
+ print('verified',len(results))
+if __name__=='__main__':diagnostics()

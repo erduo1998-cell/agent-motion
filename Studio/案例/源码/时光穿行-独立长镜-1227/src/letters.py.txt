@@ -1,0 +1,97 @@
+"""Vector outlines for the clockface, the classroom and the return journey.
+Each form is drawn on a 100 unit square. Designed for a gold bevel with raised endcaps."""
+import numpy as np,cv2
+from pathlib import Path
+from PIL import Image,ImageDraw,ImageFont
+import math,random
+font={
+'时':[
+ [(9,19),(9,83)],[(9,20),(37,20),(37,80)],[(9,74),(37,74)],
+ [(10,49),(22,48),(24,33)],[(44,31),(95,31)],[(78,5),(78,88),(63,83)],[(48,46),(60,62)]],
+'间':[
+ [(12,26),(12,93)],[(17,8),(28,19)],[(40,12),(89,12),(89,91),(74,87)],
+ [(32,36),(32,77)],[(32,35),(68,35),(68,76)],[(33,53),(66,53)],[(33,71),(67,71)]],
+'机':[
+ [(8,30),(43,30)],[(29,6),(29,94)],[(28,31),(19,54),(5,72)],[(31,43),(41,60)],
+ [(37,91),(49,73),(53,53),(53,15)],[(53,15),(77,15),(77,82),(81,88),(92,88),(95,70)]],
+'器':[
+ [(13,9),(13,33)],[(13,10),(40,10),(40,30),(13,30)],[(60,10),(60,33)],[(60,10),(87,10),(87,30),(60,30)],
+ [(6,47),(94,47)],[(52,32),(45,47),(32,58),(4,69)],[(50,45),(66,56),(96,65)],[(67,35),(74,42)],
+ [(13,67),(13,94)],[(13,68),(40,68),(40,90),(13,90)],[(59,68),(59,94)],[(59,68),(86,68),(86,90),(59,90)]],
+'今':[[(50,7),(36,24),(18,37),(4,43)],[(50,8),(68,26),(94,40)],[(42,34),(55,47)],[(20,58),(79,58),(54,94)]],
+'天':[[(17,16),(83,16)],[(7,44),(94,44)],[(50,16),(50,44),(46,56),(37,71),(24,82),(5,92)],[(52,44),(60,61),(74,79),(95,90)]],
+'岁':[[(50,6),(50,36)],[(16,14),(16,36),(85,36),(85,14)],[(41,38),(28,54),(7,68)],[(30,54),(83,54),(70,68),(54,80),(31,89),(9,94)],[(31,63),(45,73)]],
+'一':[[(7,49),(94,49)]],
+'百':[[(8,11),(92,11)],[(50,11),(42,31)],[(20,32),(20,94)],[(20,32),(80,32),(80,94)],[(21,60),(80,60)],[(21,88),(80,88)]],
+'门':[[(13,25),(13,92)],[(17,7),(28,17)],[(38,12),(88,12),(88,91),(74,87)]],
+}
+def custom(chars,skew=0):
+ im=np.zeros((768,3072),np.uint8);th=172/100*4
+ def coords(x,p):
+  return np.rint([[x+(a+skew*(50-b))*th,40+b*th] for a,b in p]).astype(np.int32)
+ step=745 if len(chars)>=4 else 719
+ for k,c in enumerate(chars):
+  x=1536+(k-(len(chars)-1)*.5)*step-50*th
+  for j,ps in enumerate(font[c]):
+   P=coords(x,ps)
+   for a,b in zip(P,P[1:]):
+    p=b-a;L=np.linalg.norm(p);v=p/L;n=np.array([-v[1],v[0]])
+    t=(13+13*min(1,abs(p[1])/L))
+    cv2.fillPoly(im,[np.rint([a+n*t*.76-v*5,a-n*t-v*3,b-n*t*.98+v*4,b+n*t*.70+v*3]).astype(np.int32)],255,cv2.LINE_AA)
+   if len(P)==2 and P[0][1]==P[-1][1] and ps[1][0]-ps[0][0]>31:
+    a=P[-1];cv2.fillPoly(im,[a+np.int32([[-53,7],[-23,-36],[16,10]])],255,cv2.LINE_AA)
+   if ps[0][0]==ps[1][0] and ps[0][1]<ps[-1][1]:
+    a=P[0];cv2.fillPoly(im,[a+np.int32([[-31,-21],[36,-9],[1,32]])],255,cv2.LINE_AA)
+   if c=='时' and j==3:
+    cv2.circle(im,tuple(P[1]),34,255,-1);cv2.circle(im,tuple(P[1]),10,0,-1)
+  if c in '今天' and k==0:
+   a=coords(x,[(50,-2)])[0];cv2.fillPoly(im,[a+np.int32([[-23,24],[0,-18],[23,24],[0,57]])],255)
+ return cv2.resize(im,(768,192),interpolation=cv2.INTER_AREA)
+def printed(text,fs=151,face='song',index=1):
+ im=Image.new('L',(3072,768))
+ font=ImageFont.truetype('/System/Library/Fonts/'+('Supplemental/Songti.ttc' if face=='song' else 'STHeiti Medium.ttc'),fs*4,index)
+ d=ImageDraw.Draw(im)
+ x0,y0,x1,y1=d.textbbox((0,0),text,font=font)
+ d.text(((3072-x0-x1)/2,(768-y0-y1)/2),text,fill=255,font=font,stroke_width=3)
+ return np.asarray(im.resize((768,192),Image.Resampling.LANCZOS))
+def numeral(num):
+ im=np.zeros((768,3072),np.uint8)
+ for i,c in enumerate(num):
+  x=1536+(i-(len(num)-1)*.5)*476
+  if c=='0':
+   cv2.ellipse(im,(int(x),384),(176,309),0,0,360,255,41,cv2.LINE_AA)
+   cv2.ellipse(im,(int(x),384),(157,308),0,0,360,255,37,cv2.LINE_AA)
+  if c=='3':
+   cv2.ellipse(im,(int(x)-42,229),(174,152),0,-157,92,255,61,cv2.LINE_AA)
+   cv2.ellipse(im,(int(x)-38,538),(190,159),0,-92,161,255,58,cv2.LINE_AA)
+   cv2.circle(im,(int(x)-198,167),47,255,-1)
+   cv2.circle(im,(int(x)-203,618),45,255,-1)
+  if c=='5':
+   cv2.ellipse(im,(int(x)-16,515),(182,179),0,-130,157,255,61,cv2.LINE_AA)
+   cv2.line(im,(int(x)-140,389),(int(x)-106,101),255,34)
+   cv2.fillPoly(im,[np.int32([(x-127,57),(x+208,57),(x+168,128),(x-119,129)])],255)
+   cv2.circle(im,(int(x)-177,598),44,255,-1)
+  if c=='1':
+   cv2.fillPoly(im,[np.int32([(x-128,169),(x+34,52),(x+34,660),(x+159,676),(x+159,705),(x-146,705),(x-146,677),(x-37,660),(x-37,160),(x-122,196)])],255)
+ return cv2.resize(im,(768,192),interpolation=cv2.INTER_AREA)
+atlas=np.zeros((1536,1536,4),np.uint8)
+for i,a in enumerate([custom('时间机器'),custom('今天'),numeral('35'),numeral('50'),custom('岁'),numeral('100'),printed('距高考还有',135),custom('天',.05),printed('高三',150),printed('明天',146),printed('过渡期',155),numeral('5'),numeral('10'),numeral('15'),printed('放学',155),printed('收工',155)]):
+ y=i//2*192;x=i%2*768
+ atlas[y:y+192,x:x+768,0]=a
+def latin(text,face=4,size=155,tracking=1):
+ im=Image.new('L',(3072,768))
+ d=ImageDraw.Draw(im)
+ for sz in range(size,65,-2):
+  ft=ImageFont.truetype('/System/Library/Fonts/Supplemental/Baskerville.ttc',sz*4,face)
+  advance=[ft.getlength(c)+4*tracking for c in text]
+  if sum(advance)<2950:break
+ x=(3072-sum(advance)+tracking*4)/2
+ ext=d.textbbox((0,0),text,font=ft)
+ for c,w in zip(text,advance):
+  d.text((x,(768-ext[3]-ext[1])/2),c,font=ft,fill=255,stroke_width=3);x+=w
+ return np.asarray(im.resize((768,192),Image.Resampling.LANCZOS))
+def setword(i,a):
+ y=i%16//2*192;x=i%2*768
+ atlas[y:y+192,x:x+768,i//16]=a
+for i,a in enumerate([latin("Tim Pool",1,177),latin("Elon Musk",1,166),printed("主持人",156),printed("嘉宾",156),printed("年",168),printed("年后",158),printed("等",165,index=0),printed("高考",157),printed("同桌",157),printed("放学以后",169),printed("人生",160),printed("文明",161),printed("过去",163),printed("未来",160),printed("几次",162),printed("一起放学",158)]):setword(16+i,a)
+Path('art/font.bin').write_bytes(atlas.tobytes())

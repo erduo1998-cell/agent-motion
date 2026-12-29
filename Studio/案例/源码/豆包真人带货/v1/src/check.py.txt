@@ -1,0 +1,35 @@
+from probe import *
+import hashlib,json,sys,os,re
+from PIL import ImageFont as ft
+C=P('delivery/豆包工作·活人感服装带货教程-v1-无字幕.mp4')
+Y=P('delivery/豆包工作·活人感服装带货教程-v1-有字幕.mp4')
+def cmd(s):return sp.check_output(s).decode().strip()
+def compare(f):
+ z=json.loads(cmd(['ffprobe','-v','error','-show_entries','stream=codec_name,width,height,pix_fmt,r_frame_rate,avg_frame_rate,nb_frames,channels,sample_rate,start_time,duration','-of','json',str(f)]))['streams']
+ h=cmd(['ffmpeg','-v','error','-i',str(f),'-map','0:a','-c','copy','-f','hash','-hash','SHA256','-'])
+ pts=list(map(int,cmd(['ffprobe','-v','error','-select_streams','v:0','-show_entries','packet=pts','-of','csv=p=0',str(f)]).splitlines()))
+ pts=sorted(pts);assert len(pts)==6120 and pts==[i*pts[1] for i in range(6120)]
+ return z,h
+def read(f):
+ m=sp.run(['ffmpeg','-hide_banner','-v','info','-i',str(f),'-vn','-af','ebur128=peak=true','-f','null','-'],stderr=sp.PIPE,check=True).stderr.decode().split('Summary:')[-1]
+ return m[:465]
+def contact(ts,out,cols,w,mode=0):
+ h=w*3//4;off=0 if mode==2 else (30 if w<500 else 45)
+ s=Image.new('RGB',(w*cols+6*(cols-1),(h+off+6)*((len(ts)-1)//cols+1)-6),(9,14,24))
+ def get(t):return grab(t,C if mode==1 else Y,w)
+ with cf.ThreadPoolExecutor(3) as pool:
+  for j,im in enumerate(pool.map(get,ts)):
+   x=j%cols*(w+6);y=j//cols*(h+off+6);s.paste(im,(x,y))
+   if off:
+    d=ImageDraw.Draw(s);f=ft.truetype('LOCAL_ROOT/Library/Fonts/JetBrainsMono-Medium.ttf',max(13,int(off*.44)))
+    d.text((x+10,y+h+5),f'{int(ts[j]//60):02d}:{ts[j]%60:05.2f}',font=f,fill=(193,209,241))
+ s.save(out,quality=94)
+if __name__=='__main__':
+ a,b=compare(C),compare(Y);assert a==b
+ data={'streams':a[0],'audio':a[1],'narration':len(json.loads(P('edit/cues.json').read_text())),'master':read(P('mix/总混.wav')),'encoded':read(Y),'proof_frames':[5311,5672]}
+ print(data,flush=True);P('review/双版核对.json').write_text(json.dumps(data,ensure_ascii=False,indent=2))
+ contact([8.48,42.7,59.25,75.75,115.55,130.96,147.1,161.96,177.89,204.8,230.6,241.69],'review/有字幕检查.jpg',3,487)
+ contact([8.48,47.2,75.81,115.6,162.6,204.8],'delivery/分镜一览.jpg',2,820,1)
+ contact([41.20,41.98,42.41,42.59,42.9,43.24,59.7,60.24,60.43,60.65,60.96,61.25,159.2,159.92,160.51,160.92,161.18,161.81],'review/实操接点.jpg',6,264)
+ contact([220.94,221.30,221.53,236.23,236.53,236.82],'review/原片入出.jpg',3,358)
+

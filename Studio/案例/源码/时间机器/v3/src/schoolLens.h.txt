@@ -1,0 +1,120 @@
+// Memory is staged as a continuous travelling shot through each space.
+// Save direct cuts for the knock, the answer, and the three repeated days.
+void schoolCoverage(int k,float s){
+ if(k==20){
+  // A backward crane clears the head. After the window goes dark the same
+  // move slows and turns left along his look towards the illuminated door.
+  float fly=e5(118.924,123.609,s),discover=e5(123.726,128.256,s),turn=e5(127.919,130.84,s);
+  V eye=bez(v(.057,1.641,1.416),v(-.11,2.519,3.668),v(.451,2.364,8.692),v(.287,1.941,10.119),fly);
+  eye=mix(eye,v(1.164,1.545,5.957),discover);
+  eye=bez(eye,v(-.327,1.461,5.528),v(-1.707,1.423,5.637),turn);
+  V aim=mix(v(0,1.618,-2.858),v(-.059,1.275,4.041),e5(120.527,124.99,s));
+  aim=mix(aim,v(0,1.377,4.087),discover);
+  aim=mix(aim,v(-2.481,1.381,5.749),turn);
+  camera(eye,aim,39.2+8.161*fly-11.139*discover+4.2*turn,.011+.004*turn,0,-.026*discover+.037*turn);
+  focus(mix(mix(v(0,1.543,-2.915),v(0,1.376,4.197),e(120.698,122.788,s)),v(-2.429,1.421,5.739),turn));
+  C.wash=rgb(0xffbd6c)*.273f*in(130.113,130.761,s);
+ }
+ if(k==21){
+  // Follow the row until the viewer in front of the last door is revealed,
+  // then travel beside them (camera-right of their silhouette) to enter it.
+  float q=drift(130.321,135.16,s),arrive=e(133.127,135.599,s),leave=e5(136.616,139.536,s);
+  float travel=-1.741+8.011*q;
+  V eye=v(travel-1.64+1.902*q,1.596-.311*sinf(q*PI),.481+1.113*q);
+  eye=mix(eye,v(7.534,1.528,3.414),arrive);
+  eye=bez(eye,v(8.122,1.548,.663),v(7.257,1.421,-.454),v(6.069,1.377,-.871),leave);
+  V aim=mix(v(travel+.481,1.309,-1.738),v(6.145,1.223,-.474),arrive);
+  // Keep the actor's profile at the left edge until the clock takes over.
+  aim=mix(aim,v(6.054,1.365,-1.718),e5(136.749,138.984,s));
+  camera(eye,aim,41-4.242*arrive+3.76*leave,.012,0,-.037+.037*q);
+  C.bulb(0,v(travel,1.69,-.524),0xffb957,1.481,1.382);
+  C.keyAt.x=travel;C.keyP.x=travel-1.374;
+  focus(mix(mix(v(travel+.264,1.34,-1.602),v(6.243,1.322,.034),arrive),v(6.086,1.42,-1.613),leave));
+ }
+ if(k==22){
+  // One rotation winds the clock. The day, the door and the racket are
+  // already at its centre. A single move in takes us to the open doorway.
+  float outOf=e5(139.014,143.25,s),into=e5(143.941,148.741,s),through=e5(149.967,153.289,s);
+  V eye=bez(v(.03,1.564,2.621),v(-.414,1.711,3.371),v(.453,2.074,5.933),v(.14,1.762,5.089),outOf);
+  V aim=mix(v(.0,1.517,-.091),v(0,1.533,.014),outOf);
+  eye=bez(eye,v(-.654,1.616,4.012),v(.166,1.463,2.337),into);
+  eye=mix(eye,v(.031,1.449,.332),through);
+  aim=mix(aim,v(.068,1.533,.169),into);
+  camera(eye,aim,38.4+.82*outOf,.013,0,-.047*(1-outOf)+.012*into);
+  focus(mix(v(.031,1.526,-.089),v(.026,1.45,.15),outOf));
+  C.wash=rgb(0xffdf9b)*.516f*in(151.917,152.963,s);
+ }
+ if(k==23){
+  if(s<156.51){
+   float q=e5(152.917,155.811,s),look=e(155.919,156.509,s);
+   V eye=bez(v(.137,1.312,.951),v(.551,1.614,1.323),v(.728,1.426,2.414),v(.576,1.317,2.167),q);
+   V aim=mix(v(-.114,.839,.504),v(-.024,1.188,.131),q)+v(.074,.062,-.019)*look;
+   camera(eye,aim,38.3-2.84*q,.016,0,-.057*(1-q));
+   focus(mix(v(-.117,.812,.509),v(.026,1.257,.362),e(154.05,155.43,s)));
+  }else{
+   float q=out(156.508,158.555,s);
+   camera(bez(v(.592,1.358,.633),v(.749,1.36,.343),v(1.19,1.223,.266),q),v(1.313,1.193,-1.871),38,.015,0,-.027+.027*q);
+   focus(v(1.361,1.278,-1.708));
+  }
+ }
+ if(k==24||k==29){
+  bool mid=k==29;
+  float q=mid?drift(178.118,179.39,s):drift(158.57,160.741,s);
+  if(mid){
+   camera(v(1.694-1.47*q,1.421,2.915-.197*q),v(.145,1.331-.068*q,.044),36,.017,0,.032-.046*q);
+  }else{
+   camera(bez(v(-1.146,1.463,2.556),v(-.53,1.627,3.012),v(.703,1.147,3.521),q),v(.026,1.348-.237*q,.0),40,.013,0,.045-.063*q);
+   C.key*=.87+.31*e(158.57,159.41,s);
+  }
+  focus(v(0,1.361,.342));
+ }
+ if(k==25){
+  float q=drift(160.737,163.171,s);
+  V eye=bez(v(.026,2.471,.997),v(-.375,2.69,1.411),v(-.483,1.351,2.483),v(.077,1.291,2.566),q);
+  V to=mix(v(-.021,.844,.466),v(-.002,1.162,.149),e(160.794,162.352,s));
+  camera(eye,to,40.97,.012,0,.046-.05*q);
+  focus(mix(v(.014,.823,.522),v(.011,1.304,.286),q));
+ }
+ if(k==31){
+  float q=out(180.276,181.736,s);
+  camera(v(.434-.901*q,1.259-.239*q,1.547-.17*q),v(-.139-.192*q,.913,.445),36,.016,0,.041-.063*q);
+  focus(v(-.173-.14*q,.854,.512));
+ }
+ if(k==26||k==30){
+  bool replay=k==30;float p=rallyTime(s,replay);
+  V ballAt=projectile(p);
+  if(replay){
+   float q=drift(179.39,180.291,s);
+   camera(v(-.68+1.146*q,3.261,1.427-.751*q),mix(ballAt,v(0,.982,0),.74f),42,.013,0,-.278+.569*q);
+  }else if(s<163.925){
+   float q=out(163.117,163.935,s);
+   camera(v(-1.059-.197*q,1.074+.182*q,1.582+.425*q),v(-1.783+.213*q,1.126,.127),38,.012,0,-.032+.04*q);
+  }else if(s<166.48){
+   float q=drift(163.924,166.481,s);
+   camera(bez(v(.89,1.423,5.97),v(.023,1.826,5.405),v(-.947,1.953,5.745),q),v(.079*ballAt.x,1.003,.124),40.421,.009,0,.016-.031*q);
+  }else{
+   float q=drift(166.469,167.178,s);
+   camera(bez(v(.877,1.151,2.131),v(.705,1.38,1.864),v(-1.135,1.299,1.771),q),mix(v(0,1.077,.116),ballAt,.875f),36,.015,0,-.032+.077*q);
+   focus(ballAt);
+  }
+ }
+ if(k==28){
+  // His glance brings the desk mate into the frame; stay on both smiles.
+  float q=drift(172.774,178.183,s),open=e5(174.013,176.833,s);
+  V eye=bez(v(-.471,1.511,1.849),v(-.238,1.332,2.221),v(.347,1.377,2.507),v(.971,1.458,2.527),q);
+  camera(eye,mix(v(.017,1.238,.141),v(.506,1.205,.109),open),36.812+1.857*open,.017-.011*open,0,.021*(1-open));
+  focus(mix(v(.016,1.241,.392),v(.857,1.287,.309),e(175.001,175.953,s)));
+ }
+ if(k==36){
+  float q=drift(213.728,220.953,s),reveal=e5(217.484,220.991,s);
+  V eye=bez(v(.392,1.429,2.347),v(-.127,1.713,1.588),v(-.244,1.378,1.574),v(.076,1.371,1.682),q);
+  camera(mix(eye,v(.144,1.428,2.504),reveal),v(.045,1.204+.079*e(215.22,216.847,s)-.068*reveal,.153),35.9,.016);
+  focus(v(.008,1.219,.358));
+ }
+ if(k==39){
+  float a=drift(235.624,237.92,s);
+  V eye=bez(v(.337,1.498,2.598),v(-.139,1.376,3.137),v(.117,1.529,4.639),a);
+  camera(eye,v(.043,1.331,-.056),38,.013,0,.017-.02*a);
+  focus(v(0,1.27,.161));
+ }
+}

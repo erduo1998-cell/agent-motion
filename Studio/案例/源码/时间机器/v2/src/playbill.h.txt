@@ -1,0 +1,69 @@
+void interviewPlate(float s){
+ // The centers and radius are set in metres. The fixed portraits are placed in the
+ // final documentary edit, independently of the moving faders and the music.
+ bool ask=s<24;
+ float level=voice(s);
+ V center=v(0,.49,0);
+ camera(center+Z*2.40,center,2*atanf(.70/2.40)/deg,.002);
+ stage(center,.79,.44);
+ C.lower=.57;C.texture=.22;C.beam=.026;C.dust=.25;
+ C.ambient=rgb(0x859fb9)*.196;C.exposure=.92;C.glow=.12;
+ key(v(-.361,2.14,1.393),center,0xffdcb3,2.6,32,2.38,3.7);
+ C.rim=rgb(0xb9cad6)*1.71;C.rimDir=v(1,.24,-.64);
+ curtains(Id,.84);
+ block(Id,v(0,-.042,0),v(3.21,.084,1.63),wood(0x4f3023),.018);
+ block(Id,v(0,-.034,.812),v(3.21,.008,.012),brass,.002);
+ for(int side:{-1,1}){
+  bool left=side<0,active=ask==left;
+  int amber=left?0xffae50:0x79deff;
+  float hot=active?.93:.31;
+  M m=T(.44286*side,.651,0);
+  C.bulb(left?0:1,pt(m,v(side*.16,.11,.32)),amber,.42+hot*1.71,.657);
+  for(int j=0;j<5;j++){
+   M g=m*T(side*(.377+j*.065),0,-.616);
+   block(g,O,v(.038,1.468,.031),carbon,.009);
+   block(g,Z*.016,v(.008,1.376,.007),lamp(amber,.28+.68*hot));
+  }
+  M plate=m*Rx(PI*.5);
+  cyl(plate,-Y*.044,.326,.062,steel);ring(plate,-Y*.012,.321,.007,brass);
+  cyl(plate,-Y*.013,.312,.016,carbon);ring(plate,-Y*.004,.302,.004,lamp(amber,.36+hot*.79));
+  ring(plate,O,.293,.0037,bright);
+  for(int i=0;i<96;i++){
+   M tick=plate*Ry(i*tau/96);
+   block(tick,v(0,-.001,.312),v(.0026,.002,.006),bright.hot(.1));
+  }
+  block(m,v(0,-.419,-.077),v(.071,.392,.09),oldBrass,.009);
+  M tag=m*T(0,-.448,.001);
+  block(tag,O,v(.652,.202,.046),brass,.016);
+  block(tag,Z*.015,v(.638,.188,.022),night,.012);
+  for(int j:{-1,1})screw(tag*T(.29*j,.0,.028)*Rx(PI*.5),O,1.12,2.81);
+  label(tag,left?L::HOSTE:L::GUESTE,v(0,.028,.0266),left?.369:.472,lamp(0xffedd2,.62));
+  label(tag,left?L::HOST:L::GUEST,v(0,-.049,.0266),.138,lamp(amber,.55+.53*hot));
+  for(int j=0;j<23;j++){
+   float energy=voice(s-.024*j),l=.007+.097*(.24+.76*sq(sinf(j*2.32+.1*sin(s*9))))*energy*hot;
+   block(m,v(side*(.331+j*.016),-.453,.016),v(.007,l,.005),lamp(amber,.25+hot));
+  }
+ }
+ M sign=T(0,1.087,.007);
+ block(sign,O,v(1.012,.113,.046),oldBrass,.018);block(sign,Z*.017,v(1.002,.097,.019),carbon,.009);
+ label(sign,L::MICS,Z*.028,.835,cream.hot(.55));
+ ball(sign,v(-.459,0,.025),.014,lamp(0xff5726,.72+level*1.25));
+ // Keep bottom edge clear for dialogue captions.
+}
+void micShot(int k,float s){
+ interview(k,s);
+ bool ask=k==5;
+ if(s<10.001){
+  float p=out(9.15,9.99,s);
+  camera(mix(v(-.47,.39,.243),v(-.661,.395,.842),p),mix(v(-.46,.367,.071),v(-.41,.353,.073),p),35,.017,0,-.09*(1-p));
+ }else if(ask){
+  float q=drift(13.766,15.576,s);
+  camera(bez(v(-.089,.357,1.373),v(-.74,.373,1.281),v(-.819,.287,1.15),q),mix(v(-.46,.213,.105),v(-.446,.189,.13),out(0,.78,q)),34.2,.013,0,.045*q);
+ }else if(s<33.737){
+  float a=out(31.42,33.65,s);
+  camera(mix(v(.731,.306,.63),v(.203,.44,.914),a),v(.442,.356+.023*a,.067),32,.021,0,-.025+.037*a);
+ }else{
+  float a=out(33.737,35.48,s);
+  camera(bez(v(.226,.361,1.172),v(.491,.434,1.228),v(.855,.517,1.519),a),v(.444,.204+.016*a,.049),33.6,.013,0,-.034+.056*a);
+ }
+}

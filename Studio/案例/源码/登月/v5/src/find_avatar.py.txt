@@ -1,0 +1,64 @@
+"""Full timeline check for both the red-scarf app artwork and the desk-mode portrait."""
+from pathlib import Path
+import sys,cv2,numpy as np,subprocess,json,csv,os
+from timebase import CUTS,CUTINDEX,N
+R=Path(__file__).resolve().parents[1];os.chdir(R)
+cv2.setNumThreads(1)
+W,H=480,360
+def templates():
+ # Reference crops are taken from the supplied app art and from the unmodified original work screen.
+ base=R
+ icon=cv2.imread(str(base/'review/reference/仅用于匹配.png'),-1).astype(np.float32)
+ alpha=icon[:,:,3:4]/255
+ im=np.uint8(np.clip((icon[:,:,:3]*alpha+248*(1-alpha)),0,255))
+ screen=cv2.imread(str(base/'screen/deskA/still/work.png'))
+ return [im[172:852,172:852],screen[503:687,1700:1884]]
+def scan(src,dest):
+ ref=templates()
+ # Pyramid in each shot. Both core silhouettes fit from the distant screen to the hero close-up.
+ areas=[16,20,25,31,38,46,56,68,82,100]
+ side=16
+ bank=[cv2.resize(im,(side,side),interpolation=cv2.INTER_AREA)for im in ref]
+ grays=[cv2.cvtColor(t,cv2.COLOR_BGR2GRAY) for t in bank]
+ sizes=[(round(W*side/n),round(H*side/n))for n in areas]
+ cmd=['ffmpeg','-nostdin','-v','error','-xerror','-threads','6','-i',str(src),'-an','-vf','scale=480:360:flags=area:in_color_matrix=bt709,format=bgr24','-fps_mode','passthrough','-threads','2','-f','rawvideo','-']
+ data=[]
+ with subprocess.Popen(cmd,stdout=subprocess.PIPE,bufsize=W*H*6) as proc:
+  prev=None
+  for i in range(N):
+   raw=proc.stdout.read(W*H*3);assert len(raw)==W*H*3
+   if raw==prev:data.append([i,*data[-1][1:]]);continue
+   prev=raw
+   frame=np.frombuffer(raw,np.uint8).reshape(H,W,3)
+   g=cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY)
+   best=[[0,0,0,0,0,0]for _ in ref]
+   for size,n in zip(sizes,areas):
+    sm=cv2.resize(g,size,interpolation=cv2.INTER_AREA)
+    for j,b in enumerate(grays):
+     corr=cv2.matchTemplate(sm,b,cv2.TM_CCOEFF_NORMED)
+     _,v,_,(x,y)=cv2.minMaxLoc(corr)
+     if v<=best[j][0]:continue
+     px=int(round(x*W/size[0]));py=int(round(y*H/size[1]))
+     part=cv2.resize(frame[py:py+n,px:px+n],(side,side),interpolation=cv2.INTER_AREA)
+     err=float(cv2.absdiff(bank[j],part).mean())
+     score=v*max(.05,min(1.0,(108-err)/70))
+     if score>best[j][0]:best[j]=[score,px,py,n,v,err]
+   data.append([i,*best[0],*best[1]])
+   if not (i+1)%1200:print(i+1,flush=True)
+  assert not proc.stdout.read(1) and proc.wait()==0
+ m=np.array(data)
+ np.savetxt(dest+'.csv',m,delimiter=',',fmt='%.5f',header='f,icon_score,x,y,d,correlation,error,panel_score,x,y,d,correlation,error')
+ report={'source':str(src),'frames':len(m),'width':W,'range_px':areas,'labels':{}}
+ for j,key in [(1,'icon'),(7,'work')]:
+  u=m[:,j];ii=np.flatnonzero(u>.69);ix=np.split(ii,np.flatnonzero(np.diff(ii)>1)+1)if len(ii)else[]
+  maxima={}
+  for k,(name,t)in enumerate(CUTS):
+   a,b=CUTINDEX[k:k+2];h=a+int(u[a:b].argmax());maxima[name]=[h,round(float(u[h]),4)]
+  report['labels'][key]=dict(maximum=round(float(u.max()),5),peak_frame=int(u.argmax()),ranges=[[int(arr[0]),int(arr[-1]+1)]for arr in ix],found=len(ii),shots=maxima)
+  print(key,report['labels'][key]['maximum'],len(ii),report['labels'][key]['ranges'][:18])
+ Path(dest+'.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+if __name__=='__main__':
+ prev='--previous' in sys.argv
+ clean='--clean' in sys.argv
+ src=next(Path('../v4/delivery' if prev else 'delivery').glob('*-无字幕.mp4' if clean else '*-有字幕.mp4'))
+ scan(src,'review/头像扫描-'+('v4' if prev else 'v5')+('-无字' if clean else ''))

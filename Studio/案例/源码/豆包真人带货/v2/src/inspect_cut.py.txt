@@ -1,0 +1,23 @@
+from pack import *
+import cv2 as cv
+from PIL import Image,ImageDraw
+def sheet(path,name,times,cols=5,w=292,h=None,crop=None):
+ h=h or w*3//4
+ cap=cv.VideoCapture(str(path),cv.CAP_FFMPEG,[cv.CAP_PROP_N_THREADS,3])
+ im=Image.new('RGB',(cols*(w+3),math.ceil(len(times)/cols)*(h+24)),'#171f29')
+ d=ImageDraw.Draw(im);at=-1
+ for i,t in enumerate(times):
+  frame=round(t*F)
+  if at<0 or at>frame or frame-at>60:
+   cap.set(cv.CAP_PROP_POS_FRAMES,frame);at=frame
+  while at<frame:cap.grab();at+=1
+  ok,v=cap.read();at+=1
+  assert ok,(path,t)
+  if crop is not None:
+   x,y,ww,hh=crop;v=v[y:y+hh,x:x+ww]
+  v=cv.resize(v,(w,h),interpolation=cv.INTER_AREA)
+  x=i%cols*(w+3);y=i//cols*(h+24)
+  im.paste(Image.fromarray(v[:,:,::-1]),(x,y))
+  d.text((x+5,y+h+1),'%.3f   #%05d'%(frame/F,frame),fill='#d5e3ff',font_size=14)
+ cap.release();im.save('review/'+name+'.jpg',quality=94,subsampling=0)
+if __name__=='__main__':sheet(silent,sys.argv[1],list(map(float,sys.argv[4:])),int(sys.argv[2]),int(sys.argv[3]))

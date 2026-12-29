@@ -1,0 +1,255 @@
+// A ticket for the last tram. The same yellow boots appear on both sides of the cut.
+Mat deep(0x143248,1),rootbrown(0x503229,6),midblue(0x304759,6),suede(0x825135,6),
+flesh(0xe9a36c,6),roseface(0xea7050,6),hairblack(0x2b1715,6),yellow(0xffb10c,21),saffron(0xffae38,21),welt(0x7e4330,1),rag(0x9e2a1e,6),redcoat(0xce3022,1);
+struct Walk{
+ float speed,reach,stride,origin,time,offset,phase;
+ Walk(float speed,float stride,float origin,float t,float delay):speed(speed),stride(stride),origin(origin),time(t),offset(delay){
+  phase=t*speed/stride+offset;
+ }
+ float center(){return origin+time*speed;}
+ V foot(int sign,float Z,float y,float lift=.103){
+  float u=phase+(sign==1?0:.5f),fr=u-floorf(u),period=stride/speed;
+  float x=origin+stride*(floorf(u)-offset-(sign==1?0:.5f)+.282f);
+  float t=clamp01((fr-.565)/.435);
+  x+=stride*ease(0,1,t);
+  return v(x,y+lift*powf(max(0.f,sinf(PI*t)),1.33f),sign*Z);
+ }
+ float angle(int sign){float u=phase+(sign==1?0:.5f),fr=u-floorf(u);return -.52*ease(.445,.623,fr)*(1-ease(.65,.776,fr))+.21*ease(.735,.82,fr)*(1-ease(.846,1.,fr));}
+ float rise(){return -cosf(phase*TAU*2)*.022;}
+};
+void joint(V a,V b,V dir,float L1,float L2,V& h){
+ V D=b-a,N=norm(D);float d=max(.001f,len(D));
+ float along=(d*d+L1*L1-L2*L2)/(2*d);
+ float hinge=sqrtf(max(.000001f,L1*L1-along*along));
+ V T=dir-N*dot(dir,N);if(len(T)<.001)T=ex;
+ h=a+N*along+norm(T)*hinge;
+}
+#include "boots.hpp"
+void coat(V p,float size,Mat wool,bool child,float phase,bool sash){
+ Scope root(p,0,-.091,0,size);
+ int N=32;
+ auto pos=[&](float f,int j){
+  float A=TAU*f/N;
+  float radius[8]={1.21,1.224,1.06,.88,.97,1.019,.819,.46};
+  float y[8]={-.242,-.212,-.072,.118,.286,.381,.44,.482};
+  float r=radius[j]*(1+.046*sin(7*A+.38*j)+.027*cos(11*A-.47*j+phase));
+  float x=.169*r*cos(A),z=.225*r*sin(A);
+  float swing=sin(phase*TAU+.46)*.053*pow(1-j/7.f,2);
+  return v(x-.05*max(.0f,-y[j]*4)+z*swing,y[j]-.013*cos(A*7.),z+swing);
+ };
+ for(int i=0;i<N;i++)for(int j=0;j<7;j++){
+  quad(pos(i,j),pos(i+1,j),pos(i+1,j+1),pos(i,j+1),j==0?wool.scale(.812):wool);
+ }
+ // stand collar, inner lining and stitching
+ ell(v(-.019,.369,0),v(.183,.114,.226),wool,18,12);
+ for(int s:{-1,1}){
+  tri(v(.197,.422,.081*s),v(.182,.266,.024*s),v(.116,.436,.189*s),wool.scale(1.43));
+ }
+ for(int j=0;j<4;j++){
+  float y=.298-j*.116;
+  ball(v(.177,.298-j*.116,.044),.013,child?forest:bronze,9);
+ }
+ if(child){
+  for(int s:{-1,1}){
+   V front=v(.054,-.019,.209*s);
+   ell(front,v(.115,.089,.027),Mat(0xe3821a,21),12,6);
+   lip(front+v(-.077,.046,.014*s),front+v(.106,.046,.014*s),.014,Mat(0xffcf69,1));
+   ball(front+v(.037,.012,.027*s),.0168,Mat(0x6a472f,1),8);
+  }
+  for(int j=0;j<24;j++){
+   float a=TAU*j/24.f,b=TAU*(j+1)/24.f;
+   lip(v(-.031+.215*cos(a),-.167,.258*sin(a)),v(-.031+.215*cos(b),-.167,.258*sin(b)),.009,Mat(0xffdc77,1));
+  }
+ }
+ if(sash){
+  ell(v(.022,.11,0),v(.166,.037,.206),wool.scale(.732),18,6);
+  slab(.189,.116,.007,.021,.061,.084,bronze);
+ }
+}
+void face(V root,float yaw,bool child,bool hero,bool cap){
+ Scope o(root,yaw,.045);
+ if(child){
+  // sunflower hood, wet short fringe and rosy cheek; no extra linework on the face.
+  ell(v(-.084,-.017,0),v(.154,.178,.185),saffron,24,14);
+  ell(v(.014,0,0),v(.135,.149,.135),flesh,24,14);
+  ell(v(.027,.074,0),v(.127,.093,.138),hairblack,20,12);
+  for(int j=-3;j<=3;j++)ell(v(.139,.064,j*.025),v(.033,.034+.009*cos(j*2.7),.028),hairblack,9,7);
+  ell(v(.154,-.022,0),v(.021,.017,.021),flesh);
+  for(int s:{-1,1}){
+   ell(v(.13,-.011,.068*s),v(.012,.016,.011),hairblack);
+   ell(v(.142,-.005,.068*s),v(.0033,.0037,.0032),chalk);
+   ell(v(.088,-.04,.104*s),v(.028,.023,.011),roseface,13,8);
+   ell(v(-.011,-.062,.139*s),v(.072,.139,.04),saffron,16,9);
+  }
+  ell(v(.006,.124,0),v(.191,.069,.172),saffron,24,12);
+  for(int s:{-1,1}){
+   ball(v(-.014,-.059,s*.178),.018,Mat(0x664826,12),11);
+   cubepath(v(.061,.152,s*.113),v(-.054,.163,s*.191),v(-.151,.147,s*.154),v(-.203,-.011,s*.066),.0038,Mat(0xffcf79,1));
+  }
+  ell(v(-.035,-.129,0),v(.177,.058,.159),rag,21,9);
+  return;
+ }
+ ell(v(.012,0,0),v(.111,.142,.106),flesh,20,12);
+ ell(v(.116,-.023,0),v(.026,.019,.021),flesh,14,8);
+ ell(v(-.033,.039,0),v(.136,.143,.139),hairblack,20,10);
+ for(int s:{-1,1}){
+  ball(v(-.008,-.037,.109*s),.023,flesh);
+  ell(v(.107,.006,.056*s),v(.009,.008,.007),hairblack);
+ }
+ if(hero){
+  ell(v(-.099,-.052,0),v(.091,.127,.123),hairblack,18,10);
+  ball(v(-.147,.097,0),.089,hairblack,16);
+  ell(v(-.003,-.14,0),v(.164,.061,.167),Mat(0x9f321b,6),18,10);
+ }
+ if(cap){
+  ell(v(.033,.087,0),v(.19,.021,.158),carbon,19,8);
+  ell(v(0,.121,0),v(.142,.093,.136),carbon,20,10);
+ }
+}
+void sleeve(V a,V hand,float r,Mat fabric,bool kid, V dir){
+ V elbow;
+ joint(a,hand,dir,kid?.18:.289,kid?.169:.299,elbow);
+ ell(a,v(r,r,r),fabric,11,7);
+ cyl(a,elbow,r,r*.864,fabric,15);
+ ball(elbow,r*.849,fabric,13);
+ cyl(elbow,mix(elbow,hand,.831),r*.868,r*.712,fabric,14);
+ cyl(mix(elbow,hand,.767),mix(elbow,hand,.887),r*.768,r*.762,fabric.scale(.839),16);
+ cyl(mix(elbow,hand,.873),hand,r*.51,r*.526,flesh,10);
+ ell(hand,v(.613,.855,.526)*r,flesh,12,8);
+}
+void umbrella(V hand,float size,float yaw,float pitch,float roll,Mat fabric,bool star=false){
+ Scope crown(hand,yaw,roll,pitch,size);
+ float height=.792;
+ stick(-ey*.142,ey*(height+.071),.009,rail,10);
+ cubepath(-ey*.142,-ey*.236,v(.108,-.24,0),v(.108,-.171,0),.014,suede,9);
+ stick(-ey*.136,ey*.006,.017,suede);
+ stick(ey*(height-.365),ey*(height-.296),.027,wireblack,10);
+ const int N=10,K=8,H=9;
+ for(int j=0;j<N;j++){
+  auto canopy=[&](float t,float s){
+   float a=j*TAU/N;V D=mix(ry(ex,a),ry(ex,a+TAU/N),s);float curve=4*s*(1-s);
+   float radius=.727f*t*(1-.021*curve*t);
+   float y=height-(.306*pow(t,1.763))+.047*curve*sin(t*1.389f);
+   return D*radius+ey*y;
+  };
+  Mat panel=fabric.scale(1+.055*cos(j*1.72));
+  for(int k=0;k<K;k++)for(int h=0;h<H;h++){
+   float t0=h/float(H),s0=k/float(K),dt=1.f/H,ds=1.f/K;
+   auto send=[&](float t,float s){
+    V a=canopy(t,s),d1=canopy(t+.005,s)-canopy(max(.0f,t-.005f),s),d2=canopy(max(t,.025f),s+.005f)-canopy(max(t,.025f),s-.005f);
+    put(a,norm(cross(d1,d2)),panel,s,t);
+   };
+   send(t0,s0);send(t0+dt,s0);send(t0+dt,s0+ds);
+   if(h>0){send(t0,s0);send(t0+dt,s0+ds);send(t0,s0+ds);}
+  }
+  Mat piping=star?Mat(0xf39045,1):fabric.scale(.51);
+  V prev=canopy(0,0);
+  for(int i=1;i<=H;i++){V p=canopy(i/float(H),0);lip(prev,p,.0036,piping);prev=p;}
+  for(int i=0;i<K;i++){
+   V a=canopy(1,i/float(K)),b=canopy(1,(i+1)/float(K));
+   lip(a,b,.004,piping);
+   if(star){
+    V c=canopy(.948f,i/float(K))+ey*.001,d=canopy(.948f,(i+1)/float(K))+ey*.001;
+    lip(c,d,.0023,Mat(0xffb974,12));
+   }
+  }
+  lip(ey*(height-.323),canopy(.607,0),.0055,carbon);
+  ball(canopy(1,0),.012,star?bronze:wireblack,7);
+ }
+ stick(ey*(height-.011),ey*(height+.048),.024,star?bronze:carbon,12);
+ ball(ey*(height+.048),.027,star?gilt:wireblack);
+}
+void pairAt(float t){
+ // Parent and child, human heights 1.69 and 1.09 m.
+ float cx=(t-1)*1.346f-.295;cam.control.y=cx;cam.control.z=.222;
+ Walk A(1.346f,1.469,-1.641,t,.208),B(1.346f,1.043,-1.015,t,.263);
+ V pos=v(cx,.921+A.rise(),-.293),qpos=v(B.center(),.543+B.rise(),.222);
+ Mat wool(0x375867,6),pants(0x1e2d3a,6),child(0xff961f,21),blue(0x30435e,6);
+ for(int s:{-1,1}){
+  legs(pos+ez*(s*.097),A.foot(s,.108,.0)+ez*pos.z,A.angle(s),pants,false,true);
+  legs(qpos+ez*(s*.067),B.foot(s,.086,.0,.105)+ez*qpos.z,B.angle(s),blue,true);
+ }
+ coat(pos,1.,wool,false,A.phase,true);
+ coat(qpos,.667,child,true,B.phase,false);
+ face(pos+v(.058,.645,0),-.58+.163*sin(t*3),false,true,false);
+ face(qpos+v(.044,.434,0),.42*sin(t*3.26f),true,true,false);
+ V joined=(pos+qpos)*.5f+v(-.023,-.005-.011*cos(t*5.481),.086);
+ sleeve(pos+v(.048,.337,.202),joined,.094,wool,false,v(-1,0,-.16));
+ sleeve(qpos+v(.023,.249,-.147),joined,.061,child,true,v(.1,-1,.02));
+ sleeve(qpos+v(.023,.254,.138),qpos+v(.183*sin(B.phase*TAU),-.039,.206),.064,child,true,v(-1,0,.2));
+ V grip=pos+v(.36,.27,-.157+.039*sin(t*5.76));
+ sleeve(pos+v(.048,.365,-.201),grip,.094,wool,false,v(.03,-1,-.18));
+ umbrella(grip,1.274,.042*sin(t*4.5),.113+.043*ease(.23,1.4,t),.033+.031*sin(A.phase*TAU),Mat(0xe12716,11),true);
+}
+void bystander(float x0,float z,int k,Mat camp,bool right=false){
+ float t=localTime;
+ Scope lane(v(x0,0,z),right?0:PI);
+ Seed s(k*174+7);float h=rnd(.921,1.114);
+ Walk A(rnd(1.166,1.503),rnd(1.391,1.62),0,t,rnd(.0,1.));
+ V p=v(A.center(),h*.911+A.rise(),0);
+ Mat wool(palette({0x293333,0x352828,0x3e5d60,0x263054,0x765041,0x3d4455}),6);
+ Mat trousers(palette({0x1a2325,0x392023,0x203141,0x32343f}),6);
+ for(int j:{-1,1})legs(p+ez*(j*.093),A.foot(j,.104,0),A.angle(j),trousers);
+ coat(p,h,wool,false,A.phase,k%3==0);
+ face(p+v(.069,h*.625,0),.09,false,k%2==1,k%2==0);
+ V grip=p+v(.282,.264,.099);
+ sleeve(p+v(.034,.361,.205),grip,.082,wool,false,-ey);
+ sleeve(p+v(.036,.353,-.206),p+v(.244*sin(A.phase*TAU),-.126,-.222),.086,wool,false,-ex);
+ umbrella(grip,rnd(.899,1.129)*h,-.21,.113*sin(4*t+k),-.128+.047*cos(t*4.377+k),camp);
+}
+void lantern(V point,float scale,Mat m){
+ Scope lamp(point,0,0,0,scale);stick(ey*2.56,ey*3.29,.055,carbon);
+ ell(ey*2.3,v(.27,.357,.27),m,16,8);
+ stick(ey*2.53,ey*2.683,.191,carbon);stick(ey*1.87,ey*2.045,.177,carbon);
+ for(int j=0;j<5;j++){
+  stick(ey*(2.086+j*.113),ey*(2.099+j*.113),.249+.027*sin(j*PI/4),Mat(0xa32e1c,5,1.17),12);
+ }
+}
+void lightRow(){
+ Seed r(17);
+ // Colonnade, illuminated shops and plate-glass storefronts behind the walkway.
+ for(int i=-7;i<=7;i++){
+  Scope stall(v(i*4.81,0,-6.62));
+  Mat brand(i%3==0?0xffc275:i%3==1?0xff592e:0x27b7ca,5,rnd(1.3,4.1));
+  Mat pane(palette({0xffa540,0xb58655,0x36959d,0x1b4f69,0x06344a},rnd(.7,1.98)),5);
+  slab(0,5.262,0,4.807,10.641,.4,Mat(0x12313e,6));
+  for(int j=-2;j<=2;j++){
+   slab(.826*j,1.349,.31,.751,2.416,.14,pane.scale(rnd(.26,1.88)));
+   slab(.826*j,.593,.453,.708,.91,.117,forest);
+   for(int g=0;g<4;g++)slab(.826*j,4.6+g*.71,.238,.695,.571,.067,rnd()>.43?pane.scale(.207):glass);
+   if(rnd()>.46)ell(v(.826*j,rnd(1.72,2.24),.608),v(.11,.124,.11),brand.scale(2.73),9,6);
+  }
+  slab(0,2.77,.793,4.416,.19,1.246,brand);
+  slab(0,3.36,.958,4.377,.996,.114,forest);
+  int k=(i+6)%3;
+  if(k==0)mark(v(0,3.41,1.063),3.996,.911,Mat(0xffffff,15,3.9),2304,2496,1680,400);
+  else if(k==1)mark(v(0,3.41,1.063),3.977,.89,Mat(0xffffff,15,2.461),0,2816,1280,400);
+  else mark(v(0,3.41,1.063),4.083,.933,Mat(0xffffff,15,2.73),0,3328,1536,400);
+  for(int j:{-1,1}){
+   slab(2.21*j,1.77,1.214,.218,3.59,.213,carbon);
+   slab(2.163*j,1.544,1.331,.069,2.437,.057,brand.scale(2.306));
+   lantern(v(1.57*j,0,1.78),.913,brand);
+  }
+ }
+}
+void crossing(){
+ float t=localTime,d=t-1;
+ watch(v(-.526+.754*d,4.214-.215*d,5.685-.075*d),v(.722*d,.892,.116),.421,v(-.586,.73,-.677),1.72,6.144,.039,.0151,.969,.029-.021*d);
+ cam.post=q(.253,.116,.034,.706);
+ sunbox(v(0,1,0),8.);
+ lightRow();
+ bystander(-4.1,-2.103,1,Mat(0x4a747b,11),true);
+ bystander(-1.976,-2.109,2,Mat(0x254357,11),true);
+ bystander(.374,-2.124,3,Mat(0xb88661,11),true);
+ bystander(2.913,-2.037,4,Mat(0x37536c,11),true);
+ bystander(-2.791f,-.391,6,Mat(0x173347,11));
+ bystander(6.564f,-.035,8,Mat(0x173347,11));
+ pairAt(t);
+ bystander(.123,2.983,9,Mat(0x273b54,11));
+ bystander(3.84,3.023,10,Mat(0x304a4a,11));
+ bystander(6.631,2.992,11,Mat(0x253241,11));
+}
+#include "afterrain.hpp"
+void rainScene(){if(shot==2)crossing();else night();}
+void rainRoad(){sq(v(0,0,0),ex*81,-ez*81,Mat(0x232839,shot==2?30:31));}
+

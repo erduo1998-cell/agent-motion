@@ -1,0 +1,243 @@
+"""第三条只是主人公的想象。借原片的猫和海面重新剪接，自算风浪和那一条鱼。"""
+from design import *
+from options import projection,slide
+from audition import third as startC
+SNEEZE=shift(256.05)+.247
+NIGHT='#031113'
+def storm(p,t,sec,level,bolt,fall=0,zoom=1.0,stillness=0):
+ # 能窥见整片山脊的窗口。白猫在远场。近处反射另算。
+ shake=level**2*(1.-stillness)
+ jx=(3.95*sin(17.43*t)+2.8*sin(27.7*t))*shake
+ jy=(6*cos(15.48*t)+2.1*cos(35.19*t))*shake
+ roll=(.37*sin(11.3*t)+1.21*sin(2.38*t))*shake
+ h=898+92*level
+ # s 的有效范围始终在原片内。液面切反打时仍由原片提供地平线。
+ top=533-h/2
+ with p.group(800+jx,546+jy,rz=roll,s=zoom,anchor=(800,546)):
+  cover(p,bvideo(p,sec),800,533,1694,h,0,1,pan=(.5,.447),lod=-.28)
+  p.box(800,533,1694,h,'#0C202B',0,.25*level,to='#041A23',ang=86)
+  if bolt>0:
+   p.glow(319,421,826,586,'#D8F2FF',bolt*.38)
+   p.glow(910,628,1333,240,'#AEDEE9',bolt*.13)
+  if level>.001:
+   floor=top+h*(.68-.024*level)
+   dh=top+h-floor
+   p.box(800,floor+.5*dh,1694,dh,NIGHT,0,.86*level,mode=27,params=(t-240,level,bolt,0),bleed=0)
+  if fall>0:
+   p.box(800,533,1694,h,'#D2E2E4',0,.86*fall,mode=28,bleed=0,params=(t-240,level,0,0))
+   # 海雾飘到镜头上，保住暗部和瞳孔
+   for i in range(7):
+    q=i*.5;dx=((i*1785.41)-(t-240)*97*(i+2)/5)%2100-234
+    opacity=.09*fall*sm(dx,-233,0)*(1-sm(dx,1410,1865))
+    p.glow(dx,691+21*sin(t*2.45+q),369+92*i,53+6*i,'#B4C5CB',opacity,rz=-3.14)
+   dust(p,11,.9*fall,77,800,761,1728,249,-264,-135,'#C4E3E9')
+ # 上下两道幕遮住震动的外沿
+ p.box(800,25,1646,144-36*level,NIGHT)
+ p.box(800,1122,1646,294-42*level,NIGHT)
+def surge(p,t):
+ k=ease(t,240.04,241.23)
+ if k<1:
+  startC(p,240.04,False)
+  flat(p,NIGHT,sm(k,.08,.81))
+  with p.group(1269-469*k,534+4*k,ry=-14*sin(k*pi)):
+   w=mix(433,1604,k);h=mix(447,886,k)
+   p.box(0,0,w,h,NIGHT,50*(1-k),sm(k,0,.15))
+   q=sm(k,.031,.77)
+   cover(p,clip(p,'B',max(0,(t-240.76)*1.02),'iris'),0,0,w,h,50*(1-k),q)
+   p.box(0,0,w+3,h+3,GOLD,50*(1-k),.62*(1-k),stroke=3.4)
+   if k<.40:tx(p,'?',0,-13,271,GOLD,'pbk',(1-sm(k,0,.28)),rz=4*sin(p.t*4.66),res=441)
+  p.box(800,62,1602,69,NIGHT,0,sm(k,.7,1))
+  p.box(800,1090,1602,218,NIGHT,0,sm(k,.64,1))
+  return
+ flat(p,NIGHT)
+ level=sm(t,245.38,250.3)
+ # 眸中的光先亮起，蓄积到整片海面，再以海面反打猫眼
+ blink=.79*bump(t,247.919,.074)+.53*bump(t,248.108,.043)+.69*bump(t,250.796,.113)+.46*bump(t,251.64,.095)
+ if t<243.37:
+  s=(t-240.76)*1.02
+  cover(p,bvideo(p,s),800,538,1600,886,0,1,lod=-.18)
+ else:
+  sec=inter(t,243.37,2.662,244.21,3.181,245.16,3.463,247.45,4.7,248.88,5.34,253.048,5.94,fn=lin)
+  if 248.946<=t<250.408:
+   s=2.5+.434*(t-248.946)
+   # 回切掠水的低机位。水线仍按原始运动。
+   with p.group(800,532,rz=2.7*sin(t*4.19)):
+    cover(p,clip(p,'B',s,'spray'),0,0,1753,1048,zoom=1.012+.074*(t-248.946))
+    p.box(0,0,1753,1048,MILK,0,.85,mode=28,params=(t-240,level,0,0),bleed=0)
+   p.box(800,25,1646,103,NIGHT)
+   p.box(800,1122,1646,252,NIGHT)
+  else:storm(p,t,sec,level,blink,sm(t,245.81,249.14),1+.075*sm(t,246.08,248.95)+.036*sm(t,250.64,253.11))
+ # 明示这是把两段剪在一起的设想
+ title=swell(t,241.23,241.64,244.37,244.96)
+ if title>0:
+  cap(p,'我想的第三条',800,48,34,GOLD,title,'pm',.186)
+  for i in (-1,1):p.line(800+i*168,48,800+i*(168+154*title),48,1.9,GOLD,title*.83)
+def lastsea(p,t,dim=.25):
+ flat(p,NIGHT)
+ im=bvideo(p,5.988)
+ cover(p,im,800,537,1600,909,pan=(.5,.41),zoom=1.021+.019*sin(p.t*.85),lod=-.19)
+ p.box(800,537,1600,909,'#02161A',0,dim,to='#0D2633',ang=-83)
+def sole(p,t,beat,scale=1,a=1,personal=0):
+ q=beat
+ if q<=.001 or a<=.001:return
+ # 鱼不膨胀成鱼群。游动、鱼鳍和气泡使用各自的时钟。
+ burst=rise(q,.01,.631,2.26);u=sm(q,.61,2.74)
+ x=799+64*burst+157*u+61*sm(q,2.96,6.22)+14*sin(2.93*q)
+ y=554+194*burst-44*u-21*sin(3.1*q)*burst+4.1*q
+ v=pop(q,0,.708,.67)
+ angle=127*(1-burst)-11*cos(q*3.27)
+ # 视野起初很大，查找器再围住这条鱼
+ x-=190*sm(q,2.995,6.14)
+ d=115*max(.01,v)*scale
+ with p.group(x,y,a=a):
+  if q<.912:
+   for j in range(11):
+    b=sm(q,.07+j*.007,.55+.032*j)
+    ia=7.714*j
+    px=(50+52*cos(j*4))*cos(ia)*b
+    py=(107+43*sin(j*8))*sin(ia)*b-77*b
+    p.circle(px,py,6+(j%3)*3.1,CIT,(1-b)*.79,stroke=2)
+  film=swell(q,.77,1.52,4.74,5.61)
+  if film>0 and not personal:
+   p.arc(0,0,195+21*(1-film),2.7,CIT,-.28,film*.79,.96)
+   for j in (-1,1):
+    p.box(123*j,0,4.2,61,CIT,2,.85*film)
+    p.box(147*j,0,49,3.7,CIT,2,.89*film)
+  for j in range(4):
+   u=(.75*q+j*.248)%1
+   p.circle(d*.414+19*sin(u*4.41+j*.719)+31*u,-7-102*u,4.71+6*u,'#E5F7EF',sm(q,.31,.91)*.68*sin(pi*u),stroke=1.6)
+  fish(p,0,0,d,angle,1,1,1,1.57)
+def achoo(p,t):
+ u=p.t-SNEEZE
+ if u<0:
+  q=sm(t,253.083,253.847);cut=253.849
+  if t<cut:
+   flat(p,NIGHT)
+   storm(p,t,5.95,1-q,0,1-q,1.11+.304*q,q)
+  else:
+   flat(p,NIGHT)
+   draw=sm(p.t,shift(cut),SNEEZE-.085)
+   inhale=sm(p.t,SNEEZE-.71,SNEEZE-.13)
+   sec=inter(p.t,shift(cut),1.65,SNEEZE-1.5,2.2,SNEEZE-.635,2.46,SNEEZE-.243,2.67,SNEEZE-.062,2.91,SNEEZE,3.1,fn=lin)
+   # 只用 A 在鱼群出现前的表情，星星刚在鼻尖融掉就切断。
+   im=avideo(p,sec)
+   panx=.494+.004*sin(p.t*3.2)
+   cover(p,im,800,536,1600,911,0,1,pan=(panx,.38+.023*draw),zoom=1.01+.193*draw+.155*inhale,lod=-.16)
+   if u>-.107:p.glow(800,607,290,232,'#FFE8A1',.68*sm(u,-.104,0))
+  return
+ lastsea(p,t,.33+.19*sm(u,0,.57))
+ sole(p,t,u)
+ if u<.6:
+  p.glow(800,569,206+393*u,236+292*u,'#FFF1B4',.61*(1-sm(u,0,.21)))
+  for i in range(4):
+   v=sm(u,0,.34+.072*i)
+   with p.group(800,741,rx=73):
+    p.circle(0,0,20+v*(425+77*i),CIT,(1-v)*.62,stroke=4)
+
+def windowC(p,x,y,w,h,t,a=1,q=1,peek=0,**kw):
+ if a<=0:return
+ with p.group(x,y,a=a,**kw):
+  shadow(p,0,0,w,h,31)
+  p.box(0,0,w+11,h+11,GOLD,36)
+  cover(p,clip(p,'B',5.957,'imagined'),0,0,w,h,31,pan=(.5,.36))
+  p.box(0,0,w,h,'#001516',31,.31)
+  fish(p,-.09*w+.14*w*sin(.975*t),.18*h+.041*h*sin(3.08*t),min(w*.13,h*.285),6*sin(4*t),q,1,1,1.66)
+  filament(p,0,0,w+11,h+11,36,t*.37,.97)
+  if peek:cropkit(p,'',0,0,w+48,h+49,peek,GOLD,4)
+def imagine(p,t):
+ u=ease(t,261.24,262.74);split=ease(t,262.35,263.73)
+ clear=ease(t,263.75,265.29);openq=ease(t,265.41,266.53)
+ thought=sm(t,267.09,268.47)
+ out=ease(t,269.83,270.97)
+ room(p)
+ if u<1:
+  with p.group(800,600-64*u,s=1-.49*u,rx=-19*sin(u*pi),anchor=(800,600)):
+   achoo(p,261.22)
+ room(p,0,sm(u,.48,1))
+ if u>0:
+  with p.group(800,558-174*split,ry=-24*split,s=1-.69*split,a=sm(u,.49,.89)*(1-sm(split,0,.88))):
+   windowC(p,0,0,997,559,t,1,1,sm(u))
+   if split>.04:
+    for s in (-1,1):p.line(-259,-374*s,255,365*s,15,GOLD,sm(split,.02,.57))
+ # 两只选项移开，只剩下那只真实的猫
+ if split>0:
+  for i in (0,1):
+   m=i*2-1
+   xx=800+m*(533*split+422*clear)
+   with p.group(xx,563-483*clear,rz=m*(9-5*split+27*clear),s=.78+.22*split-.57*clear,ry=m*26*(1-split),a=sm(split,.1,1)*(1-clear)):
+    im=clip(p,'B',4.95,'take2') if i else avideo(p,3.95)
+    slide(p,im,0,-56,374,397,37,1,.87*(1-clear),1,(.5,.39))
+    token(p,'AB'[i],0,242,112)
+  size=224+148*clear
+  with p.group(800-14*openq,553-192*openq+174*out,rz=-2.8+2.8*openq-6*out,s=1-.18*openq-.33*out,a=sm(split,.21,1)):
+   photo(p,0,0,size)
+   cropkit(p,'',0,0,size+47,size+47,sm(clear)*(1-sm(openq)),GOLD,4.1)
+ if openq:
+  with p.group(800,774+101*(1-openq)-105*out,s=.81+.19*openq-.16*out,ry=3.7*(1-openq),a=openq*(1-out)):
+   inputbar(p,0,0,1242,196,focus=.88,phase=.23*t)
+   caret(p,-472+470*thought,0,89+24*thought,GOLD,.82,thought,-13*sin(t*4.92)*thought,1,.86*sin(t*5),bump(t,269.33,.054))
+   if thought:
+    with p.group(84,-61,rz=5.8*sin(t*4.92),a=sm(t,268.31,269.09)):
+     tx(p,'?',0,0,74,GOLD,'pbk')
+    for j in range(5):
+     u=sm(t,267.16+j*.19,267.64+j*.19)*(1-sm(t,268.56,269.25))
+     z=(j-2)*302
+     p.circle(z*.76,-158-33*sin(p.t*4+j),18,GOLD,u*.82)
+def third(p,t):
+ if t<270.97:imagine(p,t);return
+ room(p)
+ step=sm(t,270.97,271.88);reorder=ease(t,273.77,275.17)
+ drag=ease(t,275.06,277.36)
+ lift=ease(t,276.96,278.71)
+ jewel=pop(t,278.08,279.39)
+ # 先有两颗选项，点开时才看见各自的画面特征
+ if step<1:photo(p,786,535-257*step,203,1-step,-6+11*step)
+ if step:
+  alpha=step*(1-sm(reorder,.18,.84))
+  with p.group(800,316-112*reorder,s=.78+.22*step,a=alpha):
+   p.circle(0,0,161,GOLD)
+   tx(p,'AI',0,-2,71,DARK,'eb')
+   for j in (-1,1):
+    drawpath(p,[(0,81),(0,165),(245*j,111),(260*j,207)],sm(t,271.35,272.46),3,MINT,.79)
+ for j in (0,1):
+  s=j*2-1;birth=sm(t,271.83+.577*j,272.67+.595*j)
+  if not birth:continue
+  r=pop(t,271.84+.577*j,272.77+.595*j)
+  x=800+s*(260+75*reorder)
+  y=640-105*reorder
+  with p.group(x,393+(y-393)*r,s=.6+.4*r,rz=-s*8.8*sin(r*pi),a=birth):
+   width=195+394*reorder;height=191+361*reorder
+   if reorder>0:
+    im=avideo(p,1.68+max(0,t-273.77)*.948) if j==0 else bvideo(p,3.56+max(0,t-273.77)*.58)
+    slide(p,im,0,0,width,height,88-53*reorder,reorder,.49,1,(.5,.362))
+   token(p,'AB'[j],0,302*reorder+67*reorder,193-84*reorder,1,1,1-reorder)
+ # 鼠标从 A 的小鱼出发，交到 B 的巨瞳前。鱼由独立动画演出。
+ if reorder>.38:
+  xx=inter(t,274.43,684,275.569,473,276.92,1170,277.52,1191)
+  yy=inter(t,274.43,899,275.57,526,276.17,358,276.92,652,277.46,676)
+  hold=swell(t,275.57,275.717,276.925,277.189)
+  k=sm(t,275.274,275.94)
+  if k:
+   with p.group(xx-19,yy-21,a=k*(1-sm(t,277.25,277.84))):
+    if hold>0:
+     p.arc(0,0,219,3,GOLD,.3,hold,.98,ticks=27,weight=.49)
+     p.circle(0,0,203,DARK,hold*.79)
+    fish(p,0,0,144,15*cos(t*6),1,1,1,1.16)
+   ping(p,475,522,lin(t,275.561,276.036))
+   ping(p,1179,652,lin(t,276.963,277.51))
+  pointer(p,xx,yy,.86,6*sin(p.t*5),hold,sm(t,274.33,275.105)*(1-sm(t,277.22,277.59)))
+ if lift>0:
+  room(p,0,sm(lift,0,.92))
+  with p.group(1144-344*lift,555-61*lift,ry=18*sin(lift*pi),rz=3*sin(lift*pi),s=.5+.5*lift,a=sm(lift,.04,.48)):
+   windowC(p,0,0,1226,664,p.t,1,1)
+  if jewel>0:
+   with p.group(800,872,s=.64+.36*jewel,a=sm(jewel)):
+    p.circle(0,0,222,DARK)
+    p.arc(0,0,219,2.8,GOLD,-.02,jewel)
+    p.arc(0,0,241,11,CIT,.12*p.t,sm(jewel)*.77,.88,ticks=63,weight=.156)
+    token(p,'C',0,0,201,sm(t,278.27,279.287),1,1)
+    for i in [-1,1]:
+     with p.group(x=i*178,a=jewel):
+      p.line(i*9,0,i*124*jewel,0,4,GOLD)
+      pin(p,i*124*jewel,0,18)
+

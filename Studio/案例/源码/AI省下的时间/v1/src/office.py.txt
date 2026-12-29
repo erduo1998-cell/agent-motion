@@ -1,0 +1,179 @@
+"""The two practical room sets, character blocking, time tiles and laptop mechanics."""
+from stage import *
+from people import actor,face
+from decor import *
+from clockwork import ruler,indicator,filepile,screw
+from letters import label,digit,number
+R=3.317
+def atmosphere(p,t,c=(0,2.4,.28),width=10.,dual=False,soft=0.,floor=.71,warm=0.,ev=.878):
+ # Warm keylight, blue bounce and natural highlights from the practical bulbs
+ litA,litB=E['ai']
+ onA=sm(t,litA-.27,litA);onB=sm(t,litB-.27,litB)
+ lamps=[(-R-1.442,2.32,1.23,.76*onA),(R-1.442,2.32,1.23,.76*onB)] if dual else [(-1.442,2.32,1.16,.81*onB),(2.14,3.45,-1.75,.34+.55*warm)]
+ p.lighting(c,width,key=(-.66,.78,1.),rim=(.72,.661,-1.),keyC=(.917+.072*warm,.775,.69),rimC=(1.72+.55*warm,1.532,1.188-.2*warm),upper=(.257,.323,.448),lower=(.209,.116,.095),wash=(.017,.020,.026),lamp=lamps[0],lamp2=lamps[1],lampC=(1.12,.548,.19),gain=ev,ev=(1.04,1.012,1.02),soft=(.212+soft,.127+soft*.5),ao=1.27,vignette=1.56,floor=floor,haze=(.073,.103,.147,.0045),bloom=.141+.034*warm,grain=.017,sat=1.063,edge=1.213)
+def wall(p,m,dual=False):
+ # backcloth extends out of frame past the secondary camera's orbit
+ p.box(m@T(0.,2.4,-3.26),(70.,44.,.62),'071423',.076,kind=5,rate=47.,flags=3)
+ p.box(m@T(0.,-.428,-.69),(42.,.268,25.),'372122',.06,flags=3,kind=1,rate=1.2)
+ if dual:
+  for s in [-1,1]:
+   p.box(m@T(6.922*s,2.69,-2.086),(.58,6.13,.559),'653323',.073,kind=10)
+   p.box(m@T(6.886*s,2.69,-1.75),(.236,6.08,.13),'a46233',.063,kind=10)
+   for i in range(9):
+    p.disk(m@T(6.884*s,.091+i*.682,-1.648)@RX(90),.072,.081,'ffc067',kind=13,em=2.83,detail=16,flags=3)
+  p.box(m@T(0,2.761,-.145),(.134,5.798,5.05),'472219',.028,kind=10,flags=3)
+  p.box(m@T(0,2.772,2.425),(.11,5.828,.064),'a06231',.028,kind=10,flags=3)
+  p.box(m@T(0,2.73,2.477),(.024,5.88,.011),GOLD,.005,flags=3,**BRASS)
+  p.box(m@T(0,-.147,2.991),(13.378,.325,.251),'6d3626',.068,kind=1)
+  p.box(m@T(0,-.127,3.12),(13.34,.039,.017),GOLD,.008,flags=3,**BRASS)
+def chair(p,m,id):
+ for s in [-1,1]:
+  for f in [-1,1]:
+   p.disk(m@T(.434*s,.288,.27*f)@RZ(s*7),.056,.542,WALNUT,top=1.161,detail=22,kind=10)
+  p.rod((.436*s,.46,-.29),(.436*s,1.495,-.434),.058,WALNUT,m,kind=10,detail=22)
+ p.box(m@T(0,.513,0.),(1.14,.154,.831),WALNUT,.062,kind=1)
+ p.ell(m@T(0,.609,.028),(.578,.124,.428),['783234','9c432a'][id],e=.43,kind=2,rate=67)
+ p.box(m@T(0,1.382,-.429)@RX(-7.),(1.351,.476,.162),OAK,.08,kind=1)
+ p.box(m@T(0,1.374,-.365)@RX(-7.),(1.166,.351,.096),'6d3632',.047,kind=11,rate=47)
+ for a in [-1,1]:screw(p,m@T(.43*a,1.37,-.513)@RY(180))
+def machine(p,m,t,id,close=0.,keyrise=0.):
+ # origin at the laptop chassis, monitor rotates towards the actual keys
+ tone=['294654','3e575e'][id]
+ p.box(m@T(0,.014,0),(1.439,.069,.846),tone,.034,rough=.33,metal=.42)
+ p.box(m@T(0,.043,0),(1.422,.021,.835),'728586',.01,rough=.36,metal=.47)
+ p.box(m@T(0,.055,-.271),(.531,.008,.203),'515d61',.003,metal=.33,rough=.32)
+ p.box(m@T(0,.056,.108),(1.25,.011,.468),'1b2732',.005,seg=2)
+ for i in range(4):
+  for j in range(11):
+   x=(j-5)*.111
+   keyAI=(j==0 and i==3)
+   down=0. if keyAI else .008*max(0,sin(15*t+i+j*8))*(1.-close)
+   a=m@T(x,.063-down+(.038*keyrise if keyAI else 0.),.263-.103*i)
+   p.box(a,(.094,.022,.084),'f2ac42' if keyAI else '38475b',.009,seg=2,flags=3,rough=.42)
+   if keyAI:label(p,a@T(0,.0116,0)@RX(-90)@RZ(180),'AI',.051,face='avb',c='382920')
+ # 14 degrees of lean away from the user to -90 degrees closed
+ p.disk(m@T(0,.081,.39)@RZ(90),.044,1.31,'354349',rough=.32,metal=.44)
+ hinge=m@T(0,.101,.39)@RX(13.65-103.65*close)
+ a=hinge@T(0,.395,0)
+ p.box(a,(1.437,.802,.049),tone,.024,metal=.449,rough=.366)
+ p.box(a@T(0,0,.025),(1.394,.758,.012),mixc(tone,'9cafad',.073),.005,seg=2,metal=.50,rough=.425)
+ # enamel roundel, two hands like a clock
+ p.ring(a@T(0,0,.036),.101,.011,'f0bf73',nn=36,kk=8,**BRASS)
+ for angle,length in [(-55,.076),(0,.054)]:
+  p.box(a@T(0,0,.038)@RZ(angle)@T(0,length*.5,0),(.013,length,.009),'f6c783',.004,seg=2,**BRASS)
+ p.disk(a@T(0,0,.043)@RX(90),.013,.008,'ffe9aa',detail=12)
+ # inside is a slate, not an imitation of a product interface
+ p.box(a@T(0,0,-.023),(1.37,.733,.009),'142630',.004,seg=2)
+ if close<.925:
+  inn=a@T(0,0,-.029)@RY(180)
+  p.box(inn,(1.307,.685,.008),'102539' if id else '10363a',.004,seg=2)
+  for i in range(5):
+   width=.66+.17*cos(i*7.)+.032*sin(3*t)
+   p.box(inn@T(-.47+width/2,.194-i*.094,.008)@S(width,1,1),(1.,.024,.006),['e29554','8cbbbc','8cbbbc','fcdd99','679b93'][i],.003,seg=1,flags=3,kind=13,em=1.183)
+   p.box(inn@T(-.538,.194-i*.094,.008),(.043,.043,.008),'56c88e',.004,seg=1,flags=3,kind=13,em=1.24)
+ return point(hinge,(0.,.794,0.))
+def desk(p,m,t,id,close=0.,rulerMode=0,lit=True,accessories=True,showHours=True,computer=True,offsets=0):
+ w=3.862
+ for s in [-1,1]:
+  for f in [-1,1]:
+   leg=m@T(s*1.59,.609,1.015+.474*f)@RZ(s*3)
+   p.disk(leg,.065,1.21,WALNUT,top=1.67,kind=10,detail=24)
+   carp(p,leg@T(0,-.482,0),.081,.128,'db9852')
+ p.box(m@T(0,.922,1.279),(3.381,.44,.531),['7b341e','523429'][id],.046,kind=1)
+ p.box(m@T(0,1.193,1.105),(w,.142,1.401),'99542d',.066,kind=1)
+ p.box(m@T(0,1.175,1.806),(w-.108,.022,.015),GOLD,.007,seg=2,**BRASS)
+ p.box(m@T(0,1.267,1.017),(1.94,.009,1.064),'412d2e',.004,kind=11,rate=53)
+ if showHours:ruler(p,m@T(0,.918,1.745),t,id,rulerMode)
+ if computer:corner=machine(p,m@T(0,1.279,1.077)@S(.96,.802,.802),t,id,close,sm(t,E['ai'][id]-.25,E['ai'][id]))
+ if accessories:
+  if lit:lamp(p,m@T(-1.415,1.263,1.162)@S(.877),sm(t,E['ai'][id]-.21,E['ai'][id]),False)
+  cup(p,m@T(1.211,1.266,1.284)@RY(129),['ffd58a','f5ddbf'][id])
+  c=m@T(1.628,1.265,.823)
+  p.disk(c@T(0,.175,0),.142,.35,'274c50',top=1.067,b=.09)
+  p.disk(c@T(0,.35,0),.164,.035,GOLD,**BRASS)
+  p.disk(c@T(0,.369,0),.139,.017,DARK)
+  for j in range(4):
+   a=c@T(.016*cos(j*10),0.,.05*sin(3*j))@RZ(14-j*8.)
+   p.disk(a@T(0,.49,0),.025,.534,['db5732','eab84a','f8d4a1','347978'][j],detail=9)
+   p.disk(a@T(0,.77,0),.024,.085,'f3c18a',top=.083,detail=9)
+ return corner if computer else None
+def typearms(t,speed=1.,amount=1.,offset=0.):
+ a=[]
+ for s in [-1,1]:
+  phase=(t*.371+offset)*speed
+  top=amount*max(0.,sin(t*26.6*speed+s*1.89+offset))**1.35
+  reach=.036*sin(t*3.68+s*.5)
+  a.append(((s*(.633+.041*sin(s*3+phase)),.511+top*.053,.248+reach),(s*(.284+.041*sin(8.49*t+phase*2+s)),.816+.069*top,.731+reach),(15.1-12.*top,-s*24.+.48*sin(3.*t),-s*7.),.006*top,.107))
+ return a
+def sitter(p,m,t,id,mode='normal',chairOn=True,**kw):
+ origin=E['desks'][id+1]
+ arrived=sm(t,origin-.388,origin)
+ sit=arrived;st=0.
+ if (mode in ('open','relax')) and id:
+  st=sm(t,21.8,22.76)
+  sit=arrived*(1.-st)
+ slide=sm(t,21.59,22.323) if st or (id and mode in ('open','relax')) else .0
+ steps=sm(t,22.36,23.98) if st else 0.
+ if steps==1.:steps+=.02*sin(t*2)
+ pace=ramp(t,22.455,24.0288)*3.66*pi
+ walk=gate(t,22.19,22.48,23.64,24.06) if st else 0.
+ blink=1.
+ if chairOn:
+  chair(p,m@T(-.67*slide,.017,-.098-.719*slide)@RY(-19*slide+3.27*hit(t,22.27)),id)
+ moveX=1.738*steps+.174*slide
+ moveZ=-.146-.202*slide-.79*steps
+ yaw=sm(t,22.2,23.79)*141. if st else 0.
+ if st:yaw+=7*cos(t*1.644)
+ working=(1-st)*(1. if t<24 else .23)
+ if mode=='normal':working=1.
+ if mode=='calm':working=.05
+ typ=typearms(t,1+.07*id,working,id*3)
+ lean=(3.9*working+1.5*sin(t*3.+id),0,1.36*cos(t*2+id))
+ look=(6*working+2*cos(t*3),2.3*sin(1.91*t+id),1.4*sin(t*2.1)+id)
+ gaze=(.123*sin(t*4.5+id),-.49*working)
+ brow=.1;smile=.48
+ if mode=='open':
+  if id==0:
+   react=gate(t,10.12,10.66,13.48,14.09)
+   look=(look[0]-27*react,look[1]+7*react,look[2]+6.1*react)
+   gaze=(.216,-.53+.971*react)
+   smile=.526+.464*sm(t,12.07,12.85)
+   brow=react*.856
+  else:
+   react=gate(t,14.36,14.9,20.39,20.99)
+   look=(look[0]-24*react-9*st,look[1]-8*react-35*st,look[2]-6*react+3.*gate(t,16.,16.5,17.41,17.75))
+   gaze=(.2*sin(t*2)-.3*react,-.51+.95*react+.578*st)
+   smile=.527-.61*react+.388*sm(t,20.63,21.51)
+   brow=.12+.71*react
+   if slide:
+    arms=[]
+    for s,seg in zip([-1,1],typ):
+     old=[vec(k) for k in seg[:3]]
+     new=[vec([.62*s,.375,.122-.21*walk*s*sin(pace)]),vec([.604*s,.014,.119-.319*walk*s*sin(pace)]),vec([77.,0.,11*s])]
+     arms.append((*[mix(v,w,slide) for v,w in zip(old,new)],.0,.26))
+    typ=arms
+ params=dict(seated=sit,stride=walk,phase=pace,look=look,gaze=gaze,smile=smile,brow=brow,arms=typ,lean=lean,height=.012-.051*hit(t,origin,10.,25.),flop=hit(t,origin,7,21)*1.52)
+ params.update(kw)
+ return actor(p,m@T(moveX,0.,moveZ)@RY(yaw),id,t,**params)
+def room(p,m,t,id,header=True,dual=False,schedule=True,stocks=True,mins=608.,extra=True,dark=0.):
+ world(p,m,id,t,width=6.52 if dual else 8.74,mins=mins,camera=stocks,extras=extra,dark=dark)
+ if header:
+  top=m@T(0,4.799,1.536)
+  indicator(p,top,t,id)
+  for s in (-1,1):
+   p.disk(top@T(2.381*s,.926,0.),.027,.422,GOLD,**BRASS)
+   p.ell(top@T(2.381*s,1.09,0.),(.081,.081,.081),GOLD,**BRASS)
+def make(p,t):
+ dual=t<7.39 or 24.3<=t<31.2
+ atmosphere(p,t,width=16.8 if dual else 10.2,dual=dual)
+ wall(p,I,dual)
+ for id in range(2):
+  if not dual and id!=int(t>=13.4):continue
+  m=T((2*id-1)*R if dual else 0.,0.,0.)
+  room(p,m,t,id,dual=dual);desk(p,m,t,id)
+  sitter(p,m,t,id,'open')
+ if dual:
+  p.camera((.38*sin(.5*t),5.45,17.92),(0.,2.274,0.),34.1,focus=(0,2.39,1.031),dof=.006)
+ else:
+  p.camera((-.59,4.25,11.978),(.012,2.6,.7),33.2,(0.,2.38,1.096),dof=.009)
+def draw(p,t):make(p,t)

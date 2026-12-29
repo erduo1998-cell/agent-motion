@@ -1,0 +1,12 @@
+"""Read-only local glyph reference for checking radical order. No outlines enter the drawings."""
+from PIL import Image,ImageFont,ImageDraw
+import glob
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]
+font=ImageFont.truetype(glob.glob('LOCAL_ROOT/Library/Fonts/k3k*9_FnYw.ttf')[0],134)
+img=Image.new('RGB',(1580,920),'white');pen=ImageDraw.Draw(img)
+rows=['新一批宇航员踏上征程','纸艺长镜头看效果节奏','火箭升空听这段什么面','分钟豆包工作电脑版用','户老口播动画']
+for n,row in enumerate(rows):
+ for j,text in enumerate(row):
+  pen.text((80+j*157,95+n*181),text,font=font,anchor='mm',fill='#162344')
+img.save(root/'proofs'/'笔画核对.jpg',quality=97,subsampling=0)

@@ -1,0 +1,346 @@
+"""片场与摄影机。"""
+from actor import *
+from first import load
+from options import projection
+INKBLUE='#122938';IRON='#26282F';REDHOT='#DC4A29';COPPER='#E3A253'
+def spin(w,rx,ry,z,h,r,c,k=38,**kw):
+ w.shape(('spindle',),lambda:lathe([(.001,-.5),(.971,-.5),(1.,-.46),(1.,.45),(.966,.5),(.001,.5)],74),k,c,rx,ry,z,r,h,r,rx=90,**kw)
+def reel(w,theta,small=1):
+ with w.group(rz=theta,s=small):
+  spin(w,0,0,-3,73,132,'#181824',0)
+  for d in (-1,1):
+   spin(w,0,0,38*d,8,151,REDHOT,5)
+   ringfront(w,0,0,42*d,148,'#9E3418',.022)
+   ringfront(w,0,0,42*d,138,'#FFA23B',.011)
+   spin(w,0,0,47*d,17,33,'#252432')
+   spin(w,0,0,56*d,9,21,'#F9AC40')
+   spin(w,0,0,60*d,8,10,'#562A24',1)
+   for i in range(6):
+    with w.group(rz=60*i):
+     spin(w,0,89,42*d,2.7,35,'#201B24',2)
+     ringfront(w,0,89,43*d,35.4,'#AE321D',.061)
+     w.orb(0,46,d*41,5,5,3,COPPER,38,n=18)
+def mill(w,t,beam=0,theta=0):
+ # 底座和云台
+ metal='#142F38';rim='#EAC08A';trim='#69482B'
+ w.box(0,199,-46,775,43,329,14,IRON,38)
+ w.box(0,175,-46,736,14,272,4,rim,38)
+ for side in (-1,1):
+  for i in (-1,1):
+   with w.group(229*side,229,124*i-36):
+    spin(w,0,6,0,55,44,IRON,0);spin(w,0,6,27*i,9,27,trim);spin(w,0,6,34*i,7,11,COPPER)
+  w.box(0,286,123*side-36,1064,17,57,4,trim,38)
+  w.box(0,310,123*side-36,1052,39,50,8,'#413339',3)
+ # 相机主体沿 x 轴拍。胶片轮成对在两侧。
+ w.box(-37,4,-32,596,344,253,41,metal,5)
+ w.box(-37,4,84,598,340,38,18,rim,38)
+ w.box(-37,4,102,575,317,36,16,'#10313B',5)
+ w.box(-43,6,121,541,282,13,6,'#184147',0)
+ w.box(-36,4,-152,596,341,29,14,trim,38)
+ w.box(-24,-173,-32,451,51,180,19,metal,1)
+ for side in (-1,1):
+  with w.group(-30+168*side,-306,-34):
+   reel(w,theta-14*side)
+  for j in (-1,1):spin(w,-42+245*side,3+j*116,128,11,10,rim)
+ # 手柄、摇臂和侧面指示
+ spin(w,-166,-9,127,23,97,'#0C2431',1)
+ ringfront(w,-166,-9,145,78,COPPER,.039)
+ spin(w,-166,-9,154,23,38,rim,38)
+ with w.group(-166,-9,171,rz=theta*.62):
+  w.box(0,46,0,23,106,27,9,trim,38)
+  spin(w,0,94,47,86,21,'#431E17',39)
+  spin(w,0,94,95,16,16,COPPER,38)
+ w.box(66,-48,142,185,81,29,11,IRON,3)
+ w.box(66,-48,159,167,64,5,2,'#111520',2)
+ for j in range(8):
+  g=.68+.32*sin(t*13+j*1.49)
+  w.box(-1+19*j,-48,164,10,35*g,7,3,COPPER if j<6 else REDHOT,4)
+ for j in range(6):w.box(61,22+j*16,131,221,10,8,4,IRON,1)
+ # 镜头、调焦环、蓝玻璃和遮光罩
+ with w.group(237,1,-36,ry=90):
+  for z,h,r,c,k in [(55,109,121,IRON,38),(118,49,104,'#926038',1),(144,23,110,'#101922',0),(169,42,106,'#0E1A29',5),(195,26,119,trim,1),(217,38,140,IRON,1),(238,17,139,metal,3),(247,9,121,'#070B16',3)]:
+   spin(w,0,0,z,h,r,c,k)
+  for i in range(48):
+   with w.group(rz=i*7.5):w.box(0,107,161,7,7,39,2,'#334248',1)
+  for r,c,b in [(137,COPPER,.033),(127,'#24262A',.039),(110,'#453B35',.043),(100,rim,.026),(84,'#215164',.039)]:
+   ringfront(w,0,0,249,r,c,b)
+  w.orb(0,0,248,86,86,19,tint('#0B3A59','#FFF3BC',beam),38,n=49)
+  if beam>0:w.orb(0,0,252,72*beam,72*beam,24,'#FFFACF',4,n=40)
+  w.orb(-28,-33,265,23,11,3,'#ADD9DE',4,rz=-31,n=20)
+ w.box(-349,-49,-36,95,73,104,19,'#77402D',38)
+ w.box(-409,-49,-36,42,124,127,18,IRON,0)
+def question(p,t):
+ load(p,min(t,31.102))
+def camera(p,t):
+ a=sm(t,31.134,31.732)
+ if a<1:
+  with p.group(800,600+290*a,anchor=(800,600),a=1-a):question(p,31.1)
+ e=sm(t,32.43,33.64);whip=ease(t,33.52,34.17);r=sm(t,36.48,37.181)
+ if a:
+  p.box(800,600,1600,1200,'#3E2820',0,a,to='#0E1220',ang=36)
+  p.glow(566+508*e,316,813,685,'#E79130',.252*a)
+  dust(p,24,.8*a,72,800,577,1600,1160,27,-15,CIT)
+ if whip<1 and a:
+  w=setup(p)
+  x=714+255*a-520*e-1700*whip
+  y=585+129*(1-a)-27*e
+  s=.64+.11*a+.12*e
+  p.glow(x,y+225,442,68,'#050B14',.74*a)
+  with w.group(x,y,4,s=s,rx=-7+4*e,ry=-15-38*a+79*e,rz=-7*(1-a)+4*e):
+   mill(w,t,0,t*164)
+  p.img(w.end('mill'),800,600,1600,1200,0,a)
+  for v,label,y in [(1-sm(e,.018,.37),'摄影',494),(sm(e,.51,.864),'运镜',519)]:
+   if v>.005:
+    xx=(281-229*(1-v)) if label=='摄影' else (1308+211*(1-v))
+    with p.group(xx-1520*whip,y+256*(1-v),s=.86+.14*v,a=v*a*(1-sm(whip,.12,.44)),rz=8*(1-v)):
+     tx(p,label[0],0,-87,172,MILK,'sbk')
+     tx(p,label[1],0,102,172,MILK,'sbk')
+     tx(p,'?',118,122,92,LAMP,'pbk')
+ if whip>0 and r<1:
+  # 同一角色在摄影机前转身，网格随后着色。
+  b=sm(t,34.02,35.52);d=sm(t,35.426,36.229)
+  xx=1034+1203*(1-whip)-77*d-28*r
+  p.box(800,600,1601,1200,'#203745',0,whip,mode=20,to='#081020',aux=(.63,.437,.159,.148),params=(.026,0,0,0),bleed=0)
+  w=setup(p,EYE);w.buff[24:]=[264+1370*sm(t,34.62,35.541),365+1265*d,0,32,0,0,0,0]
+  with w.group(xx,534+112*r,0,s=1.06+.15*d-.87*r,ry=-68+91*b-38*d,rz=-5+7*d):
+   sweater(w,t,.4)
+   hands(w,t,.044)
+   face(w,t,look=(-12+8*r,-9+11*b),blink=bl(t,35.473,36.36),raised=(1.22*d,.42+b),frown=13*d,mouth=(.18+.45*d,-.48*d,-.36),lag=sin(t*4.1))
+  p.img(w.end('actor3'),800,600,1600,1200,a=whip*(1-r))
+  lower(p)
+  with p.group(109+1205*(1-whip),396-188*r,a=sm(whip,.43,.97)*(1-r)):
+   tx(p,'三维',0,0,118,ICE,'sbk',align='l')
+   tx(p,'建模',0,143,118,MILK,'sbk',align='l')
+   with p.group(0,283+96*(1-d),a=sm(t,35.46,35.91)):
+    tx(p,'渲染',0,0,118,LAMP,'sbk',align='l')
+    tx(p,'?',287,4,92,LAMP,'pbk')
+ if r:room(p,0,r)
+LAMP='#FFD378'
+ICE='#A9E5EA'
+
+
+from pulse import atf
+def light(p,t):
+ from prompts import pages
+ # 拉开一格空胶片，摄影机倒过来当放映机。
+ f=atf(p);ts=p.t
+ tr=sm(f,11396,11430);fly=ease(f,11531,11576);step=sm(f,11551,11581)
+ lamp=rise(f,11451,11469);hot=bump(f,11469,6.21)
+ pan=sm(f,11446,11511)
+ iris=sm(f,11610,11671)
+ deskback(p,t,1.35,.115,.68,.186)
+ x=823-360*tr-162*pan-1267*fly
+ y=638-14*tr-16*pan
+ if fly<1:
+  w=setup(p)
+  z=1.17-.21*tr-.279*pan
+  p.glow(x,y+z*259,z*823,z*122,'#070A16',.72)
+  with w.group(x,y,0,s=z,rx=-9+6*tr,ry=-54+34*tr+14*pan,rz=-1.37-4.1*pan):
+   mill(w,ts,lamp,106+(f-11396)*1.9+97*lamp+175*pan)
+  p.img(w.end('mill'),800,600,1600,1200)
+  if lamp:
+   aim=x+(495+30*(1-pan))*z;ay=y-37
+   p.box(aim+497,ay-45,1071,833,MILK,0,.91*lamp,mode=30,params=(ts,0,0,0),rz=-4,bleed=0)
+   p.glow(aim,ay,168+145*hot,143+110*hot,'#FFF5AF',(.64+.31*hot)*lamp)
+   p.glow(aim,ay,321+96*hot,24,'#FFE5AB',.57*lamp)
+   dust(p,39,lamp,182,1183,503,1210,651,34,-26,CIT)
+ if lamp:
+  q=pop(f,11465,11499);out=sm(f,11524,11558)
+  xx=1203-78*pan-325*fly;yy=525+15*pan+36*fly
+  with p.group(xx,yy,ry=-25*(1-pan)+9*(1-fly),s=max(.1,.38+.62*q+.405*fly),a=sm(q)*(1-iris)):
+   p.glow(0,0,623,597,LAMP,.29)
+   p.box(0,0,706,524,'#141425',9)
+   p.box(0,0,686,506,'#FBE8B7',7,to='#DECBA9',ang=55)
+   for side in (-1,1):
+    for i in range(9):
+     p.box(308*side,(i-4)*50,24,34,IRON,4)
+   if out<1:
+    with p.group(0,-134-254*out,a=1-out):
+     tx(p,'AI',-166,9,73,IRON,'eb')
+     tx(p,'帮我出',67,6,66,IRON,'nb')
+     lockup(p,'选择题',0,178,149,lin(f,11476,11515),INKBLUE,'#B23218')
+     drawpath(p,[(-225,288),(-6,282),(109,286),(225,277)],sm(f,11499,11516),5.1,'#B23218')
+   if out and iris<1:
+    with p.group(0,264*(1-out),rx=-47*(1-out),a=out):
+     cover(p,CAT,0,0,437,437,4)
+     cropkit(p,'',0,0,458,458,step,IRON,4.25)
+ lower(p)
+ if iris:
+  from takes import note
+  if hasattr(p,"master"):note(p,t)
+  else:pages(p,t)
+
+
+def pavement(p,f,k):
+ # 雨巷的原试镜画面占满画幅，前景近镜水珠溅到银幕。
+ if k<=.0:return
+ p.box(800,590,1660,1220,'#E7FFF4',0,.94*k,mode=28,params=(p.t*.779,.77,0,0),bleed=0)
+ p.box(800,560,1620,1220,'#284030',0,.085*k)
+ for i in range(58):
+  t=(f-13189)*.018
+  a=sin(i*18.47)
+  d=.62+.38*a
+  v=(t*(1.417+1.04*d)+cos(i*65.47))%1
+  x=1980*(sin(i*9.07)*33.5%1)-65-263*v
+  y=1374*v-126
+  p.line(x,y,x-14*d,y+67*d,1+4*d**3,'#ECFFFF',k*(.13+.31*d**2)*sin(v*pi),soft=2.1)
+ for i in range(14):
+  v=(f*.027+sin(i*55.39))%1.
+  x=1605*(sin(i*62.12)*35%1);y=866+247*(cos(i*66.1)*44%1.)
+  with p.group(x,y,sy=.23):
+   p.circle(0,0,15+112*rise(v),ICE,k*(1-v)*.525,stroke=3.3,soft=.8)
+   p.circle(0,0,8+63*rise(v),LAMP,k*(1-v)*.37,stroke=2.4)
+def more(p,t):
+ from audition import covers
+ from whiteout import NIGHT
+ f=atf(p)
+ if f<13215:
+  covers(p,t);return
+ zoom=ease(f,13215,13266)
+ swoop=sm(f,13365,13419)
+ enter=sm(f,13702,13729)
+ flat(p,NIGHT)
+ if swoop<1:
+  if zoom<1:room(p)
+  wid=1200+615*zoom;hei=800+425*zoom
+  with p.group(800-51*zoom,537+63*zoom,rz=-.22*zoom):
+   p.box(0,0,wid+13,hei+13,GOLD,23,1-zoom)
+   still(p,3,0,0,wid,hei,17*(1-zoom))
+  pavement(p,f,zoom)
+  p.glow(1144,204,648,601,'#F1FFDC',(.216*bump(f,13320,6.5)+.115*bump(f,13329,4))*zoom)
+  lower(p,.77*zoom)
+ if swoop<=0:return
+ # 两个不同画幅从雨幕侧边滑入。二选一时，主动从中间拉开第三条。
+ p.box(800,600,1604,1205,NIGHT,0,swoop)
+ opening=sm(f,13595,13647)
+ release=ease(f,13654,13707)
+ d=sm(f,13514,13536)-sm(f,13543,13572)
+ b=sm(f,13548,13576)-sm(f,13583,13608)
+ move=99*d-114*b
+ if opening>0:
+  # 倒数片的圆心对准日蚀的黑心。
+  txr=p.movie('source/B.mp4',0,'moon')
+  with p.group(800,529,s=.81+.19*release):
+   p.img(txr,0,0,1612.8,675.36,0,sm(opening,.08,.64))
+   if release<1:
+    p.box(0,0,1361,689,'#040C13',0,.39*(1-release))
+    with p.group(0,0,s=.58+.42*pop(opening)+.72*release,a=opening*(1-release),ry=-15*(1-opening)):
+     for r in (405,482):
+      p.circle(0,0,r,MILK,.72,stroke=3.6)
+     p.arc(0,0,457,6.7,LAMP,-.24,.5+.5*sm(f,13622,13687),.91)
+     p.line(-302,0,302,0,1.7,MILK,.51)
+     p.line(0,-289,0,289,1.7,MILK,.51)
+     tx(p,'3',0,-17,287,MILK,'eb')
+ if release<1:
+  for j in (0,1):
+   side=2*j-1
+   h=1279
+   width=808
+   power=(b if j else d)
+   x=800+side*(407+933*(1-swoop)+351*opening+624*release)+move
+   y=574
+   src=avideo(p,2.3+max(0.,(f-13370)/60)*.622) if not j else bvideo(p,3.21+max(0.,(f-13370)/60)*.512)
+   with p.group(x,y,rz=side*11*(1-swoop)):
+    cover(p,src,0,0,width,h,pan=(.481 if not j else .277,.386),zoom=1+.08*power)
+    p.box(0,0,width,h,NIGHT,0,.148+.32*(d+b-power)+.31*opening)
+    p.box(0,413,width,527,opa(NIGHT,0),0,.99,to=NIGHT)
+    p.box(-side*399,0,7,h,GOLD,2,.68*opening+.25*power)
+    with p.group(0,245-21*power,s=.784+.216*swoop+.286*power,a=swoop*(1-opening)):
+     mark(p,'AB'[j],0,0,146,tint(MILK,LAMP,power),sm(f,13388+16*j,13417+16*j))
+     if power>0:
+      p.arc(0,0,234,8,LAMP,.143,power,.95)
+      p.glow(0,0,212,229,AMBER,power*.157)
+ lower(p)
+
+
+def letter(p,t):
+ from wander import letter as move
+ move(p,t)
+def flight(p,t):
+ from wander import flight as move
+ move(p,t)
+
+
+def bench(p,y=563):
+ with p.group(800,y,s=1.):
+  shadow(p,0,0,1364,808,46,1.51)
+  p.box(0,0,1362,817,'#1D1120',46,rim=11)
+  p.box(0,-15,1362,817,'#773C23',46,to='#472223',rim=13)
+  p.box(0,-15,1308,758,'#E69C4E',37,to='#9D6136',ang=23,rim=3)
+  p.box(0,-15,1294,744,'#0B1623',30,to='#181625',ang=67)
+  for i in (-1,1):
+   for j in (-1,1):
+    p.circle(i*620,-15+j*341,19,BRASS,rim=3)
+    p.line(i*620-5,-21+j*341,i*620+6,-10+j*341,3,'#4C2721')
+   p.box(i*549,-10,9,654,'#B08D5A',4,rim=2)
+   p.box(i*539,-10,4,654,'#654236',1)
+def slat(p,f,idx,progress,turn):
+ side=2*idx-1
+ k=progress
+ if k<=.0003:return
+ y=-side*172*(2.*turn-1.)+547.
+ zz=sin(pi*turn)
+ x=800+side*141*zz
+ a=lin(f,17743 if not idx else 17848,17791 if not idx else 17883)
+ with p.group(x,y+136*(1-k),s=.833+.167*pop(k)-side*.178*zz,rz=side*7*zz,a=k,ry=side*11*zz,rx=68*(1-k)):
+  bright=idx==0
+  color='#F5EBCD' if bright else '#1E5457';rim='#BA7441' if bright else '#0C1822'
+  ink='#1A2833' if bright else '#FFF3D5'
+  accent='#AB361F' if bright else '#FEBD56'
+  shadow(p,0,0,1138,257,28,1.24)
+  for j in (-1,1):
+   p.box(540*j,0,145,91,'#6F4331',14,rim=4)
+   p.box(548*j,-2,93,73,'#B97A40',11,to='#F6CA76',ang=69,rim=4)
+  p.box(0,8,1102,271,rim,21,rim=5)
+  p.box(0,0,1102,269,color,22,to='#E9C68E' if bright else '#0E2D3B',rim=5,ang=63)
+  p.box(0,0,1072,241,ink,14,.25,stroke=1.4)
+  for i in (-1,1):
+   p.box(535*i,0,30,36,rim,8)
+   p.circle(535*i,0,12,HONEY)
+  # 纸条本身交换位置；顺序词在中线翻成空格和“先”。
+  flip=sm(f,17914,17967)
+  with p.group(-399,0,rx=180*flip if flip<.5 else 180*flip-180):
+   p.box(0,-2,179,183,ink,17,.084)
+   if idx==0:
+    if flip<.5:mark(p,'先',0,0,134,accent,a)
+    else:tx(p,'?',0,-5,129,accent,'eb')
+   else:
+    if flip<.5:tx(p,'再',0,0,126,accent,'nbk',a)
+    else:mark(p,'先',0,0,127,accent,1)
+  p.line(-262,-78,-262,78,2.1,ink,.412)
+  if idx==0:
+   for j,ch in enumerate('想清楚要什么'):
+    if j>=3 and flip>.5:continue
+    v=sm(f,17738+j*7,17757+j*7)
+    pos=-178+j*112+185*(1 if flip>.5 else 0)
+    tx(p,ch,pos+27*(1-v),31*(1-pop(v)),103,ink,'sbk',v,rx=7*(1-v)+(180*flip if flip<.5 else 180*flip-180))
+   if flip>.5:
+    tx(p,'还没',-142,-1,87,accent,'nbk',sm(flip,.52,.9),align='c')
+  else:
+   tx(p,'使用',-69,0,126,ink,'nbk',sm(f,17841,17867))
+   tx(p,'AI',274,2,154,accent,'eb',sm(f,17853,17881))
+  p.box(0,1,1084,4,BLACKPLATE,1,.118)
+BLACKPLATE='#110F21'
+def before(p,t):
+ from takes import answer
+ f=atf(p)
+ show=ease(f,17673,17701)
+ if show<1:
+  answer(p,313.38)
+ if show:
+  with p.group(a=show):deskback(p,p.t,1.21,-.11,.355)
+ if show<=0:return
+ turn=ease(f,17914,17992);bounce=bump(f,17992,6.78)
+ if show<1:p.box(800,610,1606,1219,BLACKPLATE,0,show*.52)
+ with p.group(800,600+1236*(1-show)+7*bounce,s=.87+.13*show+.062*turn,rx=-14*(1-show),rz=-4.1*(1-show),anchor=(800,600)):
+  bench(p)
+  for j in [1,0]:
+   k=sm(f,17719 if not j else 17738,17750 if not j else 17772)
+   slat(p,f,j,k,turn)
+  if f<17769:
+   with p.group(800,535-317*sm(f,17726,17746),rx=89*sm(f,17726,17746),a=1-sm(f,17735,17746)):
+    shadow(p,0,0,1025,395,17)
+    p.box(0,0,1026,398,'#152732',19,rim=6)
+    tx(p,'过去',0,-8,145,LAMP,'sbk')
+  lower(p)
+

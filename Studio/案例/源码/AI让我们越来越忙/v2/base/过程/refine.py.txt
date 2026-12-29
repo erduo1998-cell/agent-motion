@@ -1,0 +1,42 @@
+from pathlib import Path
+def modify(fn,*pairs):
+ p=Path("src")/fn
+ s=p.read_text()
+ for a,b in pairs:
+  assert a in s,a
+  s=s.replace(a,b)
+ p.write_text(s)
+modify("engine.h",("void samplePart(int id,const Draw& d);","""void samplePart(int id,const Draw& d);
+static int recordingHand=-1;
+struct StoredGeometry{int id; Draw d;};
+static vector<StoredGeometry> storedGeometry[2];
+inline void shapeBegin(int j){recordingHand=j;storedGeometry[j].clear();}
+inline void shapeEnd(){recordingHand=-1;}
+inline void traceSaved(int j){
+ for(auto& o:storedGeometry[j])samplePart(o.id,o.d);
+ storedGeometry[j].clear();
+}"""),("inline void inspectPart(const char*,M=Id,V=O,int=0){}","""inline void inspectPart(const char*,M=Id,V=O,int=0){}
+inline void shapeBegin(int j){}
+inline void shapeEnd(){}
+inline void traceSaved(int j){}"""),(" samplePart(mesh,I);"," if(recordingHand>=0)storedGeometry[recordingHand].push_back({mesh,I});\n samplePart(mesh,I);"))
+modify("actor.h",("liftShoulder[2]={.048,.048}","liftShoulder[2]={.014,.014}"),("body*T(0,.835+breath,.026-.055*sit)","body*T(0,.835+breath+.020*P.closeRig,.026-.055*sit)"),("P.curl[j],P.fan[j]);","P.curl[j],P.fan[j]);\n   else traceSaved(j);"))
+modify("fingering.h",("float sd=j?","shapeBegin(j);\n float sd=j?"),("-.008*key+.008*turn","-.005*key+.008*turn+.013"),(" .917",".917") if False else (".917+.019*j",".929+.018*j"),("\n }\n}","\n }\n shapeEnd();\n}"))
+modify("craft_rush.h",("1.018+.007*sin","1.032+.007*sin"),(".124*(1-drop)",".080*(1-drop)"),("v(-.085,.066,-.114)","v(-.103,.064,-.084)"),(".026*press;",".110*press;"),("if(f>=2135 && f<2226){","if(f>=2135 && f<2249){\n     shapeBegin(0);"),("T(tip),.038);","T(tip),.038);shapeEnd();"),("V halfway=mix(begin,tip,.643f)+Y*.018+Z*.011;","V halfway=mix(begin,tip,.643f)+Y*.018+Z*.011;"),("""softly(Id,begin,halfway,.022,.023,skin,faceID,.036);
+     softly(Id,halfway,tip,.019,.0195,skin,faceID,.032);
+     ball(Id,halfway,.02,skin);ball(Id,tip,.019,skin);""","""Tailor::digit(2,Id,begin,mix(begin,tip,.33f)+Y*.005+Z*.016,halfway,tip,.01935,skin);"""),("softly(glove,knuckle,knuckle+v(-.004,-.037,.012),.022,.021,skin,faceID,.042,Z);","Tailor::digit(3+n,glove,knuckle,knuckle+v(-.001,-.003,.024),knuckle+v(-.004,-.031,.033),knuckle+v(-.004,-.044,.014),.0204,skin);"),("softly(glove,v(.046,-.008,.006),v(.069,-.029,.042),.026,.027,skin,faceID,.047,Y);","Tailor::digit(5,glove,v(.046,-.008,.006),v(.062,-.012,.011),v(.074,-.016,.025),v(.076,-.032,.044),.022,skin);"))
+modify("craft_ticket.h",("late*v(-.31,.059,.064)","late*v(-.31,.059,-.008)"),("-.025*center);","+.044*center);"),("=.064+.019*glee;","=.011+.007*glee;"),("=.046+.021*glee;","=.013+.009*glee;"),("p.elbowY[0]=.934+.027*glee+.086*reach-.052*relax-.058*lower+.025*center;","p.elbowY[0]=.948+.014*glee+.120*reach-.029*relax+.021*lower+.008*center;"),("V preGrip=v(-.212,1.132,.367);","V preGrip=pt(card*T(-.244,.022,-.033)*Ry(-.14),v(-.319,-.042,-.104))-pt(actor);"),("V idle=mix(waiting,preGrip,e(2711,2754,f));","V idle=mix(waiting,preGrip,e(2711,2754,f));\n   idle+=v(-.041,0,.071)*sin(PI*e(2711,2754,f));"),("const Mat skin=toySkin();","shapeBegin(0);\n   const Mat skin=toySkin();"),('witness("PERFORATION",pinch,.48);','witness("PERFORATION",pinch,.48);shapeEnd();\n   #if defined(FILM_CHECK) && !defined(SOLO)\n   inspectPart("palm.ticket",card,v(.254,.162,.0062));traceCardTest(0);inspectPart(nullptr);\n   #endif'))
+modify("engine.h",("inline void traceSaved(int j){","inline void traceCardTest(int j){for(auto& o:storedGeometry[j])samplePart(o.id,o.d);}\ninline void traceSaved(int j){"))
+modify("craft_pause.h",("1.006+.006*sinf","1.023+.006*sinf"),(".321-.023*loose",".35+.017*loose"),("v(.31*sd,.946,.236)","v(.31*sd,.978,.226)"))
+modify("craft_studio.h",(".378+.172*accent",".378+.205*accent"),(".343-.043*accent",".343+.073*accent"),(".185+.038*j)*accent",".164+.039*j)*accent"))
+modify("armtests.h",("T(-.016,.837,.501),v(.301,.036,.1275)","T(-.016,.801,.501),O,9"),("T(0,.865,.78),v(1.386,.045,.545)","T(0,.865,.78),v(1.386,.0455,.545)"))
+modify("probe.cpp",("}else if(g.k==8){","""}else if(g.k==9){
+    float t=frameIndex/60.f;
+    r=simd_reduce_max(simd_abs(p-Y*.020f)-v(.3015,.020,.1275));
+    if(p.y<.075f&&fabs(p.x)<.294f&&fabs(p.z)<.118f){
+     int i=clamp(round(p.x/.0512),-5,5),row=clamp(round((p.z+.078)/.052),0,3);
+     if(!row&&abs(i)<3)i=0;
+     float top=.0733-.014*(row==2&&abs(i)==3?Studio::hitKey(t,i>0):0);
+     V q=simd_abs(p-v(.0512*i,top-.0179,-.078+.052*row))-v(!row&&!i?.124:.0225,.0179,.022);
+     r=min(r,simd_reduce_max(q));
+    }
+   }else if(g.k==8){"""))

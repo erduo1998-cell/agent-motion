@@ -1,0 +1,19 @@
+from stage import *
+import beat
+# Scenes use only the absolute integer frame. Time in the score is never conformed to an edit.
+CUTS=[
+ (0.,'opening','双人同拍'),(5.26,'opening','工作灯与一年后'),
+ (8.56,'opening','第一人'),(13.36,'opening','第二人'),
+ (21.52,'opening','空出六格'),(24.32,'opening','谁更成功'),
+ (31.118,'opening','坐哪把椅子'),(38.782,'opening','两种答案'),(47.118,'opening','天平'),
+ (54.2,'memory','柜子里的相机'),(65.15-.42,'memory','工作的重量'),(72.832,'memory','第一次开机'),
+ (78.5,'rain','等雨停'),(87.35,'rain','卷幕'),(93.95,'rain','午觉'),(98.716,'rain','没想好'),
+ (108.0,'receipts','虚构的经历'),(121.11,'receipts','多赚的六万'),(136.90,'receipts','左边的章'),
+ (151.31,'receipts','悬住的章'),(156.37,'receipts','然后呢'),(161.0,'receipts','两种标点'),
+ (169.83,'ending','惯性'),(174.79,'ending','一天变两小时'),(179.65,'ending','四倍工作'),(188.76,'ending','选择'),
+ (191.69,'ending','去年的愿望'),(201.84,'ending','十一点'),(205.18,'ending','他成功了'),(207.39,'ending','吃过午饭再说')]
+def ranges():
+ return [(i,beat.frame(t),beat.frame(CUTS[i+1][0]) if i+1<len(CUTS) else beat.N,"director",name) for i,(t,m,name) in enumerate(CUTS)]
+def save():
+ (ROOT/'edit/镜头.json').write_text(json.dumps([dict(index=i,start=a,end=b,scene=m,title=title,path=f'render/s{i:02d}.mp4') for i,a,b,m,title in ranges()],indent=2,ensure_ascii=False))
+if __name__=='__main__':save();print(*ranges(),sep='\n')

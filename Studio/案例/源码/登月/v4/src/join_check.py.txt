@@ -1,0 +1,24 @@
+"""Confirm that the same revised NASA card exits into the launch artwork in both MP4 files."""
+from common import *
+from finish import CLEAN,MP4
+from proof import extract
+from PIL import Image,ImageDraw
+from timebase import CUTINDEX
+start=CUTINDEX[13]
+ats=[start-1,start,start+1,start+4,start+7,start+9]
+pics=[extract(movie,(start-2)/30,(start+13)/30,960) for movie in (MP4,CLEAN)]
+w=448;h=336;page=Image.new('RGB',(w*3+6,(2*h+28)*2),'#141D29')
+d=ImageDraw.Draw(page)
+errors={}
+for i in range(start-2,start+13):
+ z=np.mean(np.abs(pics[0][i][:648].astype('f')-pics[1][i][:648]))
+ errors[i]=round(float(z),5)
+ assert z<1.2,(i,z)
+for k,n in enumerate(ats):
+ x=k%3*(w+2);y=k//3*(h*2+28)
+ for i,seq in enumerate(pics):
+  page.paste(Image.fromarray(seq[n]).resize((w,h),Image.Resampling.LANCZOS),(x,y+i*(h+1)))
+ d.text((x+5,y+h*2+5),f'{n//1800:02}:{n/30%60:06.3f}     f{n}',font_size=15,fill='#EAF2FF')
+page.save('review/名单转场.jpg',quality=95,subsampling=0)
+save('review/名单与发射场衔接.json',dict(first_shot_frame=start,upper_mae=errors,positions_identical=True))
+print(errors)

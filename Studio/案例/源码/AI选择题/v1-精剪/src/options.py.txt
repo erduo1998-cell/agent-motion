@@ -1,0 +1,209 @@
+from design import *
+from first import lens
+DARKROOM='#041310'
+def projection(p,t,k=1):
+ room(p,0,1,.86)
+ flat(p,DARKROOM,k*.76)
+ if k>0:
+  p.glow(511+300*sin(t*.88),377+39*cos(.66*t),885,487,'#4D8471',k*.18,rz=-21)
+  dust(p,4,.72*k,40,800,492,1590,980,35,-17,GOLD)
+def slide(p,asset,x,y,w,h,r,alpha=1,lit=0,st=1,pan=(.5,.5),zoom=1,**kw):
+ if alpha<.001 or w<1 or h<2:return
+ with p.group(x,y,a=alpha,**kw):
+  if st>.0001:
+   shadow(p,0,0,w+12,h+12,r+6,.87,st)
+   p.box(0,0,w+9,h+9,tint('#73968B',GOLD,lit),r+4,.69*st,to=tint('#DDD9BF','#FFEBC1',lit),ang=-55)
+  cover(p,asset,0,0,w,h,r,pan=pan,zoom=zoom,lod=-.28)
+  if lit>0:filament(p,0,0,w+6,h+6,r+3,p.t*.34,lit*st)
+def exchange(p,t):
+ e=sm(t,37.16,37.96);openit=ease(t,37.54,38.69)
+ fly=ease(t,39.475,40.35)
+ projection(p,t,sm(t,38.62,40.31))
+ if e<1:
+  p.line(800-420*e,558,800+420*e,558,5,GOLD,e)
+ for j in (1,0):
+  pm=2*j-1;k=ease(t,37.44+.17*j,38.69+.17*j)
+  if k<.001:continue
+  hi=1-abs(2*k-1)
+  w=mix(420,606,k);h=6+586*k
+  xx=800+pm*(197+146*k);yy=558-88*k
+  if j:xx+=810*fly
+  else:
+   enlarge=fly*sm(t,39.9,40.35)
+   w=mix(w,675,enlarge);h=mix(h,1200,enlarge);xx=mix(xx,800,fly);yy=mix(yy,600,enlarge)
+  im=bvideo(p,4.66) if j else avideo(p,0)
+  if openit<1:p.glow(xx,yy,445,31+280*openit,AMBER,.326*hi)
+  slide(p,im,xx,yy,w,h,37*k*(1-fly),sm(k,.005,.27)*(1-fly*j),k*(1-fly),1-fly,pan=(.5,.34) if not j else (.498,.35),ry=pm*(56*(1-k)+fly*38*j),rx=14*hi,rz=-pm*4*hi)
+  q=sm(t,38.31+.13*j,38.93+.13*j)
+  token(p,'AB'[j],xx+(201-xx)*fly*(1-j),883-283*fly,131-19*fly,q,q*(1-fly*j),0)
+def screen(p,t):
+ now=p.ft
+ assert A-.0001<=now<B+6
+ projection(p,now,1)
+ p.grain=.18
+ if now<B:
+  p.img(avideo(p,now-A),800,600,675,1200,lod=-.26)
+  x,y,sec,key=201,600,now-A,'A'
+ else:
+  p.img(bvideo(p,now-B),800,600,1600,670,lod=-.26)
+  x,y,sec,key=800,1087,now-B,'B'
+ token(p,key,x,y,112)
+ p.arc(x,y,112,6,GOLD,0,sec/6)
+def choose(p,t):
+ # 放映机原地拆成两张表决票。先让观众选择，再把镜头拉远，露出唯一照片。
+ u=p.t-(B+6)
+ q=ease(u,0,.89);p.grain=.18+.86*q
+ dd=ease(t,44.64,46.155);out=ease(t,50.42,51.85)
+ stretch=sm(t,46.68,48.327)
+ projection(p,p.t,1-q)
+ if dd>0:
+  p.arc(800,570,626+146*stretch,2,MINT,.56,.91*dd,.35*dd*(1-out))
+  p.arc(800,570,655+146*stretch,16,MINT,.12*(p.t-58),dd,.57*dd*(1-out),ticks=90,weight=.078)
+  for side in (-1,1):
+   drawpath(p,[(800,541),(800+side*220,137),(800+side*544,287),(800+side*543,530)],dd,2.9,GOLD,.62*(1-out))
+ a1=swell(u,1.14,1.61,1.97,2.64);b1=swell(u,2.22,2.78,3.24,3.93)
+ for j in (0,1):
+  pm=j*2-1
+  hvr=[a1,b1][j]
+  sc=1+.053*hvr-.026*[b1,a1][j]
+  x=800+pm*(346+186*dd);y=459+100*dd-15*hvr
+  w=605-246*dd;h=603-232*dd
+  if j:
+   x=mix(800,x,q);y=mix(600,y,q);w=mix(1600,w,q);h=mix(670,h,q)
+   im=bvideo(p,5.99 if u<1.61 else 3.70+.25*(u-1.61))
+  else:
+   x-=786*(1-q)
+   im=avideo(p,min(5.97,1.18+.575*u))
+  slide(p,im,x+(800-x)*out,y+72*out,w,h,38*q,alpha=(1-out)*(q if not j else 1),lit=hvr,st=q,pan=(.5,.4),s=sc*(1-.51*out),ry=pm*(-32*sin(q*pi)+15*dd),rz=pm*dd*(2.+sin(p.t*2)))
+  yb=896-76*dd
+  token(p,'AB'[j],x+(800-x)*out,mix(1087,yb,q),112+20*q+12*hvr-36*dd,1,(1-out)*(1 if j else q),hvr)
+ if q<1:p.arc(mix(800,1146,q),mix(1087,896,q),112+20*q,6,GOLD,0,1,1-sm(q,0,.38))
+ if dd<.999:
+  px=inter(u,.55,224,1.69,478,1.97,478,2.86,1158,3.29,1158,4.32,823)
+  py=inter(u,.69,917,1.72,877,1.98,881,2.41,776,2.92,885,3.12,882,4.57,939)
+  pointer(p,px,py,1.,-8*bump(u,2.36,.37),0,sm(u,.48,1.21)*(1-sm(u,3.41,4.03)))
+ if dd>0:
+  k=pop(t,45.03,46.19)
+  with p.group(800,573-18*stretch,s=.68+.32*k-.43*out,a=sm(t,45.04,45.84)*(1-out),rz=(1-k)*8):
+   photo(p,0,0,291,1,-3.2+2*sin(p.t*1.9))
+   cropkit(p,'',0,0,347,347,sm(t,45.68,46.47),GOLD,4.5)
+  if stretch>0:
+   with p.group(800,552,a=stretch*(1-out)):
+    p.box(0,-256,345,92,DARK,38)
+    tx(p,'同一张照片',0,-256,47,MILK,'pm')
+    tt=sm(t,48.47,49.95)
+    scales(p,0,242,310,-.5+tt,25)
+    tx(p,'00:00:'+str(round(12*tt)).zfill(2),0,305,47,GOLD,'monob',sm(t,48.35,48.72))
+    p.arc(0,12,774,4,GOLD,-.252,tt,.84)
+ if out>0:
+  with p.group(800,566,s=.41+.59*out,rx=-18*(1-out),a=sm(out,.34,.97)):
+   inputbar(p,0,0,1198,183,focus=.83,phase=p.t*.28)
+   caret(p,-407,0,79,GOLD,.92)
+def pressure(p,x,y,v):
+ p.glow(x,y,240+170*v,160+114*v,AMBER,.18*v)
+ for j in range(8):
+  with p.group(x,y,rz=j*45):
+   p.box(0,-108-43*v,4,18+29*v,GOLD,2,.69*v)
+def switch(p,t):
+ if t<51.85:choose(p,t);return
+ room(p)
+ title=sm(t,52.06,53.3);swap=ease(t,54.54,55.54)
+ shrink=ease(t,56.69,58.25);turn=ease(t,58.76,59.73)
+ with p.group(800,566+153*title-181*shrink,s=1-.072*title+.025*sin(swap*pi),a=1-turn):
+  # 输入框内的一根横线剖成两个圆
+  w=1198-222*title
+  shell(p,0,0,w,183+21*title,63+31*swap,0,.88,.91,t*.31)
+  if title<1:
+   with p.group(a=1-title):
+    p.line(-539,0,-503,0,4.3,MINT);p.line(-521,-18,-521,18,4.3,MINT)
+    icon(p,519,0,47);caret(p,-407+71*title,0,79,GOLD,.92)
+  if title>0:
+   for j in range(2):
+    m=2*j-1
+    with p.group(m*(166+56*swap),33*(1-swap)):
+     k=sm(swap,.17,.93)
+     p.box(0,0,mix(333,144,k),mix(6,144,k),GOLD,3+69*k,title,stroke=mix(2,5,k))
+     mark(p,'AB'[j],0,0,69,MILK,sm(t,55.03+j*.111,55.67+j*.111),title*(1-sm(turn,0,.3)))
+     if k>.7:pressure(p,0,0,bump(t,55.51+j*.132,.14)*.79)
+   caret(p,-311+552*sm(t,53.07,54.35),-11,79,GOLD,title*(1-sm(swap,.0,.14)))
+ if title>0 and shrink<1:
+  y=364-257*shrink
+  for i,ch in enumerate('填空题'):
+   k=lin(t,52.96+.11*i,53.61+.11*i)
+   f=sm(t,54.53+i*.135,55.37+i*.135) if i<2 else 0
+   if i<2:
+    with p.group(800+(i-1)*249,y+32*(1-k),ry=88*(1-abs(2*f-1))*(1 if f<.5 else -1),s=.91+.09*pop(k),a=1-shrink):
+     mark(p,ch if f<.5 else '选择'[i],0,0,208,MILK if f<.5 else GOLD,k,1,0,0,GOLD if f<.5 else CIT)
+   else:mark(p,ch,1049,y+32*(1-k),208,MILK,k,1-shrink)
+ if shrink>0:
+  # 把输入框举到镜头前，绕过它，露出背面可供选择的两种运动。
+  appear=sm(t,57.19,58.08)
+  z=sm(t,60.70,61.83)
+  with p.group(800,875-312*turn-284*z,rz=4*sin(turn*pi),a=appear*(1-sm(z,.43,.92)),s=.8+.2*appear):
+   p.circle(0,0,186,GOLD)
+   tx(p,'AI',2,-3,84,DARK,'eb')
+   for k in (-1,1):
+    p.arc(0,0,218,4,GOLD,.5*k+t*.27,.192,.9)
+    drawpath(p,[(0,-91),(0,-239+128*turn),(209*k,-93-150*turn),(219*k,-226*turn-175)],sm(t,57.55,58.64),3.55,GOLD,.65*(1-turn))
+  if turn>0:
+   for j in range(2):
+    m=j*2-1
+    k=sm(t,60.24+.265*j,61.69+.26*j)
+    xx=800+m*(207+173*sm(turn,.31,1)-41*k)
+    yy=mix(538,543,k)
+    w,h=192+k*414,192+k*376
+    with p.group(xx,yy,ry=-38*m*sin(k*pi),a=sm(turn,.06,.46)):
+     if k>.004:
+      im=avideo(p,.21+.65*(t-60.24)) if not j else bvideo(p,3.66+.89*(t-60.5))
+      slide(p,im,0,0,w,h,96-65*k,sm(k,.0,.422),.92,1,(.5,.4))
+     token(p,'AB'[j],0,395*k,135+22*turn-43*k,1,1,sm(turn,.12,.83)*(1-k))
+
+def friends(p,t):
+ from chat import handover,wx,wxbar, PAPER
+ if t>=71.78:handover(p,t);return
+ room(p)
+ stack=ease(t,64.11,65.27)
+ up=ease(t,66.94,67.95)
+ if up<1:
+  flat(p,PAPER,stack)
+  if stack:
+   wxbar(p,140,stack)
+   wx(p,'ask',857,336-481*up,.867,sm(stack,.36,1)*(1-up))
+  for j in range(2):
+   m=2*j-1
+   h=(568-[136,98][j]*stack)
+   w=606+[-357,214][j]*stack
+   x=mix(800+m*339,412+610*j,stack);y=543+176*stack-789*up
+   im=avideo(p,.21+.65*(t-60.24)) if not j else bvideo(p,3.66+.89*(t-60.5))
+   k=sm(stack,.53,.98)
+   if k<1:
+    slide(p,im,x,y,w,h,31-13*stack,(1-k)*(1-up),.92*(1-stack),1,(.5,.4),ry=m*sin(stack*pi)*20)
+    token(p,'AB'[j],x,938-168*stack,114,1,1-sm(stack,0,.36))
+   if k>0:wx(p,'ab'[j],x,y,w/[290,506][j],k*(1-up),show=j==0)
+ if up>0:
+  # 一组原始对话记录，按时间关联阅读，保留原有界面颜色与细节。
+  f=ease(t,68.89,70.09);leave=sm(t,71.06,71.78)
+  flat(p,'#181818',up)
+  with p.group(800,584+791*(1-up)-264*leave,rx=25*(1-up),s=.67+.33*up,a=up*(1-leave)):
+   p.glow(0,-180,850,732,MOSS,.34)
+   im=p.load('source/回复2.png')
+   w=1310+84*sm(t,67.51,69.21)
+   with p.group(-527*f,-55-230*f,ry=29*f,rz=-9*f,s=1-.38*f,a=1-.59*f):
+    shadow(p,0,0,w,580*w/1356,30)
+    p.img(im,0,0,w,None,30)
+    p.box(0,0,w,580*w/1356,MINT,31,.43,stroke=2)
+    arcswipe(p,253,-105,237,sm(t,68.15,68.84))
+   if f>0:
+    with p.group(1095*(1-f)+52,22,ry=-34*(1-f),rz=5*(1-f),s=.88+.12*f,a=f):
+     im=p.load('source/回复1.png');h=823
+     shadow(p,0,0,1199,h,32)
+     p.img(im,0,0,1199,h,32,crop=(0,100+238*sm(t,69.83,71.16),1296,1296*h/1199))
+     p.box(0,0,1199,h,GOLD,32,.46,stroke=2.1)
+   badge=sm(t,67.46,68.19)*(1-sm(t,69.,69.61))
+   with p.group(332,-353-43*badge,s=.82+.18*badge,a=badge):
+    shadow(p,0,0,438,148,33)
+    p.img('source/型号.png',0,0,438,None,33)
+    p.box(0,0,438,148,MINT,33,.71,stroke=2.2)
+ if t>=71:
+  with p.group(0,867*(1-sm(t,71,71.77)),a=sm(t,71.,71.77)):
+   handover(p,t)

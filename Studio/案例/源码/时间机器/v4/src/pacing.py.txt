@@ -1,0 +1,70 @@
+"""Compare the same intervals, ignoring edit boundaries, without touching the render.
+Pixel travel is the median LK feature displacement per 1/12s in pixels at 720p, aggregated for a take.
+Path distance is world space integrated per shot and excludes every existing hard cut.
+"""
+import numpy as np, json, csv, subprocess as sp,cv2,sys
+from pathlib import Path
+cv2.setNumThreads(1)
+N=19039
+w,h=320,240
+step=5
+def flows(file,cache):
+ if Path(cache).exists():return np.load(cache)
+ gen=None
+ if "proxy" in sys.argv and file.startswith("./"):
+  gen=sp.Popen(["build/film","960","2","-","range","0",str(N),str(step)],stdout=sp.PIPE,stderr=open("review/抽样光流.log","w"))
+ if gen:
+  p=sp.Popen(["ffmpeg","-nostdin","-v","error","-f","rawvideo","-pix_fmt","bgra","-video_size","960x720","-i","pipe:0","-vf","scale=320:240:flags=area,format=gray","-f","rawvideo","-"],stdin=gen.stdout,stdout=sp.PIPE)
+  gen.stdout.close()
+ else:p=sp.Popen(['ffmpeg','-v','error','-nostdin','-i',file,'-vf','select=not(mod(n\\,5)),scale=320:240:flags=area,format=gray','-fps_mode','passthrough','-f','rawvideo','-'],stdout=sp.PIPE)
+ e=np.zeros((N,4),float)
+ im=None
+ for i in range(0,N,step):
+  y=np.frombuffer(p.stdout.read(w*h),np.uint8).reshape(h,w)
+  if im is not None:
+   a=cv2.goodFeaturesToTrack(im,192,.006,7,blockSize=5)
+   if a is not None:
+    b,f,err=cv2.calcOpticalFlowPyrLK(im,y,a,None,winSize=(15,15),maxLevel=3,minEigThreshold=.00004)
+    ok=(f.ravel()==1)&(err.ravel()<24)
+    if ok.sum()>=7:
+     d=np.linalg.norm((a-b)[ok].reshape(-1,2),axis=1)*36
+     e[i,:]=[*np.percentile(d,[30,50,75]),len(d)]
+  im=y
+ assert p.wait()==0
+ if gen:assert gen.wait()==0
+ np.save(cache,e)
+ return e
+names={6:'全员会',7:'鸡尾酒',9:'十五年',10:'桌历',53:'第一座模型',11:'新城',12:'自动生产',13:'海边学画',14:'取景框',15:'谁走向谁',16:'三十五岁',17:'摁',18:'五十岁',19:'画里的生活',20:'黑走廊',21:'旧房门',22:'挑一天',23:'写作业',24:'放学',25:'早餐',26:'球场',27:'进教室',28:'看同桌',29:'又一次放学',30:'乒乓',31:'早餐',32:'倒数',132:'空教室',33:'过渡期',34:'刻度',35:'十五扇门',36:'当年的我',37:'四个等',38:'出校门',39:'回家路',54:'收起模型',40:'不摁',41:'起身',42:'路和脚步',43:'十五年回望',44:'过日子',45:'抵达',46:'回程',47:'作选择',48:'今天'}
+def series(base,curves,cache):
+ data=np.loadtxt(base+'qa/三维轨迹.csv',delimiter=',',skiprows=1)
+ px=flows(base+'edit/时间机器·底片.mp4',cache)
+ cuts=set(f for f,sec,k in json.load(open(curves))['within_set_changes'])
+ result={}
+ for k in names:
+  line=data[(data[:,3]==k)&(data[:,4]==data[:,5])]
+  n=line[:,0].astype(int)
+  breaks=sorted({0,len(n),*(np.flatnonzero(np.diff(n)>1)+1),*(np.flatnonzero(np.isin(n,list(cuts))))})
+  travel=[];unit=[];sel=[]
+  for a,b in zip(breaks,breaks[1:]):
+   if b-a<2:continue
+   seg=line[a:b]
+   dist=np.linalg.norm(np.diff(seg[:,7:10],axis=0),axis=1)
+   travel.extend(dist)
+   unit.extend(dist/seg[1:,14])
+   ii=n[a+step:b]
+   sel.extend(ii[(ii%step==0)&(px[ii,3]>6)])
+  v=px[sel,1]
+  result[k]=[np.sum(travel),np.sum(unit),np.median(v),np.percentile(v,80),np.mean(v<30)*100,len(sel),float(n[0]/60),float(n[-1]/60)]
+ return result
+A=series('../v3/','../v3/qa/三版轨迹.json','qa/旧版光流.npy')
+if 'base' in sys.argv:
+ for k,(d,u,c,r,z,n,a,b) in A.items():print(k,names[k],*(round(x,2) for x in [d,u,c,r,z]))
+ sys.exit()
+B=series('./','qa/四版轨迹.json','qa/抽样光流.npy' if 'proxy' in sys.argv else 'qa/成片底片光流.npy')
+with open('qa/长镜头速度对照.tsv','w') as f:
+ print('镜头','动作','入','出','旧·路程','新·路程','旧·相对距离','新·相对距离','旧·中位px每秒','新·中位px每秒','旧·P80','新·P80','旧·慢拍占比','新·慢拍占比','旧·有效窗','新·有效窗',sep='\t',file=f)
+ for k,x in A.items():
+  y=B[k]
+  assert x[-2:]==y[-2:]
+  print(k,names[k],*(round(u,3) for u in [*x[-2:],*(u for zz in zip(x[:-2],y[:-2]) for u in zz)]),sep='\t',file=f)
+  print('%d %s  路 %.2f→%.2f  中 %.1f→%.1f  快 %.1f→%.1f  慢 %.1f→%.1f'%(k,names[k],x[0],y[0],x[2],y[2],x[3],y[3],x[4],y[4]))

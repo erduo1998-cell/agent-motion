@@ -1,0 +1,19 @@
+from director.stage import *
+from shots.cycle.scene import render
+from subs.overlay import apply
+k=Kit()
+p=Plates(k)
+out=ROOT/'reviews/cycle'
+def inspect(fs,box,tag,n):
+ w,h=box[2]-box[0],box[3]-box[1]
+ sheet=Image.new('RGB',(n*w,(h+18)*math.ceil(len(fs)/n)))
+ draw=ImageDraw.Draw(sheet)
+ for j,f in enumerate(fs):
+  im=apply(lower(render(k,f,p(f) if f<16560 else None),.8),f)
+  x=j%n*w;y=j//n*(h+18)
+  sheet.paste(im.crop(box),(x,y))
+  draw.text((x+4,y+h+2),str(f),fill='white')
+ sheet.save(out/f'{tag}.jpg',quality=95)
+inspect([16259,16261,16263,16265,16267,16272,16285,16349,16359,16363,16366,16368,16370,16372,16375,16378],(78,62,319,368),'folder-recheck',4)
+inspect([16645,16649,16653,16655,16657,16660,16663,16666,16670,16674,16678,16682],(84,44,886,140),'paper-recheck',2)
+p.close()

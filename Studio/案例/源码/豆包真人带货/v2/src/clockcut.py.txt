@@ -1,0 +1,84 @@
+from common import *
+from probe import A,V,M
+F=48
+# Actual silence boundaries from 10 ms peaks, breathing room follows each listed passage.
+# source end, rate, start of next line relative to the preceding sentence in seconds, purpose
+sections=[
+ (6.00,1,20,'吃点好的 → 十小节服装展示'),
+ (15.105,1.055,.45,'摄影、布光、审美的疑问落地'),
+ (16.245,1,.3,'回答后给动作一拍'),
+ (25.77,1.045,1.05,'产品图到商业广告，留下全画面'),
+ (32.37,1.09,.32,'复制粘贴，纸页合上'),
+ (39.71,1.08,.68,'进入豆包，开机前留声'),
+ (43.46,1,.32,'工作模式展开'),
+ (51.29,1.075,.25,'菜单归位'),
+ (55.275,1,.67,'看清附件'),
+ (60.445,1.04,.68,'确认发送'),
+ (64.33,1,1.32,'两张结果看完再讲'),
+ (69.99,1.03,.57,'给长提示词让出惊讶'),
+ (71.76,1,.35,'拆开公式'),
+ (76.24,1,.83,'三项同时留读'),
+ (84.64,1,.96,'收购公司的反差留一拍'),
+ (90.82,1,.44,'人物进环境'),
+ (100.295,1,.96,'按快门，看整张照片'),
+ (108.65,1,.55,'听巴士驶过'),
+ (120.175,1.016,1.05,'从局部退出看成片'),
+ (132.325,1.061,.8,'三项替换完成'),
+ (139.81,1.04,.94,'生成八张分镜'),
+ (147.69,1.066,.4,'停着选片'),
+ (151.875,1,.48,'特写补齐'),
+ (155.85,1,.55,'先数清九张，再提问'),
+ (159.30,1,.43,'回看原件'),
+ (162.30,1,1.61,'停讲让观众找扣子'),
+ (170.60,1.07,.88,'修改落地，留对照'),
+ (178.40,1.05,1.3,'试片中看错误'),
+ (181.075,1.03,.54,'转第三步'),
+ (189.175,1.045,.5,'分镜对运镜'),
+ (192.51,1,1.22,'看生成后的动作'),
+ (199.495,1.02,.4,'先看到脸'),
+ (207.695,1,3.90,'退旁白，看自然速度的风和视线'),
+ (214.042,1.018,.48,'看着眼睛等一下'),
+ (218.966,1.04,.33,'接手机'),
+ (221.045,1,15.8,'完整保留 361 帧独立样片'),
+ (233.81,1.101,.27,'活动退场'),
+ (238.143,1,1.25,'尾句留足')]
+def make():
+ x=load(A);assert len(x)==11430864
+ start=dst=0; pieces=[]; meta=[]
+ for i,(end,rate,wait,text) in enumerate(sections):
+  stop=s(end)
+  y=x[start:stop].copy()
+  assert rate<=1.2;side=max(abs(y[:s(.005)]).max(),abs(y[-s(.005):]).max());assert side<.02,(end,side)
+  if rate!=1:
+   y=np.frombuffer(subprocess.check_output(['ffmpeg','-v','error','-f','f32le','-ac','1','-ar','48000','-i','-','-af',f'atempo={rate}','-f','f32le','-'],input=y.tobytes()),np.float32).copy()
+  fade(y,.003,.006)
+  nextdst=round((dst+len(y)+s(wait))/1000)*1000
+  if i==35:nextdst=round((dst+len(y)+s(.364))/2000)*2000+722000+s(.40)
+  if i==len(sections)-1:nextdst=math.ceil(nextdst/S)*S
+  meta.append(dict(index=i,src=[start,stop],dst=[dst,dst+len(y)],speed=rate,next=nextdst,why=text))
+  pieces.extend([y,np.zeros(nextdst-dst-len(y),'f')]);dst=nextdst;start=stop
+ assert start==len(x)
+ y=np.concatenate(pieces)
+ save('edit/声音时间映射.json',dict(rate=S,fps=F,source=str(A),source_sha=sha(A),count=len(y),rows=meta))
+ dump('mix/剪辑参考.wav',y,'PCM_24')
+if __name__=='__main__':make()
+E=read('edit/声音时间映射.json')
+N=E['count']//1000;L=N*1000;D=N/F;B=E['rows']
+def T(sec,end=False):
+ k=s(sec)
+ for r in B:
+  a,b=r['src'];c,d=r['dst']
+  if k<b or (end and k==b):return (c+(k-a)*(d-c)/(b-a))/S
+ return B[-1]['dst'][1]/S
+def source(t):
+ now=s(t)
+ for r in B:
+  if now<r['next']:
+   a,b=r['src'];c,d=r['dst']
+   return (a+(now-c)*(b-a)/(d-c))/S if now<d else b/S
+ return 238.143
+DEMO=round((B[35]['next']-s(.40)-722000)/2000)*2000/S
+if __name__=='__main__':
+ assert B[35]['src'][1]==s(221.045)
+ print('total',D,N,'ad',DEMO)
+ for a in B:print('%02d  %7.3f   %7.3f – %7.3f  → %7.3f   %s'%(a['index'],a['src'][0]/S,a['dst'][0]/S,a['dst'][1]/S,a['next']/S,a['why']))

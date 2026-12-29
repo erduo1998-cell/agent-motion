@@ -1,0 +1,34 @@
+from PIL import Image,ImageDraw
+import numpy as np
+R=10
+def make(c):
+ im=Image.new('L',(108*R,108*R))
+ d=ImageDraw.Draw(im)
+ def stroke(*pts,w=9.2):
+  ra=w*R*.5
+  def at(q):return (q[0]+4)*R,(q[1]+4)*R
+  r=[at(pts[0])]
+  for q in pts[1:]:
+   if len(q)==2:r.append(at(q));continue
+   p0=np.array(r[-1]);p1,p2,p3=[np.array(at(q[i:i+2])) for i in [0,2,4]]
+   for t in np.linspace(.01,1,48):r.append(tuple(p0*(1-t)**3+p1*3*t*(1-t)**2+p2*3*t*t*(1-t)+p3*t**3))
+  d.line(r,255,width=round(2*ra),joint='curve')
+  for x,y in r[::4]+r[-1:]:d.ellipse((x-ra,y-ra,x+ra,y+ra),255)
+ if c==0:
+  stroke((10,22),(34,22),(34,74),(10,74),(10,22))
+  stroke((57,8),(55,18,49,28,44,34));stroke((54,20),(92,20))
+  stroke((51,42),(84,42),(70,57,48,72,50,81),(51,91,64,89,76,89),(90,89,93,87,93,77),w=10.1)
+ if c==1:
+  stroke((46,8),(46,40));stroke((47,20),(87,20))
+  stroke((18,41),(83,41),(83,66),(18,66),(18,41))
+ if c==2:
+  stroke((27,8),(14,60),(35,71,41,80,46,84),w=9.4)
+  stroke((8,31),(44,31),(43,54,35,79,10,91),w=9.5)
+  stroke((56,16),(89,16),(72,36),(72,82),(72,91,68,92,57,90))
+  stroke((49,51),(94,51),w=10.2)
+ if c==3:
+  stroke((28,8),(22,24));stroke((11,24),(41,24),(41,86),(11,86),(11,24));stroke((13,54),(39,54))
+  stroke((64,8),(61,22,54,34,50,39));stroke((61,24),(91,24),(91,60,91,80,87,86),(85,92,78,92,68,90))
+  stroke((59,51),(71,65),w=10.2)
+ Image.merge('RGBA',(im,im,im,im)).save('art/word%d.png'%c)
+for i in range(4):make(i)

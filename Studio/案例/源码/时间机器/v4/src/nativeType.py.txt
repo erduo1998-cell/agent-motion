@@ -1,0 +1,86 @@
+"""A版双色中英字幕。按最终 4K 工作区排版，用双倍设计坐标绘字。
+时间表来自定剪声音，后续核对实际 MP4 帧数、发声、图像和 Alpha。"""
+import sys,os,importlib.util,subprocess as sp, json, itertools
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
+from PIL import Image,ImageFilter
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(Path('../../../工具/字幕').resolve()))
+import render_alpha as engine
+from 原版 import typography_final as typeA
+layout=json.load(open('captions/layout.json'))
+timeline=json.load(open('edit/时间映射.json'))
+fps,total=timeline['fps'],timeline['frames']
+assert (fps,total)==(60,19039)
+size=(3840,2880)
+root=Path('captions/轨道')
+root.mkdir(exist_ok=True)
+out=root/'中英字幕 Alpha.mov'
+assert not out.exists()
+cues,ink=engine.read_input(Path('captions/cues.json'),layout,total)
+states=engine.timeline(cues,ink,total)
+spec=importlib.util.spec_from_file_location('tmletter',engine.LETTERING)
+face=importlib.util.module_from_spec(spec);spec.loader.exec_module(face)
+# Ink masks at twice the design master, filtered once to final size.
+for k,sz in [('zh',174),('en',124),('mixed',186)]:
+ face.FONTS[k]=(*face.FONTS[k][:2],sz)
+typeA.TRACKING={'zh':12.,'en':6.5}
+typeA.MAX_WIDTH=4990
+render,measure=typeA.make_typesetter(face)
+scale=layout.get('scale_percent',85)/100
+baseline=layout.get('english_baseline',2110)
+widths=[]
+baseEn=baseline*4/3
+baseZh=(baseline+(typeA.BASELINES['zh']-typeA.BASELINES['en'])*scale)*4/3
+mult=(2/3)*scale
+assert not any(c.get('x_offset',0) for c in cues)
+cueIndex={c['start']:i for i,c in enumerate(cues,1)}
+def paint(item):
+ i,(a,b,c,style,off)=item
+ z=Image.new('RGBA',size)
+ if c:
+  assert off==0
+  top,bottom,_=measure(c['zh'],c['en'])
+  lines=[]
+  for row,y in zip([top,bottom],[baseZh,baseEn]):
+   d,mask,_=row
+   w,h=round(mask.width*mult),round(mask.height*mult)
+   assert w<size[0]*.88,(i,w,c)
+   opacity=mask.resize((w,h),Image.Resampling.LANCZOS)
+   x0,y0=round((size[0]-w)/2),round(y+mult*d)
+   if style=='white':
+    sh=Image.new('L',(w+36,h+36))
+    sh.paste(opacity,(18,23));sh=sh.filter(ImageFilter.GaussianBlur(3.4))
+    layer=Image.new('RGBA',sh.size)
+    layer.putalpha(sh.point(lambda g:round(.30*g)))
+    z.alpha_composite(layer,(x0-18,y0-18))
+   solid=Image.new('RGBA',(w,h),(*typeA.COLORS[style],0))
+   solid.putalpha(opacity)
+   z.alpha_composite(solid,(x0,y0))
+   lines.append((x0,y0,x0+w,y0+h))
+  assert lines[0][1]>2560 and lines[0][3]<=lines[1][1]+5 and lines[-1][3]<2870,(a,lines,c)
+  widths.append([cueIndex[c['start']],round(top[2]*scale/2),round(bottom[2]*scale/2),lines])
+ z.save(Path('review/字幕4K')/f'{i:05d}.png',compress_level=1)
+work=Path('review/字幕4K')
+work.mkdir(exist_ok=True)
+with ThreadPoolExecutor(4) as pool:
+ for i,_ in enumerate(pool.map(paint,enumerate(states))):
+  if i%25==0:print('render',i,len(states),flush=True)
+assert len(widths)==len(cues)
+for language,fn in [('both','中英'),('zh','中文'),('en','英文')]:
+ engine.write_srt(root/(fn+'.srt'),cues,language,Fraction(fps))
+report=dict(source="edit/时间映射.json",fps='60',frames=total,scale_percent=round(100*scale),english_baseline=baseline,px=size,design_widths=sorted(widths),states=states)
+(root/'画面状态与测宽.json').write_text(json.dumps(report,ensure_ascii=False,indent=1)+'\n')
+# ProRes with full alpha in the editable file. State packing for the final composite.
+counts=work/'durations.txt'
+counts.write_text(''.join(f'{b-a}\n' for a,b,*_ in states))
+enc=work/'distinct.mov'
+engine.ffmpeg('-n','-framerate',60,'-i',work/'%05d.png','-frames:v',len(states),'-an','-c:v','prores_ks','-profile:v',4,'-pix_fmt','yuva444p10le','-alpha_bits',8,'-qscale:v',6,'-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-threads',8,enc)
+prefix=Path('/opt/homebrew/opt/ffmpeg')
+exe=Path('build/repeat_packets')
+sp.run(['cc',engine.HERE/'repeat_packets.c','-I'+str(prefix/'include'),'-L'+str(prefix/'lib'),'-Wl,-rpath,'+str(prefix/'lib'),'-lavformat','-lavcodec','-lavutil','-o',exe],check=True)
+sp.run([exe,enc,counts,out,str(total)],check=True)
+info,=engine.streams(out)
+assert engine.picture_format(info)==(size,Fraction(fps),total) and not int(info['start_pts']) and info['pix_fmt'].startswith('yuva') and info['codec_tag_string']=='ap4h'
+print(out,size,len(states),len(cues),flush=True)

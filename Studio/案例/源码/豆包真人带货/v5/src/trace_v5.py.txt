@@ -1,0 +1,62 @@
+"""Verify the actual delivery media, not only the render inputs."""
+from conform4k import *
+from fractions import Fraction
+from pathlib import Path
+import numpy as np
+plan=load(PLAN)
+assert digest(MASTER)==load(PD/'规格核验.json')['sha256']
+def compare_audio():
+ src=probe(CC,'a',True)[750:];q=probe(AAC,'a',True);y=probe(MASTER,'a',True)
+ assert len(src)==len(q)==len(y)==13080
+ true=np.ones(len(y),bool)
+ for r in plan['audio']:true[r['start']:r['end']]=False
+ for k,w in enumerate(y):
+  orig=src[k] if true[k] else q[k]
+  assert w['data_hash']==orig['data_hash']
+  assert w['pts']==w['dts']==(k-1)*1024
+  assert w['duration']==orig['duration']
+ return int(true.sum())
+def compare_video():
+ src=probe(CC,'v',True)[768:]
+ y=probe(MASTER,'v',True)
+ assert len(src)==len(y)==13392
+ true=np.ones(len(y),bool)
+ adj=[(-768000,u) for u in src]
+ for r in plan['video']:
+  a,b=r['start'],r['end']
+  rows=probe(r['path'],'v',True)
+  assert len(rows)==b-a
+  adj[a:b]=[(a*1000,u) for u in rows];true[a:b]=False
+ for k,w in enumerate(y):
+  off,orig=adj[k]
+  assert all(w[t]==orig[t] for t in ('data_hash','flags','duration'))
+  assert all(w[t]==orig[t]+off for t in ('pts','dts'))
+ return int(true.sum())
+def check_copy():
+ c=load('edit/V5-成片字幕.json')
+ old=load('../v4/edit/cues.json')
+ assert len(c)==118 and len(old)==120 and c[0]['start']==480
+ base=[dict(r,start=r['start']-768,end=r['end']-768) for r in old[2:]]
+ ids=[k+1 for k in range(118) if c[k]!=base[k]]
+ assert ids==[18,19]
+ assert all(c[i]['end']<=c[i+1]['start'] for i in range(117))
+ lines='\n'.join(row['zh'] for row in c)
+ assert all(k in lines for k in ('豆包工作电脑版','点击左侧的 AI 创作','豆包电脑版','多端互通'))
+ assert all(k not in lines for k in ('吃点好的','切换到工作模式'))
+ labels=reference()
+ proof=labels[768:]
+ proof[:480]=[None]*480
+ expected=np.zeros(13392,np.int16)
+ for n,r in enumerate(c):
+  expected[r['start']:r['end']]=n+1
+ actual=[r['id']-2 if r else 0 for r in proof]
+ assert np.array_equal(expected,actual)
+ assert all(r is None or (r['lines'][0][3]+5<r['lines'][1][1] and r['lines'][1][3]<=2880-77) for r in proof)
+ for k,n in [('both','中英'),('en','英文'),('zh','中文')]:
+  with tempfile.TemporaryDirectory() as td:
+   f=Path(td)/'verification.srt'
+   ra.write_srt(f,c,k,Fraction(48))
+   assert digest(f)==digest('delivery/字幕/豆包工作-v5-'+n+'.srt')
+ return dict(cues=len(c),changed_cues=ids,visible_frames=int(np.count_nonzero(expected)),intro_clear_frames=480,first_caption=c[0],entry=c[17:19],last_caption=c[-1],srt_variants_verified=3)
+z=dict(unmodified_aac=compare_audio(),unmodified_h264=compare_video(),subtitles=check_copy())
+print(z,flush=True);save(PD/'片源比对与字幕核验.json',z)

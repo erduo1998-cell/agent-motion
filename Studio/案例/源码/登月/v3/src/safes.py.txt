@@ -1,0 +1,22 @@
+"""Make a scene-by-scene light/dark map behind both baselines, including fast wipes."""
+from common import *
+import cv2
+p=Path('preview/lockedproxy.mp4')
+if not p.exists():
+ subprocess.run(['ffmpeg','-v','error','-i','render/clean.mp4','-map','0:v:0','-vf','scale=832:624:flags=area','-an','-c:v','libx264','-pix_fmt','yuv420p','-crf','12','-preset','veryfast','-threads','7','-g','10','-bf','0','-y',str(p)],check=True)
+c=cv2.VideoCapture(str(p));ls=[]
+while True:
+ ok,y=c.read()
+ if not ok:break
+ band=cv2.cvtColor(y[493:620,:, :],cv2.COLOR_BGR2GRAY)
+ raw=cv2.resize(band,(208,32),interpolation=cv2.INTER_AREA);ls.append(raw)
+c.release()
+arr=np.array(ls)
+assert len(arr)==7103
+np.save('preview/bases.npy',arr)
+levels=np.median(arr[:,20:30,48:160],axis=(1,2))
+change=levels>134
+inds=np.r_[0,np.flatnonzero(change[:-1]!=change[1:])+1,len(change)]
+for a,b in zip(inds,inds[1:]):
+ z=arr[a:b,20:30,48:160]
+ print(a,b,'%.3f→%.3f'%(a/30,b/30),'ink' if change[a] else 'white',np.percentile(z,[5,50,95]).astype(int))

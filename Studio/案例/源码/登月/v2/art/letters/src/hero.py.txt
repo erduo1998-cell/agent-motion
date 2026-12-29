@@ -1,0 +1,52 @@
+from ink import *
+def pane(x,y,w,h,t,v,rad,r2,stem,bridge,lead):
+ # Exterior with diagonally lifted upper right, fully open interior; rounded lower return.
+ # Define the two arms as full paths to keep the aperture crisp in one colour.
+ return (
+  f'M{x+w-lead} {y}L{x+w-lead-t} {y+t}H{x+v}V{y+h-t}H{x+w-v}V{y+lead+v}L{x+w} {y+lead}V{y+h-r2}Q{x+w} {y+h} {x+w-r2} {y+h}H{x+rad}Q{x} {y+h} {x} {y+h-rad}V{y+r2}Q{x} {y} {x+r2} {y}Z',
+  bar(x+v-1,y+h/2-bridge/2,x+w-v+1,y+h/2+bridge/2) if bridge else None,
+  bar(x+(w-stem)/2,y+t-1,x+(w+stem)/2,y+h-t+1) if stem else None)
+def title(first=True):
+ draw_char('A',900,
+  'M8 904 L302 180 Q334 99 422 99 H541 L233 904Z',
+  'M568 130 L897 904 H665 L477 365Z',
+  'M217 598 H523 L583 753 H180Z')
+ draw_char('I',265,
+  'M21 179 Q21 99 106 99 H239 V820 Q239 904 153 904 H21Z')
+ draw_char('口',864,
+  'M814 115 L647 285 H218 V724 H646 V354 L843 153 V772 Q843 893 719 893 H177 Q21 893 21 739 V267 Q21 115 179 115Z' if first else 'M844 115 L691 285 H218 V724 H646 V312 L843 155 V775 Q843 893 719 893 H148 Q21 893 21 739 V175 L115 115Z')
+ draw_char('播',978,
+  # Hand at left. Pull the lower diagonal up towards the middle.
+  'M28 204 H318 L294 335 H28Z',
+  'M126 46 H261 V815 Q261 949 129 949 H51 L16 816 H99 Q126 816 126 790Z',
+  'M14 531 L294 437 V567 L14 677Z',
+  # 釆. Rising leaf, two beats, upright, separator and two flared feet.
+  'M347 86 Q655 86 902 28 L947 123 Q738 169 347 177Z',
+  'M364 204 L488 198 L542 298 H414Z',
+  'M803 182 L937 164 L865 292 H754Z',
+  'M581 143 H706 V553 H581Z',
+  'M337 326 H967 L933 424 H337Z',
+  'M493 390 H624 Q531 526 337 578 V480 Q435 451 493 390Z',
+  'M663 388 H798 Q860 451 965 469 V569 Q751 522 663 388Z',
+  # Compressed lower field.
+  *pane(350,592,591,345,79,110,77,42,102,69,24))
+ draw_char('动',1008,
+  'M71 112 H473 L424 252 H71Z',
+  'M24 328 H446 L404 472 H24Z',
+  'M162 425 H320 L169 718 L297 691 L258 562 H386 L441 797 L40 886 L12 761 Q100 640 162 425Z',
+  'M490 215 H976 V776 Q976 934 823 934 H743 L684 788 H794 Q822 788 822 756 V363 H490Z',
+  'M599 52 H751 Q743 451 709 629 Q669 833 510 962 L414 890 Q551 761 574 564 Q599 378 599 52Z')
+ draw_char('画',960,
+  'M12 80 H949 L890 216 H12Z',
+  *pane(211,266,535,470,95,114,78,56,110,89,22),
+  'M28 294 H161 V788 H797 V294 H932 V825 Q932 927 826 927 H177 Q28 927 28 779Z')
+def titlemarks():
+ return [layout('AI',37),layout('口播',42),layout('动画',29)]
+def screen():
+ title();ms=titlemarks();family=hstack('AI口播动画',ms,[137,51])
+ print(family.width)
+ jpg(DIR/'proofs/02-main.jpg',[fit(family,108,62,1584,350,NAVY)],1800,482)
+ layers=[fit(family,85,38,1440,332,NAVY),fit(ms[0],80,410,290,210,BLUE),fit(ms[1],394,410,505,210,NAVY),fit(ms[2],942,410,518,210,BLUE)]
+ title(False);variant=hstack('alternate',titlemarks(),[120,30]);layers.append(fit(variant,85,722,1440,312,NAVY))
+ jpg(DIR/'proofs/02-tests.jpg',layers,1610,1075)
+if __name__=='__main__':screen()

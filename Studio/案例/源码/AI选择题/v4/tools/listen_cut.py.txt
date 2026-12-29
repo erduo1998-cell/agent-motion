@@ -1,0 +1,22 @@
+"""A contiguous musical excerpt. The full take is straight through from the 4K bilingual master."""
+from pathlib import Path
+import sys,json,numpy as np,soundfile as sf
+sys.path.insert(0,'src')
+from assemble import *
+def make(i,j,name):
+    p=Path('review')/(name+'.mp4');temp=Path('build')/(name+'.wav')
+    q,s=sf.read('mix/09-完整混音.wav',start=i*Z,stop=j*Z,dtype='float64')
+    assert len(q)==(j-i)*Z and s==S
+    if i:q[:600]*=np.linspace(0,1,600)[:,None]
+    q[-960:]*=np.linspace(1,0,960)[:,None]
+    sf.write(temp,q,S,'PCM_24')
+    cmd=['ffmpeg','-v','error','-nostdin','-y','-ss','%.9f'%(i/F),'-threads','4','-i',str(SUB),'-i',str(temp),'-map','0:v','-map','1:a','-map_metadata','-1','-map_chapters','-1','-vf',f'trim=end_frame={j-i},setpts=PTS-STARTPTS,scale=1440:1080:flags=lanczos,setsar=1','-fps_mode','passthrough','-c:v','libx264','-threads','6','-crf','16','-preset','veryfast','-pix_fmt','yuv420p','-g','120','-c:a','aac','-ar','48000','-b:a','320k',*meta(),'-metadata','title='+name,str(p)]
+    sp.run(cmd,check=True)
+    v,a=probe(p)['streams'];frames(p,j-i)
+    assert int(v['nb_frames'])==j-i and v['start_pts']==a['start_pts']==0 and a['duration_ts']==(j-i)*Z
+    print(p,(j-i)/F,flush=True)
+    return dict(sub=str(SUB),clip=str(p),first_frame=i,end_exclusive=j,seconds=(j-i)/F,audio_samples=(j-i)*Z,fade_samples=[600 if i else 0,960],gain_dB=0,sha256=sha(p))
+if __name__=='__main__':
+    parts=json.load(open('edit/镜头表.json'))['parts']
+    write('review/连续试听.json',[make(parts[29]['first'],parts[34]['end'],'第四版-试镜到喷嚏-连续试听'),make(0,1890,'第四版-开场-定版混音')])
+

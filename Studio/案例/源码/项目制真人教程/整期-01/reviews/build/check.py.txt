@@ -1,0 +1,29 @@
+from director.stage import Plates,source,slate
+from art.kit import Kit
+from shots.build.scene import render
+import numpy as np
+import cv2
+from pathlib import Path
+k=Kit(); pl=Plates(k)
+v=cv2.VideoCapture("stage/native/build.mkv")
+check=[10983,11003,11065,11145,11194,11225,12143,12195,12264,12335,12436,12468,12536,12588,12621,12664,12713]
+with open('reviews/build/alignment.txt','w') as output:
+ for f in range(10960,max(check)+1):
+  ok,frame=v.read()
+  assert ok
+  if f==10960:
+   chapter_last=np.asarray(slate(k,10959,10816,10960,'怎么搭'))
+   diff=np.mean(np.abs(frame[:,:,::-1].astype(float)-chapter_last))
+   print('Previous chapter frame from slate versus 10960 - RGB absolute mean',round(diff,3),file=output)
+  if f in check:
+   def roi(im):
+    gray=cv2.cvtColor(im[119:340,319:634],cv2.COLOR_RGB2GRAY)
+    return cv2.GaussianBlur(gray,(5,5),1.1).astype(float)
+   true=roi(frame[:,:,::-1])
+   score=[]
+   for off in [-2,-1,0,1,2]:
+    cur=roi(np.asarray(render(k,f,pl(f+off))))
+    score.append(round(float(np.mean(np.abs(true-cur))),3))
+   print(f,source(f),score,score.index(min(score))-2,file=output)
+v.release()
+pl.close()

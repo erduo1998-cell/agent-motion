@@ -1,0 +1,58 @@
+"""Film-time coordinates at 48 fps. Source indices are the real 24 fps camera frames."""
+from pathlib import Path
+import json,math
+# source index, first and last source frames, framing (center ordinate, zoom, center abscissa)
+def t(r,first,last,y=.5,z=1,x=.5):
+ return dict(roll=r,first=first,last=last,center_y=y,zoom=z,center_x=x)
+def shot(end,action,*views):
+ return dict(end=round(end*48),action=action,views=list(views))
+def edit():
+ a=[
+  shot(.75,'红裙回头，眼角先笑',t(4,274,291,[.344,.366],[1.025,1.055])),
+  shot(1,'黑色鞋尖还在空中',t(4,157,162,.615,1.02)),
+  shot(1.5,'换成白靴，同一步落地',t(0,87,98,.711,1.02)),
+  shot(2.5,'三条街的同一步',t(4,128,151,.48,1.02),t(0,24,47,.468,1.12),t(1,275,298,.5,1)),
+  shot(3,'风吹头发，手向领口',t(0,264,275,[.372,.452],[1,1.10])),
+  shot(3.5,'同一只手捏住白衬衫领',t(2,221,232,[.391,.381],1.08)),
+  shot(4,'红衣模特眨眼',t(4,23,32,[.358,.423],1.0)),
+  shot(4.5,'短发模特睁眼',t(1,6,17,[.384,.401],1)),
+  shot(5.25,'嘴角含笑',t(1,301,318,.431,1.00)),
+  shot(5.75,'丝巾向右带起转身',t(3,287,298,[.374,.341],1.02)),
+  shot(6.5,'同一转身穿上风衣',t(0,194,211,[.331,.34],1.03)),
+  shot(7,'风里一缕发丝过脸',t(0,254,265,[.326,.375],1.07)),
+  shot(8,'车过桥下，三面看西装',t(6,108,131,.44,1.07),t(6,34,57,.47,1.035),t(6,64,87,.478,1.256)),
+  shot(9,'手压低镜框',t(6,145,168,.305,1.135)),
+  shot(10,'视线越过墨镜',t(6,225,248,.32,[1.010,1.041]))]
+ return standard(a)
+def standard(a):
+ h=0
+ for i,q in enumerate(a):
+  q['start']=h;q['id']=i+1
+  assert h<q['end'];h=q['end']
+  for v in q['views']:
+   assert 0<=v['first']<=v['last']<=[359,360][int(v['roll']==6)]
+ assert h==480
+ return a
+def interp(v,f):
+ if isinstance(v,(float,int)):return v
+ u=min(len(v)-1.000001,max(0,f*(len(v)-1)));i=int(u)
+ return v[i]+(v[i+1]-v[i])*(u-i)
+def focus(row,frame,view):
+ duration=row['end']-row['start']
+ f=frame-row['start'];u=(f+.5)/duration
+ n=max(0,min(view['last']-view['first'],math.floor(u*(1+view['last']-view['first']))))
+ i=view['first']+n
+ cy=interp(view['center_y'],u);zoom=interp(view['zoom'],u);cx=interp(view['center_x'],u)
+ return view['roll'],i,cx,cy,zoom
+def boxes(n,w):
+ if n==1:return [(0,w)]
+ gap=2*max(1,round(w/1380))
+ m=round(w/3)
+ return [(0,m-gap//2),(m+gap//2,w-m-gap//2),(w-m+gap//2,w)]
+def rect(shape,cx,cy,zoom,width,height):
+ h,w=shape[:2]
+ rh=min(h,w*height/width)/zoom;rw=rh*width/height
+ x=min(w-rw,max(0,cx*w-rw*.5));y=min(h-rh,max(0,cy*h-rh*.5))
+ return (x,y,rw,rh)
+def current(shots,frame):return next(row for row in shots if row['start']<=frame<row['end'])
+if __name__=='__main__':Path('edit/开场镜头.json').write_text(json.dumps(edit(),ensure_ascii=False,indent=2))

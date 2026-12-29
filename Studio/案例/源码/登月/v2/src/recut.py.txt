@@ -1,0 +1,158 @@
+"""只在语义气口、真实语音和成片展示处换时。所有区间为左闭右开，单位 48 kHz 采样。"""
+from common import *
+from collections import OrderedDict
+folder=Path('media/clock')
+src=load('media/original/剪辑参考.wav')
+film=load('media/film/input/voice.wav')
+cleanfilm=load('media/record/登月对白.wav')
+cmd=load('media/record/指令-2.wav')
+assert len(src)==9356691 and len(cmd)==s(11.637)
+table=[];pieces=[];marks={};jumps=[]
+class Take:
+ srcCur=0
+ head=0
+m=Take()
+def t():return m.head/S
+def here(name):marks[name]=t()
+def append(y,kind,file=None,begin=None,rate=1.,note=None):
+ z=dict(kind=kind,output=[m.head,m.head+len(y)],duration=len(y)/S)
+ if file:z.update(file=file,source=[begin,begin+len(y)],rate=rate)
+ if note:z.update(note=note)
+ table.append(z);pieces.append(y);m.head+=len(y)
+def old(stop,kind='voice',rate=1.):
+ a=m.srcCur;b=s(stop);assert a<b
+ y=src[a:b].copy()
+ if kind=='voice':
+  fade(y,.008 if a not in (s(18.6),s(149.54)) else .003,.008)
+ if kind=='benefit':y=src[a:b].copy()
+ append(y,kind,'media/original/剪辑参考.wav',a,rate)
+ m.srcCur=b
+def pause(n,note):
+ if n<=0:return
+ append(np.zeros(s(n),np.float32),'space',note=note)
+def until(target,note):assert target>=t(),(t(),target);pause(target-t(),note)
+def gap(at,n,note):
+ old(at);a=t();pause(n,note)
+ jumps.append([at,a,t(),note])
+def to(at,target,note):
+ old(at);a=t();until(target,note)
+ jumps.append([at,a,t(),note])
+def goto(at):m.srcCur=s(at)
+here('start')
+old(12.6);here('black');old(18.6,'black');here('imagine')
+gap(23.420,.40,'给人和发射台留一拍')
+gap(29.335,.385,'色片折回，落在品牌揭示')
+here('reveal')
+gap(34.930,.42,'关掉配器再请观众看')
+to(36.315,37.8,'银幕打开')
+here('demo')
+pause(.20,'提琴先行，第一句贴第二个拨弦')
+here('demo_voice')
+# Replace the old six seconds with the entire front of the original, preserving all speech.
+passage=cleanfilm[:s(24.28)].copy()
+passage=fade(passage,.018,.094)
+append(passage,'demo','media/record/登月对白.wav',0,note='原片人声，去掉旧底乐。从第一句到征程，后句已切离')
+here('demo_release')
+until(63.2,'让重拍回到画面上，火箭继续飞')
+here('view')
+goto(42.315)
+gap(47.72,.435,'回到纸书封面')
+to(50.92,72.8,'完整读开源原名')
+here('models')
+gap(53.89,.34,'看完整电脑窗口')
+gap(63.72,.64,'停在 MiniMax M4 高')
+here('install')
+gap(68.61,.47,'给安装回执留读')
+here('files')
+gap(76.745,.39,'对照字幕与原声')
+gap(88.225,.26,'转写结果')
+here('request')
+gap(90.87,.54,'时长上限')
+old(94.86)
+here('tell_end');pause(.24,'从棚录切到实录')
+here('speak')
+append(cmd,'dictation','media/record/指令-2.wav',0,note='源自录屏 1 的现场口述，分句和剪口见指定音频同名 JSON')
+here('send_wait');until(132.20,'送出，停留到附件和识别结果出现')
+here('activity');goto(100.095)
+gap(102.12,.245,'教程落句')
+gap(108.575,.73,'读到 111，推入作品')
+here('crew')
+gap(112.39,.58,'给数人留一拍')
+old(119.71);here('evidence')
+gap(125.45,.44,'展开参考资料')
+gap(129.76,.84,'四个名字读完，翻进纸景')
+here('world')
+gap(135.77,1.05,'让远处的地球和大提琴露头')
+gap(142.308,.34,'让整幅纸景落稳')
+here('beat')
+to(147.24,round((t()+147.24-142.308+.325)*30)/30,'抽掉音乐，原速再听')
+here('replay');old(149.54,'replay')
+here('timing')
+old(155.245);here('leaf')
+# Separate unaltered next phrase for the page-turn cue, following the rocket explanation.
+append(src[s(12.6+24.28-21.98):s(12.6+26.245-21.98)].copy(),'leaf','media/original/剪辑参考.wav',s(14.9),note='取自黑场原声，纸牌在更远时已经翻起')
+pause(.195,'回到旁白')
+here('detail')
+gap(163.91,.365,'跟字音对齐后让一拍')
+gap(168.96,.49,'从原片回完成界面')
+here('style')
+gap(176.75,.30,'切到两个设备')
+here('mobile')
+gap(181.23,.365,'退出设备进入日历')
+here('offer');old(190.5030625,'benefit',1.15)
+here('offer_out')
+pause(.365,'收回日历');here('end')
+old(len(src)/S)
+here('voice_out')
+until(math.ceil((t()+1.12)*30)/30,'最后一拍和弦自然衰减')
+here('fin')
+seq=np.concatenate(pieces);assert len(seq)==m.head and len(seq)%1600==0
+# No residual voice or reverb enters either protected audition.
+for k,a,n in [('black',12.60,6.),('replay',147.24,2.30),('offer',181.23,9.2730625)]:
+ assert np.array_equal(seq[s(marks[k]):s(marks[k])+s(n)],src[s(a):s(a)+s(n)])
+dump(folder/'剪辑参考.wav',seq)
+def before(x):
+ return next(q for q in table if q.get('file')=='media/original/剪辑参考.wav' and q['kind']!='leaf' and q['source'][0]<=s(x)<q['source'][1])
+def vo(x):
+ q=before(x);return (q['output'][0]+s(x)-q['source'][0])/S
+def time_at(x):
+ if x>=len(src)/S-1e-4:return marks['voice_out']
+ if abs(x-190.503)<.0001:return marks['end']
+ return vo(x)
+def clockat(x,ending=False):
+ return time_at(x-.0001)+.0001 if ending else time_at(x)
+# Re-time each safe source cue independently. Separate inserts use the heard boundaries.
+def stamp(v):
+ ms=round(v*1000);h,rest=divmod(ms,3600000);mi,rest=divmod(rest,60000);ss,ms=divmod(rest,1000)
+ return f'{h:02d}:{mi:02d}:{ss:02d},{ms:03d}'
+def undo(v):h,mi,a,b=map(int,re.split('[:,]',v));return h*3600+mi*60+a+b/1000.
+def cues(p):
+ for b in re.split(r'\n\n+',Path(p).read_text(encoding='utf-8-sig').strip()):
+  i,ab,*text=b.splitlines();a,z=ab.split(' --> ')
+  yield int(i),undo(a),undo(z),'\n'.join(text)
+ss=[]
+def add(a,b,txt):
+ if ss:assert (round(ss[-1][1],3)<=round(a,3)),[ss[-1],(a,b,txt)]
+ ss.append((a,b,txt))
+for i,a,b,txt in cues('media/original/剪辑参考.srt'):
+ if i==19:
+  tm=marks['demo_voice'];starts=[.29,2.24,5.23,7.36,10.07,13.48,14.59,16.55,18.76,19.80,21.99,24.28]
+  for ii,aa,bb,tx in list(cues('media/film/input/narration.srt'))[:11]:
+   add(tm+starts[ii-1],tm+starts[ii],tx)
+  continue
+ if i in (20,21,49,50):continue
+ if i==48:
+  add(vo(a),marks['tell_end'],'告诉它')
+  tm=marks['speak']
+  for c,d,word in [(0.1,3.33,'这是 SRT 文件和对应的配音文件'),(3.41,4.43,'你看一下'),(4.52,7.17,'然后需要按照这个 Skill 的流程'),(7.22,10.43,'帮我把这个 SRT 所匹配的'),(10.45,11.6,'画面做出来')]:add(tm+c,tm+d,word)
+  continue
+ if i==79:add(marks['leaf'],marks['leaf']+1.965,'比以往更远、更险')
+ if i==100:b=190.5030625
+ if i==101:a=190.5030625
+ if i==103:b=len(src)/S
+ add(clockat(a),clockat(b,True),txt)
+text='\n\n'.join(f'{i}\n{stamp(a)} --> {stamp(b)}\n{w}' for i,(a,b,w) in enumerate(ss,1))+'\n'
+(folder/'剪辑参考.srt').write_text(text)
+mapping=dict(sample_rate=S,samples=len(seq),duration=len(seq)/S,frames=len(seq)//1600,markers=marks,source_intervals='media/original/时间映射.json',intervals=table,spaces=jumps,source_sha256=sha('media/original/剪辑参考.wav'),file_sha256=sha(folder/'剪辑参考.wav'),srt_count=len(ss))
+save(folder/'时间映射.json',mapping)
+print(marks,len(ss))

@@ -1,0 +1,38 @@
+"""Continuous EBU R128 metering fed by sub-30s PCM blocks. No new audio."""
+from pathlib import Path
+import sys,subprocess,re,json
+import numpy as np
+import soundfile as sf
+RATE=48000
+class Meter:
+    def __init__(self):
+        self.p=subprocess.Popen(['ffmpeg','-nostdin','-hide_banner','-v','info','-f','f32le','-ar','48000','-ac','2','-i','pipe:0','-af','ebur128=peak=true:framelog=verbose','-f','null','-'],stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+        self.count=0
+        self.maxpeak=np.zeros(2)
+        self.power=np.zeros(2)
+        self.cross=0.
+        self.clip=0
+    def add(self,y):
+        if y.ndim==1: y=y[:,None]
+        if y.shape[1]==1:y=np.repeat(y,2,axis=1)
+        assert y.shape[1]==2 and len(y)<=30*RATE and np.isfinite(y).all()
+        self.count+=len(y)
+        self.maxpeak=np.maximum(self.maxpeak,np.abs(y).max(axis=0))
+        self.power+=(y*y).sum(axis=0,dtype='float64')
+        self.cross+=np.sum(y[:,0]*y[:,1],dtype='float64')
+        self.clip+=int(np.sum(np.abs(y)>=1.))
+        self.p.stdin.write(np.asarray(y,dtype='<f4',order='C').tobytes())
+    def close(self):
+        self.p.stdin.close()
+        log=self.p.stderr.read().decode()
+        if self.p.wait()!=0:raise RuntimeError(log)
+        fields=dict(re.findall(r'\b(I|LRA|Peak):\s+([-\d.]+)',log.split('Summary:')[-1]))
+        return dict(samples=self.count,LUFS_I=float(fields['I']),LU_LRA=float(fields['LRA']),dBTP=float(fields['Peak']),clipped=self.clip,peak_LR_dBFS=(20*np.log10(self.maxpeak)).round(3).tolist(),rms_LR_dBFS=(10*np.log10(self.power/self.count)).round(3).tolist(),correlation=round(float(self.cross/np.prod(self.power)**0.5),5))
+def meter(path):
+    m=Meter()
+    with sf.SoundFile(path) as f:
+        assert f.samplerate==RATE
+        for y in f.blocks(blocksize=RATE*15,dtype='float32',always_2d=True):m.add(y)
+    return m.close()
+if __name__=='__main__':
+    for p in sys.argv[1:]:print(p,json.dumps(meter(p)),flush=True)

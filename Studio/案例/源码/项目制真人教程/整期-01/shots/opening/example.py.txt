@@ -1,0 +1,232 @@
+"""A single conversation accumulates instructions. The actual poster, not a second description, carries the problem."""
+from .draw import *
+from .arrival import real_open
+from art.kit import _rgbmix,_put
+
+def thread(k,f,live):
+ start=u(f,718,746)
+ shift=u(f,836,870)
+ take=u(f,971,1006)
+ if f<746:
+  im=real_open(k,f,live)
+  if start>0:im=transfer(k,im,k.bg(f/30),phase(f,718,746),center=(297,427),mode='lamp')
+ else:im=k.bg(f/30)
+ # Hand draws up an empty channel. The point is the light of the same desk lamp.
+ origin=[(289,476),(280,360),(233,262),(251,155)]
+ pr=u(f,706,746)
+ if f<748:
+  path(k,im,origin,ICE,1.8,.86*(1-start),max(0,pr-.46),pr)
+  spark(k,im,*cubic(origin,pr),1.17,GOLD,win(f,704,713,740,748))
+ if f<718:return im
+ a=u(f,725,753)*(1-take)
+ label(k,im,alpha=a)
+ x=mix(482,284,shift)
+ y=mix(406,342,start)
+ w=mix(598,430,shift)*(.17+.83*start)
+ h=448*start
+ r=w*.063
+ if a<=0 or h<7:return im
+ k.glow(im,x,y,w*.78,ICE,.12*a)
+ b=box(x,y,w,h)
+ k.panel(im,b,r,False,a)
+ left=x-w*.5
+ top=y-h*.5
+ # Surface, bezel and throat of the same message stream.
+ chip(k,im,left+49,top+47,34,1,a)
+ k.text(im,'同一个会话',left+81,top+47,26,WHITE,'bold','lm',a)
+ k.rect(im,(left+24,top+83,left+w-24,top+84),.5,WHITE,.22*a)
+ inputbox=(left+20,top+h-75,left+w-20,top+h-20)
+ k.rect(im,inputbox,17,(10,13,32),a*.62,outline=(227,238,255,36))
+ inputalpha=win(f,741,751,766,771)
+ if inputalpha:
+  q=clamp((f-751)/13)
+  txt='做一组旅行海报'[:math.ceil(7*q)]
+  k.text(im,txt,left+39,top+h-47,24,WHITE,'medium','lm',inputalpha)
+  xx=left+40+k.tw(txt,24)
+  k.rect(im,(xx,top+h-59,xx+2,top+h-35),1,ICE,inputalpha)
+ for j in range(3):
+  q=u(f,780,795)
+  dot(k,im,left+41+j*13,top+h-47,3.25,ICE,a*(.22+.73*max(0,sin((f-7*j)/5)))*q)
+ if start<.72:return im
+ # Requests only. No simulated answer or transcript attributed to the product.
+ msgs=(('做一组旅行海报',761),('用雪山做背景',787),('画面里要有缆车',803),('再试几种构图',819),
+       ('蓝紫色的雪夜',897),('缆车里亮着暖灯',926),('片名放在右上角',949))
+ if f<1006:
+  scroll=sum(u(f,s,s+20) for _,s in msgs[3:])*77
+  railx=left+45
+  rail_top=top+130
+  rail_h=min(176,77*sum(u(f,s,s+15) for _,s in msgs[1:]))
+  k.rect(im,(railx-1,rail_top,railx+1,rail_top+rail_h),1,ICE,.45*a)
+  for j,(msg,s) in enumerate(msgs):
+   pr=u(f,s,s+17)
+   if pr<=0:continue
+   Y=rail_top+j*77-scroll
+   A=a*pr*u(Y,top+82,top+120)*(1-u(Y,top+306,top+362))
+   if A<=0:continue
+   Y+=18*(1-pr)
+   warm=j==5
+   col=GOLD if warm else ICE
+   tw=k.tw(msg,26)+44
+   X=left+75+33*(1-pr)
+   k.rect(im,(X,Y-28,X+tw,Y+28),18,col,.12*A)
+   k.text(im,msg,X+21,Y,26,WHITE,'medium','lm',A)
+   dot(k,im,railx,Y,6,col,A)
+   if pr<1:spark(k,im,railx,Y,1,col,arc(pr)*A)
+   if j==5:
+    for i,c in enumerate([(250,207,124),(243,156,97)]):dot(k,im,X+tw+20+i*18,Y,7,c,A)
+   if j==4:
+    for i,c in enumerate([(110,153,222),(171,139,222)]):dot(k,im,X+tw+20+i*18,Y,7,c,A)
+ # The parallel untouched window stands behind the first. A pointing hand hesitates.
+ q=shift*(1-u(f,942,982))
+ if q>0:
+  X=719+78*(1-shift)
+  b=box(X,342,337,388)
+  k.panel(im,b,27,False,q*.87)
+  chatmark(k,im,X,274,58,LILAC,q*.82)
+  k.text(im,'新会话',X,354,30,WHITE,'bold','mm',q)
+  k.rect(im,box(X,466,283,56),17,(10,13,32),.62*q,outline=(227,238,255,35))
+  k.rect(im,(X-120,454,X-117,478),1,ICE,q*(.58+.4*cos(f*.21)))
+  xcur=ramp(f,(834,484),(874,691),(890,681),(929,466),(958,401))
+  ycur=ramp(f,(834,543),(874,463),(890,470),(929,362),(958,356))
+  k.cursor(im,xcur,ycur,0,q*u(f,844,863))
+ return im
+def directory(k,im,f,x=480,y=99,a=1):
+ # The exact hierarchy, not a label pretending that the film is a project.
+ if a<=0:return
+ x0=x-207
+ k.folder(im,x0-31,y,60,1,alpha=a)
+ k.text(im,'生图项目',x0+15,y,26,WHITE,'bold','lm',a)
+ for j in [0,1]:
+  sx=x0+151+172*j
+  line(k,im,[(sx-4,y-10),(sx+6,y),(sx-4,y+10)],MUTED,2,a)
+ k.text(im,'《去看雪》',x0+238,y,26,WHITE,'medium','mm',a)
+ k.text(im,'02',x0+388,y,33,ICE,'bold','mm',a)
+ k.text(im,'号图',x0+424,y,22,ICE,'medium','lm',a)
+def strip(k,im,f):
+ # Three thumbnails share one horizontal axis. 02 approaches, 01 and 03 travel past frame.
+ q=u(f,977,1014)
+ rise=u(f,1020,1079)
+ if q<=0:return
+ y=mix(417,315,q)
+ y=mix(y,327,rise)
+ w=mix(217,710,rise)
+ x=mix(295,480,q)
+ for j in [0,2]:
+  a=win(f,985+(j==2)*4,1015+(j==2)*4,1031,1062)
+  if a<=0:continue
+  cx=x+(j-1)*(w+57)
+  src=pic('snow_0'+str(j+1),round(330*k.s))
+  thumb(k,im,src,cx,y,w*.91,a*.74,False)
+  k.text(im,str(j+1).zfill(2),cx,y+w*.331+27,24,MUTED,'medium','mm',a)
+ b=box(x,y,w,w*9/16)
+ hi=win(f,1013,1028,1047,1069)
+ k.shadow(im,b,20,32,16,.65*q)
+ if f<1016:thumb(k,im,pic('snow_02_before',round(270*k.s)),x,y,w,q,False)
+ else:
+  text=u(f,1088,1110)
+  cabin_frame(k,im,b,f,u(f,1144,1191),text=text,r=mix(10,19,rise))
+ if hi:
+  k.rect(im,box(x,y,w+14,w*9/16+14),16,None,hi,outline=ICE,width=2.5)
+  k.text(im,'02',x,y+w*.331+27,26,ICE,'bold','mm',hi)
+ # Header and issue tag remain motionless while the artwork is moving.
+ directory(k,im,f,480,mix(147,83,rise),u(f,999,1025))
+ if f>1064:
+  q=win(f,1064,1078,1102,1116)
+  if q:
+   for j,col in enumerate(((98,122,205),(181,149,229),(249,192,112))):
+    dot(k,im,305+j*30,558+7*(1-q),10,col,q)
+   k.text(im,'蓝紫暮色，窗里有暖光',386,558,24,WHITE,'medium','lm',q)
+  guide=win(f,1094,1108,1190,1214)
+  if guide:
+   co=_rgbmix(GOLD,MINT,u(f,1152,1179))
+   bb=focusbox(b)
+   bracket(k,im,bb,co,guide,1,2.1)
+   focus=win(f,1105,1120,1131,1149)
+   if focus:
+    k.focus(im,bb,7,3,.22,focus*.78,13)
+   txt='缆车往左，右上留给片名'
+   k.text(im,txt,480,558,25,co,'medium','mm',win(f,1116,1127,1193,1206))
+
+def new_window(k,f):
+ im=k.bg(f/30)
+ p=u(f,1207,1249)
+ vanish=u(f,1294,1333)
+ enlarged=u(f,1323,1358)
+ x=mix(480,274,p)-420*vanish
+ y=mix(327,303,p)
+ w=mix(710,380,p)
+ b=box(x,y,w,w*9/16)
+ if p<1:directory(k,im,f,480,83,1-u(f,1207,1229))
+ if vanish<1:
+  a=u(f,1231,1249)*(1-vanish)
+  if a:
+   k.panel(im,box(x,326,427,454),25,False,a)
+   k.text(im,'原会话',x,151,26,WHITE,'bold','mm',a)
+   k.text(im,'蓝紫暮色',x,447,23,MUTED,'medium','mm',a)
+   k.text(im,'右上留给片名',x,491,25,GOLD,'medium','mm',a)
+  k.shadow(im,b,16,16,12,.50*(1-vanish))
+  cabin_frame(k,im,b,f,1,1,False,r=14)
+ q=u(f,1228,1251)
+ if q>0:
+  X=mix(789,707,q)-227*vanish
+  W=382+328*enlarged
+  posy=326
+  a=q*(1-u(f,1316,1337))
+  k.panel(im,box(X,posy,W,454),25,False,a)
+  k.text(im,'新会话',X,151,26,WHITE,'bold','mm',a*u(f,1229,1241))
+  k.rect(im,box(X,490,W-42,62),17,(11,14,32),.65*a)
+  k.rect(im,(X-W/2+41,477,X-W/2+44,503),2,ICE,(.63+.36*cos((f-1232)*.24))*a)
+  chip(k,im,X,284-18*vanish,85,1,a*.72)
+  k.text(im,'还记得要求吗？',X,373-18*vanish,27,WHITE,'medium','mm',u(f,1252,1273)*a)
+  rr=phase(f,1263,1305)
+  if 0<rr<1:
+   arcpts=[(400,489),(496,487),(481,372),(561,372)]
+   path(k,im,arcpts,GOLD,1.6,arc(rr)*.5,0,.68)
+   beam(k,im,arcpts,rr*.73,GOLD,arc(rr),.24)
+ label(k,im,alpha=win(f,1228,1241,1312,1330))
+ return im
+def proof(k,f):
+ # Same 02. First see the collision, then the same shot crossing the compositional boundary.
+ im=new_window(k,f) if f<1337 else k.bg(f/30)
+ start=u(f,1333,1354)
+ move=u(f,1374,1412)
+ exit=u(f,1446,1470)
+ if start<=0:return im
+ x=480
+ y=319
+ w=mix(523,762,start)+23*exit
+ b=box(x,y,w,w*9/16)
+ k.shadow(im,b,17,28,15,.58*start)
+ if start<1:
+  layer=k.bg(f/30)
+  cabin_frame(k,layer,b,f,0,1,True,17)
+  im=blend(im,layer,start)
+ else:cabin_frame(k,im,b,f,move,1,True,17)
+ a=win(f,1337,1354,1446,1467)
+ k.text(im,'《去看雪》',103,69,25,MUTED,'medium','lm',a)
+ k.text(im,'02',248,69,26,ICE,'bold','lm',a)
+ v=u(f,1382,1393)
+ k.text(im,'修改前',860,69,26,GOLD,'medium','rm',a*(1-v))
+ k.text(im,'修改后',860,69,26,MINT,'medium','rm',a*u(f,1393,1404))
+ bb=focusbox(b)
+ bracket(k,im,bb,_rgbmix(GOLD,MINT,move),a*(1-u(f,1418,1443)),1,2.1)
+ k.text(im,'缆车挡住了片名',480,571,24,GOLD,'medium','mm',a*(1-u(f,1378,1389)))
+ k.text(im,'缆车靠左，右上留给片名',480,571,24,MINT,'medium','mm',a*u(f,1389,1402))
+ # The actual pendant bulb at the end of the move lines up with the desk lamp on the cut.
+ if f>=1446:
+  p=phase(f,1446,1470)
+  X=480+w*(.305-105/2880-.5)
+  Y=y+w*9/16*(.36575-.44772727*.305+302/1620-.5)
+  k.glow(im,X,Y,32+116*exit,GOLD,.44*exit)
+  if p>.49:im=soft(im,(u(p,.49,1)*5)*k.s)
+  k.glow(im,mix(X,226,exit),mix(Y,315,exit),92,GOLD,.55*exit)
+ return im
+def example(k,f,live):
+ if f<1207:
+  im=thread(k,f,live) if f<1006 else k.bg(f/30)
+  if f>=977:strip(k,im,f)
+  return im
+ if f<1333:return new_window(k,f)
+ return proof(k,f)
+
+from .arrival import real_open

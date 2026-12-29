@@ -1,0 +1,107 @@
+from pack import *
+from level import frameL,switches
+import cv2 as cv, itertools,hashlib
+cv.setNumThreads(1)
+def cmd(*args):
+ return subprocess.check_output(list(map(str,args)))
+def sha_audio(p):
+ return cmd('ffmpeg','-v','error','-nostdin','-i',p,'-map','0:a:0','-c','copy','-f','hash','-hash','sha256','-').decode().strip().split('=')[-1]
+def tech(file,expected=N):
+ v,a=ra.streams(file)
+ assert v['codec_name']=='h264' and v['pix_fmt']=='yuv420p'
+ assert ra.picture_format(v)==((2880,2160) if expected==N else (1920,1440),Fraction(48),expected)
+ assert v['color_space']==v['color_primaries']==v['color_transfer']=='bt709'
+ assert a['codec_name']=='aac' and a['channels']==2 and int(a['sample_rate'])==S
+ assert not int(v['start_pts']) and not int(a['start_pts'])
+ pts=np.fromstring(cmd('ffprobe','-v','error','-select_streams','v:0','-show_entries','packet=pts','-of','csv=p=0',file).decode().strip(),sep=' ',dtype=int)
+ assert len(pts)==expected and np.all(np.sort(pts)==np.arange(expected)),(file,len(pts))
+ err=int(a['duration_ts'])-expected*1000
+ assert abs(err)<=1024,err
+ return dict(name=file.name,bytes=file.stat().st_size,sha256=sha(file),packets=len(pts),pts_start=int(pts.min()),pts_end=int(pts.max()),fps=48,width=v['width'],height=v['height'],video_duration=v['duration'],audio_duration=a['duration'],color=v['color_space'],audio_codec=a['codec_name'],audio_channels=a['channels'],audio_rate=int(a['sample_rate']),audio_diff_samples=err,aac_sha=sha_audio(file))
+def ebur(p):
+ b=subprocess.run(['ffmpeg','-nostdin','-hide_banner','-nostats','-i',str(p),'-map','0:a:0','-af','ebur128=peak=true:framelog=verbose','-f','null','-'],capture_output=True,text=True,check=True).stderr.rsplit('Summary:',1)[-1]
+ def number(rx):return float(re.search(rx+r'\s*(-?[\d.]+)',b).group(1))
+ return dict(integrated_lufs=number('I:'),lra_lu=number('LRA:'),peak_dbtp=number('Peak:'))
+def verify_audio():
+ cap=tech(mainfile);nocap=tech(cleanfile);intro=tech(d/'开场与走秀-29秒.mp4',1406)
+ assert cap['aac_sha']==nocap['aac_sha']
+ report=dict(videos=[cap,nocap,intro],same_audio=True,master=ebur('mix/总混.wav'),final=ebur(mainfile))
+ print(report,flush=True)
+ save('review/编码核验.json',report)
+ x=load('mix/总混.wav')
+ b=np.frombuffer(cmd('ffmpeg','-v','error','-i',mainfile,'-map','0:a','-c:a','pcm_f32le','-f','f32le','-'),'f').reshape(-1,2)
+ assert len(b)>=len(x)
+ z=b[:len(x)]
+ intervals=[]
+ for t in [.71,5.24,6,7.96,8.51,9,16.28,25.83,44.18,63.42,81.59,105.99,126.76,166.35,192.08,199.695,222,243.66,262.25,273.75,277.23,292.23]:
+  i=s(t-.26);j=s(t+.39)
+  lag=np.argmax(signal.correlate(z[i:j,0],x[i:j,0],mode='full',method='fft'))-((j-i)-1)
+  corr=np.corrcoef(z[i:j,0],x[i:j,0])[0,1]
+  intervals.append([t,int(lag),round(float(corr),6)])
+ i=s(DEMO);j=i+722000
+ raw=load('review/t6.wav')[:722000]
+ corr=np.corrcoef(raw[s(.06):-s(.06),0],z[i+s(.06):j-s(.06),0])[0,1]
+ mono=abs(z).max(1)
+ threshold=db(-69)
+ blocks=np.max(mono.reshape(-1,1000),1)
+ cuts=np.flatnonzero(np.diff(np.r_[False,blocks<threshold,False].astype('i'))).reshape(-1,2)
+ quiet=[(round(a/F,4),round(b/F,4)) for a,b in cuts if b-a>9]
+ print('AAC alignment',intervals,'demo correlation',corr,'quiet',quiet,flush=True)
+ save('review/声音对位.json',dict(encoded=mainfile.name,t_lagSample_corr=intervals,ad_corr=float(corr),long_quiet_69db=quiet,mono_fold_corr=float(np.corrcoef(z.T)[0,1]),max_sample=float(abs(z).max())))
+ assert max(abs(i[1]) for i in intervals)<3 and min(i[2] for i in intervals)>.97 and corr>.98
+def matchviews():
+ a=np.load('review/均亮.npy',mmap_mode='r')
+ b=frameL(mainfile,'review/字幕版亮度.npy')
+ p=read('edit/layout.json')
+ voice=np.zeros(N,bool);subs=np.zeros(N,bool)
+ for i,j in p['narration_ranges']:voice[i:j]=True
+ for cue in read('edit/cues.json'):subs[cue['start']:cue['end']]=True
+ assert (subs==voice).all()
+ y0=[];y1=[];y2=[]
+ for i in range(0,N,360):
+  x=cv.absdiff(a[i:i+360].reshape(-1,160),b[i:i+360].reshape(-1,160)).reshape(-1,120,160)
+  y0.extend(x[:,:107,:].mean(axis=(1,2)))
+  y1.extend(x[:,108:,:].mean(axis=(1,2)))
+  y2.extend(x[:,108:,:].max(axis=(1,2)))
+ top=np.asarray(y0);low=np.asarray(y1);peak=np.asarray(y2)
+ base=dict(frames=N,size=[160,120],blank=int(sum(~subs)),voice=int(sum(subs)),outside_max_mae=float(top.max()),outside_argmax=int(top.argmax()),caption_min_mae=float(low[subs].min()),blank_max_mae=float(low[~subs].max()),min_peak_active=int(peak[subs].min()),max_peak_blank=int(peak[~subs].max()),weak_active_frames=np.flatnonzero(subs&(peak<14)).tolist(),strong_blank_frames=np.flatnonzero(~subs&(peak>28)).tolist())
+ print(base,flush=True)
+ y=cmd('ffmpeg','-v','error','-i','art/hero.mp4','-an','-vf','scale=68:120:flags=area,format=gray','-f','rawvideo','-')
+ raw=np.frombuffer(y,'uint8').reshape(-1,120,68)
+ demo=round(DEMO*F)
+ assert len(raw)==361
+ z=a[demo:demo+722,:,46:114]
+ e=abs(z[:,2:-2,2:-2].astype(float)-np.repeat(raw[:,2:-2,2:-2],2,axis=0)).mean((1,2))
+ dup=abs(z[0::2].astype(float)-z[1::2].astype(float)).mean((1,2))
+ base.update(hero_frames=len(raw),target_frames=len(z),hero_mean_mae=float(e.mean()),hero_max_mae=float(e.max()),hero_pairs_max_mae=float(dup.max()),hero_worst=int(e.argmax()),first_demo_frame=demo)
+ print('demo',e.mean(),e.max(),dup.max(),flush=True)
+ save('review/双版画面对照.json',base)
+ assert top.max()<2. and peak[subs].min()>13 and len(raw)==361 and e.max()<5.2
+def content():
+ cue=read('edit/cues.json');rows=read('edit/走秀剪辑.json')['timeline']
+ assert rows[0]['first']==288 and rows[-1]['endframe']==1248
+ assert all(r['first']==round(6*F+24*r['beat']) for r in rows)
+ assert all(r['endframe']==u['first'] for r,u in zip(rows,rows[1:]))
+ assert len(cue)==120
+ assert all(abs(r['speed'])<=1.2 for r in B)
+ assert B[-1]['src'][1]==11430864 and all(r['src'][1]==u['src'][0] for r,u in zip(B,B[1:]))
+ assert all(not (q['start']<j and q['end']>i) for q in cue for i,j in [(288,1248),(11696,11883),(12566,13288)])
+ ev=read('mix/拟音落点.json')['events']
+ for e in ev:
+  assert e['picture_frame']*1000==e['anchor_sample']==e['in_out'][0]+e['source_anchor_after_trim']
+ f0=np.load('review/均亮.npy',mmap_mode='r')
+ def jump(j):return round(float(abs(f0[j].astype(float)-f0[j-1]).mean()),4)
+ stats=[(r['first'],r['action'],r['beat'],jump(r['first'])) for r in rows]
+ ids=[i['picture_frame'] for i in ev if i['what'] in ['红裙黑鞋接地','细跟踩实','白靴落地']]
+ print('step',ids,'cuts',len(rows)-1,stats,flush=True)
+ assert ids==[384,408,432]
+ voice=load('mix/01-旁白.wav');music=load('mix/03-配乐.wav')
+ adv=load('mix/02-原片同期.wav')
+ a=s(DEMO);b=a+722000
+ assert abs(voice[s(6):s(26)]).max()==0 and not music[:s(6)].any() and not voice[s(243.667):s(247.55)].any()
+ assert not adv[:a].any() and not adv[b:].any()
+ assert not (voice[a:b].any() or music[a:b].any())
+ save('review/节拍核验.json',dict(total_frames=N,bpm=120,slots=len(rows),cuts=len(rows)-1,heel_frames=ids,heel_t=[i/F for i in ids],beat_map=stats,events=len(ev),narration_rate_max=max(r['speed'] for r in B),unchanged_source_samples=B[-1]['src'][1],original_range_frames=[a//1000,b//1000],first_music_sample=int(np.flatnonzero(abs(music).max(1)>db(-68))[0])))
+if __name__=='__main__':
+ for arg in sys.argv[1:]:dict(views=matchviews,audio=verify_audio,content=content)[arg]()
+

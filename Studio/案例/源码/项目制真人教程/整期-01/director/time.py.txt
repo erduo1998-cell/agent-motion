@@ -1,0 +1,18 @@
+from pathlib import Path
+import json,csv
+T=json.loads(Path("edit/timeline.json").read_text())
+cuts=[int(r["final_f"]) for r in csv.DictReader(open('edit/source_cuts.tsv'),delimiter='\t') if r['classification']=='visible']
+C=T['cues']
+G={x["after"]:x for x in T['segments'] if x['kind']=='gap'}
+if __name__=='__main__':
+ lines=[]
+ for s in T['segments']:
+  a,b=s['start'],s['end']
+  if s['kind']=='gap':
+   lines.append(f'G{s["after"]:<3} {a:5}–{b:<5} {(b-a)/30:5.2f}s  {s["action"]}')
+   continue
+  c=C[s['first_cue']-1:s['last_cue']]
+  lines.append(f'{c[0]["id"]:3}–{c[-1]["id"]:<3} {a}–{b}  {(b-a)/30:.1f}s  '+' '.join(str(r['id'])+' '+str(r['start'])+' '+r['text'][:5] for r in c))
+  lines.append('  Cuts: '+' '.join(str(x) for x in cuts if a<=x<b))
+ Path('director/time.txt').write_text('\n'.join(lines))
+ print('\n'.join(lines))

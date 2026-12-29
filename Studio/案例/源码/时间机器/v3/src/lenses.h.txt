@@ -1,0 +1,78 @@
+// The shot only changes when the subject of the sentence changes. A boardroom
+// passes to an insert of the work itself. The robot passes to its single fruit.
+void cameraEdits(int k,float s){
+ if(k==6){
+  if(s<19.59){
+   float a=drift(15.31,19.627,s);
+   camera(bez(v(-1.466,1.441,2.721),v(-1.644,2.797,3.63),v(-.164,4.457,2.568),v(.249,3.986,.587),a),
+          v(-.08+.095*a,.734,-.036),41.92,.009,0,.053-.053*a);
+  }else{
+   float u=drift(19.59,23.901,s),height=e(19.497,22.786,s);
+   camera(bez(v(-.716,1.141,1.414),v(-.516,1.438,1.169),v(.488,1.727,.676),v(.131,1.84,.496),u),
+          v(.0,.824+.309*height,0),33.34,.013,0,-.036+.06*u);
+   focus(v(0,.825+.312*height,.036));
+  }
+  C.keyAt.x=.744*(e(15.38,17.31,s)-.73)+.185*sinf(1.43*s);
+  C.angle=20.3+11.67*(1-e(19.55,22.94,s));
+  C.bulb(1,v(0,1.674,.27),0xffb86e,.57+.56*sq(sinf(PI*(s-19.58)/.228))*pulse(19.56,22.81,.33,s),.78);
+ }
+ if(k==7){
+  // Catch the coaster as it slides to rest and tip over the rim with the ice.
+  float x=.57*(1-bounce(23.66,25.28,s));
+  float q=drift(23.568,29.324,s),rim=e5(25.173,28.692,s);
+  V eye=bez(v(.433,.264,1.067),v(.332,.227,.521),v(-.397,.327,.641),v(-.081,.711,.24),q);
+  V to=v(.633*x,.164+.061*rim+.019*pulse(25.47,27.041,.45,s),0);
+  camera(eye,to,32.4-.726*rim,.016,0,-.042+.065*q);
+  focus(to+v(.15*x,.011,.048));
+ }
+ if(k==9){
+  // Introduce the complete device once, then follow the light to the years
+  // and return below it to the offered choice, without restarting the move.
+  float driftIn=out(35.328,37.931,s),rack=e5(37.419,39.875,s),key=e5(40.549,42.607,s);
+  V eye=bez(v(-.619,.231,.739),v(-.276,.338,.566),v(.109,.327,.506),driftIn);
+  eye=mix(eye,v(.072,.257,.273),rack)-v(.121,0,.023)*e(39.22,41.272,s);
+  eye=mix(eye,v(-.066,.406,.124),key);
+  V to=mix(mix(v(-.011,.124,.016),v(0,.176,-.046),rack),v(0,.132,.029),key);
+  camera(eye,to,35-.914*rack-2.218*key,.013+.009*key,0,.037*(1-driftIn)-.015*rack+.06*key);
+  focus(mix(mix(v(0,.139,.027),v(0,.184,-.054),rack),v(0,.134,.03),key));
+  C.lower=.792;C.dust=.227;
+ }
+ if(k==11){
+  float a=drift(55.849,58.827,s);
+  camera(bez(v(-.3,1.954,-1.95),v(-1.81,1.944,-5.16),v(1.64,2.134,-8.312),a),v(3.529+.585*a,1.413+.382*a,-15.833),33+2*a,.005,0,.031-.042*a);
+  C.wash=rgb(0xffedcc)*(.88f*(1-out(55.85,56.09,s)));C.exposure=.932;C.dust=.066;
+  C.rim=rgb(0xffc76a)*1.6;C.sun=.36;
+ }
+ if(k==12){
+  if(s<60.7){
+   float a=drift(58.453,60.787,s);
+   camera(bez(v(-2.053,1.061,1.977),v(-1.439,1.581,2.975),v(.397,1.583,3.077),a),v(.057,.456+.21*a,-.497),41,.009,0,-.027+.036*a);
+  }else{
+   float p=clamp((s-60.7f)/2.017f), travel=e5(.187,.658,p), land=e(.773,.991,p);
+   V fruit=mix(v(0,.073,.094),v(0,.113,-.853),travel)+Y*(.378*pulse(.14,.71,.19,p));
+   fruit.x=.881*(land+e(64.276,64.721,s));
+   float tender=e(.65,.817,p),wide=e5(62.131,64.855,s);
+   V to=fruit+v(.0,.066*(1-tender),0);
+   V eye=mix(v(-.683,.524,.79),v(-.951,.857,-.022),travel)+v(.09,.049,.326)*land;
+   eye=mix(eye,v(-.932,2.416,2.325),wide);
+   camera(eye,mix(to,v(.657,.153,-.549),.923*wide),35.7+4.276*wide,.017-.01*wide,0,.017-.047*travel+.03*wide);
+   focus(to);
+  }
+ }
+ // The desks, the two platforms and the bay are staged in their own local
+ // frames. Do not insert extra angles over the gestures in those scenes.
+ if(k==14){
+  float back=e5(72.357,77.881,s),resolve=e5(78.457,81.52,s);
+  V source=bez(v(-.117,1.414,1.627),v(-.497,1.295,2.522),v(.217,1.531,3.591),back);
+  V to=mix(v(-.025,1.317,.02),v(0,1.263,.39),back);
+  camera(mix(source,v(.209,1.514,2.465),resolve),to,35.7,.012+.009*resolve);
+  float touch=pulse(74.47,77.381,.901,s);
+  focus(mix(v(.018,1.326,.368),v(.008,.929,.623),touch));C.key*=1-.29*resolve;
+ }
+ if(k==18&&s>106.54){
+  float u=drift(106.54,109.49,s);
+  C.eye+=v(-.734,.559,.551)*u;C.lens+=5*u;
+  C.cone=.28-.079*u;C.angle=13.5-2.4*u;C.keyP.x=-.595+.632*u;
+  C.rim*=1-.386*u;C.dust=.51;
+ }
+}

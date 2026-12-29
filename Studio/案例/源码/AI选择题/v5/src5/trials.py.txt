@@ -1,0 +1,44 @@
+from cut import *
+"""复核实际交付文件。对照图片停稳和声音起弓的前沿，不把音头峰值冒充起音。"""
+import sys,subprocess as sp,json
+from pathlib import Path
+sys.path.insert(0,'src')
+from retime import *
+from cut import DELIVER
+
+import numpy as np
+def picture(src):
+ y=sp.check_output(['ffmpeg','-v','error','-ss','216','-threads','5','-i',str(src),'-map','0:v:0','-an','-frames:v','348','-vf','scale=160:120:flags=area,format=gray','-f','rawvideo','-'])
+ p=np.frombuffer(y,np.uint8).reshape(-1,120,160)
+ assert len(p)==348
+ return np.abs(np.diff(p.astype('i2'),axis=0,prepend=p[:1])).mean(axis=(1,2))
+def flux(src):
+ a=sp.check_output(['ffmpeg','-v','error','-ss','216','-t','6','-i',str(src),'-map','0:a:0','-ac','2','-ar','48000','-f','f32le','-'])
+ y=np.frombuffer(a,'<f4').reshape(-1,2).mean(axis=1,dtype='f8')
+ assert len(y)==S*6
+ n=1728;hop=120
+ frames=np.lib.stride_tricks.sliding_window_view(y,n)[::hop]
+ m=abs(np.fft.rfft(frames*np.hanning(n)))[:,3:355]
+ z=np.maximum(np.diff(m,axis=0),0).sum(axis=1)
+ t=216+(np.arange(len(z))*hop+n/2+hop/2)/S
+ return z,t
+def check(src):
+ d=picture(src);z,t=flux(src);rows=[]
+ for ix,f in enumerate(STOPS[:6]):
+  k0=f-216*F
+  # 对制动的照片，依据相近十几帧的变化自动找出第一个进入低运动的平台。
+  got=[k for k in range(k0-7,k0+8) if d[k]>1.31 and np.max(d[k+1:k+6])<1.31 and np.max(d[k-5:k])>5]
+  if ix==5: # 同台是一次切换。
+   got=[k for k in range(k0-3,k0+6) if d[k]>2.96 and np.max(d[k+1:k+6])<1.35]
+  assert len(got)==1,(src,f,got,d[k0-6:k0+7].round(3))
+  k=got[0];v=216*F+k
+  assert v==f,(v,f)
+  # 36 ms Hann，步长 2.5 ms。±128 ms 内正向频谱差的局部主峰和半峰前沿。
+  ids=np.where(abs(t-v/F)<.128)[0];pk=ids[np.argmax(z[ids])];l=pk
+  while l>ids[0] and z[l]>=.5*z[pk]:l-=1
+  lead=(t[l+1]-v/F)*1000;peak=(t[pk]-v/F)*1000
+  rows.append(dict(cut=['黑白','舞台','水墨','雨夜','对望','同台'][ix],target=f,measured=v,mean_delta_near_cut=d[k-3:k+4].round(3).tolist(),rising_ms=round(float(lead),2),peak_ms=round(float(peak),2),transient_to_median=round(float(z[pk]/np.median(z[ids])),3)))
+ print(src.name,[(m['measured'],m['rising_ms'],m['peak_ms']) for m in rows],flush=True)
+ write('review/对拍-'+src.stem+'.json',dict(source=str(src),method='成片解码。全画面 160 × 120 逐帧绝对差均值。局部正向频谱差，36 毫秒窗、2.5 毫秒步长。rising 为主峰相连的上升半高相对画面落位时间，peak 为频谱差主峰。数值为正表示声音特征晚于画面。仅作该段抽测。',rows=rows))
+
+if __name__=='__main__':check(DELIVER)

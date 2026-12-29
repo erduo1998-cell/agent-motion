@@ -1,0 +1,29 @@
+from director.stage import *
+import argparse,importlib
+parser=argparse.ArgumentParser()
+parser.add_argument('part')
+parser.add_argument('frames',type=int,nargs='+')
+parser.add_argument('--cols',type=int,default=4)
+parser.add_argument('--width',type=int,default=300)
+parser.add_argument('--dest',default=None)
+parser.add_argument('--no-sub',action='store_true')
+opt=parser.parse_args()
+k=Kit()
+p=Plates(k)
+module=importlib.import_module('shots.'+opt.part+'.scene')
+fs=opt.frames
+w=opt.width;h=round(w*.75)
+cols=min(len(fs),opt.cols)
+merged=Image.new('RGB',(cols*w,(h+18)*math.ceil(len(fs)/cols)))
+d=ImageDraw.Draw(merged)
+for i,f in enumerate(fs):
+ im=module.render(k,f,p(f)); assert im.mode=='RGB' and im.size==k.size
+ im=lower(im,.8)
+ if not opt.no_sub and (ROOT/'subs/overlay.py').exists() and (ROOT/'subs/cues.json').exists():
+  from subs.overlay import apply
+  im=apply(im,f)
+ x=i%cols*w;y=i//cols*(h+18)
+ merged.paste(im.resize((w,h),Image.Resampling.LANCZOS),(x,y))
+ d.text((x+6,y+h+1),str(f),fill='white')
+p.close()
+merged.save(opt.dest or 'shots/'+opt.part+'/sample.jpg',quality=94)

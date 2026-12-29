@@ -1,0 +1,74 @@
+"""Rerun with python3 -m shots.cycle.verify from the TL01 root. No movie exports."""
+from director.stage import *
+from shots.cycle.scene import render
+from pathlib import Path
+import json, hashlib, time
+import numpy as np
+import cv2
+cv2.setNumThreads(1)
+D=Path(__file__).parent
+HOST=[(16206,16560),(16891,16984),(17438,17689),(18282,18366),(18821,18946)]
+marks=[16206,16258,16296,16439,16559,16560,16616,16651,16683,16738,16798,16855,16890,16891,16983,16984,17040,17055,17076,17090,17103,17117,17133,17147,17175,17250,17306,17376,17437,17438,17532,17688,17689,17797,17869,17905,17964,17977,18078,18142,18210,18281,18282,18365,18366,18422,18468,18488,18519,18552,18584,18630,18674,18725,18749,18773,18820,18821,18945,18946,19061,19146,19221,19253,19285,19307,19317,19348]
+a,b=RANGES['cycle']
+def run():
+    k=Kit()
+    p=Plates(k)
+    records=[]; hashes={}
+    thumbs=Image.new('RGB',(4*320,258*((len(marks)+3)//4)))
+    d=ImageDraw.Draw(thumbs)
+    before=None; t0=time.monotonic()
+    for f in range(a,b):
+        host=any(lo<=f<hi for lo,hi in HOST)
+        live=p(f) if host else None
+        if host:assert live is not None
+        start=time.monotonic()
+        im=render(k,f,live)
+        elapsed=1000*(time.monotonic()-start)
+        assert im.mode=='RGB' and im.size==(960,720)
+        small=cv2.resize(np.asarray(im),(160,120),interpolation=cv2.INTER_AREA)
+        gray=cv2.cvtColor(small,cv2.COLOR_RGB2GRAY)
+        motion=np.abs(gray.astype('f')-before).mean() if before is not None else 0.
+        records.append([f,elapsed,float(motion),float(gray.mean()),float(gray[98:,:].mean()),float(np.percentile(gray[98:,:],98)),int(host)])
+        before=gray.astype('f')
+        if f in marks:
+            hashes[f]=hashlib.sha256(im.tobytes()).hexdigest()
+            j=marks.index(f);x=j%4*320;y=j//4*258
+            thumbs.paste(im.resize((320,240),Image.Resampling.LANCZOS),(x,y));d.text((x+3,y+241),str(f),fill='white')
+        if f in [16206,19348]:im.save(D/f'{f}.png')
+        if f==19348:
+            expected=k.bg(f/30)
+            box=(64,81,896,549)
+            k.fit(expected,pic('snow_02_before',832),box,22)
+            snowtype(k,expected,box)
+            assert im.tobytes()==expected.tobytes()
+        if (f-a)%600==0:print(f,round(time.monotonic()-t0,1),flush=True)
+    p.close()
+    # Check both order independence and untouched slate in a separate kit.
+    fresh=Kit()
+    for f in reversed(marks):
+        if not any(lo<=f<hi for lo,hi in HOST):
+            test=render(fresh,f,None)
+            assert hashlib.sha256(test.tobytes()).hexdigest()==hashes[f],f
+            if 16984<=f<17438:
+                assert slate(fresh,f,16984,17438,'PDSA').tobytes()==test.tobytes()
+    thumbs.save(D/'sample.jpg',quality=94)
+    x=np.array(records)
+    art=x[x[:,6]==0]
+    ev=json.loads((D/'events.json').read_text())
+    assert all(a<=v['f']<=v['end']<b for v in ev)
+    summary={
+        'version':'TL01','frames':len(x),'range':[a,b],'host_frames':len(x)-len(art),
+        'event_count':len(ev),'cache_order_check':'identical non-host sample frames, fresh kit, reverse order',
+        'first_last_pixel_checksums':{str(f):hashes[f] for f in [a,b-1]},
+        'handoff_19348':'pixel-identical to prescribed composition',
+        'slate_samples': [f for f in marks if 16984<=f<17438],
+        'time_ms_all_mean_p90_p99':[round(float(z),3) for z in (x[:,1].mean(),np.percentile(x[:,1],90),np.percentile(x[:,1],99))],
+        'max_art_lower_mean_luma':[int(art[art[:,4].argmax(),0]),round(float(art[:,4].max()),2)],
+        'max_art_lower_p98_luma':[int(art[art[:,5].argmax(),0]),round(float(art[:,5].max()),2)],
+        'darkest_frame_mean_luma':[int(x[x[:,3].argmin(),0]),round(float(x[:,3].min()),2)],
+        'frame_deltas_top_20':[[int(y[0]),round(float(y[2]),2)] for y in sorted(records,key=lambda v:-v[2])[:20]],
+        'elapsed_s':round(time.monotonic()-t0,3)
+    }
+    print(json.dumps(summary,indent=2))
+    (D/'check.json').write_text(json.dumps(summary,indent=2)+'\n')
+if __name__=='__main__':run()

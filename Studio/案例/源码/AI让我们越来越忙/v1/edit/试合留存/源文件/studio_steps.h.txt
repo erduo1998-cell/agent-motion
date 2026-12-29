@@ -1,0 +1,256 @@
+#pragma once
+void keydesk(M m,int who,float s){
+ bool hero=who==0;
+ float speed=s*19+who*3;
+ Pose p;p.sit=1;p.observer=hero;p.friendship=who<0;p.time=s+who*.66;p.age=abs(who)==2?.86:0;
+ p.lean=.128+.016*sin(speed*1.413);
+ p.gaze=.656*sin(speed*.181);p.eyeY=-.657;p.nod=.211+.046*sin(speed*.449);
+ p.smile=-.389;p.uneasy=.412;p.sway=.048*sin(speed*.327);
+ for(int j:{-1,1})p.set(j>0,v(.136*j,.945+.031*sin(speed*1.274+j),.416));
+ castMember(m,p);chair(m);
+ block(m,v(0,.738,.554),v(1.69,.115,.868),walnut,.034);
+ for(int j:{-1,1})for(int k:{-1,1})block(m,v(j*.696,.342,.566+k*.304),v(.066,.711,.066),spruce,.012);
+ block(m,v(0,.445,.942),v(1.503,.464,.049),tile,.014);
+ M b=m*T(0,.483,.987);
+ rect(b,0,0,0,.54,.217,brass,.04,.011);
+ rect(b,0,0,.017,.514,.179,night,.022,.008);
+ txt(b,AI,0,0,.034,.168,lamp(0x87ffe4,1.162));
+ keys(m*T(.008,.799,.489),s);button(m*T(-.018,.907,.824)*Rx(-.126),1);
+ for(int j:{-1,1}){
+  int n=3+choice(754+who*83+j,4);
+  for(int k=0;k<=n;k++){
+   float t=210.434+.269*k+.071*(who+2)+.242*j;
+   float dy=k>=3?1.616*(1-in(t-.369,t,s)):0;
+   M z=m*T(.573*j,.8+.094*k+dy,.593)*Ry(.108*sin(4*k+3*j))*S(.755,.867,.774);
+   book(z,colour((k+18+j*who)%5),jobs[k%8],true);
+  }
+ }
+}
+void fleet(float s){
+ V eye=rail(s,{{209.14,v(-2.895,.542,1.724)},{210.349,v(-1.423,1.251,2.088)},{211.39,v(-.251,1.391,2.37)},{212.313,v(.863,2.233,4.306)},{212.757,v(1.162,3.166,6.82)}});
+ V aim=rail(s,{{209.14,v(-3.336,.595,.889)},{210.179,v(-1.717,1.024,.364)},{211.24,v(.051,1.221,.372)},{212.29,v(-.015,1.179,.085)},{212.773,v(.021,1.127,.042)}});
+ for(int j=-3;j<=3;j++)keydesk(T(j*1.742,0,0),j,s);
+ block(Id,-Y*.071,v(20,.131,10),Mat(0x261920,.653,.032,BOARDS));
+ for(int j=-3;j<=3;j++){
+  M m=T(j*1.742,2.343,-.011);
+  for(int k:{-1,1})rod(m,v(.395*k,0,0),v(.395*k,4.27,0),.009,brass);
+  block(m,O,v(1.27,.135,.467),tile,.044);
+  block(m,-Y*.061,v(1.204,.028,.41),lamp(j==0?0xffd781:0x77c6ff,1.27+.144*sin(j+s)),.011);
+ }
+ stage(aim,1.39);key(v(aim.x+.911,3.929,-1.231),aim,0xffb35f,5.53,26,4.562,1.418);C.cone=.725;
+ C.ambient=rgb(0x8cccee)*.148;C.rim=rgb(0xffb964)*4.64;C.rimDir=v(.23,.6,-1);C.glow=.163;C.beam=.114;C.lower=.749;
+ C.bulb(0,v(aim.x-.612,1.397,.838),0x99d2ff,1.537,.829);
+ C.bulb(1,v(aim.x+.721,1.662,.671),0xffb65d,1.88,.809);
+ camera(eye,aim,38,.023,0,.11*(1-drift(209.156,212.773,s)));
+}
+inline float lift(float s,int beat,float span,float speed){
+ const float end=beat/60.f;
+ return span*(e5(end-speed,end,s)+.044*settle(s,end,13,30));
+}
+constexpr float railW=1.682;
+float high(float s,int j){
+ float a=.634+lift(s,13060,.764,.871);
+ if(j>0)a+=lift(s,13293,.454,.515)+lift(s,13314,.332,.343);
+ if(j>1)a+=lift(s,13616,.33,.463)+lift(s,13634,.28,.28)+lift(s,13652,.263,.279);
+ return a;
+}
+void riser(float s,int j){
+ float wait=j==0?1.0f:e5(212.461+.178*(j-1),212.912+.177*(j-1),s);
+ float h=high(s,j);
+ float start=(j==0?215.496:j==1?221.074:226.336),now=e5(start,start+.558,s);
+ float pulse=j==0?e5(217.197,217.681,s):now;
+ M base=T((j-1)*railW,0,-4.448*(1-wait));
+ int k=j==0?ST_CAN:j==1?ST_WANT:ST_MUST;
+ int num=j==0?ST_ONE:j==1?ST_TWO:ST_THREE;
+ Mat focus=j==0?Mat(0x086674,.474,.051,ENAMEL,.103):j==1?Mat(0xd98f19,.417,.124,ENAMEL,.141):Mat(0xa92821,.49,.025,ENAMEL,.121);
+ block(base,v(0,.057,0),v(1.642,.114,1.021),wood(0x572e24),.027);
+ for(int i:{-1,1})for(int v0:{-1,1}){
+  block(base,v(.67*i,h*.5,.355*v0),v(.092,h,.092),oldBrass,.014);
+  block(base,v(.67*i,.257,.355*v0),v(.134,.399,.134),tile,.031);
+ }
+ float roll=round(2*h);
+ if(h>.659){
+  // Scissor lifts. Three stages are visible as separate crossed pairs.
+  float dist=(h-.563)/(j+1);
+  for(int i=0;i<=j;i++){
+   float w=sqrtf(max(.124,1.091-dist*dist))*.5;
+   M t=base*T(0,.124+i*dist,.365);
+   for(int a:{-1,1}){
+    V low=v(-w*a,0,.032*a),up=v(w*a,dist,.032*a);
+    beam(t,low,up,.093,.053,focus,.014);
+    pin(t,up+Z*.041,.028);
+   }
+   disk(t,v(0,.5*dist,.095),.062,.123,brass,rodID);pin(t,v(0,.5*dist,.158),.031);
+  }
+ }
+ M crown=base*T(0,h-.307,0);
+ witness(j==0?"FLOOR1":j==1?"FLOOR2":"FLOOR3",base*T(0,h+.001,0),railW);
+ block(crown,O,v(railW-.013,.612,1.12),wood(0x472421),.038);
+ block(crown,Y*.237,v(railW-.008,.117,1.168),brass,.012);
+ block(crown,Y*.289,v(railW-.036,.038,1.125),navy,.012);
+ rect(crown,0,-.041,.576,1.559,.461,brass,.033,.016);
+ rect(crown,0,-.041,.595,1.526,.439,navy,.014,.006);
+ for(int a:{-1,1})pin(crown,v(.714*a,-.041,.607),.014);
+ M card=crown*T(0,-.041,.613);
+ for(int i=0;i<6;i++)rect(card,(i-2.5)*.197,0,0,.069,.175,steel,.009);
+ if(j==0&&now<.998){
+  M emblem=card*T(0,0,.021)*Rx(1.57*now);
+  rect(emblem,0,0,0,1.365,.38,tile,.018,.009);Cinema::aiBadge(emblem*T(0,0,.022)*S(2.931),true);
+  for(int q:{-1,1})for(int t=0;t<3;t++){
+    disk(emblem,v(q*(.437+t*.08),0,.028),.029,.014,lamp(0x7ffff0,.14+1.25*e(214.2+t*.147,214.5+t*.147,s)));
+  }
+ }
+ if(now>.001){
+  M flap=card*T(0,0,.022)*Rx(-1.561*(1-now));
+  Mat fill=j==0&&s<217.493?spruce:focus;
+  rect(flap,0,0,0,1.363,.381,fill.hot(j==1?.718:.448),.018,.009);
+  int show=j==0&&s<217.493?ST_NO:k;
+  if(show==ST_NO)txt(flap,show,0,.0,.014,.839,chalk.hot(1.418));
+  else{
+   float w=j==2?.979:.627;
+   txt(flap,show,.126,0,.016,w,j==1?night:chalk.hot(1.08));
+   txt(flap,num,-.492,.001,.016,.229,j==1?night:toast);
+   rect(flap,-.303,0,.017,.008,.223,j==1?cream:bright);
+  }
+  witness(j==0?"STEP1":j==1?"STEP2":"STEP3",flap,1.36);
+ }
+ if(j==0 && h>1.084){
+  M badge=base*T(0,.223,.511);
+  Cinema::aiBadge(badge*S(2.714),true);
+ }
+}
+// The feet change tracks in the air. A planted shoe cannot turn with the torso.
+struct Walk{
+ float progress,x[2],z[2],y[2],yaw[2],load,face;
+};
+Walk walkCycle(float s,float start,float end,float startYaw,float endYaw){
+ float time=step(start,end,s)*5;
+ float stride=railW/4;
+ Walk w{};
+ for(int n:{0,1}){
+  float side=n?1:-1;
+  w.x[n]=side*.143f;
+  w.z[n]=-side*.082f;
+  w.yaw[n]=.37f;
+ }
+ for(int k=0;k<5;k++){
+  float q=e(0,1,time-k);
+  int n=(k+1)%2;
+  float side=n?1:-1;
+  bool arrive=k>=3;
+  float next=arrive?railW+side*.143f:stride*(k+1)+(k==0?.045f:k==2?-.045f:0.f);
+  float znext=arrive?-side*.082f:-side*.165f;
+  if(time>=k){
+   w.x[n]=mix(w.x[n],next,q);
+   w.y[n]=.139f*sinf(q*PI);
+   w.z[n]=mix(w.z[n],znext,q)-side*(k==4?.189f:(k==1||k==3)?.069f:.032f)*sinf(q*PI);
+   w.yaw[n]=mix(w.yaw[n],arrive?.37f:1.563f,q);
+  }
+ }
+ w.face=mix(startYaw,1.348f,e(0,1.44,time))+(endYaw-1.348f)*e(3.67,5,time);
+ w.progress=.5*(w.x[0]+w.x[1]);
+ w.load=-.031f*sq(sin(time*PI))-.048*e(0,.87,time)*(1-e(4.13,5,time));
+ return w;
+}
+void chorus(M m,float s,int i,bool front){
+ float delay=.073*abs(i)+.084*sin(i*31.6)+.34*(!front);
+ float u=e5(222.438+delay,224.326+delay,s);
+ if(u<=0)return;
+ float h=(u-1)*1.716+u*(2.521+.293*cos(i*2.32)+!front*.899+.46*e(225.3,226.172,s));
+ M p=m*T(0,h,0);float scale=front?.82:.75;
+ Pose q;q.time=s+1.181*i;q.friendship=(i+19)%2;q.lean=.076+.041*sin(i+s*5);
+ q.age=(i+19)%3==0?.56:0;q.yaw=-.492*clamp(i,-1,1)+.164*sin(s*2.227+i);q.smile=.366-.75*e(225.421,226.129,s);q.uneasy=.813*e(225.421,226.129,s);
+ q.set(0,v(-.343,.983+.083*sin(s*3+i),.234));
+ q.set(1,v(.303,.989+.081*sin(s*4.31+i*4),.343));
+ castMember(p*S(scale),q);
+ M ledge=m*T(0,h-.233,0);
+ block(ledge,O,v(1.221,.453,1.047),wood(0x3d2422),.036);
+ rect(ledge,0,0,.529,1.144,.383,front?spruce:vino,.031,.013);
+ rect(ledge,0,.002,.55,1.036,.042,brass,.015);
+ disk(ledge,v(.0,.0,.564),.086,.036,brass,rodID);
+ if(h>.09)block(m,Y*(h*.5),v(.194,h,.157),steel,.041);
+ // Every entrant delivers a movie of their own.
+ M stub=p*T(.038,.821*scale,.319)*Ry(q.yaw*.057)*Rx(-.09);
+ rect(stub,0,0,0,.716,.462,brass,.021,.009);
+ filmScreen(stub,Z*.018,.659,.408,int(56+31*sin(s*1.907+i*1.615)),.337);
+}
+void steps(float s){
+ for(int j=0;j<3;j++)riser(s,j);
+ float q1=e(216.963,217.668,s),q2=e(220.998,222.141,s),q3=e(226.11,227.33,s);
+ Walk stepper=s<223?walkCycle(s,219.52,221.053,.177,.353):walkCycle(s,225.003,226.486,.353,-.077);
+ float dx=stepper.progress+(s<223?0:railW);
+ float H=high(s,2)+.001;
+ float race=e(222.467,224.17,s),stride=sin(PI*stepper.progress/railW);
+ float look=e(219.002,219.657,s),watch=e5(222.861,223.646,s);
+ M root=T(-railW+dx,H,.063)*Ry(stepper.face);
+ Pose p;p.time=s;p.observer=true;p.steered=1;p.lift=stepper.load;
+ M inv=simd_inverse(root);
+ for(int j=0;j<=1;j++){
+  p.stepGoal[j]=pt(inv,v((s<223?-railW:0)+stepper.x[j],H+.141+stepper.y[j],.063+stepper.z[j]));
+  p.footTwist[j]=stepper.yaw[j]-stepper.face;
+ }
+ float motion=tap(s,217.693,.18,.274)+.792*tap(s,221.926,.141,.33)+.644*tap(s,227.519,.186,.267);
+ p.sway=-.024+.051*sin(s*14)*stride-.083*motion;p.lean=.04-.12*q1+.114*stride+.104*watch-.143*q3;
+ p.smile=-.421+1.32*q1-.162*look-1.381*watch;p.uneasy=.653*(1-q1)+.936*watch;
+ p.nod=-.391+.235*q1-.111*look+.171*watch+.174*q3+.119*motion;
+ p.yaw=.276-.26*stride+.267*look-1.114*watch+.879*q3;
+ p.roll=-.14+.134*q1+.073*look+.143*watch-.219*q3;
+ p.open=1-.976*tap(s,216.774,.078,.132)-.94*tap(s,221.574,.097,.13)-.964*tap(s,224.36,.084,.124)-.775*tap(s,227.518,.11,.164);
+ p.gaze=.887-.26*stride-1.623*watch+.756*q3;p.eyeY=.974-.911*q1+.783*look-.353*watch-1.135*q3;
+ float r=e5(214.532,215.84,s),up=r*(1-e5(219.209,220.18,s));
+ V right=v(.359+.381*up+.068*watch,.832+.348*up+.203*look+.154*motion-.193*q3,.196+.077*up-.124*stride);
+ float run=e(219.29,219.897,s);
+ float swing=.081*sin(10*PI*stepper.progress/railW)*stride;
+ right+=v(.092*stride,-.095*run-.196*stride+.047*watch,.057*stride+swing);
+ p.set(1,right,v(.831,-.381,-.054));p.set(0,v(-.343-.119*watch-.087*stride,.729+.055*stride+.177*watch-.198*q3,.141+.097*stride-swing),v(-.871,-.31,.007));
+ Actor h=castMember(root,p);
+ witness("RISING_EAR",root,1.1);
+ // First the idea is out of reach. Then his palm animates it. Finally the entire factory copies it.
+ float flight=e5(218.719,220.241,s);
+ V bird=v(-.818,2.861+.047*sin(4.156*s),.305);
+ V start=mix(bird,pt(h.hand[1],v(.149,.164,.062))+v(.031,.018,.006),q1);
+ V path=rail(s,{{218.6,v(-.951,2.957,.391)},{219.431,v(-.416,3.369,.573)},{220.613,v(.784,3.443,.232)},{221.551,v(1.077,3.93,.155)},{222.733,v(1.591,4.205,-.194)},{223.895,v(3.71,4.582,-.578)},{224.99,v(7.243,4.731,-.822)}});
+ V prow=mix(start,path,flight);
+ if(s<224.991){
+  M body=T(prow)*Ry(-.582+.772*flight)*Rz(.076+.184*sin(s*4)*flight)*Rx(-.141+.29*flight)*S(.554+.199*flight);
+  inspectPart("toy_head",h.head*T(0,-.004,.008),v(.384,.34,.343),4);
+  inspectPart("toy_goggles",h.head*T(0,-.064,.353),v(.342,.135,.036));
+  inspectPart("toy_cradle",h.hand[1]*T(0,0,.039),v(.076,.065,.092),4);
+  inspectPart("toy_fingers",h.hand[1]*T(0,-.012,.086),v(.068,.038,.038),4);
+  Air::plane(body,max(0.f,s-217.674f));inspectPart(nullptr);witness("FLYING_IDEA",body,.85);
+  float cable=1-e(217.626,218.164,s);
+  if(cable>.001)rod(Id,prow+Y*.19,prow+Y*.19+Y*(7.2*cable),.0045,oldBrass,pinID);
+ }
+ for(int j=-3;j<=3;j++){
+  chorus(T(j*1.284,0,-1.632),s,j,true);
+  chorus(T(j*1.308+.656,0,-3.03),s,j,false);
+ }
+ block(Id,-Y*.053,v(12,.104,3.54),Mat(0x151623,.79,.01,BOARDS));
+ for(int j:{-1,1}){
+  float x=j*3.741;
+  rod(Id,v(x,.01,-.653),v(x,8.9,-.653),.042,oldBrass);
+  rod(Id,v(x+.083*j,0,-.643),v(x+.083*j,8.9,-.643),.014,lamp(0xffb05f,.429));
+ }
+ // Brass backlight widens to reveal the factory only on the word 竞争.
+ float pop=e5(212.68,214.83,s);
+ V eye=rail(s,{{212.51,v(3.457,1.17,7.751)},{213.438,v(.415,1.702,7.142)},{214.969,v(-1.153,1.612,4.984)},{216.668,v(-1.73,1.466,4.997)},{217.93,v(-1.919,2.363,4.631)},{219.295,v(-1.633,2.891,3.516)},{220.41,v(-.293,2.631,4.327)},{221.91,v(.379,3.06,5.394)},{222.835,v(.891,3.485,4.958)},{223.771,v(1.274,3.866,5.264)},{224.858,v(1.276,3.342,5.708)},{226.189,v(2.019,3.264,4.609)},{227.456,v(1.161,4.361,5.453)},{228.301,v(.428,4.96,7.252)},{229.548,v(-.136,4.859,8.665)}});
+ V aim=rail(s,{{212.51,v(.02,1.317,0)},{213.44,v(.083,1.468,.088)},{214.956,v(-1.36,1.611,.205)},{216.677,v(-1.294,1.626,.116)},{217.937,v(-1.363,2.183,.151)},{219.312,v(-1.067,2.745,.246)},{220.573,v(-.285,2.38,.133)},{221.944,v(.151,3.091,.161)},{222.754,v(.169,3.116,.132)},{223.885,v(.517,3.009,-.391)},{224.857,v(.414,2.863,-.377)},{226.212,v(1.376,3.241,.111)},{227.299,v(1.439,3.988,.135)},{228.303,v(.651,3.117,-.462)},{229.513,v(.086,2.141,-.543)}});
+ float cueDown=e(213.36,214.973,s)*(1-e(218.325,219.418,s))+e(219.956,221.143,s)*(1-e(223.115,224.319,s))+e(225.41,226.276,s)*(1-e(228.114,229.444,s));
+ aim.y-=.327*cueDown+.244*e(222.731,225.3,s)*(1-e(228.977,229.392,s));
+ aim.x+=.114*cueDown;
+ eye.z+=.781*cueDown+.183*watch;
+ float first=pulse(213.299,217.395,.642,s);
+ eye.z+=.42*first;
+ aim.y+=.115*first;
+ aim.y-=.216*tap(s,218.384,.652,.847);
+ eye.z+=.14*tap(s,218.32,.654,.818);
+ camera(eye,aim,38,.016-.008*watch,0,-.044+.049*pop+.033*stride-.017*watch);
+ V centre=v(-1.489+1.503*watch+1.086*q3,1.586+.514*q1+.831*q2+.694*q3,0);
+ stage(centre,1.827);
+ key(centre+v(-1.426,3.511,-1.444),centre,0xffba65,6.138,21.+race*12,5.786,1.354);
+ C.cone=.644;C.beam=.095;C.ambient=rgb(0x87bcea)*.123;C.rimDir=v(-.624,.371,-.956);
+ C.rim=mix(rgb(0xffb760),rgb(0x75c2ff),watch)*(5.127-.968*watch);C.dust=.488;C.density=.039;C.haze=rgb(0x202840);
+ C.bulb(0,pt(root,v(.045,1.357,.151))+v(.666,.507,.827),0xffbf81,1.598+q1*.42,1.071);
+ C.bulb(1,v(-1.297+dx,H+.198,1.184),0x93d9ff,1.688,1.56);
+ C.glow=.121;C.lower=.71;C.vignette=.443;C.place=.141;
+}

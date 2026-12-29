@@ -1,0 +1,133 @@
+"""The same eight hours, the same salary. Mechanical miniature, cut to 150 bpm."""
+from office import *
+from people import face,SKIN,WOOL,TURTLE
+from clockwork import flap
+from memory import dust
+from opening import duet
+from beat import clock
+def mark(p,m,id,light=.62):
+ p.box(m,(.646,.51,.126),'d4a454',.052,**BRASS)
+ p.box(m@T(0,0,.061),(.579,.445,.058),['125251','932d19'][id],.037,kind=11,rate=34.)
+ number(p,m@T(0,0,.097),'0'+str(1+id),.358,'ffe1a2',weight=11)
+def eyes(p,s,id):
+ # Both irises are on the same scanline, driven by a single sideways glance.
+ side=1-2*id;f=60*s
+ single=sm(f,0.,14.) if id==0 else sm(f,16.,26.)
+ dip=sm(f,33.,42.)
+ u=sm(f,5.+id*14,15.+id*11)
+ walk=sm(f,10.,27.)
+ focus=gate(f,5.,14.,19.,29.) if id==0 else sm(f,14.,25.)
+ direction=18*side*(.43+.57*u)*(1.-dip)
+ t=6.364+.59*s
+ atmosphere(p,t,c=(0,2.439,.26),width=7.11,warm=.35,ev=.81)
+ wall(p,I);room(p,I,t,id,header=False);desk(p,I,t,id)
+ body,h,_=sitter(p,I,t,id,'calm',look=(.3+11.*dip,direction,side*(-2.-2.37*u)*(1.-dip)),gaze=(side*(.17+.795*u)*(1.-dip),-.75*dip+.16*(1.-dip)),brow=.12+.62*u,tilt=.3,smile=.095+.133*u,lean=(.61,0.,0.),arms=typearms(t,1.,.0))
+ fpt=point(h,(.12*side,-.046,.73))
+ p.g[21,:3]*=vec([1.28,1.028,.81]);p.g[22,:3]*=.659
+ push=1.-sm(f,0.,13.)
+ if id==1:push=1.-sm(f,12.,26.)
+ d=(3.97+.104*id-.578*push+.50*dip)
+ p.camera((.047*side,2.622,d),(.13*side,2.365+.041*push-.186*dip,.35),32.82,fpt,.039,roll=-.83*side*(1.-single))
+def first(p,s):
+ # The divider is pinned to the optical centre, highlights pass from left to right.
+ v=duet(p,s,eyes)
+ return v
+def strike(p,s,id):
+ f=60*s; hand=1-2*id
+ hitF=48+24*id;rel=f-hitF
+ drive=gate(rel,-8.5,0,2.,11.)
+ rebound=hit(s,hitF/60+.06,13,36)
+ motion=sm(rel,-10,14)
+ p.lighting(center=(0,.34,.39),width=4.09,key=(-.855,.804,.68),rim=(.42,.45,-.91),keyC=(.887,.723,.55),rimC=(1.733,1.442,1.12),upper=(.185,.256,.335),lower=(.113,.076,.08),gain=.86,soft=(.108,.056),ao=1.37,vignette=1.32,floor=.64,grain=.014,sat=.998)
+ p.box(T(0.,-.256,.12),(8.,.467,8.),'532817',.083,kind=1,rate=2.)
+ p.box(T(0.,.012,0.),(3.73,.09,2.26),['284942','513027'][id],.043,kind=2,rate=171)
+ p.box(T(0.,.082,0.),(3.17,.136,1.76),'647074',.044,metal=.46,rough=.36)
+ # low-profile mechanical keyboard. Return is the large, warm ivory cap.
+ p.box(T(0.,.155,0), (3.121,.077,1.706),'142333',.037,rough=.418)
+ for row in range(-2,3):
+  for j in range(-5,6):
+   x=j*.272
+   if not row and abs(j)<=1:continue
+   n=T(x,.232,.298*row)
+   p.box(n,(.245,.122,.266),'27394b',.023,seg=3)
+   p.box(n@T(0,.062,0),(.225,.018,.249),'35485a',.008,seg=3)
+   k=n@T(-.041,.073,-.05)
+   for j1 in range(2):
+    p.box(k@T(.014*j1,.0,-.027*j1),(.062-.021*j1,.003,.009),'abbbbe',.001,seg=1,em=.19,flags=3)
+ cap=T(0,.274-.067*drive+.015*rebound,0)
+ p.box(cap,(.779,.164,.261),'9a591c',.031,kind=1)
+ p.box(cap@T(0,.072,0),(.768,.057,.254),'e7a643' if not id else '78c8bb',.028,rough=.32,em=.18+.355*drive)
+ n=cap@T(-.216*hand,.103,.0)@RX(-90)
+ for x,y,w,h,r in [(.074,.025,.016,.074,0),(0,-.011,.159,.016,0),(-.067,.013,.076,.017,47),(-.067,-.033,.076,.017,-47)]:
+  p.box(n@T(x,y,0.)@RZ(r),(w,h,.009),'262630',.004,seg=1)
+ # index finger pivots at its last joint; the fingertip is tangent to the cap at both impacts
+ wobble=.057*sin(s*8.)*hand
+ tip=vec((hand*(.056+.077*(1.-drive)),.465+.176*(1.-drive)-.067*drive+.015*rebound,.026-.072*(1.-drive)))
+ edge=vec((hand*(.462+wobble),.764+.139*(1.-drive),-.27))
+ a=vec((hand*.893,.826+.148*(1.-drive),-.673))
+ fore=vec((hand*1.63,.935,-1.396))
+ p.ell(aim(fore,a),(.353,dist(fore,a)*.655,.379),WOOL[id],e=.56,kind=2,rate=163)
+ p.ell(aim(a,edge)@T(0,-.046,0),(.318,.217,.293),TURTLE[id],e=.31,kind=9,rate=132)
+ p.ell(aim(a,edge)@T(0,.193,0),(.286,.402,.227),SKIN[id],e=.69,rough=.77,detail=38)
+ top=edge-vec((.122*hand,-.022,-.08))
+ p.ell(aim(top,tip),(.121,.112+dist(top,tip)*.5,.122),SKIN[id],e=.86,rough=.72,detail=34)
+ p.ell(T(*tip),(.116,.103,.113),SKIN[id],e=.83,rough=.74)
+ for j in range(3):
+  kn=edge+vec(((.028+j*.134)*hand,-.017*j,.142+j*.023))
+  end=kn+vec((-.127*hand,-.196+.022*j,.032))
+  p.ell(aim(kn,end),(.095,.195-.011*j,.111),SKIN[id],e=.81,detail=32)
+ p.ell(T(*(edge+vec((-.228*hand,.006,-.142))))@RZ(-23*hand),(.111,.166,.153),SKIN[id],e=.86)
+ p.camera((-.606+.79*motion,1.625-.099*motion,1.712-.434*motion),(0,.424,.0),30.4,focus=point(cap,(.021,.129,.014)),dof=.023,roll=-4.1+6.*motion)
+def board(p,s):
+ f=60*s
+ # A two-lane mechanical payroll register. The lower row is driven by the very same eight teeth.
+ v=sm(f,94.,153.);w=sm(f,144.,181.);u=sm(f,199.,239.)
+ p.lighting(center=(0,0,.04),width=10.8,key=(-.62,.898,.991),rim=(-.63,.746,-.86),keyC=(.867,.707,.538),rimC=(1.286,1.09,.878),upper=(.237,.301,.421),lower=(.084,.071,.086),lamp=(-2.672,1.165,1.373,.391),lamp2=(1.792,1.53,.871,.297),gain=.939,ev=(1.003,.981,1.),soft=(.23,.116),ao=1.428,floor=.727,vignette=1.02,haze=(.065,.107,.141,.004),bloom=.188,grain=.016,sat=1.022)
+ p.box(T(0,0,-1.16),(28.,21.,.88),'0f202d',.08,kind=5,rate=52.)
+ p.box(I,(8.48,3.737,.447),'5d2c1d',.15,kind=1,rate=.92)
+ p.box(T(0,0,.197),(8.334,3.552,.196),'bd8a43',.09,**BRASS)
+ p.box(T(0,0,.273),(8.243,3.466,.128),'14282f',.058,kind=11,rate=22,rough=.44)
+ label(p,T(-1.359,1.274,.357),'日工时',.421,'ffe5b5',weight=1.17,em=.312)
+ label(p,T(1.921,1.274,.357),'月收入',.421,'ffe5b5',weight=1.19,em=.315)
+ for x,w0 in [(-3.12,1.423),(.161,.889),(3.518,.79)]:p.box(T(x,1.273,.346),(w0,.021,.017),'c79950',.008,**BRASS)
+ for j in range(4):screw(p,T(3.978*(-1 if j%2 else 1),1.547*(-1 if j<2 else 1),.348),.057)
+ for i in range(2):
+  c=['f8b858','7ccab8'][i];m=T(0,.335-i*1.206,.361)
+  p.box(m,(7.871,1.146,.137),'10202a',.049,kind=1)
+  mark(p,m@T(-3.51,.01,.154)@S(1.15),i)
+  for j in range(8):
+   a=96+8*j
+   offset=(f-a)/60
+   turn=sm(f,a-7,a);step=hit(s,a/60,13,35)
+   n=m@T(-2.881+.25*j,.016,.097)
+   p.box(n,(.215,.683,.045),'263543',.02)
+   k=n@T(0,-.293,.039+.014*step)@RX(-91.*(1.-turn)+step*4.)@T(0,.293,0)
+   p.box(k,(.174,.584,.051),mixc('464240',c,turn),.023,metal=.32,rough=.383,em=.223*turn+.587*exp(-abs(offset)*10.))
+   p.box(k@T(.0,.209,.025),(.087,.026,.009),'ffe5af',.004,em=.18)
+  flap(p,m@T(-.572,0,.133),f,[(-99,' ',0),(152.,'8',13.5)],c,h=.917)
+  label(p,m@T(-.129,-.107,.167),'h',.429,'f8db9e',face='din',em=.38)
+  p.box(m@T(.19,0,.101),(.018,.97,.017),'ac8549',.008,**BRASS)
+  label(p,m@T(.578,0,.151),'¥',.478,'ffdc9f',face='av',em=.26)
+  for j in range(5):
+   v0='20000'[j];q=[168,191,195,216,221][j]
+   wheel=[(-99,' ',0),(q,v0,11.)]
+   flap(p,m@T(1.046+.573*j+.092*(j>=2),0,.148),f,wheel,'ffeac0',h=.833)
+  if f>193:p.ell(m@T(1.944,-.225,.18)@RZ(-19),(.034,.066,.022),'f9c376',flags=3)
+ dust(p,s,(.0,.17,.871),(4,1.6,.31),n=42,f=1.42)
+ eye=key(f,(84,(-3.95,1.376,4.346)),(112,(-3.34,.697,5.286)),(150,(-1.113,.639,6.136)),(183,(1.689,.423,6.278)),(204,(1.992,.14,6.542)),(239,(-.036,.233,12.313)),(268,(.165,.463,12.666)))
+ aim=key(f,(84,(-2.58,.106,.403)),(115,(-2.192,.194,.419)),(150,(-1.467,.15,.43)),(179,(1.858,.147,.488)),(204,(1.881,.15,.432)),(239,(0.,-.132,.338)),(266,(0.,-.163,.287)))
+ # the last two brass pins seat at the fourth accent
+ for e in [-1,1]:
+   n=T(3.749,e*1.073-.097,.518)
+   turn=sm(f,227.,240.)
+   p.disk(n@RX(90),.063,.086,'705537',**BRASS)
+   p.ell(n@T(0,0,.053),(.042,.042,.018),'ffba5e',kind=13,em=.05+turn*2.3)
+ eye=vec(eye)+vec([.0,-.129*(1-u),1.672*(1-u)])
+ aim=vec(aim)+vec([.0,-.244*(1-u),0.])
+ p.camera(eye,aim,32.771,focus=vec(aim)+vec((0,0,.092)),dof=.0167-.009*u,roll=-2.79+2.79*v+1.68*w*(1-u))
+def draw(p,s):
+ p.film_time=s
+ if s<.7:return first(p,s)
+ if s<1.475:strike(p,s,int(s>=1.0))
+ else:board(p,s)
+

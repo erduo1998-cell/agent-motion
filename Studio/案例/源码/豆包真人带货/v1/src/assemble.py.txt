@@ -1,0 +1,39 @@
+from render import *
+from fractions import Fraction
+import csv,hashlib
+root=Path('../../..')
+sys.path.insert(0,str((root/'工具/字幕').resolve()))
+import render_alpha as ra
+sub=Path('delivery/字幕');sub.mkdir(exist_ok=True)
+cln=Path('delivery/豆包工作·活人感服装带货教程-v1-无字幕.mp4')
+def items():
+ intervals=json.loads(P('edit/声音剪辑.json').read_text())
+ intervals.update(ink_ranges=[[math.ceil(a*24),math.ceil(b*24)] for a,b in [(70.12,81.28),(120.19,132.321),(207.7,214.03375),(236.67,249.49)]],scale_percent=93,english_baseline=2091)
+ cues=[]
+ for l in P('edit/字幕.tsv').read_text().splitlines():
+  pos,line=l.split(' ',1);zh,en=line.split('|');f=round(float(pos)*24)
+  if cues:cues[-1]['end']=5305 if f==5682 else f
+  cues.append(dict(start=f,zh=zh,en=en))
+ cues[-1]['end']=6091
+ assert cues[-8]['start']==5682,cues[-8]
+ for k,v in [('layout',intervals),('cues',cues)]:P('edit/'+k+'.json').write_text(json.dumps(v,indent=1,ensure_ascii=False))
+ ra.read_input(P('edit/cues.json'),intervals,6120)
+ for lang,n in [('both','中英'),('zh','中文'),('en','英文')]:ra.write_srt(sub/(n+'.srt'),cues,lang,Fraction(24,1))
+ return cues,intervals
+def master():
+ paths=sorted(P('edit').glob('c??.mp4'))
+ assert len(paths)==len(bounds)-1
+ for i,v in enumerate(paths):
+  z=ra.streams(v)[0]; assert int(z['nb_frames'])==bounds[i+1]-bounds[i] and int(z['width'])==2880
+ P('edit/list.txt').write_text(''.join('file '+v.name+'\n' for v in paths))
+ sp.run('ffmpeg -nostdin -y -loglevel warning -f concat -safe 0 -i edit/list.txt -i mix/总混.wav -map 0:v -map 1:a -c:v copy -video_track_timescale 24 -c:a aac -b:a 256k -movflags +faststart'.split()+[str(cln)],check=True)
+ print(ra.picture_format(ra.streams(cln)[0]))
+if __name__=='__main__':
+ if 'master' in sys.argv:master()
+ cues,lay=items()
+ print(len(cues),min(q['end']-q['start'] for q in cues))
+ rend,measure=ra.load_type()
+ for i,v in enumerate(cues):
+  try:measure(v['zh'],v['en'])
+  except AssertionError as exc:print(i,exc)
+

@@ -1,0 +1,15 @@
+from pathlib import Path
+import csv,sys,subprocess
+from PIL import Image,ImageDraw
+def strip(src,start,rate,nx,ny,width=360,step=1,offset=0,name='look'):
+ import io,math
+ import numpy as np
+ h=width*3//4;k=nx*ny
+ buf=subprocess.check_output(['ffmpeg','-v','error','-ss','%.6f'%start,'-i',src,'-an','-vf',f'fps={rate/step},scale={width}:{h}:flags=lanczos:in_color_matrix=bt709:out_range=full,format=rgb24','-frames:v',str(k),'-f','rawvideo','-'])
+ frames=np.frombuffer(buf,np.uint8).reshape(-1,h,width,3)
+ res=Image.new('RGB',(width*nx,(h+20)*ny),'#0C101B');d=ImageDraw.Draw(res)
+ for j,f in enumerate(frames):
+  ox=j%nx*width;oy=j//nx*(h+20);res.paste(Image.fromarray(f),(ox,oy));d.text((ox+10,oy+h+3),'%.3f'%(offset+start+j/rate*step),font_size=13)
+ res.save('preview/'+name+'.jpg',quality=95,subsampling=0)
+if __name__=='__main__':
+ strip(sys.argv[1],float(sys.argv[2]),30,int(sys.argv[3]),int(sys.argv[4]),int(sys.argv[5]),float(sys.argv[6]),float(sys.argv[7]),sys.argv[8])

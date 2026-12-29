@@ -1,0 +1,107 @@
+from build import *
+import math
+cv2.setNumThreads(1)
+def sha(p):
+ with open(p,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def reader(file):
+ return subprocess.Popen(['ffmpeg','-nostdin','-v','error','-threads','3','-i',str(file),'-map','0:v:0','-vf','extractplanes=y','-threads','1','-f','rawvideo','pipe:1'],stdout=subprocess.PIPE,bufsize=W*H)
+def probe(file):
+ return json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_type,codec_name,profile,width,height,pix_fmt,color_range,color_space,color_transfer,color_primaries,r_frame_rate,avg_frame_rate,duration,nb_frames','-of','json',str(file)]))['streams']
+def privacy_strength(Y,regions):
+ # Conservative central test excludes the blended margin. Edge activity is measured on every coded frame.
+ ret={}
+ for k,x,y,w,h,sig in regions:
+  b=13 if h>=52 else 7
+  roi=Y[y+b:y+h-b,x+b:x+w-b]
+  ret[k]=[int(cv2.absdiff(roi[:,1:],roi[:,:-1]).max()),int(roi.max()),round(float(roi.std()),3)]
+ return ret
+def collect_peak(peak,cur,j):
+ for k,vals in cur.items():
+  if k not in peak:peak[k]={'max':vals[:],'where':[j]*len(vals)}
+  for n,v in enumerate(vals):
+   if peak[k]['max'][n]<v:peak[k]['max'][n]=v;peak[k]['where'][n]=j
+def proj(A):
+ return cv2.resize(np.minimum(A,116),(96,A.shape[0]),interpolation=cv2.INTER_AREA)
+strip=proj(cv2.imread(str(prev/'cut/log_strip.png'),0))
+def locate(Y,last):
+ # Locate the actual text, preserving the original x spacing, allowing arbitrary real scroll speed.
+ lo=0 if last is None else max(0, last+774-86)
+ hi=len(strip) if last is None else min(len(strip),last+1390+134)
+ sample=proj(Y[774:1390,602:1298])
+ r=cv2.matchTemplate(strip[lo:hi],sample,cv2.TM_CCOEFF_NORMED)
+ score=float(r.max()); shift=int(r.argmax())+lo-774
+ if score<.92:
+  a=proj(Y[638:1470,602:1298])
+  r2=cv2.matchTemplate(strip,a,cv2.TM_CCOEFF_NORMED)
+  if r2.max()>score:score=float(r2.max());shift=int(r2.argmax())-638
+ if last is not None and last>0 and (shift-last>42 or shift-last<0):
+  lo2=last+160-82; hi2=last+1560+144
+  r3=cv2.matchTemplate(strip[lo2:hi2],proj(Y[160:1560,602:1298]),cv2.TM_CCOEFF_NORMED)
+  if r3.max()>.93:score=float(r3.max());shift=int(r3.argmax())+lo2-160
+ return shift,round(score,5)
+def verify_one(name):
+ rec=json.load(open(f'qc/{name}_masks.json'))
+ dst=Path(rec['file'])
+ details=rec['detail']
+ pp=probe(dst)
+ assert len(pp)==1
+ p=pp[0]
+ assert p['width']==W and p['height']==H and p['pix_fmt']=='yuv420p' and p['color_transfer']==p['color_space']==p['color_primaries']=='bt709'
+ assert p['r_frame_rate']=='30/1' and p['avg_frame_rate']=='30/1' and int(p['nb_frames'])==rec['frames']
+ assert abs(float(p['duration'])-rec['frames']/30)<.00001
+ dec=reader(dst);v1dec={}
+ perf={};motion=[];last=None;diff={};regions={r['frame']:r['masks'] for r in rec['regions']}
+ buf=bytearray(W*H)
+ for j in range(rec['frames']):
+  n=dec.stdout.readinto(buf);assert n==W*H
+  Y=np.frombuffer(buf,np.uint8).reshape(H,W)
+  if j in regions:active=regions[j]
+  collect_peak(perf,privacy_strength(Y,active),j)
+  if name=='scroll':
+   shift,score=locate(Y,last)
+   motion.append([j,shift,score])
+   last=shift
+  for d,meta in details.items():
+   first=meta['first_frame'];N=meta['frames']
+   if not(first<=j<first+N):continue
+   x,y,w,h=meta['xywh']
+   if d not in v1dec:
+    v1dec[d]=reader(prev/f'cut/{d}.mp4');diff[d]=[]
+   srcY=np.frombuffer(v1dec[d].stdout.read(w*h),dtype='uint8').reshape(h,w)
+   outY=Y[y:y+h,x:x+w]
+   mse=float(cv2.norm(srcY,outY,cv2.NORM_L2SQR)/(h*w))
+   diff[d].append(round(mse,7))
+  if j in {'expand':{32,33,37,40,55},'overview':{0,50,116,118,119,120},'preview':{0,42,43,44,45,46,48,49,100,101},'scroll':{0,940,1189},'delivery':{12,22,30,89},'player':{102}}.get(name,set()):
+   snap=cv2.resize(Y,(1512,949),interpolation=cv2.INTER_AREA)
+   cv2.imwrite(f'qc/{name}_{j}.jpg',cv2.convertScaleAbs(snap,alpha=255/219,beta=-16*255/219),[cv2.IMWRITE_JPEG_QUALITY,94])
+ assert not dec.stdout.read(1);assert dec.wait()==0
+ for dd in v1dec.values():assert dd.wait()==0
+ sim={}
+ for d,ms in diff.items():
+  sim[d]=dict(count=len(ms),mean_psnr=round(10*math.log10(255**2/np.mean(ms)),3),worst_psnr=round(10*math.log10(255**2/max(ms)),3),worst_frame=int(np.argmax(ms)),mean_rmse=round(float(np.sqrt(np.mean(ms))),5))
+ if motion:
+  Path('qc/scroll_offsets.json').write_text(json.dumps(motion))
+  print('scroll',motion[0],motion[-1],'min corr',min(m[2] for m in motion),'dy',np.min(np.diff([m[1] for m in motion])),np.max(np.diff([m[1] for m in motion])),flush=True)
+ summary=dict(probe=p,decode_frames=rec['frames'],contrast=perf,comparison_to_v1=sim,sha256=sha(dst))
+ print(name,perf,sim,flush=True)
+ Path(f'qc/verified_{name}.json').write_text(json.dumps(summary,indent=1))
+def verify_stills():
+ records=json.load(open('qc/stills_manifest.json'))
+ count=0
+ for r in records:
+  raw=cv2.imread(str(prev/r['origin']));safe=cv2.imread(r['file'])
+  assert raw.shape==safe.shape==(H,W,3)
+  diff=cv2.absdiff(raw,safe)
+  for k,x,y,w,h,sig in r['regions']:
+   diff[y:y+h,x:x+w]=0
+  assert diff.max()==0,r['tag']
+  for tag,(x,y,w,h) in r['detail'].items():
+   expected=cv2.imread(str(prev/f'cut/{tag}.png'))
+   assert np.array_equal(safe[y:y+h,x:x+w],expected),tag
+   count+=1
+ print('all stills',len(records),'v1 matching',count,flush=True)
+ Path('qc/verified_stills.json').write_text(json.dumps({'stills_count':len(records),'v1_matching_crops':count,'max_diff_outside_masks':0}))
+if __name__=='__main__':
+ if 'stills' in sys.argv:verify_stills()
+ for name in video:
+  if 'video' in sys.argv or name in sys.argv:verify_one(name)

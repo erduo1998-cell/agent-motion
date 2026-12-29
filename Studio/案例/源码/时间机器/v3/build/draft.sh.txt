@@ -1,0 +1,9 @@
+#!/bin/zsh
+set -euo pipefail
+mkdir -p edit qa build
+/bin/zsh src/build.sh
+build/film 960 2 - range 0 19039 1 2>review/画面排查一.log | ffmpeg -n -hide_banner -nostdin -loglevel error -f rawvideo -pixel_format bgra -video_size 960x720 -framerate 60 -i pipe:0 -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=lanczos,format=yuv420p' -c:v libx264 -preset veryfast -crf 18 -threads 8 -g 120 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -an -video_track_timescale 60000 -movflags +faststart 'review/画面排查一.mp4'
+ffprobe -v error -select_streams v -show_entries stream=width,height,r_frame_rate,nb_frames,pix_fmt,duration,codec_tag_string -of json 'review/画面排查一.mp4' > review/画面排查一.json
+tail -2 review/画面排查一.log
+cat review/画面排查一.json
+

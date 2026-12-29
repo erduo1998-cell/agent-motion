@@ -1,0 +1,41 @@
+"""Lock picture to the review copy, replace only the AAC payload. Check timestamps separately."""
+import sys
+sys.path.insert(0,'src')
+from assemble import *
+from quiet import QA
+def execute(values):
+    cmd=['ffmpeg','-hide_banner','-v','error','-y','-nostdin',*map(str,values)]
+    sp.run(cmd,check=True)
+def video_hash(src):
+    return sp.check_output(['ffmpeg','-v','error','-i',str(src),'-map','0:v:0','-c:v','copy','-f','hash','-hash','sha256','-']).decode().strip().split('=')[-1]
+def acode(wav,output):
+    execute(['-i',wav,'-map','0:a','-map_metadata','-1','-c:a','aac','-ar','48000','-ac','2','-b:a','320k','-movie_timescale','240000',output])
+    s,=probe(output)['streams']
+    assert s['start_pts']==0 and s['duration_ts']==S*D and s['codec_name']=='aac'
+def pair():
+    acode('mix/09-完整混音.wav','build/stereo.m4a')
+    acode('build/声画听审.wav','build/solo.m4a')
+    rows={}
+    for dst in [LIGHT,SUB,CLEAN,QA]:
+        prev=Path('../v3')/str(dst).replace('-v4-','-v3-')
+        src='build/solo.m4a' if dst==QA else 'build/stereo.m4a'
+        dst.parent.mkdir(exist_ok=True)
+        tmp=Path('build')/dst.name
+        extra=[] if dst!=QA else ['-metadata','title=AI 选择题 · 去口播听声画','-metadata:s:a:0','handler_name=样片原声、配乐、拟音、环境和观众反应']
+        execute(['-i',prev,'-i',src,'-map','0:v:0','-map','1:a:0','-map_metadata','-1','-map_chapters','-1','-c','copy',*meta(),*extra,tmp])
+        v,a=probe(tmp)['streams']
+        assert v['duration_ts']==D*60000 and v['avg_frame_rate']=='60/1' and int(v['nb_frames'])==N and v['display_aspect_ratio']=='4:3'
+        assert v['start_pts']==a['start_pts']==0 and a['duration_ts']==S*D and a['sample_rate']=='48000'
+        if dst in (CLEAN,SUB):muxcheck(tmp)
+        else:
+            assert (v['width'],v['height'])==(1440,1080)
+            frames(tmp,N)
+        x=video_hash(prev);y=video_hash(tmp)
+        assert x==y,(dst,x,y)
+        os.replace(tmp,dst)
+        if dst in (CLEAN,SUB):write('review/'+('有字' if dst==SUB else '母片')+'-ffprobe.json',probe(dst))
+        rows[dst.name]=dict(previous=str(prev),file=str(dst),new_sha256=y,old_sha256=x,identical=x==y,frame_count=N,fps=F,first_sample=0,last_sample_end=S*D,sound=src)
+        print('同画面',dst,x[:18],dst.stat().st_size,flush=True)
+        if dst==QA:write('review/审听版.json',dict(file=str(dst),width=v['width'],height=v['height'],frames=N,duration=D,bytes=dst.stat().st_size,sha256=sha(dst),source=[4,5,6,7,8]))
+    write('review/画面沿用校验.json',rows)
+if __name__=='__main__':pair()

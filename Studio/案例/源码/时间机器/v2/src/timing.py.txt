@@ -1,0 +1,132 @@
+from pathlib import Path
+import csv,json,os,re,sys
+import numpy as np,soundfile as sf
+from math import floor
+from difflib import SequenceMatcher
+from subprocess import run
+from hashlib import sha256
+SR=48000; FPS=60; F=800
+# Positions in the unspaced 1.18x read, frames added after each breath.
+stops=[
+(7.81,295,'指尖悬停，按下，四秒无旁白匹配间奏'),
+(16.85,30,'召集员工，椅子滑近'),
+(21.645,22,'开会，桌沿滑向吧台'),
+(25.745,73,'冰落杯，灯过到右边'),
+(31.75,19,'回答，装置回转'),
+(39.225,24,'手指停悬'),
+(47.575,82,'纸页跳过明天'),
+(52.655,32,'窗户打开'),
+(63.61,174,'未来的午后，展开完整乐句'),
+(71.79,41,'话锋转折'),
+(77.855,35,'世界来到眼前'),
+(84.59,49,'哪件事在动'),
+(88.185,16,'35岁，等待按键'),
+(91.135,42,'50岁，到站'),
+(95.675,109,'第二问，灯熄、后退'),
+(104.84,17,'可以得到的'),
+(108.75,21,'尚未发生的日子'),
+(111.1,34,'机器停止，换方向'),
+(115.31,25,'回忆的光'),
+(123.18,34,'跳过'),
+(129.185,28,'挑选一天'),
+(135.445,71,'放学铃声与下一幕'),
+(138.595,17,'高三'),
+(142.01,46,'放学路'),
+(143.87,35,'早餐'),
+(145.66,133,'乒乓来回'),
+(150.8,38,'100天'),
+(159.225,26,'三次反问后'),
+(165.085,149,'空教室，风和离开的脚步'),
+(171.65,26,'过渡期'),
+(178.805,19,'视野拉远'),
+(187.2,51,'人的全部十五年'),
+(194.0,25,'四次等'),
+(200.745,47,'四个音接在等后面'),
+(203.59,33,'门外的脚步'),
+(210.45,80,'回家的路，树影扫到按钮'),
+(214.58,45,'我会不会摁'),
+(215.775,20,'回答前抽空'),
+(216.47,78,'不会，手指收走'),
+(223.515,14,'保留困惑'),
+(230.99,72,'脚步跨过暗区'),
+(242.825,89,'时间没有停，镜头停'),
+(250.115,50,'四季行进'),
+(253.18,18,'抵达'),
+(258.64,39,'未来的下午'),
+(263.035,67,'反向按钮'),
+(267.625,27,'回到哪一天')]
+outro=360
+def frame(p):
+ return round(p*FPS)+sum(n for point,n,_ in stops if p>point)
+def fmt(f):return f'{f//3600:02}:{(f%3600)/60:06.3f}'
+def main():
+ for k,h in json.load(open('source/交付.json'))['files'].items():
+  if Path('source',k).exists():assert sha256(Path('source',k).read_bytes()).hexdigest()==h
+ if not Path('audio/118.wav').exists():run(['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-i','source/02-播客版.wav','-af','atempo=1.18','-ar','48000','-c:a','pcm_f32le','audio/118.wav'],check=True)
+ x,sr=sf.read('audio/118.wav',dtype='float32'); assert sr==SR
+ dur=len(x)/SR
+ length=frame(dur)+outro
+ y=np.zeros(F*length,dtype='float32')
+ mapping=[];p0=0;shift=0
+ for p,n,why in stops+[(dur,outro,'今天，球落到桌上，门外有人')]:
+  a,b=round(p0*sr),round(p*sr);v=x[a:b].copy()
+  # choose the cut at local room tone; avoid turning plosives into clicks
+  edge=round(.006*sr);ramp=np.linspace(0,1,edge)**1.4;v[:edge]*=ramp;v[-edge:]*=ramp[::-1]
+  gain=20*np.log10(np.sqrt(np.mean(v[-edge*2:]**2))+1e-9)
+  if gain>-39:print('Check',p,gain)
+  y[a+shift:b+shift]=v
+  mapping.append(dict(source_s=round(p0*1.18,6),speed_s=p0,speed_end=p,start=(a+shift)/SR,end=(b+shift)/SR,sample0=a+shift,samples=b-a,addFrames=n,why=why))
+  p0=p;shift+=F*n
+ sf.write('mix/01-旁白.wav',y,sr,subtype='PCM_24')
+ meterSrc,_=sf.read('mix/01-旁白.wav',dtype='float32')
+ meter=np.sqrt((meterSrc.reshape(-1,800)**2).mean(axis=1))
+ meter=np.clip((meter/.117)**.735,0,1)
+ np.convolve(meter,[.17,.31,.35,.17],"same").astype('float32').tofile("art/vo.bin")
+ json.dump(dict(fps=FPS,sr=SR,frames=length,seconds=length/FPS,speed=1.18,actual_speed=317.841208/dur,segments=mapping),open('edit/时间映射.json','w'),ensure_ascii=False,indent=1)
+ rows=list(csv.reader(open('source/段落切点.csv')))[1:]
+ with open('plan/时间轴.tsv','w') as outf:
+  for num,a,b,l,s in rows:
+   a=float(a)/1.18;b=float(b)/1.18
+   t0=next((pp for pp,n,_ in stops if abs(a-pp)<.06),a)
+   t1=next((pp for pp,n,_ in stops if abs(b-pp)<.06),b)
+   start=frame(t0+.001);end=frame(t1);print(num,start,end,fmt(start),round(start/FPS,3),round(end/FPS,3),s[:22],sep='\t',file=outf)
+ gaps=[];spoken=[]
+ ms=240
+ env=np.sqrt(np.mean(x[:len(x)//ms*ms].reshape(-1,ms)**2,1))
+ for m in mapping:
+  u,v=m['speed_s'],m['speed_end'];h=round((m['start']-u)*60)
+  ix=np.flatnonzero(env[round(u*200):round(v*200)]>.015)
+  first=round(u*200)+ix[0];last=round(u*200)+ix[-1]
+  spoken.append((int(np.floor(first*.3))+h-1,int(np.ceil((last+1)*.3))+h+6))
+ # In the edited voice at 47.10 a short mouth sound and inhalation precede 我.
+ # The first syllable starts with the measured energy rise in frame 2852.
+ spoken=[(2851 if a==2826 and b==3309 else a,b) for a,b in spoken]
+ spoken[-1]=(spoken[-1][0],spoken[-1][1]+6)
+ gaps=[[p[1],q[0]] for p,q in zip(spoken,spoken[1:])]
+ gaps.append([spoken[-1][1],length])
+ cues=[];lines=open('plan/实声.txt').read().strip().splitlines()
+ for i,line in enumerate(lines):
+  sec,content=line.split(' ',1);sec=float(sec);zh,en=content.split('|')
+  a=frame(sec)
+  stopsb=[p for p,n,_ in stops if sec>p];sid=len(stopsb)
+  nsec=float(lines[i+1].split(' ',1)[0]) if i+1<len(lines) else dur+1
+  b=min(frame(nsec),spoken[sid][1])
+  a=max(a,spoken[sid][0])
+  if b-a<20:print('short',zh,(b-a))
+  cues.append(dict(start=a,end=b,zh=zh,en=en))
+ text=''.join(c['zh'] for c in cues)
+ for k in ['source/实读文字.txt']:
+  clean=lambda x:re.sub('[^0-9A-Za-z一-龥]','',x)
+  assert clean(open(k).read())==clean(text)
+ assert not any(c['end']>d['start'] for c,d in zip(cues,cues[1:]))
+ assert all(any(a<=c['start']<c['end']<=b for a,b in spoken) for c in cues)
+ json.dump(cues,open('captions/cues.json','w'),ensure_ascii=False,indent=1)
+ json.dump(dict(narration_ranges=spoken,blank_ranges=gaps,ink_ranges=[]),open('captions/layout.json','w'),ensure_ascii=False,indent=1)
+ with open('plan/气口.tsv','w') as out:
+  for m in mapping:
+   print(m['speed_end'],round(m['end'],3),m['addFrames'],round(m['end']+m['addFrames']/60,3),m['why'],sep='\t',file=out)
+ with open('plan/字幕对位.tsv','w') as out:
+  for i,c in enumerate(cues):
+   print(i+1,c['start'],c['end'],round(c['start']/60,3),round(c['end']/60,3),c['zh'],sep='\t',file=out)
+ print('N',len(cues),length,'duration',fmt(length))
+if __name__=='__main__':main()

@@ -1,0 +1,18 @@
+from plates import *
+import concurrent.futures
+def board(name,ls):
+ n=3;W=540;H=339;out=np.zeros((math.ceil(len(ls)/n)*(H+24),n*W,3),np.uint8)
+ def one(z):
+  k,t=ls[z];pts,m=read(k,t)
+  # Mask known private fields, plus extra left side for setup animation.
+  m=protect(m,mask_for(k,t))
+  if k==1 and 325<t<326.95:
+   f=m[756:,0:1450];f[:]=cv2.resize(cv2.resize(f,(20,18),interpolation=cv2.INTER_AREA),(1450,len(f)))
+  x=z%n*W; y=z//n*(H+24);out[y:y+H,x:x+W]=cv2.resize(m,(W,H),interpolation=cv2.INTER_AREA);cv2.putText(out,'%s / %.3f'%(k,pts/600),(x+6,y+H+16),cv2.FONT_HERSHEY_PLAIN,1,(0,220,255),1,cv2.LINE_AA)
+ with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:list(ex.map(one,range(len(ls))))
+ cv2.imwrite('review/'+name+'.jpg',out,[cv2.IMWRITE_JPEG_QUALITY,95])
+if __name__=='__main__':
+ board('a',[(1,t) for t in [36,37.5,39.02,58,59.1,77,110,225,236,274,298,303]])
+ board('b',[(1,t) for t in [326.8,327.05,328,330,334,335.1,335.6,338,339,345,347,349,350.05,350.27,351,352,353,354]])
+ board('c',[(1,t) for t in [380,382.3,384.4,386.05,386.96,387.25,395,479.88,488.6,527.68,690.79,732.34]])
+ board('d',[(2,t) for t in [.2,1,2,2.8,6.5,7.85,8.5,11,15,17,18.15,19.35,23,27,32,35.5,38,41]])

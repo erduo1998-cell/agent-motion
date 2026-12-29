@@ -1,0 +1,19 @@
+"""TL01, 30 fps [0,3966). Opening. Full-resolution safe."""
+from director.stage import slate
+from .arrival import cold, greeting, team, real_open
+from .example import example
+from .technical import technical
+from .announcement import announcement
+from .previews import previews
+
+def render(k,f,live):
+ if f<64:return cold(k,f)
+ if f<189:return greeting(k,f,live)
+ if f<285:return slate(k,f,189,285,'通用智能体项目制')
+ if f<519:return team(k,f)
+ if f<704:return real_open(k,f,live)
+ if f<1470:return example(k,f,live)
+ if f<2212:return technical(k,f,live)
+ if f<2713:return announcement(k,f,live)
+ if f<3838:return previews(k,f,live)
+ return slate(k,f,3838,3966,'为什么')

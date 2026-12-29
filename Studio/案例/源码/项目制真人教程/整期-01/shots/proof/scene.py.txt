@@ -1,0 +1,451 @@
+"""TL01 • Study / Act. Absolute timeline, no simulated product UI."""
+from director.stage import *
+from art.kit import *
+from art.titles import _initial, _STEP_COLORS
+from snow.scene import frame as snow
+from .layout import *
+
+DARK=(36,51,81)
+SEA=(69,92,129)
+LAB='Codex · 构图盲测'
+
+def pulse(f,a,b):
+ return math.sin(math.pi*phase(f,a,b))**2
+
+def slide(f,a,b):
+ t=phase(f,a,b)
+ return 1-(1-t)**3*(1+3*t-9.5*t*t)
+
+def _type(k,im,text,x,y,size,start,dur,f,color=INK,weight='medium',al=1):
+ # Reveal the actual text through an advancing insertion point. Never resize type.
+ q=phase(f,start,start+dur)
+ if q<=0:return
+ n=min(len(text),math.floor(len(text)*q)+1)
+ k.text(im,text[:n],x,y,size,color,weight,'lm',al)
+ if q<1:
+  x2=x+k.tw(text[:n],size,weight)+4
+  k.rect(im,(x2,y-.56*size,x2+2,y+.56*size),1,SEA,al)
+
+@lru_cache(4)
+def _sheet(s):
+ k=Kit(s)
+ im=k.layer()
+ k.paper(im,480,315,686,382)
+ k.text(im,'构图步骤',480,239,26,INK,'medium','mm')
+ k.text(im,RULE,480,325,42,INK,'bold','mm')
+ return im.crop(tuple(round(a*s) for a in (66,64,894,566)))
+
+def sheet_at(k,im,x,y,z=1,al=1):
+ if al<=0 or z<.001:return
+ v=_sheet(k.s)
+ if z!=1:v=v.resize((max(1,round(v.width*z)),max(1,round(v.height*z))),RES.BICUBIC)
+ k.paste(im,v,x,y,al,'mm')
+
+def step(k,f,letter):
+ im=k.bg(f/30)
+ study=letter=='S'
+ at,zh,one,two=(21763,21768,21803,21833) if study else (23093,23097,23123,23160)
+ word='研究' if study else '处置'
+ first,second=('正反例对照','新窗口盲测') if study else ('管用的写回','偶发的关掉')
+ hue=_STEP_COLORS['PDSA'.index(letter)]
+ if study and f<21756:
+  if f==21748:
+   k.paper(im,480,315,686,382)
+   k.text(im,'构图步骤',480,239,26,INK,'medium','mm')
+   k.text(im,RULE,480,325,42,INK,'bold','mm')
+   return im
+  z=u(f,21748,21756)
+  sheet_at(k,im,480+10*z,315-56*z,1-.31*z,1-z)
+ a=out(phase(f,at-8,at+4)); b=out(phase(f,zh-6,zh+6))
+ aa=u(f,at-8,at-1)
+ x=350-58*(1-a);y=304+20*(1-a)
+ if aa:
+  k.glow(im,x,y,190,hue,.19*aa)
+  k.paste(im,_initial(letter,round(218*k.s*(.74+.26*a)),True),x,y,aa,'mm')
+ k.text(im,word,474+38*(1-b),306,80,WHITE,'bold','lm',u(f,zh-6,zh+1),4)
+ line=u(f,zh,zh+9)
+ if line:k.rect(im,(474,382,474+60*line,387),2.5,hue,line)
+ for t,xx,title in ((one,448,first),(two,512,second)):
+  q=out(phase(f,t-3,t+14))
+  k.text(im,title,xx,477-17*q,26,WHITE,'medium','rm' if t==one else 'lm',u(f,t-3,t+8))
+ q=u(f,two-3,two+8)
+ if q:
+  hair(k,im,480,449,480,471,hue,.75*q,2)
+  if study:hair(k,im,469,460,491,460,hue,.75*q,2)
+ return im
+
+def test_snow(k,f):
+ im=k.bg(f/30)
+ label(k,im,'Codex · 协作示意')
+ q=slide(f,22048,22091)
+ # A single 16:9 print pulls away to reveal its corrected counterpart.
+ a=u(f,22004,22020)
+ cx=mix(480,257,q)
+ width=mix(824,410,q)
+ cy=mix(327,310,q)
+ early=1-a
+ pair=[centered(cx,cy+19*early,width*(1-.08*early)),centered(480+(703-480)*q,310+(1-q)*42,410)]
+ ty=mix(54,121,q)
+ title_a=1-u(f,22043,22054)
+ if title_a:k.text(im,'《去看雪》02',905,54,21,WHITE,'medium','rm',title_a)
+ k.text(im,'《去看雪》02',480,145-24*q,35,WHITE,'bold','mm',u(f,22072,22092))
+ for i in [1,0]:
+  b=pair[i]
+  x,y=point(b,.5,.5);w=b[2]-b[0]
+  al=1 if not i else u(f,22056,22076)
+  if al<=0:continue
+  markat=22276 if i else 22228
+  hit=pulse(f,markat-9,markat+11)
+  if hit:b=centered(x,y,w*(1-.018*hit))
+  k.shadow(im,b,15,18,10,.45*al)
+  # Decode a constant raster while the camera moves, keeping the painted sky continuous.
+  raster=round((832 if not i else 424)*k.s)
+  tile=snow(raster,float(i),(f-22004)/30)
+  k.fit(im,tile,b,15,al)
+  k.rect(im,b,15,None,.33*al,WHITE,1.1)
+  flash=win(f,22021,22039,22111,22139) if not i else u(f,22092,22112)*(1-u(f,22111,22138))
+  if flash:
+   k.rect(im,nested(b,TITLE),4,INK,al*flash*.25)
+   window(k,im,nested(b,TITLE),BEAM,al*flash,.9)
+   snowtype(k,im,b,a=al*flash)
+  # The same rule is checked against both, in voice order.
+  onset=22192 if i else 22141
+  verify=u(f,onset,onset+18)
+  color=MINT if i else COPPER
+  if verify:
+   box=nested(b,TITLE)
+   window(k,im,box,color,al*verify,verify)
+   if i: snowtype(k,im,b,a=u(f,22201,22218))
+   else:
+    overlap=nested(b,(.633,.135,.857,.389))
+    k.rect(im,overlap,3,(238,79,72),.44*verify,WHITE,1.2)
+    l,t,r,bo=overlap
+    for v in range(0,int(r-l+bo-t),11):
+     xa,ya=max(l,l+v-(bo-t)),min(bo,t+v)
+     xb,yb=min(r,l+v),max(t,t+v-(r-l))
+     if xb>xa:hair(k,im,xa,ya,xb,yb,BEAM,verify*.68,1.4)
+  scan=phase(f,onset-15,onset+12)
+  if 0<scan<1:
+   # Sweep terminates at the far edge of the reserved title zone.
+   X=mix(b[0],b[2]-4,scan)
+   k.glow(im,X,b[1]+72,62,color,.23*math.sin(math.pi*scan))
+   hair(k,im,X,b[1]+18,X,b[3]-18,WHITE,.8*math.sin(math.pi*scan),1.7)
+  assertive=u(f,markat-7,markat+1)
+  desc='留出片名' if i else '压住片名'
+  if verify:
+   k.text(im,desc,x,469,23,WHITE,'medium','mm',verify)
+  if assertive:
+   sign(k,im,x-39,522,15+hit*2,phase(f,markat-7,markat),'tick' if i else 'stop',assertive,color)
+   k.text(im,'放行' if i else '拦下',x-9,522,29,color,'bold','lm',assertive)
+   k.rect(im,b,15,None,assertive*.85,color,1.9)
+ return im
+
+def new_session(k,f):
+ im=k.bg(f/30)
+ label(k,im,LAB,alpha=u(f,22320,22337))
+ t=slide(f,22318,22347)
+ p=pulse(f,22366,22378)
+ opened=u(f,22373,22411)
+ wide=slide(f,22375,22419)
+ ring=u(f,22324,22339)*(1-u(f,22375,22388))
+ x=480; y=303+33*(1-t)
+ if ring:
+  k.glow(im,x,y,166,ICE,.14*ring)
+  sign(k,im,x,y,46*t-5*p,phase(f,22323,22343),'plus',ring,ICE,(36,44,74,255))
+ k.text(im,'新会话',906,54,18,MUTED,'medium','rm',win(f,22386,22402,22428,22440))
+ text_t=u(f,22332,22349)
+ k.text(im,'新会话',480,410-11*text_t-184*opened,33,WHITE,'bold','mm',text_t*(1-u(f,22374,22387)))
+ # The blank sheet contains only a caret before the assignment arrives.
+ if wide>0:
+  bw,bh=70+756*wide,70+390*wide
+  yy=303+15*wide
+  k.paper(im,480,yy,bw,bh,alpha=u(f,22378,22396))
+  fade=u(f,22396,22404)*(1-u(f,22437,22443))
+  if fade:
+   k.rect(im,(115,138,118,172),1.4,SEA,fade*(.62+.38*math.cos((f-22416)*.24)))
+ if f<22385:
+  t=u(f,22342,22372)
+  k.cursor(im,672-179*t,465-147*t,p,u(f,22341,22354)*(1-u(f,22373,22385)))
+ return im
+
+def assignment(k,f):
+ im=new_session(k,f)
+ al=u(f,22440,22456)
+ k.text(im,'任务原文与候选示意',906,54,18,MUTED,'medium','rm',al)
+ line1,line2,line3,_=BRIEF[0].split('。')
+ _type(k,im,line1+'。',106,156,30,22443,12,f,INK,'bold')
+ _type(k,im,line2+'。',116,217,23,22454,28,f)
+ _type(k,im,line3+'。',116,259,23,22482,16,f)
+ for i,row in enumerate(BRIEF[1:]):
+  at=22517+i*6
+  q=slide(f,at-15,at+4)
+  t=u(f,at-13,at)
+  if not t:continue
+  x=230+250*i
+  y=369+22*(1-q)
+  b=centered(x,y,226*(.88+.12*q))
+  picture(k,im,i,b,t,light=.4)
+  k.text(im,row.split(' [')[0],x,469+12*(1-q),23,INK,'bold','mm',t)
+  k.text(im,row.split('灯塔 ')[1],x,508+12*(1-q),18,DARK,'medium','mm',t)
+ # No title instruction is added to the submitted task.
+ return im
+
+def rules(k,f):
+ im=k.bg(f/30)
+ label(k,im,LAB)
+ k.text(im,'项目规则示例',906,54,18,MUTED,'medium','rm')
+ # Two linked rules, brought forward in reading order.
+ q=out(phase(f,22622,22652))
+ a=u(f,22622,22644)
+ x=85-22*q
+ k.text(im,'AGENTS.md',x,172,39,ICE,'bold','lm',a)
+ k.text(im,'通用规则.txt',x+258,172,21,MUTED,'medium','lm',a)
+ k.text(im,'构图按本项目的构图步骤出稿，',x,238,26,WHITE,'medium','lm',a)
+ k.text(im,'标出主体位置。',x,278,26,WHITE,'medium','lm',a)
+ l=u(f,22665,22684)
+ if l:
+  X=x+7*26
+  hair(k,im,X,259,X+104*l,259,GOLD,l,2.5)
+ b=out(phase(f,22684,22708))
+ y=394+21*(1-b)
+ alpha=u(f,22684,22701)
+ k.text(im,'Skill',x,y,40,GOLD,'bold','lm',alpha)
+ k.text(im,'构图步骤.txt',x+114,y,21,MUTED,'medium','lm',alpha)
+ k.text(im,RULE+'。',x,y+65,26,WHITE,'medium','lm',alpha)
+ z=u(f,22645,22668)
+ if z:
+  B=centered(710,311,376)
+  k.shadow(im,B,14,17,7,.4*z)
+  k.gradient(im,B,[(35,54,94),(58,80,128),(33,66,113)],14,.86*z,87)
+  k.rect(im,B,14,None,z*.62,ICE,1.4)
+  for v in np.linspace(.1,.9,9):
+   X,Y=point(B,v,v)
+   hair(k,im,X,B[1],X,B[3],ICE,.12*z,1)
+   hair(k,im,B[0],Y,B[2],Y,ICE,.12*z,1)
+  zone=u(f,22682,22709)
+  r=nested(B,TITLE)
+  window(k,im,r,BEAM,zone,zone)
+  k.text(im,'片名区',*point(r,.5,.5),21,BEAM,'medium','mm',u(f,22702,22714))
+  k.text(im,'右上角留白',710,466,23,BEAM,'medium','mm',u(f,22704,22720))
+ return im
+
+def reveal(k,f):
+ im=k.bg(f/30)
+ label(k,im,LAB)
+ k.text(im,'结果可视化',906,54,18,MUTED,'medium','rm')
+ move=slide(f,22950,22988)
+ k.text(im,'《去看海》01',480,129,35,WHITE,'bold','mm',win(f,22747,22763,22950,22966))
+ for i in (0,2,1):
+  ok=i==WIN
+  x=190+290*i
+  arriving=slide(f,22742+i*5,22780+i*5)
+  al=u(f,22742+i*5,22768+i*5)
+  drop=u(f,22950,22970)
+  if not ok: al*=1-drop
+  if al==0:continue
+  zone=u(f,22796+i*5,22818+i*5)
+  judge=u(f,22834+i*8,22855+i*8)
+  tint=MINT if ok else COPPER
+  width=267*(.86+.14*arriving)
+  box=centered(x,300+50*(1-arriving),width)
+  if ok:
+   box=between(box,centered(319,314,526),move)
+  else:
+   box=centered(mix(x,480,drop*.48),300+50*(1-arriving)+drop*56,width*(1-.18*drop))
+  picture(k,im,i,box,al,zone,judge,.18+.82*pulse(f,22785+i*5,22829+i*5)+.68*pulse(f,23026,23075))
+  assess=u(f,22844+7*i,22865+7*i)
+  k.text(im,BRIEF[i+1][0],x,441-15*assess,30,WHITE,'bold','mm',al*(1-drop))
+  k.text(im,'留白' if ok else '相交',x,480-10*assess,23,tint,'medium','mm',al*assess*(1-drop))
+  if assess:k.rect(im,box,13,None,al*.84*assess,tint,1.8)
+  if ok and move>0:
+   # Correct edge-to-edge distance as a fraction of the entire sheet.
+   a=u(f,22970,22991)
+   x1,y1=point(box,CANDS[WIN][2],.604)
+   x2,y2=point(box,TITLE[0],.604)
+   hair(k,im,x2,point(box,0,TITLE[3])[1],x2,y2+7,BEAM,a*.83,1.25)
+   hair(k,im,x1,y1-7,x1,y1+7,BEAM,a,1.8)
+   hair(k,im,x1,y1,mix(x1,x2,a),y2,BEAM,a,2)
+   k.text(im,'21.5%',(x1+x2)/2,y1-21,21,BEAM,'bold','mm',a)
+   k.text(im,'《去看海》01',319,112,30,WHITE,'bold','mm',u(f,22970,22989))
+   k.text(im,'乙',319,511,33,MINT,'bold','mm',u(f,22973,22986))
+ # The record is taken from the delivered copy, not a fabricated chat message.
+ show=u(f,22965,22984)
+ x=623+19*(1-show)
+ k.text(im,'交付原文节选',x,177,20,MUTED,'medium','lm',show)
+ k.text(im,REPLY[2],x,236,30,WHITE,'bold','lm',show)
+ sign(k,im,x+216,236,17+2*pulse(f,23004,23026),phase(f,23003,23014),'tick',u(f,23003,23010),MINT)
+ hair(k,im,x,284,x+244,284,MUTED,.34*show,1.3)
+ text=DETAIL.replace('，','，\n').replace('相隔','相隔\n').splitlines()
+ for j,part in enumerate(text):
+  t=u(f,22977+5*j,22991+5*j)
+  k.text(im,part,x,330+40*j+8*(1-t),23,BEAM if j==2 else WHITE,'medium','lm',t)
+ return im
+
+def _rule_panel(k,im,f,x,y,z,alpha=1):
+ # Original paper and typography remain attached through the pullback.
+ w=686*z;h=382*z
+ k.paper(im,x,y,w,h,alpha=alpha)
+ k.text(im,'构图步骤',x,y-76*z,max(18,26*z),INK,'medium','mm',alpha)
+ k.text(im,RULE,x,y+10*z,42*z,INK,'bold','mm',alpha)
+ t=u(f,23225,23241)
+ if t:
+  hit=pulse(f,23267,23279)
+  ready=u(f,23273,23282)
+  label_scale=max(.79,z)
+  r=(69+18*ready-3*hit)*label_scale
+  yy=y+113*z
+  k.rect(im,(x-r,yy-24*label_scale,x+r,yy+24*label_scale),24*label_scale,DARK,t*alpha)
+  if f<=23274:k.text(im,'写回',x,yy,22*z,WHITE,'medium','mm',alpha*t*(1-u(f,23269,23275)))
+  else:
+   sign(k,im,x-45*label_scale,yy,11*label_scale,ready,'tick',alpha*t*ready,MINT)
+   k.text(im,'已写回',x+14*label_scale,yy,24*label_scale,MINT,'medium','mm',alpha*t*ready)
+  if f<23293:
+   a=u(f,23239,23273)
+   k.cursor(im,670-145*a,534-99*a,hit,u(f,23236,23248)*(1-u(f,23276,23290)))
+
+@lru_cache(2)
+def sea_plates(width):
+ # Isolate the lit glass, the warm halo, and the horizontal flare on the actual painting.
+ # This is a post-production cue. The Codex test supplied only the chosen layout.
+ bright=pic('sea_01',width)
+ w,h=bright.size
+ x=np.arange(w,dtype='f')[None,:]/w-.27
+ y=np.arange(h,dtype='f')[:,None]/h-.349
+ glow=np.exp(-1*((x/.076)**2+(y/.130)**2))
+ pane=np.clip((.043-np.abs(x))*460,0,1)*np.clip((.044-np.abs(y))*400,0,1)
+ flare=np.exp(-((x/.285)**2+(y/.012)**2))
+ a=np.asarray(bright).astype('f')
+ mono=cv2.cvtColor(a,cv2.COLOR_RGB2GRAY)
+ shine=np.clip((mono-82)/121,0,1)
+ cut=np.maximum.reduce([.71*glow*shine,.35*flare*shine,.965*pane*shine])
+ cool=(.45+.56*(mono[:,:,None]/255))*np.array([31,57,87],dtype='f')
+ dark=Image.fromarray(np.clip(a*(1-cut[:,:,None])+cool*cut[:,:,None],0,255).astype('uint8'))
+ return dark,bright
+
+def backport(k,f):
+
+ im=k.bg(f/30)
+ al=1-u(f,23430,23445)
+ label(k,im,'Codex · 协作示意',alpha=al)
+ arrive=slide(f,23198,23229)
+ p=slide(f,23288,23325)
+ group=u(f,23410,23439)
+ outpaper=u(f,23434,23455)
+ # The finished poster comes out from the documents, and gets a separate attribution.
+ if f>=23382:
+  v=slide(f,23408,23471)
+  b=centered(480,317+(1-v)*3,mix(584,834,v))
+  # The lens moves from the chosen poster to the same patch of light in the room.
+  guide=u(f,23492,23516)
+  destination=(-49.40,106.05,970.60,679.80)
+  b=between(b,destination,guide)
+  z=u(f,23382,23408)
+  if z:
+   k.shadow(im,b,18,20,9,.45*z)
+   dark,bright=sea_plates(round(1024*k.s))
+   light=u(f,23481,23492)
+   k.fit(im,blend(dark,bright,light),b,18,z)
+   k.rect(im,b,18,None,z*.47,WHITE,1)
+   bx,by=point(b,.27,.35)
+   fl=pulse(f,23478,23506)+.48*u(f,23504,23516)
+   k.glow(im,bx,by,138+35*fl,BEAM,.34*fl)
+   k.glow(im,bx,by,65,(255,253,235),.79*fl)
+   snowtype(k,im,b,'去看海',a=u(f,23444,23470))
+   label(k,im,'按乙出图 · 后期示意',alpha=win(f,23445,23459,23508,23516))
+   k.text(im,'《去看海》01',906,54,20,WHITE,'medium','rm',win(f,23445,23459,23508,23516))
+ if f>=23455:return im
+ sx=mix(480,263,p);sy=315+50*(1-arrive)
+ zoom=(.86+.14*arrive)*(1-.415*p)
+ # Handoff and change log are illustrations of how to keep the amendment.
+ for j,(head,detail,hit) in enumerate([('项目交接单','下一期沿用构图步骤',23322),('变更记录','新增右上角留白检查',23355)]):
+  q=slide(f,hit-19,hit+6)
+  a=u(f,hit-19,hit-3)*(1-u(f,23420+4*j,23436+4*j))
+  if not a:continue
+  xx=mix(480,700,q)*(1-group)+480*group
+  yy=mix(315,228+174*j,q)*(1-group)+315*group
+  k.paper(im,xx,yy,370,146,alpha=a)
+  k.text(im,head,xx-143,yy-27,25,INK,'bold','lm',a)
+  k.text(im,detail,xx-143,yy+26,22,DARK,'medium','lm',a)
+  sign(k,im,xx+132,yy-27,13,phase(f,hit-8,hit),'tick',a,(53,112,105))
+ # Keep the front sheet on top as its successors spring from the edge.
+ _rule_panel(k,im,f,mix(sx,480,group)-590*outpaper,mix(sy,315,group),zoom*(1-.19*outpaper),1-outpaper)
+ return im
+
+def last_live(k,f,live):
+ v=.032*u(f,23517,23703)+.027*u(f,23807,23964)
+ im=crop(live,1+v,478,274)
+ if f<23528:
+  k.glow(im,225,315,145,BEAM,.38*(1-u(f,23516,23528)))
+ # Hand falling to the desk closes a single incident, with no product window.
+ if 23703<=f<23812:
+  a=slide(f,23703,23733)
+  t=u(f,23793,23812)
+  z=u(f,23703,23722)*(1-t)
+  y=172+25*(1-a)+20*t
+  x=164+56*t
+  w=190-152*t
+  h=59-27*t
+  if z:
+   B=(x-w/2,y-h/2,x+w/2,y+h/2)
+   k.shadow(im,B,30,11,4,.27*z)
+   k.gradient(im,B,((59,54,65),(45,43,63)),30,.94*z,65)
+   k.rect(im,B,30,None,.64*z,GOLD,1.3)
+   k.text(im,'偶发问题',x-20,y,24,WHITE,'medium','mm',z*(1-u(f,23790,23799)))
+   sign(k,im,x+60*(1-t),y,13-1.5*pulse(f,23792,23807),1,'close',z,GOLD)
+ return im
+
+def archive(k,f):
+ im=k.bg(f/30)
+ # The single accepted instruction stays intact. Repeated pages fan out and slip away.
+ fan=u(f,23993,24021)
+ thin=u(f,24024,24049)
+ archive=u(f,24046,24084)
+ rise=u(f,24050,24074)
+ if rise:k.folder(im,480,310+126*(1-rise),332,1,'生图项目',u(f,24050,24065))
+ if f>=24084:return im
+ cx=480
+ cy=313-41*fan*(1-thin)
+ for i in range(4,0,-1):
+  zoom=.785
+  spread=u(f,23990+i*4,24005+i*4)
+  peel=u(f,24022+3*i,24035+3*i)
+  alpha=spread*(1-peel)
+  if alpha:
+   x=cx+.5*i*11*spread-170*peel
+   y=cy+26*i*spread+24*peel
+   k.paper(im,x,y,686*zoom,382*zoom,alpha=alpha)
+ # On insertion, the document crosses behind the lip of the shared folder.
+ front=im.copy() if rise else None
+ t=u(f,24044,24068)
+ y=mix(cy,163,t)+168*u(f,24068,24084)
+ z=mix(.785,.34,t)
+ sheet_at(k,im,cx,y,z,1-u(f,24076,24084))
+ if f>=24068:
+  v=310+126*(1-rise)
+  mask=Image.new('L',k.size)
+  coords=[(320,v-33),(480,v-33),(523,v-56),(638,v-56),(625,v+115),(335,v+115)]
+  ImageDraw.Draw(mask).polygon([(round(x*k.s),round(y*k.s)) for x,y in coords],255)
+  im.paste(front,(0,0),mask)
+ return im
+
+def render(k,f,live):
+ assert 21748<=f<24100
+ if f<21864:return step(k,f,'S')
+ if f<22004:return live.copy()
+ if f<22020:return transfer(k,live,test_snow(k,f),phase(f,22004,22020),center=(440,395),mode='swipe')
+ if f<22315:return test_snow(k,f)
+ if f<22333:return transfer(k,test_snow(k,f),new_session(k,f),phase(f,22315,22333),center=(664,522),mode='lamp')
+ if f<22440:return new_session(k,f)
+ if f<22615:return assignment(k,f)
+ if f<22636:return transfer(k,assignment(k,f),rules(k,f),phase(f,22615,22636),mode='focus')
+ if f<22740:return rules(k,f)
+ if f<22762:return transfer(k,rules(k,f),reveal(k,f),phase(f,22740,22762),center=(735,302),mode='lamp')
+ if f<23070:return reveal(k,f)
+ if f<23085:return transfer(k,reveal(k,f),step(k,f,'A'),phase(f,23070,23085),mode='focus')
+ if f<23198:return step(k,f,'A')
+ if f<23204:return blend(step(k,f,'A'),k.bg(f/30),u(f,23198,23204))
+ if f<23215:return blend(k.bg(f/30),backport(k,f),u(f,23204,23215))
+ if f<23516:return backport(k,f)
+ if f<23967:return last_live(k,f,live)
+ if f<23982:return transfer(k,last_live(k,f,live),archive(k,f),phase(f,23967,23982),mode='lamp')
+ return archive(k,f)

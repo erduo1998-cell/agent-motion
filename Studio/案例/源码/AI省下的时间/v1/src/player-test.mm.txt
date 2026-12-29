@@ -1,0 +1,46 @@
+// Open selected ranges with Apple's media reader. No window, cache or network requests.
+#import <Foundation/Foundation.h>
+#import <AVFoundation/AVFoundation.h>
+#import <CoreMedia/CoreMedia.h>
+#import <CoreVideo/CoreVideo.h>
+#include <cstdio>
+int main(int argc,const char **argv){@autoreleasepool{
+ if(argc!=2)return 1;
+ NSString *src=[[NSFileManager defaultManager].currentDirectoryPath stringByAppendingPathComponent:[NSString stringWithUTF8String:argv[1]]];
+ NSURL *file=[NSURL fileURLWithPath:src];
+ AVURLAsset *a=[AVURLAsset URLAssetWithURL:file options:@{AVURLAssetPreferPreciseDurationAndTimingKey:@YES}];
+ AVAssetTrack *v=[a tracksWithMediaType:AVMediaTypeVideo].firstObject;
+ if(!a.playable || !v || [a tracksWithMediaType:AVMediaTypeAudio].count!=1){fprintf(stderr,"AVFoundation cannot load A/V pair\n");return 2;}
+ CGSize size=v.naturalSize;
+ int length=(int)llround(60*CMTimeGetSeconds(a.duration));
+ NSMutableArray *samples=[NSMutableArray array];
+ for(NSNumber *i in @[@12,@4711,@5246,@5901,@9431,@12274,@12728]){@autoreleasepool{
+  int n=i.intValue;
+  if(n+6>=length)break;
+  NSError *err=nil;
+  AVAssetReader *reader=[[AVAssetReader alloc]initWithAsset:a error:&err];
+  NSDictionary *fmt=@{(id)kCVPixelBufferPixelFormatTypeKey:@(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)};
+  AVAssetReaderTrackOutput *out=[AVAssetReaderTrackOutput assetReaderTrackOutputWithTrack:v outputSettings:fmt];
+  out.alwaysCopiesSampleData=NO;
+  if(!reader||![reader canAddOutput:out]){fprintf(stderr,"AVAssetReader cannot add video\n");return 3;}
+  [reader addOutput:out];reader.timeRange=CMTimeRangeMake(CMTimeMake(n,60),CMTimeMake(6,60));
+  if(![reader startReading]){NSLog(@"%@",reader.error);return 4;}
+  NSMutableArray *frames=[NSMutableArray array];unsigned width=0,height=0;
+  for(;;){
+   CMSampleBufferRef buf=[out copyNextSampleBuffer];if(!buf)break;
+   CVImageBufferRef im=CMSampleBufferGetImageBuffer(buf);
+   width=(unsigned)CVPixelBufferGetWidth(im);height=(unsigned)CVPixelBufferGetHeight(im);
+   int actual=(int)llround(60.*CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(buf)));
+   CFRelease(buf);
+   if(width!=3840 || height!=2880 || actual!=n+frames.count){fprintf(stderr,"Unexpected frame %d in range %d at %u x %u\n",actual,n,width,height);return 5;}
+   [frames addObject:@(actual)];
+  }
+  if(reader.status!=AVAssetReaderStatusCompleted || frames.count!=6){NSLog(@"decoder status %ld %@, %lu pictures",(long)reader.status,reader.error,frames.count);return 6;}
+  [samples addObject:frames];
+ }}
+ NSDictionary *info=@{@"asset":file.lastPathComponent,@"playable":@(a.playable),@"w":@(size.width),@"h":@(size.height),@"frames":@(length),@"fps":@(v.nominalFrameRate),@"sampled_frame_indices":samples};
+ NSData *d=[NSJSONSerialization dataWithJSONObject:info options:NSJSONWritingPrettyPrinted error:nil];
+ fwrite(d.bytes,1,d.length,stdout);
+ return 0;
+}}
+

@@ -1,0 +1,7 @@
+#!/bin/bash
+# Local Mac render. Source media is located by its stable catalog id in the project.
+set -euo pipefail
+cd "$(dirname "$0")"
+python3 score.py "$@"
+clang++ -O3 -fobjc-arc -std=c++17 -framework Foundation -framework Metal metal.mm -o render
+./render 1920 1440 60 540 | ffmpeg -nostdin -v error -f rawvideo -pixel_format rgba -s 1920x1440 -framerate 60 -i pipe:0 -i mix.wav -map 0:v -map 1:a -vf 'scale=out_color_matrix=bt709:flags=lanczos+accurate_rnd,format=yuv420p' -c:v libx264 -crf 15 -preset fast -threads 10 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -b:a 256k -movflags +faststart -metadata title='回声  ·  ECHO' -n echo.mp4

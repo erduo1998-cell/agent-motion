@@ -1,0 +1,306 @@
+"""一张照片先是聊天附件，再把画幅打开变成目光所及。所有位置只有雪景像素可以入镜。"""
+from design import *
+from options import slide,projection
+from chat import wx,wxbar,mottle,lift,PAPER,result,speech
+def phone(p,x,y,k=1,f=0,a=1,j=0):
+ # 动画之外由独立的马赛克覆盖，无原始帐号信息可读
+ with p.group(x,y,a=a,s=k,ry=17*j,rz=6*j):
+  if f<.999:
+   with p.group(a=1-sm(f,.19,.9)):
+    shadow(p,0,0,489,992,58,1.4)
+    p.box(0,0,493,991,'#151A20',62,rim=4)
+    for s in (-1,1):
+     mottle(p,31+s,0,s*317,446,298,31,22,16,.77)
+    p.box(0,0,485,983,'#46534D',58,.75,stroke=4)
+    p.box(0,0,480,977,'#B0B9B0',57,.39,stroke=2)
+  # 图像分离后双侧的遮挡仍然留在手机上
+  slide(p,SNOWPIC,0,0,452+1148*f,287+597*f,14*(1-f),1,.75*sin(f*pi),1-f,(.5,.43))
+def snowrect(p,t,x,y,w,h,r,zoom=1.,pan=(.5,.5),shine=0,night=0,frost=0,curtain=0):
+ # 聚焦路边本来就有的灯，记录坐标为安全裁片坐标
+ s=max(w/1104,h/710)*max(1,zoom);u=(1104-w/s)*pan[0];v=(710-h/s)*pan[1]
+ p.img(SNOWPIC,x,y,w,h,r,crop=(u,v,w/s,h/s),lod=-.32)
+ if night>0:
+  p.box(x,y,w,h,'#08162B',r,.38*night,to=opa('#0B1822',.043),ang=87)
+ if shine>0:
+  points=[(281,334,11),(319,334,9),(574,456,4),(639,441,6),(655,479,4),(696,472,5),(714,480,4),(610,523,6),(633,551,5),(648,562,6),(668,577,5),(691,592,6),(679,527,4),(625,397,4),(654,368,3),(451,499,5),(360,606,6),(838,310,5),(740,499,4),(229,509,8),(189,506,6),(137,507,8),(600,684,6)]
+  for i,(px,py,d) in enumerate(points):
+   xx=x-w/2+(px-u)*s;yy=y-h/2+(py-v)*s
+   a=sm(shine,i*.019,i*.019+.54)*(.86+.14*sin(p.t*2.24+i*1.26))
+   if abs(xx-x)>w/2-14 or abs(yy-y)>h/2-10:continue
+   d=d*s
+   p.glow(xx,yy,d*4.4,d*3.31,AMBER,.27*a)
+   p.glow(xx,yy,d*1.32,d*1.17,CIT,.84*a)
+   p.circle(xx,yy,d*.64,'#FFE7AB',a*.86,soft=d*.26)
+ if frost>0:
+  with p.group(x,y):dust(p,5,frost,129,0,0,w-.5,h-.5,-19.,73.,'#FFFFEB')
+ if curtain:
+  for k in [-1,1]:
+   p.box(x+k*w*.50,y,91,h,'#1B1D1F',0,.82*curtain,soft=24)
+   p.box(x+k*w*.503,y,43,h,'#352D22',0,.74*curtain,soft=4)
+def window(p,t):
+ s=ease(t,119.19,120.59)
+ if s<1:
+  with p.group(800,600-356*s,anchor=(800,600),rx=-13*s,a=1-.6*s):result(p,119.20)
+ room(p,0,s)
+ tilt=sin(s*pi)
+ x=800-798*(1-s);y=531-171*(1-s)
+ if t<122.84:
+  f=ease(t,121.08,122.84)
+  phone(p,x,y,.56+.44*s,f,sm(s,0,.25),tilt-.56*sin(f*pi))
+  if f>0:
+   p.box(800,1101,1600,199,DARK,0,.26*f,to=opa('#000000',0),ang=-90)
+  return
+ # 将附件的内框铺到放映口。由整座小镇移向远山，接着把目光交给钨丝灯。
+ dolly=ease(t,122.85,126.51);city=ease(t,126.42,129.44);rest=ease(t,129.46,131.42)
+ z=1+.23*dolly+.115*city-.325*rest
+ sun=sm(t,127.58,129.72)
+ p.box(800,528,1600,889,'#0A1922',0)
+ snowrect(p,t,800,531,1600,884,0,z,(.5+.005*dolly+.035*city,.43-.31*dolly+.553*city-.12*rest),sun,sm(t,126.61,127.98),.74*dolly*(1-rest),.38*dolly*(1-rest))
+ for k in (-1,1):p.box(800,531+k*443,1600,2.8,MILK,1,.13+.05*k)
+def anything(p,t):
+ room(p)
+ falloff=ease(t,131.43,132.83)
+ xx=800+223*falloff;yy=531-139*falloff
+ w=1600-757*falloff;h=884-348*falloff
+ if falloff>0:
+  p.glow(1056,542,695,515,'#315F6E',.416*falloff)
+  shadow(p,xx,yy,w,h,37*falloff,1,falloff)
+ with p.group(xx,yy,rx=-3.5*falloff,ry=-8.8*falloff,rz=4.46*falloff):
+  snowrect(p,t,0,0,w,h,37*falloff,1+.02*(1-falloff),(.54,.553),1-.72*falloff,1-falloff)
+  p.box(0,0,w,h,MILK,37*falloff,.73*falloff,stroke=3.2)
+ k=sm(t,132.342,133.32);decl=ease(t,135.87,136.92)
+ if k:
+  photo(p,367,353+96*(1-k),261,k,-6+2*sin(p.t*2.4))
+  # 两个「不限」从原话里一起拎出，按语音间隔点亮
+  with p.group(800,832+191*(1-k)-48*decl,a=k,s=.85+.15*k,rx=-27*(1-k)):
+   shell(p,0,0,1200,237,69,0,.8,.7,.3*t)
+   for i in (0,1):
+    dx=i*524-262;q=sm(t,133.41+1.29*i,134.11+1.29*i)
+    with p.group(dx,-9,ry=64*(1-q)):
+     p.img(INSET,0,0,433,153,14,crop=(1121+i*140,355,113,40),a=q*(1-decl))
+     drawpath(p,[(-212,68),(-157,72),(-65,66),(-14,69)],sm(t,133.87+1.19*i,134.46+1.19*i),4.8,GOLD,q*(1-decl))
+   if decl:
+    for i,c in enumerate('随便发挥'):
+     z=sm(t,136.025+i*.097,136.573+i*.097)
+     tx(p,c,(i-1.5)*139,43*(1-z),111,MILK if i>1 else GOLD,'sbk',z,rx=-71*(1-z))
+    if t>=137:
+     n=pop(t,137.19,138.035)
+     with p.group(242+156*n,0,s=max(.15,n),rz=19-32*n,a=sm(n)):
+      p.circle(0,0,128,GOLD)
+      tx(p,'?',0,-1,104,DARK,'pbk')
+   else:dots(p,234,0,a=1-sm(t,134.62,135.21))
+def route(p,x1,y1,x2,y2,r,k,deviate=0):
+ if not k:return
+ # 有厚度的拱形附件轨道，发送时只有附件本身在前景
+ with p.group(x1,y1):
+  w=x2-x1;h=y2-y1
+  drawpath(p,[(0,0),(w*.42,h*.25-r),(w*.65,h*.75-r),(w,h)],k,4,tint(MOSS,MINT,.79),.60)
+  for n in range(3):
+   u=(p.t*.62+n*.32+deviate)%1.
+   if u>k:continue
+   xx=3*u*(1-u)**2*w*.42+3*u*u*(1-u)*w*.65+u**3*w
+   yy=3*u*(1-u)**2*(h*.25-r)+3*u*u*(1-u)*(h*.75-r)+u**3*h
+   pin(p,xx,yy,16-3*n,sm(u,0,.17)*(1-sm(u,.82,1)))
+def people(p,t):
+ e=ease(t,138.99,139.847)
+ if e<1:
+  from evidence import anything as scales_scene
+  with p.group(800,600+414*e,a=1-e,anchor=(800,600),rx=18*e):scales_scene(p,138.973)
+ room(p,0,e)
+ h=pop(t,139.04,139.88)
+ other=pop(t,140.894,141.8)
+ wrong=sm(t,142.979,143.746);fix=ease(t,144.28,146.7);le=ease(t,147.25,148.93)
+ q=1-sm(fix,.38,.99)
+ with p.group(800,593-187*le,s=.78+.22*h-.17*le,a=e*(1-le),anchor=(800,593),rx=9*(1-e)):
+  t0=sm(t,139.23,140.77);t1=sm(t,141.04,143.43)
+  x=800+339*(1-fix);y=333+158*fix
+  # 起点是两件原始附件，终点是不同的收件人。
+  route(p,387,333,x,y,117,t0*(1-sm(fix,.23,.86)))
+  if other>0:
+   route(p,388,763,1139,763,103,t1*(1-sm(fix,.02,.44)),.431)
+   if fix>.06:route(p,1144,770,x+41,y+30,123,sm(fix,.06,.86)*(1-sm(fix,.86,1)),.431)
+  a=sm(t,139.80,140.97)
+  b=sm(t,142.017,143.61)
+  post=sm(fix,.13,.97)
+
+
+  if other>0 and fix<.98:
+   # 从右下方的我，飞回上面的 AI
+   with p.group(1139,760+16*bump(p.t,shift(143.92)+.16,.1),s=.94+.06*other+.096*bump(t,143.74,.19),a=sm(other)*(1-sm(fix,.26,.64))):
+    shell(p,0,0,477,240,63,0,1,wrong,.32*t)
+    xi=80*b
+    tx(p,'我',xi,0,82,GOLD if b>.7 else MILK,'sbk')
+
+  with p.group(x,y,s=.974+.026*h+.044*bump(t,140.9,.093)+.043*bump(t,146.43,.178)):
+   width=483+523*fix
+   shell(p,0,0,width,259+88*fix,73,0,1,.84,.39*t)
+   tx(p,'AI',82*a+249*fix,0,93+19*fix,GOLD,'eb')
+
+   if fix>.49:
+    p.box(191,0,2.6,143,MINT,1,.53*fix)
+  # 两个附件只有一个实体，从起点运动至着陆，不让终点的图标先行显示。
+  photo(p,mix(348,x-85-241*fix,a),mix(328,y,a)-97*sin(pi*a),245-95*a+46*fix,1,-6+6*a)
+  if other>0:
+   xx=mix(mix(355,1055,b),x,post);yy=mix(mix(751,760,b)-81*sin(pi*b),y,post)-154*sin(post*pi)
+   with p.group(xx,yy,rz=4-4*b+11*sin(post*pi),s=.52+.48*other,a=sm(other)):
+    slide(p,SNOWPIC,0,0,353-189*b+198*post,229-108*b+96*post,20)
+  if wrong>0 and fix<.75:
+   v=sm(t,143.11,143.72)
+   with p.group(433,735,a=sm(v)*(1-sm(fix,.01,.66))):
+    caret(p,-8,0,189,GOLD,1,1,-18+9*sin(3.6*p.t),1,1,bump(p.t,shift(144.)+.21,.064))
+    tx(p,'?',110,-73,146,MILK,'pbk',sm(t,143.412,143.881),rz=12)
+ if le>.001:
+  with p.group(800,774-200*le,s=.61+.39*le,a=le):
+   inputbar(p,0,0,1285,238,focus=1,phase=t*.21,plus=False)
+   photo(p,-488,0,158)
+   slide(p,SNOWPIC,-249,0,241,154,22)
+   caret(p,-65,0,94,GOLD,.8)
+
+def feel(p,t):
+ # 变化的取景、景深和色片。全部颜色都来自窗外原图中的物件。
+ plane=sm(t,155.34,156.8)
+ edit=sm(t,157.09,158.755)
+ spin=sm(t,159.36,160.74)
+ aside=ease(t,161.13,162.44);line=sm(t,162.72,164.41)
+ film=sm(t,164.88,166.87);out=ease(t,167.31,168.53)
+ w=1296+103*plane-710*aside
+ h=644+53*plane-251*aside
+ x=800-326*aside;y=495-43*plane-48*aside
+ with p.group(800,600-670*out,anchor=(800,600),rx=16*out,a=1-out):
+  with p.group(x,y,ry=-12*sin(plane*pi)+11*aside,rz=-3*aside):
+   shadow(p,0,0,w,h,33)
+   if t<156.77:
+    snowrect(p,t,0,0,w,h,34,1,(.5,.47),.029,0)
+   else:
+    snowrect(p,t,0,0,w,h,34,1+.048*edit-.038*aside,(.5,.47),edit,.51*edit,.52*edit*(1-aside))
+   p.box(0,0,w,h,MILK,34,.64,stroke=2.2)
+   filament(p,0,0,w,h,34,-.36+t*.31,.7*plane)
+   if plane:
+    # 可移动的取色环，依次停在天空、树、窗、灯
+    for j,(hx,hy,c) in enumerate([(.04,-.355,'#85ADE1'),(-.208,-.198,'#365073'),(.317,.038,'#1F304E'),(-.245,-.035,'#D8C5A4'),(.137,.247,'#E7974F')]):
+     tt=156.64+.49*j;z=sm(t,tt,tt+.62)
+     with p.group(w*hx,h*hy,a=z*(1-aside)):
+      p.circle(0,0,52+24*bump(t,tt+.36,.167),MILK,.95,stroke=3)
+      p.circle(0,0,38,c)
+  if t<156.95:
+   q=ease(t,151.84,153.35);r=ease(t,154.06,155.58)
+   xa=335+475*q-524*r;ya=923-414*q+409*r
+   a=1-plane
+   photo(p,xa,ya,184+53*q-53*r,a,4*sin(q*pi)-6*sin(r*pi))
+   g=sm(q,.694,1)*(1-sm(r,0,.37))
+   if g>0:
+    p.circle(xa,ya,306,GOLD,g,stroke=10)
+    p.line(xa-103,ya-101,xa+103,ya+101,11,GOLD,g)
+   pointer(p,xa+48,ya+38,.95,8*sin(q*pi),bump(t,151.94,.089)+bump(t,155.50,.10),swell(t,151.235,151.92,155.56,155.95))
+   if a>0:
+    with p.group(951,903,a=a):
+     p.box(0,0,881,109,DARK,42,.79)
+     tx(p,'放进雪地里',0,0,60,MILK,'pm',.88,track=.068)
+     p.line(-203,9,-203+399*sm(t,153.5,154.04),-9,6.8,GOLD,sm(t,153.5,154.04))
+  if plane:
+   for i,c in enumerate(['#85ADE1','#365073','#1F304E','#D8C5A4','#E7974F']):
+    z=pop(t,156.64+.49*i,157.31+.49*i)
+    px=800+(i-2)*211-329*aside-(i-2)*75*aside
+    py=896-153*aside
+    with p.group(px,py+39*(1-z),s=(.77+.23*z)*(1-.25*aside),a=sm(z)):
+     p.circle(0,6,108,'#031412',.46,soft=7)
+     p.circle(0,0,101,c,rim=2.76)
+     p.arc(0,0,113,2.5,MILK,.37*i,sm(z),.82)
+     if spin>0:
+      k=sm(t,159.02+i*.214,159.86+i*.214)
+      p.arc(0,0,133,6.5,GOLD,.57+sin(.8*t+i)*.1,.55*k,.94,ticks=48,weight=.22)
+   if aside<1:
+    with p.group(800,450,s=.86+.14*pop(t,157.01,157.82),a=swell(t,156.57,157.44,159.41,160.28)):
+     p.box(0,0,1406,700,'#0A191A',34,.49)
+     for j,c in enumerate('电影质感'):
+      v=sm(t,156.88+.107*j,157.53+.107*j)
+      tx(p,c,(j-1.5)*175,53*(1-v),149,MILK if j<2 else GOLD,'sbk',v,rx=52*(1-v))
+     drawpath(p,[(-74,100),(77,117),(126,88),(332,103)],sm(t,157.75,158.32),5,GOLD)
+  if aside:
+   with p.group(1194,546,a=aside,s=.82+.18*pop(aside),ry=-9*(1-aside)):
+    shell(p,0,0,543,707,57,0,.98,.33,.19*t)
+    # 基线是实际的挡块，拉到线下会弹回
+    ht=inter(t,161.75,-238,162.53,-159,163.936,34,164.08,18,164.31,34,165.29,-126,166.46,-198,167.3,-159)
+    yy=234-200*line
+    p.box(-139,0,11,497,'#0C1E1B',6)
+    p.box(-139,(ht-249)/2,9,249+ht,AMBER,5,.93)
+    scales(p,-48,0,496,ht/496,31,1,MILK,1,True)
+    p.box(10,yy,410*aside,6,GOLD,3)
+    tx(p,'底线',132,yy+63,57,GOLD,'sbk',sm(line,.29,.91))
+    pin(p,-139,ht,54)
+    pointer(p,-123,ht+5,.9,-9,bump(t,163.924,.088),swell(t,162.11,162.64,164.67,165.43))
+    roll=inter(t,164.67,0,165.72,69,166.85,224)
+    if film:
+     with p.group(104,-145,rz=roll,a=film):
+      p.arc(0,0,171,16,MINT,0,1,.96,ticks=64,weight=.21)
+      p.circle(0,0,122,CHAR,1,to='#596E5B',rim=4)
+      p.box(0,-44,8,34,GOLD,4)
+def mood(p,t):
+ if t<148.93:people(p,t);return
+ room(p)
+ u=ease(t,150.61,151.975)
+ if u<1:
+  with p.group(800,574+234*u,s=1-.23*u,a=1-u):
+   inputbar(p,0,0,1285,238,focus=1,phase=t*.21,plus=False)
+   photo(p,-488,0,158)
+   slide(p,SNOWPIC,-249,0,241,154,22)
+   words='你来决定怎么拍'
+   l=min(len(words),int(sm(t,149.02,150.56)*(len(words)+1)))
+   tx(p,words[:l],-66,0,67,MILK,'pm',align='l')
+   caret(p,-61+l*67,0,94,GOLD,.8)
+ if u>0:
+  with p.group(800+67*(1-u),546+173*(1-u),ry=-25*(1-u),rx=-5*sin(pi*u),anchor=(800,546),s=.31+.69*u,a=u):
+   feel(p,t)
+ if t>167.31:
+  v=ease(t,167.31,168.53)
+  flat(p,PAPER,v)
+  with p.group(800+730*(1-v),600+163*(1-v),ry=-15*(1-v),anchor=(800,600),a=v):
+   wxbar(p)
+   wx(p,'epic',769,553,.989,1,1)
+def send(p,t):
+ if t<168.53:mood(p,t);return
+ # 原录屏中间的示例，三个读点都从同一格原字抬升。
+ flat(p,PAPER)
+ exit=ease(t,176.53,177.89)
+ if exit<1:
+  q=sm(t,168.61,169.53);r=ease(t,174.03,175.16)
+  with p.group(800,600-904*exit,anchor=(800,600),a=1-exit):
+   wx(p,'epic',769,553-243*r,.989,1,1,dim=.69*q)
+   if r>0:
+    wx(p,'ref',769,718,.996,r,1,ani=pop(r),dim=.39)
+   speech(p,1,995,915,swell(t,169.28,169.66,176.97,177.45),513)
+   for j,(a,b,rect) in enumerate([(169.22,170.994,(47,223,446,41)),(170.817,172.97,(170,264,280,41)),(172.745,174.68,(519,223,446,41))]):
+    active=swell(t,a,a+.377,b-.27,b)
+    if active:
+     x,y,w,h=rect
+     p.box(769+(x+w*.5-679)*.989,553+(y+h*.5-223)*.989-243*r,w*.989+5,h+2,GOLD,9,active,stroke=3)
+     lift(p,'media/wx/epic.png',800,751-200*r,rect,active,'#2FCA80',DARK,sm(t,a+.36,b-.32),[(.09,.284),(.46,.72),(.58,.77)][j],3.426)
+   if r>0:
+    lift(p,'media/wx/ref.png',800,504,(27,23,727,41),r,'#2FCA80',CHAR,sm(t,175.08,176.04),(.54,.973),2.08)
+ if t>176.52:
+  wxbar(p,130,exit)
+  zoom=ease(t,179.47,181.04)
+  q=pop(t,176.88,177.73)
+  if q:
+   with p.group(800,600*(1-q),s=.75+.25*q,a=sm(q)*(1-zoom),anchor=(800,0)):
+    wx(p,'b',773,487,1.658)
+    k=sm(t,177.41,178.142);l=sm(t,178.23,178.93)
+    wx(p,'better',533,805,1.63,k,ani=pop(k))
+    wx(p,'message',723,957,1.49,l,ani=pop(l))
+    pointer(p,789,484+376*(1-sm(t,178.94,179.67)),.98,-13,bump(t,179.741,.083),sm(t,178.91,179.41)*(1-sm(t,179.89,180.2)))
+    ping(p,778,487,lin(t,179.743,180.152))
+  if zoom>0:
+   flat(p,'#030E0D',zoom)
+   aspect=mix(494/276,1920/804,zoom)
+   w=mix(821,1600,zoom)
+   cover(p,bvideo(p,0),mix(773,800,zoom),mix(487,545,zoom),w,w/aspect,18*(1-zoom),sm(zoom,.033,.69))
+def second(p,t):
+ sec=max(0,p.ft-shift(181.04))
+ flat(p,'#030E0D')
+ z=sm(sec,.59,2.365);k=sm(sec,2.341,4.679)
+ w=1600;h=670+119*z+63*k
+ cover(p,bvideo(p,sec),800,545,w,h,0,1,pan=(.5,.46),zoom=1+.04*sm(sec,4.95,7.5),lod=-.17)
+ token(p,'B',800,109,93,sm(sec,0,.42),1-sm(sec,.92,1.93))
+ if sec>5.91:
+  p.box(800,545,w,h,'#18241E',0,.091*sm(sec,5.96,7.5))
+  dust(p,9,.75*sm(sec,5.97,6.82),59,800,555,1599,789,36,28,MILK)

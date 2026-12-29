@@ -1,0 +1,27 @@
+from motion import *
+meta=json.load(open('index.json')); tracks=json.load(open('motion.json'))
+results=dict(source_verification={},still_count=0,motion_count=0,clips={},sample_comparisons={},issues=[])
+for k,s in enumerate(src,1):
+ p=Path(s['path'])
+ assert p.stat().st_size==s['bytes']
+ with p.open('rb') as f:sha=hashlib.file_digest(f,'sha256').hexdigest()
+ assert sha==s['sha256']
+ results['source_verification'][k]=sha
+for name,a in meta['assets'].items():
+ x,y,w,h=a['crop_xywh']; p=Path(a['png']); assert cv2.imread(str(p)).shape==(h,w,3)
+ assert hashlib.sha256(p.read_bytes()).hexdigest()==a['sha256']
+ assert x>=551 and y>=110 and x+w<=2820 and y+h<=1898
+ results['still_count']+=1
+for name,a in tracks['clips'].items():
+ x,y,w,h=a['crop_xywh']; pts=a['src_pts_600']; n=a['frames'];assert len(pts)==n and sorted(pts)==pts and len(tuple((Path('motion')/name).glob('*.png')))==n
+ assert all(cv2.imread(a['template']%i).shape==(h,w,3) for i in range(n))
+ ds=[]
+ for i in [0,n//2,n-1]:
+  tgt=pts[i];check,im=read(a['source'],(tgt-.15)/600);assert check==tgt
+  d=cv2.absdiff(cv2.imread(a['template']%i),im[y:y+h,x:x+w,::-1]); ds.append([i,tgt,round(float(d.mean()),8),int(d.max())])
+  if np.any(d): results['issues'].append([name,i,'pixel mismatch after decode',d.mean(),int(d.max())])
+ results['sample_comparisons'][name]=ds
+ results['clips'][name]=len(pts);results['motion_count']+=len(pts)
+results['method']='Source SHA256 matched. All PNG hashes and dimensions checked for stills. Motion frame count, dimensions and PTS monotonicity checked. Each sequence first, middle and last output compared against the identical full source presentation timestamp. Arrays give frame index, PTS in 1/600 s, mean absolute difference, and worst pixel-channel difference.'
+Path('verification.json').write_text(json.dumps(results,ensure_ascii=False,indent=2)+'\n')
+print(results)

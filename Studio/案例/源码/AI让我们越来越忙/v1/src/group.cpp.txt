@@ -1,0 +1,73 @@
+#include "engine.h"
+#include "scenes.h"
+using namespace Cinema;
+struct Member{
+ Guest g; Motion a; V head,wrist[2],ankle[2]; M prop; V root;
+ Member(int i,int j,float t):g(i,j),a(play(g,t)){
+  M m=T(g.at);
+  root=pt(m,a.root);
+  M base=m*T(a.root)*Ry(a.d)*S(a.height);
+  M body=base*Rz(a.tilt*.823)*Rx(a.lean);
+  head=pt(body,v(.024*a.look,.837,.005));
+  for(int k:{0,1}){wrist[k]=g.at+a.wrist[k];ankle[k]=g.at+a.foot[k]+Y*(.13f*a.height);}
+  prop=m*a.prop;
+ }
+};
+struct Entry{int i=0,j=0,f=0,frames=0;float dist=99;V p=O;};
+std::map<string,Entry> summary;int fr;
+void consider(const char* key,int i,int j,V a,V b,float limit){
+ float margin=length(a-b)-limit;
+ if(margin>=0)return;
+ if(margin<0&&string(key)=="palms"&&getenv("PALMS")){
+  fprintf(stderr,"%d %d %d %.4f xyz %.3f %.3f %.3f / %.3f %.3f %.3f\n",fr,i,j,margin,a.x,a.y,a.z,b.x,b.y,b.z);
+ }
+ M cam=simd_inverse(look(C.eye,C.target,C.cameraUp,C.roll));
+ V p=pt(cam,(a+b)*.5f);float d=-p.z,tanv=tanf(C.lens*deg*.5f);
+ if(d<.008||fabsf(p.y)>d*tanv+.06||fabsf(p.x)>d*tanv*1.3333+.06)return;
+ float screen=limit/(d*tanv*2.f);
+ int bucket=screen>=.20?2:screen>.06?1:0;
+ auto& r=summary[string(key)+" "+(bucket==2?"near":bucket==1?"mid":"far")];
+ ++r.frames;
+ if(r.dist>margin){r.dist=margin;r.i=i;r.j=j;r.f=fr;r.p=p;}
+}
+int main(){
+ initGeo();initAssets();
+ vector<Member> a;
+ for(fr=8385;fr<12036;fr++){
+  if((fr>=9681&&fr<10140)||(fr>11076&&fr<11376))continue;
+  frameIndex=fr;t=fr/60.f;C=Config();lens(t);a.clear();
+  for(int z=0;z<7;z++)for(int x=-4;x<=4;x++)a.emplace_back(z,x,t);
+  for(int i=0;i<63;i++){
+   auto& m=a[i];
+   for(int j:{0,1}){
+    if(m.g.first&&fr>10140&&fr<10600){
+      for(float y:{.566f,.68f,.77f})consider("drink",i,i,m.wrist[j],m.g.at+v(.494,y,.030),.181);
+      for(int side:{-1,1})for(float z:{-.09f,.05f,.15f,.27f,.356f})
+       consider("armrest",i,i,m.wrist[j],m.g.at+v(side*.493f,.53,z),.135);
+    }
+    consider("ownHand",i,i,m.wrist[j],m.head,.409*m.g.size);
+   }
+   consider("ownSoles",i,i,m.ankle[0],m.ankle[1],.234*m.g.size);
+   if(m.a.reveal){
+    float top=ladderTop(m.a.open,m.a.extend);
+    for(int v:{-1,0,1})consider("topToFace",i,i,pt(m.prop,V{v*.258f,top-.061f,0}),m.head,.388*m.g.size);
+   }
+   for(int j=i+1;j<min(63,i+11);j++){
+    auto& n=a[j];if(abs(m.g.c-n.g.c)>1)continue;
+    consider("heads",i,j,m.head,n.head,.409*(m.g.size+n.g.size));
+    for(int s:{0,1}){
+     consider("nearHand",i,j,m.wrist[s],n.head,.411);
+     consider("nearHand",j,i,n.wrist[s],m.head,.411);
+     for(int b:{0,1})consider("palms",i,j,m.wrist[s],n.wrist[b],.141);
+     if(m.a.reveal){
+      float top=ladderTop(m.a.open,m.a.extend);
+      V corner=pt(m.prop,v((s?1:-1)*.312f,top-.055,0));
+      consider("nearTop",i,j,corner,n.head,.44);
+     }
+    }
+   }
+  }
+ }
+ printf("Checked 63 seats over 2893 joined image times. Centres passing the proximity thresholds are listed below.\n");
+ for(auto& [key,a]:summary)printf("%-20s %6d events | closest %+6.4f f%d, seats %d & %d, camera z %.2f\n",key.c_str(),a.frames,a.dist,a.f,a.i,a.j,-a.p.z);
+}

@@ -1,0 +1,294 @@
+"""对白在整封消息里，键入、重音和送出各自独立。"""
+from design import *
+import actions as A
+import prompts as P
+import reference as R
+import chat
+from actor import lower
+from options import slide
+from bisect import bisect_right
+from retime import START,STOPS,MOON,F
+INK1='#FFF2D6'; SUB1='#CEDFD9'; LIT1='#FFC465'; PAPER='#FFEDC6'; SLATE='#172A39'; RUST='#AA3019'
+def wait(p,t):
+ f=p.master;u=sm(f,1625,1659);leave=ease(f,1690,1725)
+ room(p)
+ if leave:room(p,0,leave)
+ y=591+88*u-121*leave
+ with p.group(800,y,s=(1-.145*u)*(1-.4*leave),a=1-sm(leave,.234,.93),rx=-13*leave):
+  inputbar(p,0,0,1293,181,plus=False,focus=1,phase=31.1*.24+(f-1625)*.003)
+  photo(p,-504,0,111,1,2.4*sin(pi*u))
+  hero=sm(f,1626,1650)
+  jump=bump(f,1647,4.8)+bump(f,1669,4.6)
+  caret(p,-402+248*hero,-10*jump,92+30*hero,GOLD,.95,.64+.36*hero,3+11*jump-7*hero,1,1-2*sm(f,1681,1690),bump(f,1675,2.17))
+  for i,k in enumerate([1626,1648,1670]):
+   v=pop(f,k-4,k+10);hit=bump(f,k+6,4.3)
+   if v>0:
+    with p.group(-46+74*i,1-31*(1-v)-19*hit-9*sin(f*.139-i)*hero,s=max(.03,v),a=sm(v)):
+     pin(p,0,0,40+3*hit)
+ if u:
+  with p.group(764,352+102*(1-u)+160*leave,s=max(.03,.5+.51*pop(u)-.74*leave),a=u*(1-leave),rz=-10+15*sm(f,1648,1688),ry=36*(1-u)):
+   p.glow(19,-1,286,263,'#94B897',.12)
+   mark(p,'?',0,0,246,MILK,sm(u,0,.69),accent=GOLD)
+ if leave>0:
+  span=65*leave+533*sin(leave*pi)*.91
+  p.line(800-span,558,800+span,558,5,GOLD,sm(leave,.04,.72))
+def back(p,t):
+ # 发送后，微信的下一声语音已经从画面外接过来。
+ if t>=168.57:R.send(p,t);return
+ f=p.master
+ flat(p,chat.PAPER)
+ k=ease(f,9698,9722)
+ with p.group(800-31*k+344*(1-k),553+27*(1-k),s=.9+.1*k,a=k,ry=-9*(1-k)):
+  chat.wx(p,'epic',0,0,.989,1,1)
+ if k<1:
+  with p.group(800-1278*k,600,anchor=(800,600),a=1-k):note(p,168.04)
+def sender(p,f,x,y,hit,light=False):
+ # 让指针在真正落键的帧压到箭头，抬键后原处变成勾。
+ clr=RUST if light else LIT1
+ click=bump(f,hit,3.37)
+ q=sm(f,hit+1,hit+10)
+ ping(p,x,y,lin(f,hit,hit+25),clr,136)
+ icon(p,x,y,47.8+3*q,'check' if q>.46 else 'up',int(light),click,1,clr)
+ u=sm(f,hit-39,hit-8)
+ h=swell(f,hit-42,hit-29,hit+3,hit+18)
+ pointer(p,x+6-265*(1-u),y+9+78*(1-u)-31*sin(pi*u),.864,-9.5*(1-u),click,h)
+def rolebar(p,x,y,light=False):
+ P.role(p,x,y,SLATE if light else MILK,RUST if light else LIT1)
+def popword(p,text,x,base,s,ink,key,frames,f):
+ # 已经写好的句子从浅色转成实墨，首句一口气敲完。
+ for j,ch in enumerate(text):
+  k=frames[j];v=sm(f,k-2,k+5);w=bump(f,k+1,3)
+  tx(p,ch,x+j*s,base-3.2*w,s,ink,key,.59+.41*v,align='l',base=True,res=180)
+ n=bisect_right(frames,f)
+ if n<len(text) and f>=frames[0]-7:
+  caret(p,x+n*s-3,base-.413*s,s*1.03,'#C34422' if ink==SLATE else GOLD,.88)
+def draft(p,f,j):
+ rows=A.NOTES[j]
+ light=(j==1)
+ keys=[A.KEYS1,A.KEYS2][j];hit=[A.SEND1,A.SEND2][j]
+ # 24 个汉字一行时仍有 13.6 px @390px 宽。底部另给双语旁白留白。
+ s=[58.5,55.9][j];left=[107,134][j]
+ yy=[449,384][j];dy=[94.5,89.7][j]
+ norm=[SUB1,SLATE][j];bright=[INK1,'#061D32'][j];c=[LIT1,RUST][j]
+ # 纸页只在前一句字幕消失后升起。第一条消息底边向上收，始终高于旁白。
+ enter=[sm(f,8604,8627),sm(f,11656,11692)][j]
+ v=sm(f,hit+1,hit+23)
+ ed=1.-.022*v
+ act=[r[0][1] for r in rows]+[hit+6]
+ allon=sm(f,hit-30,hit-7)
+ card_y=593+(531 if light else 63)*(1-enter)-18*v
+ card_scale=ed*(1 if light else 1.-.23*(1-enter))
+ with p.group(800+11*v,card_y,anchor=(800,593),s=card_scale,a=sm(enter,.01,.58)):
+  if light:
+   shadow(p,800,659,1508,762,41)
+   p.box(800,666,1516,771,'#C58F6C',39)
+   p.box(800,657,1516,773,PAPER,39,to='#FFF7DD',ang=72,rim=3)
+   for k in range(10):
+    p.circle(80,330+73*k,17,'#413530',rim=1.7)
+    p.circle(80,329+73*k,15,'#172032')
+   p.line(109,272,109,1043,2.,RUST,.434)
+   p.line(130,408,1487,408,1.6,SLATE,.18)
+  else:
+   shadow(p,800,679,1510,726,48)
+   p.box(800,681,1509,725,'#163A40',48,to='#0A202B',ang=78,rim=3)
+   p.box(800,681,1505,722,'#81ACA2',47,.67,stroke=1.81,to='#496663',ang=-32)
+   p.box(800,681,1508,724,GOLD,48,.62*bump(f,hit,8),stroke=4.)
+   filament(p,800,681,1506,723,48,.43+f*.00163,.26+.41*bump(f,hit,8))
+  # 逐行跟读，前后文始终保留且可读。
+  for n,row in enumerate(rows):
+   y=yy+dy*n
+   line=sm(f,act[n]-9,act[n]+6)*(1-sm(f,act[n+1]-6,act[n+1]+9))
+   weight=max(line,allon)
+   if weight>0 and not allon:
+    p.box(left-23,y-.38*s,7.,s*1.099,c,4,.946*line*(1-allon))
+   if light and n>0:p.line(130,y+23,1487,y+23,1.69,SLATE,.114)
+   x=left
+   for g,chunk in enumerate(row):
+    txt,first=chunk[:2];em=chunk[2] if len(chunk)==3 else 0
+    length=s*len(txt)
+    end=row[g+1][1] if g+1<len(row) else act[n+1]
+    if end<=first+4:end=act[n+1]
+    color=tint(norm,bright,weight)
+    if em:
+     a=sm(f,first-6,first+5)
+     stop=1-sm(f,end-3,end+12)
+     strength=a*(.79*line+.21*stop)
+     if em==2:strength=max(strength,.97*a)
+     if em==1:strength*=1-.91*allon
+     color=tint(color,c,min(1.,strength))
+     k=lin(f,first-1,first+max(12,min(31,len(txt)*3+7)))
+     if strength>.005:
+      with p.group(a=strength*.969):P.penstroke(p,x+1,y+13.9,length-4,k,c)
+    key='nb' if em==2 else 'nm'
+    idx=round((x-left)/s)
+    if not n and idx+len(txt)<=len(keys) and f<keys[-1]+11:
+     popword(p,txt,x,y,s,color,key,keys[idx:idx+len(txt)],f)
+    else:
+     tx(p,txt,x,y,s,color,key,1.,align='l',base=True,res=181)
+    x+=length
+  sx,sy=[(1455,959),(1459,335)][j]
+  sender(p,f,sx,sy,hit,light)
+def upper1(p,t,f):
+ # 上方是同一条消息的两件附件。背景从猫和照片展开成窗外的光，文字不受影响。
+ flat(p,'#091925')
+ a=sm(f,8604,8641);u=ease(f,8705,8765);v=sm(f,8801,8851)
+ x=sm(f,8882,8955);sun=sm(f,8980,9062)
+ if u<1:
+  p.glow(824,54,944,529,'#598879',.26*(1-u))
+  dust(p,7,.77*(1-u),54,800,150,1600,355,36,-17,CIT)
+ if u:
+  with p.group(800+1420*(1-u),207,a=u):
+   pan=inter(f,8705,.51,8810,.415,8900,.34,9041,.58,9288,.33,9402,.424,9650,.62)
+   top=inter(f,8705,.51,8801,.42,8928,.22,9056,.743,9232,.53,9398,.6,9656,.79)
+   R.snowrect(p,t,0,0,1604,484,0,1.09+.19*sun+.076*sin(f*.009),(pan,top),sun,.48+.46*sun,0,0)
+   p.box(0,0,1602,489,'#0D2A38',0,.21-.104*sun)
+   p.box(-355,0,895,489,'#05141F',0,.87,to=opa('#071B22',0),ang=0)
+   p.box(0,161,1604,164,opa('#0B1D2A',0),0,1,to='#0A1626')
+   dust(p,412,.79,126,800,170,1610,363,32,79,'#FFFFFF')
+ if x<1.:
+  xx=762+105*u-74*v+612*x
+  with p.group(xx,176-26*x,s=.825+.175*a-.138*u-.19*x,rz=-4+3*a-5*u+11*v+34*x+1.45*sin(t*2.51),ry=11*(1-a),a=1-x):
+   shadow(p,0,0,252,258,15)
+   p.box(0,0,252,258,MILK,15)
+   cover(p,CAT,0,-1,232,234,7)
+   if v:
+    with p.group(118,74,s=.39+.61*pop(f,8857,8901),a=sm(f,8857,8881)):
+     p.circle(0,0,116,'#AE3828')
+     for j in [-1,1]:p.line(-20,j*20,20,-j*20,7,MILK)
+ if u<1:
+  with p.group(1138+872*u,163-35*u,rz=4.+7*u,a=1-u):
+   shadow(p,0,0,382,240,13)
+   p.box(0,0,382,240,MILK,13)
+   cover(p,SNOWPIC,0,0,361,219,6)
+ p.box(337,162,518,106,'#071C2B',47,.885)
+ rolebar(p,128,163)
+def upper2(p,f):
+ # 场记、焦距和试片在消息的附件区活动。听到五种拍法时，胶片还没有显影。
+ flat(p,'#101B28')
+ p.box(800,238,1605,718,'#1D4256',0,1,to='#121227',ang=97,mode=20,aux=(.65,.32,.19,.13),params=(.06,0,0,0),bleed=0)
+ p.glow(811+61*sin(f*.017),164,596,387,'#E5996D',.097)
+ dust(p,17,.6,85,800,173,1616,493,-13,-21,GOLD)
+ # 局部速度调整到 Moonpub 的弓头，拍板、翻面、抽焦、列五格、停片与配乐共用谱面。
+ g=inter(f,11610,11610,11683,11679,11731,11694,11778,11748,11824,11821,11873,11862,11920,11916,11968,11971,12015,12012,12062,12075,12157,12154,12204,12212,12252,12266,12394,12351,12489,12429,12536,12493,12583,12532,fn=lin)
+ with p.group(1012,138,s=.509,anchor=(800,263)):
+  if g<12324:P.slip(p,g,1)
+  if g>=12270:P.strip(p,g)
+ rolebar(p,123,136)
+ if f>12545:
+  # 五个取景器留下金色边线，后转入第一张片。
+  v=sm(f,12545,12597)
+  for i in range(5):
+   hot=sum(bump(f,k,13) for k in [12631+i*23.63,12773+i*23.63,12962+i*4])
+   p.box(1012+(i-2)*151.9,135.3,140,101,LIT1,3,v*(.23+.63*hot),stroke=2+3*hot)
+def note(p,t):
+ f=p.master
+ second=f>11000
+ lead=sm(f,11622,11655) if second else sm(f,8604,8636)
+ if not second and lead<1:R.people(p,148.73)
+ with p.group(a=lead):
+  if second:upper2(p,f)
+  else:upper1(p,t,f)
+  draft(p,f,int(second))
+ if f>12980:
+  # 光圈打开后第一幅在弓头上到齐；第六拍已经缩回五张同台。
+  v=ease(f,12994,13010)
+  if v>0:
+   with p.group(800,601+99*(1-v),s=.076+.924*v,rx=-31*(1-v),anchor=(800,600),a=sm(v,.03,.29)):
+    plate(p,0,13010)
+
+def plate(p,i,f):
+ # 每一格以原图比例铺到画幅两侧，编号跟随图像；画内继续极轻的摄影机推进。
+ e=lin(f,STOPS[i],STOPS[i+1])
+ flat(p,'#0D1824')
+ zoom=1.0+.055*e
+ with p.group(800,600,s=zoom):
+  still(p,i,-2*e,-7*e,1605,1068,0)
+  p.box(0,-504,1607,70,opa('#070D17',.23),0,1,to=opa('#070D17',0))
+ for k in (1,-1):
+  p.box(800,600+k*568,1600,69,'#081017',0)
+  for j in range(27):
+   p.box(21+j*60+5*e,600+k*567,31,31,'#586263',5,.47)
+ p.box(138,131,139,72,'#081017',17,.89)
+ tx(p,'%02d'%(i+1),138,131,49,MILK,'monob')
+def plates(p,t):
+ import audition
+ f=p.master
+ j=max(0,min(4,bisect_right(STOPS[:5],f)-1))
+ if j==4 and f>=STOPS[5]-22:
+  u=ease(f,STOPS[5]-22,STOPS[5])
+  audition.covers(p,224.52+u*1.13)
+  if u<.32:
+   with p.group(800,600-61*(u/.32),s=1-.78*u,anchor=(800,600),a=1-sm(u,.06,.32)):
+    plate(p,4,f)
+  return
+ g=STOPS[j+1]
+ k=ease(f,g-11,g)
+ if k<=0:plate(p,j,f);return
+ # 连续通过片门，先行转动，完全静止在拍头。横向运片和读图分开。
+ flat(p,'#071421')
+ for h,q in [(j,-k),(j+1,1-k)]:
+  with p.group(800+1640*q,600,anchor=(800,600),rz=-.6*sin(k*pi),ry=3.0*sin(k*pi)):
+   plate(p,h,max(f,STOPS[h]))
+def answer(p,t):
+ f=min(p.master,18333)
+ P.yourturn(p,17306+(f-17918)*367/415)
+ lead=sm(f,17999,18034);hit=A.SEND3
+ if lead<=0:return
+ easeout=sm(f,hit+4,hit+31)
+ with p.group(1091+763*(1-lead),523-13*easeout,ry=-9*(1-lead),s=1.-.034*easeout,a=sm(lead,0,.53)):
+  p.glow(0,0,631,669,'#092035',.839)
+  shadow(p,0,0,899,774,29)
+  p.box(0,0,899,774,PAPER,30,to='#FFF3D6',ang=64)
+  for j in range(11):p.circle(-421,-325+j*65,18,P.SEA,.75)
+  p.line(-382,-385,-382,385,2.1,RUST,.46)
+  rolebar(p,-328,-281,True)
+  p.line(-336,-213,381,-213,2.,SLATE,.22)
+  index=0
+  for k,(string,y,s) in enumerate(zip(A.END,[-87,62,218],[84,96,83])):
+   v=sm(f,[18042,18095,18165][k],[18069,18135,18204][k])
+   for i,ch in enumerate(string):
+    kf=A.KEYS3[index];index+=1
+    warm=(k==1 and i not in (0,6))
+    a=sm(f,kf-2,kf+5)
+    color=tint(SLATE,RUST,v) if warm else SLATE
+    tx(p,ch,-334+i*s,y-3*bump(f,kf,3.5),s,color,'nbk' if warm else 'nb',.665+.335*a,align='l',base=True,res=245)
+    if kf<=f<(A.KEYS3[index] if index<len(A.KEYS3) else 18157):
+     caret(p,-335+(i+1)*s,y-35,88,RUST,.92)
+   if k==1:P.penstroke(p,-234,85,474,lin(f,18103,18172),RUST)
+  sender(p,f,338,-289,hit,True)
+def quote(p,t):
+ # 公式只放大手机里确实存在的截图。复述保留全部口播，不会把后面的词替换到前文上。
+ u=sm(t,97.87,98.5)
+ with p.group(0,-118*u):
+  chat.promptbar(p,0,-70,1417,1,48)
+  photo(p,548+66*u,-332+42*u,232-68*u,1,-2+3.3*u)
+  with p.group(-598,-264,a=u):
+   tx(p,'朋友',0,0,49,MILK,'nb',align='l')
+   p.line(134,0,223,0,4,GOLD)
+   for k in (-1,1):p.line(208,15*k,223,0,4,GOLD)
+   tx(p,'AI',256,0,49,GOLD,'eb',align='l')
+   chat.speech(p,2,739,0,1,318)
+  for i,(a,b,x0,x1,yy) in enumerate([(98.21,100.62,785,1094,376),(100.37,102.72,1121,1234,376),(101.40,102.79,1262,1375,376),(102.51,104.89,1401,1681,376),(104.47,106.09,785,942,420)]):
+   k=swell(t,a,a+.33,b-.31,b)
+   if k>0:
+    h=1.374
+    p.box((.5*(x0+x1)-1213.5)*h,-70+(yy-397.5)*h,(x1-x0)*h+6,53,GOLD,9,k*.93,stroke=2.87)
+    p.box((.5*(x0+x1)-1213.5)*h,-70+(yy-397.5)*h,(x1-x0)*h+6,53,GOLD,9,k*.135)
+ if u<=0:return
+ parts=[[('根据你模型',98.32),('强大的想象力',99.04),('，',100.01)],
+  [('不限主题',100.38),('、',101.25),('不限场景',101.43),('，',102.56)],
+  [('为这只小猫',102.61),('设计一条视频',103.44),('，时长',104.46),('六秒钟',104.86),('。',105.86)]]
+ assert [''.join(x[0] for x in l) for l in parts]==A.FRIEND
+ with p.group(0,89*(1-u),a=u):
+  for j,l in enumerate(parts):
+   sz=[77.,83.,70.5][j];y=[39,182,324][j]
+   x=-660
+   for i,(string,at) in enumerate(l):
+    key=(j,i) in ((0,1),(1,0),(1,2),(2,1),(2,3))
+    end=[100.44,106.2,106.22][j]
+    amt=swell(t,at-.09,at+.23,end-.15,end) if key else 0.
+    tx(p,string,x,y,sz,tint(MILK,GOLD,amt),('nb' if key else 'nm'),.904+.096*amt,base=True,align='l',res=214)
+    if amt>.001:
+     with p.group(a=amt):P.penstroke(p,x,y+16,sz*len(string)-3,lin(t,at,at+.481),LIT1)
+    x+=len(string)*sz
+

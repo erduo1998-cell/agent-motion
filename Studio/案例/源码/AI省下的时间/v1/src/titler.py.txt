@@ -1,0 +1,39 @@
+"""Build one straight-alpha captions strip whose frame numbers are in the film time base."""
+from composite import *
+def make():
+ t0=0
+ events=[]
+ for entry in CAP:
+  a=entry['start'];b=entry['end']
+  assert t0<=a<b<=12780
+  if t0<a:events.append((t0,a,'transparent.png'))
+  events.append((a,b,entry['png']))
+  t0=b
+ if t0<12780:events.append((t0,12780,'transparent.png'))
+ Image.new('RGBA',(3840,384),(0,0,0,0)).save(CROOT/'transparent.png')
+ lines=['ffconcat version 1.0']
+ for a,b,filename in events+[(12780,12781,'transparent.png')]:
+  # exact integer frame boundaries. Accumulated decimal truncation is far below one frame.
+  lines+=["file '"+filename+"'",'option framerate 60','duration %.9f'%((b-a)/60)]
+ manifest=CROOT/'film.ffconcat'
+ manifest.write_text('\n'.join(lines)+'\n')
+ path=CROOT/'narrator-strip.mov'
+ cmd=['ffmpeg','-y','-hide_banner','-nostdin','-loglevel','warning','-f','concat','-safe','0','-i',str(manifest),'-an','-filter_threads','3','-vf','format=argb,fps=60:start_time=0:round=near,trim=end_frame=12780,settb=1/60000,setpts=N*1000','-video_track_timescale','60000','-c:v','qtrle','-g','300','-pix_fmt','argb','-fps_mode','passthrough',str(path)]
+ sp.run(cmd,check=True)
+ data=measure(path);print(data,flush=True)
+ assert data['nb_frames']=='12780' and data['avg_frame_rate']=='60/1' and data['pix_fmt']=='argb'
+ raw=sp.check_output(['ffprobe','-v','error','-select_streams','v','-show_packets','-show_entries','packet=pts,size,flags','-of','json',str(path)])
+ packets=json.loads(raw)['packets'];assert len(packets)==12780
+ changes=[a for a,b,_ in events]
+ expected=set(changes)
+ large=[]
+ for i,item in enumerate(packets):
+  assert int(item['pts'])==i*1000
+  if int(item['size'])>12:large.append(i)
+ missing=[i for i in changes if i not in large]
+ other=[i for i in large if not (i in expected or packets[i]['flags'][0]=='K')]
+ print('change points',len(changes),'missing',missing[:10],'unexpected',other[:10],flush=True)
+ (ROOT/'review/subtitle-track.json').write_text(json.dumps(dict(video=data,alpha='straight RGBA to ARGB, lossless Animation',x=0,y=2496,cues=len(CAP),nonempty=sum(b-a for a,b,v in events if v!='transparent.png'),missing=missing,other=other,events=events,sha256=digest(path)),ensure_ascii=False,indent=2))
+ assert not missing and not other
+if __name__=='__main__':make()
+

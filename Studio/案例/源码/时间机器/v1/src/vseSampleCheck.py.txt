@@ -1,0 +1,17 @@
+from base import *
+from PIL import Image
+a=frame(163);count=288*800
+y,sr=sf.read('qa/工程声音.wav',dtype='float32',always_2d=True)
+x,_=sf.read('mix/总混.wav',start=a,frames=count,dtype='float32',always_2d=True)
+assert sr==48000 and len(y)>=count
+after_export=len(y)-count
+assert np.array_equal(x,y[:count])
+d=abs(np.asarray(Image.open('qa/重开合字.png'),dtype='int16')-np.asarray(Image.open('qa/重开底片.png'),dtype='int16'))
+mask=np.nonzero(d.max(axis=2)>8)
+assert len(mask[0])>500 and min(mask[0])>=640
+info=dict(start=163,end=167.8,seconds=count/sr,frames=288,samples_compared_per_channel=count,
+          offset=0,exact_float32=True,after_export_buffer=after_export,blender_caption_changed_rows=[int(min(mask[0])),int(max(mask[0]))])
+Path('qa/重开声音.json').write_text(json.dumps(info,indent=2))
+sf.write('qa/重开试听.wav',y[:count],sr,subtype='FLOAT')
+print(info)
+

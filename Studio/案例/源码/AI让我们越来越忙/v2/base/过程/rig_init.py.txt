@@ -1,0 +1,53 @@
+from pathlib import Path
+f=Path('src/actor.h')
+s=Path('../v1/src/actor.h').read_text()
+s=s.replace('void actorMeshes(){','void softly(M,V,V,float,float,Mat,int,float,V);\n#include "flex.h"\nvoid actorMeshes(){\n Tailor::create();')
+s=s.replace(' V guides[2]', ''' bool closeRig=false;
+ float upper=.268f,lower=.266f,elbowY[2]={.899f,.899f},curl[2]={.24f,.24f},fan[2]={0,0},twist[2]={0,0};
+ V reachDir[2]={Z,Z},back[2]={Y,Y};
+ float liftShoulder[2]={.048,.048};
+ V guides[2]''')
+p=s.index('  if(sit>.2&&wrist.z>.282')
+s=s[:p]+'''  if(P.closeRig){
+   V anchor=shoulder+Y*P.liftShoulder[j]+Z*.013;
+   auto bones=Tailor::solve(anchor,wrist,side,P.upper,P.lower,P.elbowY[j]);
+   A.shoulder[j]=pt(m,bones.shoulder);
+   M hand=m*Tailor::orient(wrist,P.reachDir[j],P.back[j],P.twist[j]);
+   A.hand[j]=hand;
+   witness(j?"CLAV_R":"CLAV_L",m*T(bones.shoulder),.178);
+   witness(j?"BEND_R":"BEND_L",m*T(bones.elbow),.16);
+   witness(j?"WRIST_R":"WRIST_L",hand,.117);
+   witness(j?"REST_R":"REST_L",m*T(anchor),.145);
+   #ifdef FILM_CHECK
+   armTests(m,A.head,j,false,P.carry[j]);
+   #endif
+   Tailor::shape(j,m,bones,base);
+   Tailor::rib(m,bones.elbow,wrist,dark,brightRib);
+   inspectPart(nullptr);
+   #ifdef FILM_CHECK
+   armTests(m,A.head,j,true,P.carry[j]);
+   #endif
+   if(P.carry[j]!=2)Tailor::fingers(hand,side,skin,P.curl[j],P.fan[j]);
+   inspectPart(nullptr);
+   continue;
+  }
+'''+s[p:]
+s=s.replace('Actor castMember(M m,Pose P){','''#ifdef FILM_CHECK
+#include "armtests.h"
+#endif
+Actor castMember(M m,Pose P){''')
+f.write_text(s)
+f=Path('src/film.mm')
+s=Path('../v1/src/film.mm').read_text().replace('id<MTLBuffer> upload,bgra;','id<MTLBuffer> upload,bgra,retarget[2];')
+s=s.replace('  a.upload=[device','''  for(int layer=0;layer<2;layer++){
+   a.retarget[layer]=[device newBufferWithBytes:vertices.data() length:vertices.size()*sizeof(Vertex) options:opt];
+  }
+  a.upload=[device''')
+s=s.replace(' int bufferOffset=60000',''' bool skin=false;
+ for(int j=0;j<2;j++)if(!shapes[Tailor::mesh[j]].instances.empty()){
+  skin=true;unsigned first=Tailor::first[j];
+  memcpy((Vertex*)page.retarget[layer].contents+first,vertices.data()+first,Tailor::nVertices*sizeof(Vertex));
+ }
+ int bufferOffset=60000''')
+s=s.replace('[ce setVertexBuffer:verts offset:0','[ce setVertexBuffer:(skin?page.retarget[layer]:verts) offset:0')
+f.write_text(s)

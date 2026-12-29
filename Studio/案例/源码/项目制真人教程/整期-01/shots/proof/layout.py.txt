@@ -1,0 +1,179 @@
+"""The three candidates are coordinate drawings. No poster came from the test."""
+from director.stage import *
+from art.kit import *
+import re
+from PIL import ImageOps
+
+DEMO=ROOT/'demo'
+BRIEF=(DEMO/'case/任务.txt').read_text().strip().splitlines()
+REPLY=(DEMO/'case/交付.txt').read_text().strip().splitlines()
+SPEC=(DEMO/'spec/构图步骤.txt').read_text().strip().splitlines()
+GEN=(DEMO/'spec/通用规则.txt').read_text().strip().splitlines()
+TITLE=(.575,.10,.95,.42)
+CANDS=tuple(tuple(int(num)/100 for num in re.findall(r'\d+',line)) for line in BRIEF[1:])
+WIN=next(i for i,line in enumerate(BRIEF[1:]) if line[0]==REPLY[2].split()[-1])
+RULE=SPEC[0].split('。')[1]
+DETAIL=REPLY[4].split('。')[1]+'。'
+DISCRETE=tuple(i for i,(x,y,r,b) in enumerate(CANDS) if r<TITLE[0] or b<TITLE[1] or x>TITLE[2] or y>TITLE[3])
+assert DISCRETE==(WIN,) and WIN==1 and '21.5%' in DETAIL and RULE=='先框出标题区，再放主体'
+COPPER=(255,160,137)
+BEAM=(255,234,189)
+def point(box,x,y): return mix(box[0],box[2],x),mix(box[1],box[3],y)
+def nested(box,q): return point(box,*q[:2])+point(box,*q[2:])
+def centered(x,y,w): return x-w/2,y-w*9/32,x+w/2,y+w*9/32
+def between(a,b,p):return tuple(mix(t,v,p) for t,v in zip(a,b))
+def hair(k,im,x,y,X,Y,c,al=1,w=1.5):
+ if al<=0:return
+ if y==Y: k.rect(im,(min(x,X),y-w/2,max(x,X),Y+w/2),w/2,c,al)
+ elif x==X:k.rect(im,(x-w/2,min(y,Y),X+w/2,max(y,Y)),w/2,c,al)
+ else:
+  # Antialias the stroke locally, also for the large render.
+  left,top=min(x,X)-w,min(y,Y)-w
+  s=k.s*3
+  line=Image.new('RGBA',(max(2,round((abs(x-X)+2*w)*s)),max(2,round((abs(y-Y)+2*w)*s))))
+  ImageDraw.Draw(line).line([(round((a-left)*s),round((b-top)*s)) for a,b in [(x,y),(X,Y)]],fill=c,width=max(1,round(w*s)))
+  k.paste(im,line.resize((max(1,round(line.width/3)),max(1,round(line.height/3))),RES.LANCZOS),left,top,al)
+
+@lru_cache(6)
+def illustration(idx,scale):
+ """The lighthouse's painted outer edges fit its candidate rect at all scales."""
+ w=1152*max(1,math.ceil(scale/2))
+ h=w*9//16
+ x,y,X,Y=CANDS[idx]
+ left,top,right,bottom=x*w,y*h,X*w,Y*h
+ sea=bottom-.065*h
+ U,V=np.meshgrid(np.arange(w,dtype='f')/w,np.arange(h,dtype='f')/h)
+ # Two tonal planes, a broad atmospheric glow, and reflected light in the water.
+ tone=np.clip((V-.34)/.59,0,1)
+ pix=np.dstack((34+52*V+37*tone,53+91*V+39*tone,106+105*V+28*tone))
+ halo=np.exp(-((U-.16)/.44)**2-((V-.58)/.37)**2)
+ pix+=halo[:,:,None]*np.float32([6,21,27])
+ haze=np.exp(-((V-sea/h)/.13)**2)
+ pix+=haze[:,:,None]*np.float32([83,52,30])
+ surf=V>sea/h
+ pix[surf]=np.stack((22+44*(1-V[surf]),68+98*(1-V[surf]),132+110*(1-V[surf])),-1)
+ rng=np.random.default_rng(709)
+ pix+=rng.normal(0,1.25,U.shape)[:,:,None]
+ tile=Image.fromarray(pix.clip(0,255).astype('uint8'))
+ d=ImageDraw.Draw(tile,'RGBA')
+ def poly(coords,c):d.polygon([(round(a*w),round(b*h)) for a,b in coords],c)
+ # Interlocking curving coastal lines move *with* the tower to keep frames comparable.
+ horizon=sea/h
+ wave=lambda p,amp,phase: amp*math.sin(8*p+phase)
+ for j,t in enumerate([1,-1]):
+  vx=np.linspace(0,1,161)
+  vy=[horizon-.015-j*.012-.019*math.sin(i*8+t)-.048*max(0.,math.sin(i*5+t)) for i in vx]
+  poly([(0,horizon),*list(zip(vx,vy)),(1,horizon)],[(89,123,175,180),(62,105,163,114)][j])
+ d.line([(0,sea),(w,sea)],(231,226,212,120),width=max(1,round(w/700)))
+ cx=(x+X)/2
+ for j in range(77):
+  vx,vy=rng.random(),rng.uniform(horizon+.012,1.)
+  wa=rng.uniform(.01,.10)
+  d.rounded_rectangle((int(w*vx),int(h*vy),int(w*(vx+wa)),int(h*(vy+.002+j%4*.001))),radius=w*.002,fill=(137,224,247,int(rng.integers(30,138))))
+ for j in range(22):
+  vy=rng.uniform(Y,1)
+  vx=rng.normal(cx,.016)
+  wa=rng.uniform(.012,.043)
+  d.rounded_rectangle((w*(vx-wa),h*vy,w*(vx+wa),h*(vy+.004)),radius=3,fill=(255,221,166,int(rng.integers(60,184))))
+ def xyz(a,b):return round(mix(left,right,a)),round(mix(top,bottom,b))
+ def polygon(pts,c):d.polygon([xyz(*p) for p in pts],c)
+ def box(l,t,r,b,c,rad=0):d.rounded_rectangle((*xyz(l,t),*xyz(r,b)),radius=round(rad*(right-left)),fill=c)
+ rail=(36,46,77)
+ # The cap, lantern room, rail and sloping striped masonry.
+ polygon([(.5,0),(.86,.135),(.14,.135)],'#ff755e')
+ polygon([(.5,0),(.86,.135),(.66,.135)],'#b5353b')
+ box(.175,.129,.825,.16,rail,.018)
+ box(.242,.155,.758,.31,'#ffe8b4')
+ for a in [.225,.33,.64,.745]:box(a,.145,a+.03,.313,rail)
+ box(.08,.306,.92,.34,rail,.012)
+ box(.085,.256,.915,.269,rail)
+ for a in [.09,.87]:box(a,.26,a+.035,.31,rail)
+ polygon([(.24,.34),(.76,.34),(.95,.986),(.05,.986)],'#fff9e6')
+ for t,b in [(.34,.465),(.60,.737),(.87,.986)]:
+  topx=.24-(t-.34)*.29; botx=.24-(b-.34)*.29
+  polygon([(topx,t),(1-topx,t),(1-botx,b),(botx,b)],'#f45246')
+ polygon([(.58,.34),(.76,.34),(.95,.986),(.675,.986)],(19,28,73,63))
+ for a in [.493,.759]: box(.419,a,.497,a+.068,rail,.025)
+ box(0,.959,1,1,rail,.028)
+ # A small warm light, deliberately more schematic than the finished poster.
+ px,py=xyz(.5,.22)
+ halo=Image.new('RGBA',(w,h))
+ q=ImageDraw.Draw(halo)
+ radius=w*.039
+ q.ellipse((px-radius,py-radius,px+radius,py+radius),(255,190,72,213))
+ tile.paste(halo.filter(ImageFilter.GaussianBlur(w*.031)),mask=halo.filter(ImageFilter.GaussianBlur(w*.031)).getchannel('A'))
+ d.ellipse((px-.009*w,py-.009*w,px+.009*w,py+.009*w),fill=(255,255,236,255))
+ return tile
+
+def window(k,im,box,c,al=1,pr=1,rad=4):
+ if al<=0:return
+ x,y,r,b=box
+ k.rect(im,box,rad,c,.093*al)
+ k.rect(im,box,rad,None,al*.7,c,1.3)
+ w=min((r-x)*.20,(b-y)*.36)
+ for X,Y,sx,sy in [(x,y,1,1),(x,b,1,-1),(r,y,-1,1),(r,b,-1,-1)]:
+  hair(k,im,X,Y,X+w*pr*sx,Y,c,al,2.5)
+  hair(k,im,X,Y,X,Y+w*pr*sy,c,al,2.5)
+
+def sign(k,im,x,y,r,p,which='tick',al=1,c=MINT,bg=None):
+ if p<=0 or al<=0:return
+ # A ring with a short geometric stroke. Paths use a single progress value.
+ s=k.s*3
+ n=max(3,round(2*(r+4)*s))
+ z=Image.new('RGBA',(n,n)); d=ImageDraw.Draw(z)
+ W=max(2,round(.102*r*s))
+ A=n/2
+ R=r*s
+ d.ellipse((A-R,A-R,A+R,A+R),fill=bg,outline=c,width=W)
+ p=clamp(p)
+ def path(a,b,q):
+  if q<=0:return
+  b=between(a,b,clamp(q))
+  pts=[(round(A+R*i),round(A+R*j)) for i,j in (a,b)]
+  d.line(pts,c,width=round(W*1.22))
+  rr=.6*W
+  for m,l in pts:d.ellipse((m-rr,l-rr,m+rr,l+rr),fill=c)
+ if which=='tick':
+  path((-.39,.015),(-.10,.31),p/.37);path((-.10,.31),(.43,-.29),(p-.37)/.63)
+ elif which=='stop':
+  path((-.43,0),(.43,0),p)
+ elif which=='close':
+  path((-.33,-.33),(.33,.33),p*2);path((-.33,.33),(.33,-.33),p*2-1)
+ else:
+  path((-.44,0),(.44,0),p*2);path((0,-.44),(0,.44),p*2-1)
+ size=max(2,round(n/3))
+ k.paste(im,z.resize((size,size),RES.LANCZOS),x,y,al,'mm')
+
+def picture(k,im,i,box,al=1,zone=0,judge=0,light=0):
+ if al<=0:return
+ w=box[2]-box[0]
+ good=i==WIN
+ k.shadow(im,box,13,13,8,.32*al)
+ k.fit(im,illustration(i,k.s),box,13,al)
+ k.rect(im,box,13,None,.23*al,WHITE,1.25)
+ if light>0:
+  A=nested(box,CANDS[i])
+  a,b=point(A,.5,.22)
+  k.glow(im,a,b,.108*w,BEAM,al*.38*light)
+  k.glow(im,a,b,.040*w,(255,255,248),al*.8*light)
+ R=nested(box,TITLE)
+ if zone>0:
+  col=MINT if good else COPPER
+  c=tuple(round(mix(a,b,judge)) for a,b in zip(WHITE,col))
+  window(k,im,R,c,zone*al,zone)
+  a,b,r,d=nested(box,CANDS[i])
+  if judge>0:
+   k.rect(im,(a,b,r,d),2,None,.74*al*judge,BEAM,1.35)
+   if not good:
+    inside=(max(R[0],a),max(R[1],b),min(R[2],r),min(R[3],d))
+    k.rect(im,inside,1,(248,72,64),.54*al*judge,WHITE,1)
+    x,y,X,Y=inside
+    t=0
+    while t<=X-x+Y-y:
+     x1=x+max(0,t-(Y-y));y1=y+min(Y-y,t)
+     x2=x+min(t,X-x);y2=y+max(0,t-(X-x))
+     if x2>x1: hair(k,im,x1,y1,x2,y2,BEAM,al*judge*.63,1.5)
+     t+=9
+   if good and w>384:
+    x,y=point(R,.5,.5)
+    k.text(im,'片名区',x,y,24,WHITE,'bold','mm',judge*al*u(w,384,478))

@@ -1,0 +1,43 @@
+"""Inspect only TL01 30p proxy. Compare consecutive frames, then map edits."""
+from pathlib import Path
+import json,subprocess,csv
+import numpy as np
+BASE=Path(__file__).resolve().parent
+P=BASE.parent/'director/raw720.mp4'
+MET=BASE/'proxy_motion.npy'
+def scan():
+ w,h=240,180
+ p=subprocess.Popen(['ffmpeg','-v','error','-nostdin','-threads','3','-i',str(P),'-map','0:v','-vf','scale=240:180:flags=area,format=gray','-f','rawvideo','-'],stdout=subprocess.PIPE)
+ prev=None;vals=[]
+ while True:
+  x=p.stdout.read(w*h)
+  if not x: break
+  y=np.frombuffer(x,dtype='uint8').reshape(h,w).astype('int16')
+  if prev is None:prev=y
+  d=abs(y-prev)
+  vals.append((d.mean(),d[18:102,77:158].mean(),(d>24).mean(),d[105:,53:187].mean()))
+  prev=y
+ p.wait()
+ assert len(vals)==25275 and p.returncode==0
+ np.save(MET,np.asarray(vals))
+def classify():
+ v=np.load(MET)
+ # Sequence-local salience. Outliers in the face region or the total stage.
+ def window(a):
+  return np.lib.stride_tricks.sliding_window_view(np.pad(a,(6,6),'edge'),13)
+ med=np.median(window(v[:,0]),axis=-1)
+ medf=np.median(window(v[:,1]),axis=-1)
+ neigh=np.maximum(np.roll(v[:,0],1),np.roll(v[:,0],-1))
+ strength=np.maximum(v[:,0]/(med+.08),v[:,1]/(medf+.18))
+ isolated=v[:,0]/(neigh+.08)
+ cand=(strength>2.05)&(isolated>1.45)&(v[:,0]>.5)
+ print('Stats',np.percentile(v,[50,80,90,95,99,99.75,100],axis=0))
+ print('Counts',[(th,int(((strength>th)&cand).sum())) for th in [1.5,2,2.5,3,4,5,6,8,10]])
+ print('Candidate cuts',np.sum(cand))
+ for i in np.flatnonzero(cand)[:40]:print(i,round(i/30,3),np.round(v[i],3),round(strength[i],2),round(isolated[i],2))
+ out=[]
+ for i in np.flatnonzero(cand):out.append({'source_f':int(i),'source_s':round(i/30,6),'overall':round(float(v[i,0]),4),'face_roi':round(float(v[i,1]),4),'strength':round(float(strength[i]),3),'isolation':round(float(isolated[i]),3)})
+ (BASE/'proxy_candidates.json').write_text(json.dumps(out,indent=2))
+if __name__=='__main__':
+ if not MET.exists():scan()
+ classify()

@@ -1,0 +1,89 @@
+"""Mix checks per 12 s, continuous decode and R128. Works on PCM and AAC release.
+python3 mix/verify.py --rough
+python3 mix/verify.py --encoded /path/to/final.mp4
+"""
+from pathlib import Path
+from contextlib import ExitStack
+import argparse,csv,subprocess,json
+import soundfile as sf
+import numpy as np
+from meter import Meter
+from render import BASE, ROOT, SAMPLES, SR, sha
+
+def lag(ref,got):
+    ref=ref.mean(axis=1) if ref.ndim==2 else ref
+    got=got.mean(axis=1) if got.ndim==2 else got
+    # An energetic anchored excerpt in each 12s block, phase checked to ±1600 samples.
+    n=16384
+    idx=np.argmax(np.sum(ref[:len(ref)//n*n].reshape((-1,n))**2,axis=1))*n
+    x=ref[idx:idx+n]
+    y=got[idx:idx+n]
+    e=np.linalg.norm(x)*np.linalg.norm(y)
+    if e<1.e-5:return None,None
+    c=np.fft.irfft(np.fft.rfft(y,2*n)*np.fft.rfft(x,2*n).conj())/e
+    l=np.argmax(np.hstack([c[-1600:],c[:1601]]))-1600
+    return int(l),round(float(c[l]),6)
+
+def run(rough,encoded):
+    job='rough' if rough else 'master'
+    p=BASE/(job+'.wav')
+    info=json.loads((BASE/(job+'.json')).read_text())
+    assert info['output_sha256']==sha(p)
+    assert all(info['input_sha256'][k]==sha(ROOT/v) for k,v in info['inputs'].items()), 'Input changed since mix. Update mix before verification.'
+    tag=f'{job}_check' if not encoded else f'{job}_check_{Path(encoded).stem}'
+    report={'mix':job,'sha256':sha(p),'samples':SAMPLES}
+    rmsdelta=0.
+    maxdiff=0.
+    lagrows=[]
+    extras=0
+    if encoded:
+        data=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=index,codec_type,codec_name,channels,sample_rate,time_base,duration_ts,start_time,duration,nb_frames','-of','json',encoded]))
+        report.update(file=str(encoded),streams=data['streams'])
+        au=next(x for x in data['streams'] if x['codec_type']=='audio')
+        assert int(au['sample_rate'])==SR and au['channels']==2
+        m=Meter()
+        decoder=subprocess.Popen(['ffmpeg','-nostdin','-v','error','-i',encoded,'-map','0:a:0','-ac','2','-ar',str(SR),'-f','f32le','pipe:1'],stdout=subprocess.PIPE)
+    with ExitStack() as st:
+        stages={k:st.enter_context(sf.SoundFile(ROOT/v)) for k,v in info['stems'].items()}
+        inputs={k:st.enter_context(sf.SoundFile(ROOT/v)) for k,v in info['inputs'].items()}
+        master=st.enter_context(sf.SoundFile(p))
+        assert all(y.samplerate==SR and y.frames==SAMPLES for y in [*stages.values(),*inputs.values(),master])
+        for a in range(0,SAMPLES,12*SR):
+            n=min(SAMPLES-a,12*SR)
+            mix=master.read(n,always_2d=True,dtype='float32')
+            stages_now={k:v.read(n,always_2d=True,dtype='float32') for k,v in stages.items()}
+            maxdiff=max(maxdiff,float(np.max(np.abs(mix-sum(z.astype('float64') for z in stages_now.values())))))
+            for k,src in inputs.items():
+                y=src.read(n,always_2d=True,dtype='float32')
+                l,c=lag(y,stages_now[k])
+                lagrows.append((a/SR,k,l,c))
+            if encoded:
+                x=np.frombuffer(decoder.stdout.read(n*8),dtype='<f4').reshape((-1,2))
+                if len(x)!=n:
+                    report['decoder_shortfall_samples']=n-len(x)
+                    x=np.pad(x,((0,n-len(x)),(0,0)))
+                m.add(x)
+                rmsdelta+=float(np.sum((mix-x)**2,dtype='float64'))
+                l,c=lag(mix,x)
+                lagrows.append((a/SR,'encoded',l,c))
+    if encoded:
+        while True:
+            x=decoder.stdout.read(12*SR*8)
+            if not x:break
+            extras+=len(x)//8
+        assert decoder.wait()==0
+        report.update(decoded_playout=m.close(),codec_extra_pcm_samples=extras,aac_error_rms_dbfs=round(float(10*np.log10(max(1e-20,rmsdelta/(SAMPLES*2)))),3))
+    with open(BASE/(tag+'.csv'),'w',encoding='utf-8') as fp:
+        w=csv.writer(fp)
+        w.writerow(['block_start_s','stage','lag_samples','corr'])
+        w.writerows(lagrows)
+    report['max_abs_stems_minus_master_in_24bit_lsb']=round(float(maxdiff*(2**23)),3)
+    report['timing_checks']={}
+    for k in sorted(set(y[1] for y in lagrows)):
+        sel=[y for y in lagrows if y[1]==k and y[2] is not None]
+        if sel: report['timing_checks'][k]=dict(blocks=len(sel),max_abs_pcm_lag=max(abs(y[2]) for y in sel),min_corr=min(y[3] for y in sel))
+    (BASE/(tag+'.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+    print(json.dumps(report,ensure_ascii=False,indent=2))
+if __name__=='__main__':
+    p=argparse.ArgumentParser();p.add_argument('--rough',action='store_true');p.add_argument('--encoded')
+    a=p.parse_args();run(a.rough,a.encoded)

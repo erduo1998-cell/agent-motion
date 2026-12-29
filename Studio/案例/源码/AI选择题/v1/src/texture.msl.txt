@@ -1,0 +1,89 @@
+// 本期新光路。底面为深松绿或温灰，窗外折射、流动光带跟随金色游标，玻璃下的环境亮度随其方向变化。
+float3 surfaceRoom(float2 uv,float t,float4 args,float4 hue,float3 hi,float3 low){
+ float2 q=(uv-.5)*float2(1.33333,1.);
+ float d1=length((q-float2(-.26,-.27))*float2(.85,1.11));
+ float3 paper=mix(low,hi,.16+.81*exp(-d1*d1*2.45));
+ float2 l=q-float2(.31*cos(.26*t),-.16+.26*sin(.29*t));
+ float f= q.x+.56*q.y+.16*cos(.21*t)-.24;
+ float shafts=.75*bell(f*4.6)+.24*bell((f-.165)*22.)+.49*bell((f+.114)*13.);
+ float wobble=.43+.55*noise(q*float2(3.9,3.2)+float2(t*.054,.013*t));
+ float x=q.x+.14*sin(q.y*3.8+t*.32)+.28*cos(.71+q.x*4.+q.y*3.-t*.21),y=q.y-.23*cos(2.9*q.x+t*.37);
+ float glint=pow(saturate(1.-abs(sin(12.*x+2.3*sin(y*5.2+t*.53)))*.68),4.);
+ float ink=shafts*(.24+.58*wobble)+.10*exp(-dot(l,l)*4.)+.26*glint*shafts;
+ paper+=hue.rgb*hue.w*ink;
+ float dwood=dot(q,q);
+ float g1=hash21(floor(uv*float2(3640,2730))),g2=noise(uv*float2(1560,890)),g3=noise(uv*float2(580,520));
+ float grain=(.51*g1+.33*g2+.16*g3-.5);
+ paper+=grain*args.x;
+ paper=mix(paper,low,smoothstep(.1,.82,dwood)*.47);
+ return paper;
+}
+float3 honey(float turns){
+ float s=.5+.5*cos(TAU*(turns+.15));return mix(float3(.62,.259,.071),float3(1.,.80,.41),s);
+}
+float sEllipse(float2 v,float2 c,float2 b){return (length((v-c)/b)-1.)*min(b.x,b.y);}
+float softShape(float d,float k){return 1.-smoothstep(-k,k,d);}
+// Kept in local fish space. A flexible centreline drives the caudal fan. Dorsal and pelvic fins have separate beats.
+float4 swim(float2 uv,float4 m,float px) {
+ float2 p=(uv-.5)*float2(2.45,1.55);
+ float time=m.x, gait=m.y;
+ float aa=max(.0015,px);
+ float z=max(0.,-.075-p.x);
+ float wt=sin(1.85*time+.65)-.38*sin(3.7*time);
+ p.y-=.08*sin(2.9*time-3.5*z)*z*gait;
+ float2 a=p-float2(.23,-.013);
+ float angle=atan2(a.y,a.x);
+ float micro=hash21(floor(p*245.));
+ float sy=1.-.18*max(0.f,p.x-.25);
+ float bd=(length(a/float2(.622,.332*sy))-1.)*.325;
+ float body=softShape(bd,aa);
+ float back=saturate((-p.x-.173)/.83);
+ float k=back;
+ float swing=.205*gait*sin(time*3.1-3.8*k)*k;
+ float tailh=.052+.36*pow(k,1.31)+.026*sin(3.*k+time);
+ float v=(p.y-.035-swing)/tailh;
+ float u=-p.x-.195;
+ float spike=.50+.33*smoothstep(.0,.85,abs(v))+.052*sin(16.*v+time);
+ float td=max(max(u-spike,-u),abs(p.y-.035-swing)-tailh);
+ float tail=softShape(td,aa)*(.88-.34*k);
+ float veins=.5+.5*cos(25.*v+2.7*sin(6.*v+time*.71));
+ float3 c=mix(float3(1.,.32,.032),float3(1.,.8,.27),saturate(.26*veins+.46*k+.2*wt*.3));
+ c+=veins*float3(.18,.09,.025);
+ float al=tail;
+ for(int j=0;j<2;j++){
+  float az=j==0?1.:-1.;
+  float2 fp=p-float2(j==0?.14:.235,.184*az);
+  float rot=.63*az+.075*sin(7.*time+az);
+  float2 fk=float2(fp.x*cos(rot)-fp.y*sin(rot),fp.x*sin(rot)+fp.y*cos(rot));
+  float fd=sEllipse(fk,float2(-.05,.039*az),float2(.301,.113));
+  float fa=softShape(fd,aa)*.93;
+  c=mix(c,float3(1.,.45,.047)+float3(.0,.19,.1)*(.5+.5*sin(75.*fk.y+fk.x*6.)),fa);
+  al=max(al,fa);
+ }
+ float n=sqrt(saturate(1.-dot(a/float2(.622,.332),a/float2(.622,.332))));
+ float3 norm=float3(a/float2(.622,.332),n);
+ float sh=.5+.5*dot(norm,normalize(float3(.22,-.72,.69)));
+ float row=floor(a.y*15.);
+ float2 tile=fract(a*float2(14.,15.)+float2(.5*fmod(row,2.)+.3*sin(3.*a.y),0.));
+ float shimmer=(1.-smoothstep(.01,.105,abs(length((tile-float2(.33,.5)))-.51)))*smoothstep(.53,.18,p.x);
+ float3 scale=mix(float3(.79,.135,.012),float3(1.04,.49,.033),pow(sh,2.5));
+ scale+=float3(1.,.77,.30)*(.16*shimmer+.14*micro+.35*pow(1.-n,2.)+.72*pow(saturate(dot(norm,normalize(float3(.04,-.7,.72)))),29.));
+ scale=mix(scale,float3(1.,.85,.51),.77*smoothstep(.045,.34,p.y)*n);
+ scale+=.2*bell((a.y+.249)*27.);
+ c=mix(c,scale,body);al=max(al,body);
+ float2 e=p-float2(.628,-.056);
+ float iris=length(e);
+ c=mix(c,float3(.94,.35,.023),softShape(iris-.111,aa));
+ c=mix(c,float3(1.,.82,.33),softShape(iris-.091,aa));
+ c=mix(c,float3(.067,.057,.039),softShape(length(e-float2(.018,.004))-.066,aa));
+ c=mix(c,float3(1.,.993,.879),softShape(length(e-float2(.033,-.025))-.018,aa));
+ float2 lip=p-float2(.83,.034);
+ float mouth=softShape(sEllipse(lip,float2(0),float2(.048,.019+.015*sin(7.*time))),aa);
+ c=mix(c,float3(1.,.278,.08),mouth);al=max(al,mouth);
+ float2 wing=p-float2(.241,.108);
+ float rot=.32+.42*sin(6.*time);
+ float2 lp=float2(wing.x*cos(rot)-wing.y*sin(rot),wing.x*sin(rot)+wing.y*cos(rot));
+ float wf=softShape(sEllipse(lp,float2(-.106,.027),float2(.18,.082)),aa);
+ c=mix(c,float3(1.,.36,.03)+.13*(.5+.5*cos(90.*lp.y)),wf*.74);al=max(al,.75*wf);
+ return float4(c,al);
+}

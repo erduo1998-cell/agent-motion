@@ -1,0 +1,20 @@
+"""Check two independent Blender outputs against the v4 master."""
+from common import *
+p=Path('review')
+a=load('mix/登月-全混-v4.wav')
+notes={}
+for nm in ['audio','stems']:
+ x=load(p/('editor-'+nm+'.wav'))
+ n=135*S;extra=len(x)-n
+ assert extra in (0,128) and x.shape[1]==2
+ # A fully filled final 128-sample buffer is repeated on the test operator output.
+ if extra:assert (x[n:]==x[n-extra:n]).all()
+ notes[nm+'_extra_duplicate_buffer']=extra
+ x=x[:n]
+ out=[]
+ for i,j in [(0,135),(0,12.6),(12.6,18.6),(37.8,63.2),(86.58,89.53),(119.62,131.25),(131.8,134.78)]:
+  t=slice(s(i),s(j));u=x[t].ravel();y=a[t].ravel();v=u-y
+  out.append(dict(start=i,end=j,coeff=round(float(np.corrcoef(y,u)[0,1]),9),error=float(abs(v).max()),error_db=round(float(lvl(abs(v).max())),4),diff=round(float(lvl(np.std(u)/np.std(y))),5)))
+ print(nm,out[0],out[-2]);notes[nm]=out
+save(p/'editor-audition.json',notes)
+assert all(row['coeff']>.999999 and row['error']<1.9e-5 for v in [notes["audio"],notes["stems"]] for row in v)

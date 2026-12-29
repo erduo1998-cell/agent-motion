@@ -1,0 +1,288 @@
+#include <metal_stdlib>
+using namespace metal;
+typedef float2 V;
+typedef float3 C;
+constant float TAU = 6.283185307;
+float ease(float a,float b,float x){float v=saturate((x-a)/(b-a));return v*v*v*(v*(v*6.-15.)+10.);}
+float rem(float a,float b,float x){return saturate((x-a)/(b-a));}
+float go(float t,float a,float dur){
+ float v=rem(a,a+dur,t);return 1.-powr(1.-v,4.)*cos(v*4.48);
+}
+float bell(float x){return exp(-x*x);}
+float shadow(float dist,float r){float k=max(0.,dist/r);return exp(-k*k*.63);}
+float inside(float d,float aa){return 1.-smoothstep(-aa*.64,aa*.64,d);}
+float box(V p,V b,float r){
+ V a=abs(p)-b+r;
+ return length(max(a,0.))+min(max(a.x,a.y),0.)-r;
+}
+float ring(V p,float rad,float w,float radius){
+ return abs(box(p,V(rad),radius))-w;
+}
+float stroke(V p,V a,V b,float r){V ab=b-a;return length(p-mix(a,b,saturate(dot(p-a,ab)/dot(ab,ab))))-r;}
+V turn(V p,float r){return V(cos(r)*p.x-sin(r)*p.y,sin(r)*p.x+cos(r)*p.y);}
+float hash(V p){
+ float3 v=fract(p.xyx*float3(.1031,.1030,.0973));v+=dot(v,v.yzx+33.33);return fract((v.x+v.y)*v.z);
+}
+C grad(float x,C a,C b,C c){return mix(mix(a,b,smoothstep(0.,.52,x)),c,smoothstep(.48,1.,x));}
+// The two radial arrivals close into the outer and inner strokes of hui.
+float hui(V p,float t,float hit) {
+ float g=ease(.52,1.86,t),k=ease(.9,2.24,t);
+ float r=mix(34.+420.*max(0.,t-.46),213.,g)+hit*5.;
+ float w=6.+31.*g;
+ float a=ring(p,r,min(r*.33,w),mix(r,63.,ease(1.,2.12,t)));
+ float ri=mix(18.+217.*max(0.,t-.82),95.,k)+hit*3.;
+ float b=ring(p,ri,4.+28.*k,mix(ri,49.,ease(1.11,2.36,t)));
+ return min(t<.46?999.:a,t<.82?999.:b);
+}
+// The curve leading out of the acoustic chamber and the terminals are unique to sheng.
+float sheng(V p,float t,float hit) {
+ float w=go(t,1.51,.63),u=go(t,1.68,.53),v=go(t,1.86,.62),k=go(t,1.991,.67);
+ float x=ease(1.51,1.73,t),y=ease(1.68,1.84,t),z=ease(1.86,2.02,t);
+ float a=box(p-V(-193.*(1.-w),-171.-hit*6.-75.*(1.-w)),V(230.*w+28.*x,30.*x),27.*x);
+ a+=92.*(1.-x);
+ float b=box(p-V(128.*(1.-v),-69.-hit*3.-12.*(1.-v)),V(193.*v+24.*z,27.*z),23.*z);
+ b+=94.*(1.-z);
+ float stem=box(p-V(0.,-151.-hit*6.-34.*(1.-u)),V(36.*y,109.*u),19.*y);
+ stem+=88.*(1.-y);
+ float top=min(a,min(b,stem));
+ if(t<=1.982) return top;
+ V q=p-V(4.,41.*(1.-k));
+ float scale=max(.002,k*ease(1.982,2.151,t));
+ q=V(q.x/scale,(q.y-78.)/scale+78.);
+ float body=box(q-V(0,78.),V(217.,78.),33.);
+ float hole=box(V(abs(q.x)-97.,q.y-78.),V(57.,24.),12.);
+ body=max(body,-hole);
+ float tail=1000.;
+ if(q.y>109.&&q.x<0.){
+   V arm=q-V(-320.,109.);
+   V edge=V(.420,.907524);
+   tail=dot(arm,V(-edge.y,edge.x))<=0.?abs(length(arm)-135.)-32.:length(arm-135.*edge)-32.;
+ }
+ float shelf=min(body,tail)*scale;
+ return min(top,shelf);
+}
+float letters(V p,float t,float hit){
+ float l=hui(p+V(304,0),t,hit);
+ if(t<1.5)return l;
+ return min(l,sheng(p-V(303,0),t,hit));
+}
+float echo(V p){
+ p.y+=1.;
+ float e=stroke(p,V(-147,-14),V(-147,14),3.4);
+ for(int i=-1;i<=1;i++)e=min(e,stroke(p,V(-147,i*14.),V(-127.-(i==0?4.:0.),i*14.),3.4));
+ V c=p-V(-52.,0.);
+ float cd=max(abs(length(c)-15.)-3.35,c.x-10.3);
+ cd=min(cd,min(length(c-V(10,11)),length(c-V(10,-11)))-3.35);
+ float h=min(stroke(p,V(34,-14),V(34,14),3.3),stroke(p,V(58,-14),V(58,14),3.3));
+ h=min(h,stroke(p,V(34,0),V(58,0),3.3));
+ float o=abs(length(p-V(137,0))-15.)-3.5;
+ return min(min(cd,h),min(e,o));
+}
+C ball(C bg,V p,float R,float aa,float fall,float hot){
+ if(R<.03)return bg;
+ V u=p/R;
+ float m=length(u);
+ float shade=length((u-V(.14,.30+fall*.6))*V(.78,1.));
+ bg*=1.-C(.18,.24,.28)*exp(-1.45*shade*shade)*(1.-.5*fall);
+ bg+=C(.14,.03,.0)*exp(-1.2*shade*shade);
+ if(m>1.2)return bg;
+ float z=sqrt(max(0.,1.-m*m));
+ C n=C(u,z);
+ float l=dot(n,normalize(C(-.65,-1.,.64)));
+ C c=grad(saturate(.52+l*.53),C(.86,.093,.014),C(1.,.279,.016),C(1.,.73,.14));
+ c=mix(c,C(1,.86,.37),smoothstep(.54,1.,m)*smoothstep(-.25,.98,u.y+.16));
+ c+=C(.25,.31,.22)*powr(max(0.,dot(n,normalize(C(-.35,-.56,.73)))),28.);
+ c+=C(.46,.62,.64)*bell((u.x+.37)/.22)*bell((u.y+.54-.26*u.x)/.12);
+ c+=C(.35,.28,.21)*bell((m-.957)/.03)*smoothstep(-.85,.4,-u.x-.32*u.y);
+ c*=.83+.17*smoothstep(0.,.28,z);c+=hot*C(.26,.15,.08);
+ return mix(bg,c,inside((m-1.)*R,aa));
+}
+float response(float t,float at){float x=max(0.,t-at);return t<at?0.:exp(-x*11.)*sin(x*29.);}
+float energy(float t,float at){return bell((t-at-.027)*20.);}
+float beats(float t,float start){
+ float g=0;
+ for(int i=0;i<4;i++)g+=response(t,start+.36*i)*(1.-.18*i);
+ return g;
+}
+float core(float t){return beats(t,.46)+beats(t,2.62)+beats(t,7.34);}
+C background(V uv,float dark){
+ C cold=C(.935,.965,.992)-C(.156,.112,.046)*smoothstep(-320.,1100.,length(uv+V(198,237)));
+ cold+=C(.08,.04,.007)*bell((uv.x-612.)/525.)*bell((uv.y-160.)/490.);
+ C night=grad(saturate(.9-length((uv-V(-230.,-120.))*V(.7,1.))/990.),C(.014,.018,.070),C(.027,.070,.218),C(.048,.175,.447));
+ night+=C(.08,.026,.086)*bell((uv.x-730.)/370.)*bell((uv.y-380.)/590.);
+ return mix(cold,night,dark);
+}
+C mainType(V uv, float t,float px,float night){
+ bool fin=night>.5;
+ float intro=ease(.99,2.26,t);
+ float punch=ease(3.54,4.61,t);
+ float z=fin?mix(.66,1.,go(t,6.77,1.1)):mix(1.26,1.,intro);
+ float hit=core(t);
+ z*=exp(3.66*punch*(1.-night));
+ float aa=px/z;
+ float aim=fin?1.:intro*(1.-ease(3.48,4.14,t));
+ float axis=fin?1.:ease(1.43,2.61,t)*(1.-ease(3.44,4.12,t));
+ V origin=V(304.*(1.-aim),-47.*axis);
+ float rot=fin?.078*(1.-go(t,6.53,.74)):.126*(1.-intro)-.32*punch;
+ V p=turn(uv/z,rot)-origin;
+ float tilt=fin?0.:.33*(1.-ease(.29,1.97,t));
+ p.y/=1.-tilt;
+ p/=1.+(p.y*.00049*tilt);
+ V c=p+V(304.,0.);
+ float tone=fin?4.:t;
+ float amp=length(c);
+ C bg=background(uv,night);
+ float dist=letters(p,tone,hit);
+ V offset=V(7.+tilt*10.,12.+tilt*31.);
+ float side=letters(p-offset,tone,hit);
+ float strength=fin?1.:ease(.46,.62,t);
+ float sun=exp(-dot(c,c)/122000.);
+ bg+=C(.04,.042,.035)*sun;
+ float ao=shadow(letters(p-offset*2.1,tone,hit),24.)*.22+shadow(letters(p-offset*2.9,tone,hit),58.)*.14;
+ bg*=1.-mix(C(1.,.74,.32),C(.91,.86,.53),night)*ao*strength;
+ // Subtle pressure rings on the surface, bright along one edge only.
+ for(int i=0;i<5;i++){
+   float x=t-(fin?7.34:.46)-.36*i;
+   float r=x*685.;
+   float d=amp-r;
+   float v=ease(-.01,.12,x)*(1.-ease(.28,1.7,x))*(1.-i*.145);
+   float a=bell((d+8.)/11.)-.6*bell((d-10.)/15.);
+   bg+=mix(C(.161,.109,.05),C(.07,.21,.33),night)*a*v;
+   bg-=mix(C(.154,.105,.036),C(-.21,-.43,-.34),night)*bell(d/2.)*v;
+ }
+ float grid=length(fract((uv+.5)/28.)-.5);
+ bg=mix(bg,mix(C(.22,.39,.69),C(.24,.57,.94),night),inside(grid-.038,px/28.)*.18*saturate(length(uv)/760.));
+ if(fin)bg+=C(.0,.076,.155)*shadow(dist,68.);
+ float fade=fin?1.:ease(.46,.56,t);
+ if(min(side,dist)<3.*aa){
+   C sideC=grad(saturate(.46+.49*cos(p.x*.019+p.y*.004+t)),C(.025,.052,.26),C(.062,.202,.679),C(.11,.78,.95));
+   sideC=mix(sideC,mix(C(.041,.206,.545),C(.32,.731,1),.5+.5*cos(p.x*.017+p.y*.021)),night);
+   sideC+=.28*bell((side+2.5)/1.6);
+   bg=mix(bg,sideC,inside(side,aa)*fade);
+   if(dist<aa){
+     V n=normalize(V(letters(p+V(.64,0),tone,hit)-letters(p-V(.64,0),tone,hit),letters(p+V(0,.64),tone,hit)-letters(p-V(0,.64),tone,hit))+V(.00001));
+     float b=saturate(1.+dist/12.);b*=b;
+     float light=dot(n,V(-.53,-.848));
+     float g=saturate(.62-.00144*p.y-.00026*p.x+.093*sin(.015*p.x-.006*p.y+.43*t));
+     C m=grad(g,C(.048,.064,.397),C(.053,.251,.862),C(.14,.57,1.));
+     C ice=grad(g,C(.31,.66,.988),C(.752,.915,1.),C(.981,1.,1.));
+     m=mix(m,ice,night);
+     float reflection=bell((p.x+.57*p.y-80.-360.*(t-(fin?8.:2.78)))/155.);
+     m+=C(.105,.115,.13)*reflection;
+     m+=C(.060,.069,.093)*sin(p.y*.019+p.x*.007+.93)*.43;
+     m*=1.-.15*b;
+     m+=C(.23,.20,.15)*light*b;
+     m+=C(.48,.49,.54)*bell((b-.42)*6.)*powr(saturate(.5+.5*light),4.);
+     m+=C(.23,.29,.34)*bell((dist+1.2)/1.2)*(.71+.29*light);
+     m+=C(.04,.094,.21)*bell((dist+6.)/5.)*max(0.,-light);
+     bg=mix(bg,m,inside(dist,aa)*fade);
+   }
+ }
+ float en=fin?ease(7.,7.46,t):ease(2.18,2.75,t);
+ float e=echo((p-V(0.,353.+25.*(1.-en)))/1.13);
+ bg=mix(bg,mix(C(.028,.096,.27),C(.72,.862,1.),night),inside(e,aa)*en);
+ float fly=fin?0.:1.-powr(saturate(t/.468),2.);
+ float size=fin?42.+7.*hit:41.+79.*fly+7.*hit;
+ float up=fin?0.:-220.*fly;
+ V ballp=turn(uv/z,rot)-origin+V(304.,0.);
+ // Refracted center accelerates into the second field.
+ if(!fin)ballp.y-=up;
+ return ball(bg,ballp,size,aa,fly,abs(hit));
+}
+float value(device const float*m, int x,int y){return m[192+clamp(y,0,255)*768+clamp(x,0,767)];}
+float label(V uv,device const float*m){
+ V q=(uv/V(2.59,1.)/142.+.5)*V(768,256);
+ if(any(q<0.)||any(q>V(767,255)))return 0.;
+ V f=fract(q);int2 idx=int2(q);
+ return mix(mix(value(m,idx.x,idx.y),value(m,idx.x+1,idx.y),f.x),mix(value(m,idx.x,idx.y+1),value(m,idx.x+1,idx.y+1),f.x),f.y);
+}
+C graph(V p,float t,float aa,device const float*m){
+ float y=52.*ease(4.45,4.98,t);
+ float node=ease(4.46,4.97,t);
+ float collapse=ease(6.33,7.04,t);
+ float sway=beats(t,5.);
+ C bg=background(p,1.);
+ float activity=ease(4.63,4.99,t)*(1.-collapse);
+ p.y-=y*(1.-collapse);
+ V q=p;
+ q.x/=1.-.89*collapse;
+ float dx=(q.x/6.5)+96.;
+ float j=floor(dx+.5);
+ float rail=(t-5.)/.36*48.+24.;
+ float attack=ease(4.93,5.12,t);
+ float leaving=ease(6.24,6.56,t);
+ float progress=ease(4.51,5.03,t);
+ float sidex=mix(0.,-468.,progress);
+ float play=mix(sidex,min(620.,(rail-96.)*6.5),ease(4.997,5.042,t));
+ float peak=exp(-abs(p.x-play)/128.)*(1.-leaving);
+ bg+=C(.014,.064,.124)*peak*bell(p.y/320.);
+ float grid=length(fract((p+V(14.,14.))/28.)-.5);
+ bg=mix(bg,C(.27,.56,.95),inside(grid-.04,aa/28.)*.24*activity);
+ float left=clamp((t-5.)/.36,0.,1.);
+ float line_y=-280.+(1.-left)*18.;
+ float ar=ease(4.996,5.34,t)*(1.-leaving);
+ float midx=-312.;
+ float ln=stroke(p,V(-468.,line_y),V(-468.+312.*left,line_y),1.5);
+ ln=min(ln,stroke(p,V(-468.,line_y-10.),V(-468.,line_y+10.),1.7));
+ ln=min(ln,stroke(p,V(-468.+312.*left,line_y-10.),V(-468.+312.*left,line_y+10.),1.7));
+ bg=mix(bg,C(.38,.74,1.),ar*inside(ln,aa));
+ V a=p-V(midx,-378.+(1.-ease(5.17,5.65,t))*40.);
+ bg=mix(bg,C(.91,.968,1.),label(a,m)*ease(5.17,5.57,t)*(1.-leaving));
+ // Sampled peaks appear in time, not a random equalizer.
+ if(j>=0.&&j<192.){
+  float amp=m[int(j)];
+  float arrived=ease(-2.,.6,rail-j)*ease(4.974,5.012,t);
+  float reveal=ease(0.,.48,progress-abs(j-96.)/195.);
+  float line=2.18+amp*232.*arrived+min(1.,abs(sway))*amp*22.;
+  line=(line*(1.-.84*collapse)+collapse*12.)*reveal;
+  float d=box(V((dx-j)*6.5,p.y),V(2.22,max(2.25,line)),2.19);
+  C color=grad(saturate(j/185.),C(.66,.96,1.),C(.10,.686,1.),C(.41,.405,1.));
+  color=mix(color,C(1.,.687,.24),peak*.81);
+  bg+=color*(.12*shadow(d,14.)+.055*shadow(d,32.))*arrived;
+  bg=mix(bg,color,inside(d,aa)*(.29+.71*arrived)*reveal);
+ }
+ // Small timed drops leave marks at each return.
+ for(int i=0;i<4;i++){
+  float anchor=-468.+312.*i, sec=5.+.36*i;
+  float appear=ease(sec-.04,sec+.09,t);
+  C light=mix(C(.29,.45,.73),C(1.,.61,.19),appear);
+  float y0=285.;
+  float dt=abs(p.x-anchor);
+  float string=box(V(dt,p.y-y0),V(1.,12.),1.);
+  bg=mix(bg,light,inside(string,aa)*activity);
+  bg+=light*bell((p.x-anchor)/62.)*bell((p.y-y0)/60.)*.33*energy(t,sec);
+ }
+ float sweep=box(p-V(play,0.),V(1.4,205.),1.4);
+ bg=mix(bg,C(1.,.66,.29),inside(sweep,aa)*.66*attack*(1.-leaving));
+ float dotR=12.+6.*sway+65.*(1.-node);
+ bg=ball(bg,p-V(play,0.),dotR*(1.-leaving),aa,0.,.14);
+ return bg;
+}
+C scene(V p,float t,float px,device const float*m){
+ if(t<4.27)return mainType(p,t,px,0.);
+ if(t<4.65){
+   C a=mainType(p,t,px,0.);
+   float reveal=ease(4.29,4.63,t);
+   return mix(a,graph(p,t,px,m),inside(length(p)+128.-1310.*reveal,165.));
+ }
+ if(t<6.54)return graph(p,t,px,m);
+ if(t<7.16){
+   float k=ease(6.56,7.14,t);
+   float dist=length((p+V(250.,40.))*V(.65,1.));
+   float amt=inside(dist+120.-1240.*k,190.);
+   return mix(graph(p,t,px,m),mainType(p,t,px,1.),amt);
+ }
+ return mainType(p,t,px,1.);
+}
+kernel void image(device uchar4 *out [[buffer(0)]],constant float4& arg [[buffer(1)]],device const float *m [[buffer(2)]],uint2 gid [[thread_position_in_grid]]){
+ float px=1600./arg.x;
+ V p=(V(gid)+.5-arg.xy*.5)*px;
+ float t=arg.z;
+ int ns=1;
+ if(t<.75||(t>1.42&&t<2.44)||(t>3.72&&t<4.99)||(t>6.4&&t<7.24))ns=3;
+ C col=0.;
+ for(int i=0;i<ns;i++)col+=scene(p,t+((float(i)+.5)/float(ns)-.5)*.50/arg.w,px,m);
+ col=col/float(ns);
+ float g=hash(V(gid))-.5;col+=g*.016;
+ out[gid.x+gid.y*uint(arg.x)]=uchar4(uchar3(saturate(col)*255.+.5),255);
+}

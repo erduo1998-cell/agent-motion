@@ -1,0 +1,24 @@
+from conform4k import *
+import join
+import os
+from contextlib import redirect_stdout
+def replace():
+ first=Path('edit/初合-图像核验.mp4')
+ cand=Path('edit/校音中.mp4')
+ assert AAC.name=='配音-锁定.m4a'
+ assert not first.exists() and not cand.exists()
+ assert digest(MASTER)==load(PD/'规格核验.json')['sha256']
+ p=load(PLAN)
+ p['aac']=str(AAC)
+ p['voice_digest']=digest(AAC)
+ save(PLAN,p)
+ join.MASTER=cand;join.run()
+ x=probe(MASTER,'v',True);y=probe(cand,'v',True)
+ assert x==y
+ assert audio_sha(AAC)==audio_sha(cand)
+ orig=load(PD/'规格核验.json')
+ save(PD/'首轮画面核验.json',dict(picture_stream_check='所有视频包内容、时间戳和标识逐一相等',first=orig['sha256'],new=digest(cand),frames=len(x)))
+ os.link(MASTER,first)
+ cand.replace(MASTER)
+ print('Conformed',MASTER,flush=True)
+if __name__=='__main__':replace()

@@ -1,0 +1,44 @@
+"""本片竖幅适配。只在计算字宽后裁切，保留 A 版的双语字形、基线和透明轨封装。"""
+import sys
+from pathlib import Path
+sys.dont_write_bytecode=True
+from cues import engine,base,top
+from PIL import Image,ImageFilter
+import json
+face=engine.load_type
+native_place=engine.place_frame
+def load():
+ _,measure=face()
+ def render(cue,style,size,dy=0):
+  canvas=Image.new('RGBA',(2520,2160))
+  if not cue:return Image.new('RGBA',size)
+  rows=measure(cue['zh'],cue['en'])[:2]
+  for lang,(y,m,_) in zip(('zh','en'),rows):
+   cy=engine.BASELINES[lang]+y+dy;cx=(canvas.width-m.width)//2
+   if style=='white':
+    # Two soft optical shadows, one immediate and the other dispersed into the ground.
+    tmp=Image.new('L',(m.width+84,m.height+84));tmp.paste(m,(42,42))
+    for scale,weight,delta in [(10.7,.918,1),(3.65,.857,2)]:
+     blur=tmp.filter(ImageFilter.GaussianBlur(scale))
+     if scale>6:
+      blur=blur.point(lambda i:min(123,round(i*1.61)))
+     radial=Image.new('RGBA',tmp.size,(16,13,19,0))
+     radial.putalpha(blur.point(lambda i:round(weight*i)))
+     canvas.alpha_composite(radial,(cx-42,cy-42+delta))
+  for lang,(y,m,_) in zip(('zh','en'),rows):
+   ink=Image.new('RGBA',m.size,((252,252,252) if style=='white' else (29,25,23))+(0,))
+   ink.putalpha(m)
+   canvas.alpha_composite(ink,((canvas.width-m.width)//2,engine.BASELINES[lang]+y+dy))
+  return canvas
+ return render,measure
+def place(im,offset,scale,baseline):
+ res=native_place(im,offset,scale,baseline)
+ x=(im.width-1620)//2
+ assert res.getbbox()[0]>=x and res.getbbox()[2]<x+1620
+ return res.crop((x,0,x+1620,2160))
+engine.load_type=load
+engine.place_frame=place
+def screen(b):
+ sys.argv=[sys.argv[0],'--source','cache/master.mp4','--layout',str(base/'layout.json'),'--cues',str(base/'cues.json'),'--output-dir',str(base/b),'--ffmpeg-prefix','/opt/homebrew/opt/ffmpeg']+sys.argv[2:]
+ engine.main()
+if __name__=='__main__':screen(sys.argv[1])

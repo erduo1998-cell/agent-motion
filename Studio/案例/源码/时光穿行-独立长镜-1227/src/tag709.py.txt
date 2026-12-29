@@ -1,0 +1,22 @@
+"""Check both VUI and MP4 nclx; retain original prints. No image or sound is re-encoded."""
+import os,subprocess as sp
+from pathlib import Path
+from conform import main,clean,probe
+def check(p):
+ info=probe(p)[0]
+ with open(p,'rb') as f:head=f.read(96000)
+ return info['color_space']=='bt709' and info.get('color_primaries')=='bt709' and info.get('color_transfer')=='bt709' and info['color_range']=='tv' and b'nclx\0\1\0\1\0\1\0' in head
+def tag(p):
+ if check(p):return
+ raw=Path('cache/untagged')/p.name
+ raw.parent.mkdir(exist_ok=True)
+ assert not raw.exists()
+ target=Path('cache/709-'+p.name)
+ sp.run(['ffmpeg','-v','error','-nostdin','-i',p,'-map','0:v:0','-map','0:a:0','-c','copy','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0','-color_primaries:v','bt709','-color_trc:v','bt709','-colorspace:v','bt709','-color_range:v','tv','-movflags','+faststart+write_colr','-movie_timescale','240000','-video_track_timescale','60000',target],check=True)
+ assert check(target)
+ v,a=probe(target);assert int(v['nb_frames'])==18085 and a['duration_ts']==14468000
+ os.link(p,raw)
+ target.replace(p)
+ print(p,'VUI + nclx 1,1,1',flush=True)
+if __name__=='__main__':
+ for file in [main,clean]:tag(Path('交付')/file)

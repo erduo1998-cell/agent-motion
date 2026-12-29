@@ -1,0 +1,164 @@
+from first import *
+C='#f6f8ff';PALE='#a9cbff';BK='#030406'
+def scr(key):
+ return 'art/'+('desk'+str(key) if not isinstance(key,str) else key)+'.png'
+def inset(p,key,q,scale=1,x=800,y=537,w=1470,a=1,rot=0,gl=.11,tilt=0):
+ if a<=0:return
+ h=w*1898/3024
+ with p.group(x,y,ry=rot,rx=tilt,s=scale,a=a):
+  p.edge(0,8,w+5,h+6,34,15,gl,p.t*.116,.23,11,.24,soft=28)
+  p.img(scr(key),0,0,w,h,31,mode=15,params=(q,1,0,0))
+  p.box(0,0,w,h,'#eaf3ff',31,.18,stroke=1.5)
+def frompos(rect,w=1470,x=800,y=537):
+ x0,y0,l,h=rect
+ return x+(x0+l/2-1512)*w/3024,y+(y0+h/2-949)*w/3024,l*w/3024
+def floatui(p,key,rect,q,x=800,y=509,w=1170,*,gl=.33,tilt=0,rx=0,angle=0,a=1,r=44,init=None,zoom=1,tx=None,stroke=True,trim=0):
+ if a<.0001:return 800,537,0,0
+ x0,y0,w0=frompos(rect) if init==None else init
+ ww=mix(w0,w,q);h=ww*rect[3]/rect[2];rr=min(h/2,mix(9,r,q))
+ xx=mix(x0,x,q);yy=mix(y0,y,q)
+ with p.group(xx,yy,ry=tilt,rx=rx,rz=angle,s=zoom,a=a):
+  if q>.001:
+   p.box(0,22,ww,h,'#000815',rr,.45*q,soft=43)
+   p.edge(0,3,ww,h,rr,14,q*gl,p.t*.285,.36,7,p.t*.13,soft=22)
+  if tx!=None:p.img(tx,0,0,ww,h,rr,uv=(0,trim,1,1-trim))
+  else:p.img(scr(key),0,0,ww,h,rr,crop=rect)
+  if stroke:
+   p.box(0,0,ww,h,W,rr,.18*q,stroke=1.5)
+   p.edge(0,0,ww,h,rr,2.8,q*gl,p.t*.285,.19,8,p.t*.2)
+ return xx,yy,ww,h
+def action(p,prefix,no,end):
+ path='art/actions/%s/%03d.png'%(prefix,max(0,min(end,int(no))))
+ k='replay/'+prefix
+ if p.active.get(k)==path:return p.surfs[k]
+ p.active[k]=path
+ return p.load(k,Image.open(path))
+def ink(p,x,y,w,h,v,t,fs=24,c='#66adff',r=20):
+ if v<=.001:return
+ p.box(x,y,w,h,c,r,.10*v)
+ p.edge(x,y,w,h,r,17,.39*v,.29*t,.24,7,0,soft=13)
+ p.edge(x,y,w,h,r,3,v,.29*t,.63,6,.1)
+def flashring(p,x,y,t,when,d=130,c='#63acff'):
+ u=lin(t,when,when+.49)
+ if 0<u<1:
+  p.arc(x,y,d*(.21+rise(u)*.98),5*(1-u)+1,c,a=(1-u)*.87)
+  p.circle(x,y,d*rise(u),c,.21*(1-u)**2)
+def ribbon(p,t,div,turn=0,a=1,y=536,x=800,w=1880,h=1080):
+ with p.group(x,y,rz=turn,a=a):
+  p.box(0,0,w,h,W,mode=20,params=(mix(.68,.19,div),.536*div,.0028,0))
+def refmark(p,j,txt,q,y=201,x=800):
+ if q<=0:return
+ with p.group(x,y+37*(1-q),a=q):
+  w=tw(txt,51)
+  p.box(-w/2-37,0,87,72,'#e8f1ff',36)
+  p.txt(str(j).rjust(2,'0'),-w/2-37,1,38,SAPPHIRE,'em')
+  p.txt(txt,64,-2,51,W,'pm')
+def launch(p,t):
+ d=accent(t,60.66,61.48)
+ if d<1:light(p)
+ if d:
+  if d<1:p.circle(800,539,2240*d,BK)
+  deep(p,a=sm(d,.65,1))
+ f=accent(t,60.97,61.97)
+ q=accent(t,61.99,62.95)*(1-accent(t,64.1,64.66))
+ if f:
+  with p.group(800,537+36*(1-f),s=mix(.2,1,f),ry=-31*(1-f),rx=8*(1-f),anchor=(800,537)):
+   inset(p,404 if t<63.43 else 406,q*.892,a=f,gl=.14+.5*sin(f*pi))
+ if f<1:
+  wt=162+18*bump(t,60.7,.115)
+  with p.group(800,539,s=1-.72*f,a=1-sm(f,0,.79),ry=79*f):
+   p.img('art/logo.png',0,0,wt,wt,wt*.5)
+ if q:
+  n=round((t-62.43)*24)
+  tx=action(p,'switch',n,31)
+  x,y,w,h=floatui(p,404,(1330,429,932,620),q,800,499,1160,gl=.23+.59*bump(t,63.48,.41),tilt=10*sin(pi*q),tx=tx,a=sm(q,0,.2))
+  if q>.86:
+   ink(p,x+.17*w,y+.26*h,w*.351,w*.118,swell(t,62.92,63.17,63.48,63.89),t,r=65)
+   flashring(p,x+.25*w,y+.259*h,t,63.43,176)
+def menu(p,t):
+ deep(p)
+ u=accent(t,64.75,65.69)*(1-accent(t,71.31,72.22))
+ z=accent(t,66.31,67.18)*(1-accent(t,70.65,71.52))
+ a=accent(t,68.29,69.29)*(1-accent(t,69.75,70.78))
+ inset(p,406,min(1,u*.65+z*.34))
+ x0,y0,w0=frompos((2608,1773,93,74))
+ if u<1:ink(p,x0,y0,w0+20,55,swell(t,64.6,64.91,71.66,72.18),t,r=24)
+ if u<=0:return
+ rect=(1857,810,551,750)
+ x,y,w,h=floatui(p,'menu',rect,u,814,521,655,gl=.26+.3*sin(u*pi),tilt=13*sin(u*pi),rx=8*sin(u*pi),init=(x0-71,y0-72,182),r=23,a=sm(u,0,.265))
+ # The checked model is Auto. A reading lens visits the offered row, never clicks it.
+ if z:
+  p.box(x,y,w+1,h+1,'#09101e',24,.76*z)
+  ys=y+(1084-1185)*w/551
+  xe=mix(x,800,z)-19*a;ye=mix(ys,512,z)
+  we=mix(w*536/551,1260,z)+81*a
+  floatui(p,'menu',(1864,1046,536,76),1,xe,ye,we,gl=.81,tilt=9*sin(z*pi)+4*a,angle=-1.55*a,a=z**.35,r=34)
+  if a:ink(p,xe+we*.316,ye,we*.301,we*.079,a,t,r=18)
+def photosend(p,t):
+ deep(p)
+ up=accent(t,72.22,73.3);push=accent(t,76.26,77.41);fold=accent(t,79.19,80.22)
+ openit=accent(t,79.05,79.96);readit=accent(t,79.89,80.81);mail=accent(t,81.39,82.08)
+ sent=accent(t,81.59,82.37)
+ back=406 if t<79.91 else 422 if t<81.61 else 429
+ inset(p,back,up*(1-.24*openit),a=1-.84*push*(1-openit))
+ if push and fold<1:ribbon(p,t,push,0,.72*push*(1-fold),y=494)
+ if openit:
+  rect=(774,1444,2052,450)
+  tx=action(p,'send',int((t-79.67)*24),56)
+  x,y,w,h=floatui(p,422,rect,openit,800,633+165*mail,1430-384*mail,gl=.48+.35*bump(t,81.51,.35),tilt=-9*sin(pi*openit),rx=-12*sin(pi*mail),tx=tx,r=47,a=sm(openit,.0,.4)*(1-.85*sent))
+  if t>79.9:
+   q=swell(t,79.88,80.35,81.24,81.54)
+   ink(p,x-w*.327,y+.011*h,w*.311,h*.139,q,t,r=11)
+   if q:floatui(p,'actions/send/000',(40,198,627,63),q,800,354,1196,init=(x-w*.327,y+.011*h,w*.311),gl=.78,r=28,a=q,tilt=9*sin(q*pi))
+   flashring(p,x+.457*w,y+.318*h,t,81.59,152)
+  if sent:
+   tx=action(p,'msg',7,13)
+   floatui(p,429,(1520,109,1268,367),1,800+109*(1-sent),456+308*(1-sent),1264,gl=.17,tilt=8*(1-sent),tx=tx,r=36,a=sent)
+ if up and fold<1:
+  refmark(p,1,'人物与场景',up*(1-push),161)
+  for i,key in enumerate(('product','scene')):
+   u=accent(t,72.67+1.22*i,73.58+1.22*i)
+   if not u:continue
+   fs=accent(t,79.19+i*.092,80.06+i*.092)
+   x=mix(510+580*i,-448+1498*i,push)
+   y=542
+   w=mix(467,496,push);h=mix(584,881,push)
+   x=mix(x,245-87*i,fs);y=mix(y,556,fs)
+   with p.group(x,y+377*(1-u)-201*sin(pi*fs),s=1-.215*(1-u),a=u*(1-sm(fs,.68,.98)),ry=20*(1-u)-13*sin(fs*pi),rz=(2*i-1)*(1-u)*7-7*sin(fs*pi)):
+    soft(p,key,0,0,mix(w,82,fs),mix(h,82,fs),mix(42,19,fs),v=.417)
+    p.txt(('产品图','摄影参考图')[i],0,h/2+66,44,C,'pm',(1-fs)*(1-push))
+  if push:
+   with p.group(432-166*(1-push),374,a=push*(1-sm(fold,0,.48))):
+    p.txt('摄影参考图',0,-122,70,W,'pm')
+    for j,row in enumerate(('高架桥下','黄昏的冷色阴影','局部硬闪')):
+     q=accent(t,76.76+j*.353,77.39+j*.353)
+     if not q:continue
+     with p.group(0,69+98*j,a=q):
+      bx(p,0,0,row,h=78,fs=39,tone='#d7e9ff',c='#0e243c')
+ if fold:refmark(p,1,'人物与场景',sm(fold,.47,1)*(1-sent),193)
+def outputs(p,t):
+ deep(p)
+ q=accent(t,82.31,82.98)
+ if q<1:
+  inset(p,429,.76,a=1-q)
+  floatui(p,429,(1520,109,1268,367),1,800,456-365*q,1264-440*q,gl=.17,tilt=7*q,tx=action(p,'msg',7,13),r=36,a=1-q)
+ a=accent(t,83.24,84.32)
+ b=accent(t,84.57,85.71)
+ leave=accent(t,86.67,87.63)
+ inset(p,208,.83*a,scale=.84+.16*q,a=q*(1-leave))
+ if leave:light(p,a=leave)
+ if q<1:ribbon(p,t,q,-24,.85*sin(pi*q))
+ for i,(key,ti) in enumerate((('model',a),('place',b))):
+  if not ti:continue
+  tx=mix(451+i*695,-620+991*i,leave)
+  w=mix([578,444][i],439,leave)
+  x=mix([478,1285][i],tx,ti);y=mix([249,458][i],509,ti)
+  h=mix([722,789][i],781,leave)
+  with p.group(x,y,ry=16*(1-ti)*(1-2*i)+10*sin(leave*pi),s=mix(.442,1,ti),a=ti,rz=5*(1-ti)*(2*i-1)):
+   soft(p,key,0,0,w,h,44,v=.49)
+   p.txt(['模特白底图','场景图'][i],0,454,46,W,'pm',ti*(1-leave))
+def desk(p,t,k):
+ if k<64.6042:launch(p,t)
+ elif k<72.23:menu(p,t)
+ elif k<82.3125:photosend(p,t)
+ else:outputs(p,t)

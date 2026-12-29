@@ -1,0 +1,84 @@
+"""Lettering for the cutting bench. Matte punches share the ticket's midline cut.
+Measure only glyph ink. The surface, beading, perforations & shadows are in world space.
+"""
+from PIL import Image, ImageDraw, ImageFont
+from math import cos,sin,pi
+from pathlib import Path
+F='/System/Library/Fonts/'
+def glyph(t,sz=238,style='type',tracking=8,sw=2):
+    path,n={
+        'type':('STHeiti Medium.ttc',1),
+        'ink':('Supplemental/Songti.ttc',1),
+        'press':('Avenir Next Condensed.ttc',2),
+        'dial':('Supplemental/AmericanTypewriter.ttc',0),
+    }[style]
+    f=ImageFont.truetype(F+path,sz,index=n)
+    xx=.26*sz
+    m=Image.new('L',(int(f.getlength(t)+sz+tracking*len(t)),sz*2)); pen=ImageDraw.Draw(m)
+    for ch in t:
+        pen.text((xx,1.23*sz),ch,font=f,anchor='ls',fill=255,stroke_width=sw)
+        xx+=f.getlength(ch)+tracking
+    return m.crop(m.getbbox())
+def strike_mask(m):
+    # Two staggered cuts at the outermost strokes, as on a split-flap counter.
+    w,h=m.size; p=ImageDraw.Draw(m); k=round(.021*h); y=round(.49*h)
+    for j in (0,1):
+        x0=j*w
+        p.rectangle((max(0,x0-.14*w),y,min(w,x0+.14*w),y+k),fill=0)
+    return m
+def bez(pt,t):
+    while len(pt)>1:pt=[(a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])) for a,b in zip(pt,pt[1:])]
+    return pt[0]
+def two():
+    # Single film strip returning as the lower baseline. A glancing shear at the foot.
+    m=Image.new('L',(345,456));p=ImageDraw.Draw(m)
+    def path(*a):
+        for i in range(360):
+            x,y=bez(a,i/359)
+            p.ellipse((x-43,y-43,x+43,y+43),fill=255)
+    path((62,137),(62,2),(278,16),(278,136))
+    path((278,136),(278,235),(59,277),(59,391))
+    p.rectangle((11,105,111,117),fill=0)
+    p.polygon([(19,363),(324,363),(302,435),(16,435)],fill=255)
+    p.polygon([(204,368),(227,368),(202,436),(181,436)],fill=0)
+    return strike_mask(m.crop(m.getbbox()))
+def twenty():
+    t=two();w,h=t.size
+    m=Image.new('L',(w*2+24,h));p=ImageDraw.Draw(m);m.paste(t,(0,0))
+    p.ellipse((w+23,0,w*2+23,h-1),fill=255)
+    p.ellipse((w+115,64,w*2-69,h-65),fill=0)
+    p.rectangle((w+22,.49*h,w+60,.515*h),fill=0)
+    p.rectangle((w*2-15,.49*h,w*2+23,.515*h),fill=0)
+    return m
+def query():
+    m=Image.new('L',(370,482));d=ImageDraw.Draw(m)
+    d.arc((18,2,348,293),180,442,fill=255,width=88)
+    d.rounded_rectangle((147,208,235,336),14,fill=255)
+    d.rectangle((6,133,131,143),fill=0)
+    d.ellipse((140,362,242,464),fill=255)
+    d.ellipse((175,397,207,429),fill=0)
+    return m.crop(m.getbbox())
+def tiles():
+    r={
+     'TWO':two(),'TWENTY':twenty(),'QUESTION':query(),
+     'SEC':strike_mask(glyph('秒',280,'type',8,5)),
+     'HOUR':strike_mask(glyph('小时',252,'type',6,5)),
+     'MISTAKE':glyph('口误',230,'type',16,5),
+     'PAUSE':glyph('停顿',218,'type',11,6),
+     'REEL':glyph('剪辑台',218,'ink',16,3),
+     'ASK':glyph('会不会去追求',181,'type',2,3),
+     'A':glyph('大概率会',176,'type',8,4),
+     'SUB':glyph('飞越海湾',226,'type',6,4),
+     'MATERIAL':glyph('素材',190,'type',13,4),
+     'TITLE':glyph('字幕',190,'type',13,4),
+     'BEAT':glyph('节奏',171,'ink',14,4),
+     'MAKE':glyph('制作',202,'type',10,4),
+     'FILM':glyph('成片',192,'type',9,5),
+     'SCORE':glyph('分',214,'type',10,5),
+     'AUDIO':glyph('人声',163,'type',9,2),
+    }
+    for i in range(1,13):r['DIAL'+str(i)]=glyph(str(i),168,'dial',-3,4)
+    return {'CR_'+k:m for k,m in r.items()}
+if __name__=='__main__':
+    d=tiles()
+    print(sum(m.width*m.height for m in d.values()))

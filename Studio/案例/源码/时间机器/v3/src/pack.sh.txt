@@ -1,0 +1,18 @@
+#!/bin/zsh
+set -euo pipefail
+mkdir -p delivery/字幕
+for item in captions/轨道/*.srt; do
+ dest="delivery/字幕/${item:t}"
+ if [[ -f "$dest" ]]; then cmp "$item" "$dest"; else cp "$item" "$dest"; fi
+done
+if [[ ! -f 'edit/时间机器·混音.m4a' || 'mix/总混.wav' -nt 'edit/时间机器·混音.m4a' ]]; then
+ ffmpeg -nostdin -v error -y -i 'mix/总混.wav' -c:a aac -b:a 224k -ar 48000 -ac 2 -movie_timescale 240000 -movflags faststart 'edit/时间机器·混音.m4a'
+fi
+outopts=(-map 2:a:0 -map_metadata -1 -c:v libx264 -profile:v high -preset slow -crf 20.5 -maxrate 5M -bufsize 9M -threads 7 -g 120 -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -video_track_timescale 60000 -movie_timescale 240000 -movflags +faststart -c:a copy -metadata:s:a:0 language=zho)
+ffmpeg -v error -nostdin -n -stats_period 3 -progress qa/合版进度.txt -threads 3 -i 'edit/时间机器·底片.mp4' -threads 2 -i 'edit/合字缓存.mov' -i 'edit/时间机器·混音.m4a' -filter_complex '[0:v]split=2[clean][base];[1:v]format=yuva420p[sub];[base][sub]overlay=0:0:format=yuv420:alpha=straight:repeatlast=1[v]' \
+ -map '[v]' "$outopts[@]" -metadata title='时间机器 · 第三版 · 中英字幕' 'delivery/时间机器-v3-720P预览.mp4' \
+ -map '[clean]' "$outopts[@]" -metadata title='时间机器 · 第三版 · 无字幕' 'delivery/时间机器-v3-720P无字幕预览.mp4'
+for file in delivery/*.mp4; do
+ ls -lh "$file"
+ ffprobe -v error -show_entries stream=codec_name,codec_tag_string,r_frame_rate,channels,sample_rate,start_time,width,height,pix_fmt,nb_frames,duration_ts,duration -of csv "$file"
+done

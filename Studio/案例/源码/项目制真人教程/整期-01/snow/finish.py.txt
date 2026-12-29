@@ -1,0 +1,52 @@
+"""Final color, depth and optical falloff for the master plate."""
+from paint import *
+
+def winter_grade(im,seed=805):
+    ar=np.array(im.convert('RGB'),F)
+    y=(np.arange(H,dtype=F)[:,None]/H)
+    x=(np.arange(W,dtype=F)[None,:]/W)
+    low=smooth((y-.49)/.37)[:,:,None]
+    vignette=smooth(((x-.48)**2+.55*(y-.43)**2)/.55)[:,:,None]
+    ar=ar*(1-.28*vignette-.13*low)
+    ar+=a('030310')*(1-ar/255)*(.20+.69*low)
+    ar[:,:,2]*=1.035
+    rng=np.random.default_rng(seed)
+    # Separate the stone and snow from the blue ambient light beneath.
+    ar+=rng.normal(0,.80,(H,W,1)).astype(F)
+    lum=ar.mean(2)[:,:,None]
+    dusk=clamp((lum-70)/133)*clamp((ar[:,:,2:3]-ar[:,:,0:1])/50)
+    ar+=dusk*a('02080a')
+    return img(ar)
+
+def grade_car():
+    car=Image.open(LAY/'car.png')
+    ar=np.array(car,F)
+    h,w=ar.shape[:2]
+    y=np.arange(h,dtype=F)[:,None]
+    x=np.arange(w,dtype=F)[None,:]
+    mixc=ar[:,:,:3]
+    mixc*=1-.08*smooth((y-397)/231)[:,:,None]
+    mixc+=a('0a102b')*(1-mixc/255)*(.18+.28*smooth((y-350)/197)[:,:,None])
+    # Warm exitance fogs the nearest part of the glass.
+    lit=clamp((ar[:,:,1]-97)/157)*clamp((ar[:,:,0]-ar[:,:,2])/107)
+    glow=blur(lit,11)*.19+blur(lit,37)*.11
+    mixc+=glow[:,:,None]*a('ff7d23')
+    # Gently vary the reflected landscape across the lower panels.
+    f=smooth((y-490)/51)*smooth((631-y)/29)*clamp((mixc[:,:,0]-mixc[:,:,2])/110)
+    refl=np.sin(x*.035+y*.007)*.5+.5
+    mixc+=a('181128')*f[:,:,None]*refl[:,:,None]*.48
+    save(img(ar),'car_grade')
+    aura=Image.new('RGBA',(w+168,h+168))
+    ar=np.array(aura,F)
+    ar[:,:,:3]=a('ff8a31')
+    ar[84:84+h,84:84+w,3]=lit*80
+    ar[:,:,3]=blur(ar[:,:,3],48)
+    sprite=img(ar)
+    sprite.alpha_composite(img(np.array(Image.open(LAY/'car_grade.png'),F)),(84,84))
+    save(sprite,'car_lit')
+
+def grade_main():
+    grade_car()
+    im=winter_grade(Image.open(LAY/'plate.png'))
+    save(im,'master_bg')
+if __name__=='__main__':grade_main()

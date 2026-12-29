@@ -1,0 +1,79 @@
+"""Check edited shots in their own coordinates, then samples from the delivered movie."""
+from pathlib import Path
+import csv,collections,json,sys
+import numpy as np, soundfile as sf
+from subprocess import check_output
+out={}
+def tsv(path):
+ with open(path,encoding='utf-8') as h:yield from csv.DictReader(h,delimiter='\t')
+w=collections.defaultdict(dict)
+for r in tsv('qa/poses/master2.world.tsv'):
+ f=int(r['frame'])
+ if r['id'].startswith(('BEND','WRIST','KEY_','ENTER_KEY','FINGER_','EXPORT','SEND','MOUSE_','AIRBORNE','RAPT')):
+  w[f][r['id']]=np.array([float(r[q]) for q in ['x','y','z','projx','projy']])
+d=np.loadtxt('qa/全片动态.tsv')
+assert list(d[:,0])==list(range(16200))
+nd=collections.defaultdict(list)
+for r in tsv('qa/poses/master2.skin.tsv'):nd[r['contact']].append((float(r['min']),int(r['frame'])))
+extrema={i:[min(rr)[0],min(rr)[1],len(rr)] for i,rr in nd.items()}
+# The sheets rest exactly on two coplanar fingertips in the inherited pressure shot.
+# A single float32 ULP at unit scale is 1.19e-7. Preserve raw minima in the report.
+assert all(r[0]>=(-np.finfo(np.float32).eps if k in ('files_L','files_R') else 0) for k,r in extrema.items()),{k:r for k,r in extrema.items() if r[0]<0}
+out['contacts']=extrema
+assert len(list(tsv('qa/poses/master2.near.tsv')))==0
+cursor=[14883,15663,15955,16014]
+offset=[w[f]['EXPORT_CURSOR']-w[f]['EXPORT_BUTTON'] for f in cursor]
+assert np.abs(np.diff(np.array(offset)[:,:3],axis=0)).max()<1e-6
+out['hover_cursor_offsets']={i:r.tolist() for i,r in zip(cursor,offset)}
+# exclude shot changes: two displacements at the cut to a keyboard and calendar are intentional.
+runs=[(0,227),(1128,1290),(1932,2135),(2135,2226),(2226,2502),(2502,2754),(2754,3005),(3005,3199),(3199,3428),(3787,3948),(4119,4276),(5222,5880),(14251,14960),(14960,14984),(15032,15056),(15098,15120),(15120,15184),(15184,15336),(15336,15729),(15729,15757),(15757,15785),(15955,16200)]
+out['within_shot']=[]
+for a,b in runs:
+ record=dict(start=a,end=b)
+ for point in ['WRIST_L','WRIST_R','BEND_L','BEND_R']:
+  pairs=[(float(np.linalg.norm(w[j][point][:3]-w[j-1][point][:3])),j) for j in range(a+1,b) if point in w[j] and point in w[j-1]]
+  if not pairs:continue
+  mx,f=max(pairs)
+  record[point]=[round(mx,7),f]
+ if len(record)>2:out['within_shot'].append(record)
+# Compare prop bottom and the audible attack in frame coordinates.
+ev=list(tsv('sound/动作与声源.tsv'))
+out['keys']=[]
+for f,i in [(10,'R'),(18,'L'),(26,'R'),(14967,'R'),(14975,'L'),(14983,'R'),(15043,'R')]:
+ key='KEY_'+i if f!=15043 else 'ENTER_KEY'
+ arc=[(w[n][key][1],n) for n in range(f-4,f+5) if key in w[n]]
+ assert w[f][key][1]==min(arc)[0]
+ disp=w[f]['FINGER_'+i][:3]-w[f][key][:3]
+ out['keys'].append([f,key,[round(float(v),6) for v in disp]])
+assert sum(1 for i in nd['exit.face'])==238 and len(nd['fall.pan'])==52
+actions={14967:'指尖触键',14975:'指尖触键',14983:'指尖触键',15043:'红色 AI 键',15068:'生成片格',15072:'生成片格',15076:'生成片格',15080:'生成片格',15084:'生成片格',15091:'最后一格交付',15336:'换季',15872:'八十分的票',15884:'坐垫打回',15895:'坐垫打回',15900:'坐垫打回',15904:'坐垫打回',15909:'坐垫打回',15915:'坐垫打回',15932:'扣分章',16110:'梯扣合拢'}
+for f,tag in actions.items():
+ hits=[e for e in ev if int(e['帧'])==f and tag in e['动作']]
+ assert len(hits)==1 and hits[0]['对点']=='触点' and float(hits[0]['瞬态相对目标毫秒'])==0,(f,tag,hits)
+ assert abs(float(hits[0]['目标秒'])*60-f)<.5
+out['foley']=actions
+out['music']={r['动作']:r['动画参考帧'] for r in tsv('score/重拍.tsv') if int(r['动画参考帧'])>=14900 and abs(float(r['最近落音偏差帧']))<.001}
+assert len(out['music'])==23,len(out['music'])
+out['montage']=[{'frame':i,'delta':float(d[i,5])} for i in (14960,14984,15032,15056,15098,15120,15184,15336,15729,15757,15785,15828,15868,15888,15920,15955,16025)]
+out['audio']={}
+def rms(x):return round(float(10*np.log10(np.mean(np.square(x,dtype=float))+1e-15)),3)
+file=next(Path('delivery').glob('*.mp4'))
+pcm=np.frombuffer(check_output(['ffmpeg','-v','error','-xerror','-nostdin','-i',str(file),'-map','0:a','-f','f32le','-']),np.float32).reshape(-1,2)
+for start,end in [(69.267,71.073),(249.33,250.83),(251.09334,255.6),(262.51,265.71),(266.12,267.91),(268.46,269.3)]:
+ a,b=round(start*48000),round(end*48000)
+ levels={'成片RMS':rms(pcm[a:b])}
+ for f in sorted(Path('mix/分轨').glob('*.wav')):
+  data,s=sf.read(f,start=a,stop=b)
+  assert s==48000 and len(data)==b-a
+  levels[f.stem]=rms(data)
+ if start==69.267:
+  assert levels['01-口播']<-50 and -43<levels['02-配乐']<-32 and levels['02-配乐']>levels['03-拟音和环境']+5
+ if start in (251.09334,262.51):assert levels['01-口播']<-49
+ if start>266:assert levels['02-配乐']<-130
+ out['audio'][str(start)]=levels
+out['time_reference']='Coded frame 0, 60 fps. Audio in dBFS RMS, stereo.'
+Path('qa/反应与接触核对.json').write_text(json.dumps(out,ensure_ascii=False,indent=2))
+print('verified',len(extrema),'surfaces',len(out['music']),'music and',len(actions),'SFX sync points')
+print('worst intra-shot joint steps',sorted([(v[0],v[1],k) for i in out['within_shot'] for k,v in i.items() if isinstance(v,list)],reverse=True)[:4])
+print('CUT deltas',[(i['frame'],round(i['delta'],1)) for i in out['montage']])
+for k,v in out['audio'].items():print(k,list(v.values()))

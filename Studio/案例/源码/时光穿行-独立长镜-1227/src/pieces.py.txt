@@ -1,0 +1,14 @@
+from pathlib import Path
+import numpy as np,csv,soundfile as sf,subprocess,json
+q=sf.SoundFile('edit/tempo.wav')
+R=list(csv.reader(open('source/段落切点.csv')))[1:]
+divs=[0,3,6,9,12,15,18,21,25,28,32,35,37,40]
+blocks=[]
+for aa,bb in zip(divs,divs[1:]):
+ a=round(float(R[aa][1])/1.18*48000);b=round(float(R[bb-1][2])/1.18*48000) if bb<40 else len(q)
+ assert b-a<48000*30
+ q.seek(a); data=q.read(b-a,dtype='float32')
+ f=f'cache/read{aa:02}.wav';sf.write(f,data,48000)
+ subprocess.run(['ffmpeg','-v','error','-y','-i',f,'-ar','16000',f.replace('read','trans')],check=True)
+ blocks.append([aa,bb,a,b,''.join(r[-1] for r in R[aa:bb])])
+Path('analysis/blocks.json').write_text(json.dumps(blocks,ensure_ascii=False,indent=2))

@@ -1,0 +1,222 @@
+"""A red-and-white cast-iron light above the south point."""
+from paint import *
+from lacquer import Studio,path,move,rounded,ring
+from coast import sea_base
+
+def tower():
+    c=Studio(610,1080,2)
+    r=random.Random(122)
+    red=[(41,'4e1632'),(103,'641833'),(161,'81203a'),(228,'a61c2d'),(291,'d52925'),(336,'ec3b28'),(391,'fc5328'),(469,'e22e1c'),(510,'bb231f'),(555,'f6975b')]
+    chalk=[(52,'465b83'),(75,'7381a4'),(133,'7082ab'),(193,'8094be'),(272,'a1a9c3'),(335,'d0c6ba'),(404,'f5dab0'),(474,'ffe8ba'),(535,'e1c6a3')]
+    metal=[(45,'0e172e'),(124,'202844'),(176,'1b1c2f'),(234,'192139'),(313,'272038'),(375,'352435'),(455,'593132'),(511,'351c29'),(557,'222938')]
+    def arc(x,y,rad,dy):
+        return [(x+rad*math.sin(i*.5*math.pi/48),y+dy*math.cos(i*.5*math.pi/48)) for i in range(-48,49)]
+    def band(y0,y1,r1,r2,palette,v=1):
+        a0=arc(305,y0,r1,4*v+(y0-420)*.030)
+        b0=arc(305,y1,r2,4*v+(y1-420)*.030)
+        c.gradient(a0+b0[::-1],palette)
+        return a0,b0
+    def radius(y):return 128+max(0,y-358)*.156
+    body='M 179 340 L 432 340 L 532 966 Q 537 986 407 1001 Q 282 1016 151 993 Q 86 984 78 966 Z'
+    c.gradient(body,chalk)
+    # Paired signal-red courses on saltwashed lime render.
+    for a1,b1 in [(442,573),(719,850)]:
+        top,bottom=band(a1,b1,radius(a1),radius(b1),red)
+        c.stroke(top,'8b4e59',1.2)
+        c.stroke(bottom,'8f373e',1.8)
+    c.gradient(body,[(344,'191735'),(382,'3e3151'),(408,'7e718e'),(425,'f0d8cd'),(499,'fffaf6'),(854,'fbf4ed'),(952,'8d8591'),(978,'5d4f63')],'y',mode='multiply',amt=.82)
+    def texture(s):
+        # Shallow, weatherworn block joints and rust streaks.
+        for j in range(35):
+            y=371+j*17.8
+            rr=radius(y)
+            p=arc(305,y,rr+4,(y-420)*.030+5)
+            tone='777283' if y<435 or 577<y<700 or y>850 else 'ac2f32'
+            ink='a8a4b0' if tone=='777283' else 'df4434'
+            for k in range(6):
+                start=r.randrange(0,87)
+                end=start+r.randrange(1,7)
+                s.stroke(p[start:end+1],tone,.46)
+                if k%2==0:
+                    s.stroke(move(p[start:end+1],dy=1.8),ink,.39)
+            for k in range(8):
+                x,y0=p[int(k*11.5+(j%2)*5)]
+                if r.random()<.36:s.stroke([(x,y0),(x+.6,y0+16.4)],ink,.52)
+        for j in range(84):
+            x=r.uniform(164,451)
+            y=r.uniform(395,920)
+            s.stroke([(x,y),(x+r.uniform(-.7,.7),y+r.uniform(2,12))],r.choice(['993321','737186','a05444']),.51)
+    c.inset(body,texture)
+    # Cylindrical stone foundation.
+    for y0,y1,r1,r2,palette in [(944,956,224,229,metal),(956,981,230,238,chalk),(981,999,250,253,metal),(993,1006,258,259,metal)]:
+        top,bottom=band(y0,y1,r1,r2,palette)
+        c.stroke(top,'7f869e',4)
+        c.stroke(move(top,dy=3),'272637',2)
+        c.stroke(bottom,'1d1f35',3)
+    def window(x,y,w,h,angle=0,door=False):
+        def arch(x,y,w,h):
+            return [(x-w/2,y+h),(x-w/2,y+w*.38)]+[(x-w*.5*math.cos(t/20*math.pi),y+w*.38-w*.38*math.sin(t/20*math.pi)) for t in range(21)]+[(x+w/2,y+h)]
+        for add,tone in [(19,'5d607b'),(11,'a9a9a8'),(6,'352531'),(2,'141b2a'),(-3,'2e1e2f')]:
+            c.shape(arch(x,y-add*.4,w+add,h+add*.59),tone)
+        c.gradient(arch(x,y+2,w-8,h-4),[(y,'fe9c2e'),(y+h*.32,'ffecae'),(y+h*.64,'ffbd50'),(y+h,'d65217')],'y')
+        for j in range(3):
+            xx=x+(j-1)*w*.24
+            c.stroke([(xx,y+7),(xx,y+h)],'4b2c2d',2.4 if j==1 else 1.8)
+        for j in range(1,5):
+            yy=y+j*h/5
+            c.stroke([(x-w*.46,yy),(x+w*.46,yy)],'442028',2)
+        if door:
+            c.gradient(rounded(x-w*.52,y+h*.38,w*1.04,h*.66,3),[(x-w/2,'101426'),(x-2,'17263d'),(x+2,'29435a'),(x+w*.5,'20304f')])
+            for j in [-1,1]:
+                xx=x+j*w*.24
+                c.stroke(rounded(xx-w*.18,y+h*.48,w*.36,h*.49,2),'475269',2)
+                c.dot(x+j*6,y+h*.68,3,'bc883d')
+        c.bevel([(x-w*.75,y+h),(x+w*.75,y+h)],11,['271d2a','75534d','e2bd92'])
+        c.glow(x,y+h*.42,w*.81,'ff6812',.41,h*.56)
+    window(270,600,34,74)
+    window(397,605,26,68)
+    window(309,847,74,131,door=True)
+    for j in range(5):
+        y=980+j*8
+        x=304-j*5
+        c.bevel([(x-67-j*6,y),(x+57+j*3,y)],10,['1b2032','40425d','898da2'])
+    # Flared cast-iron gallery. Brackets alternate with open spaces.
+    for i in range(-4,5):
+        phi=i*math.pi/8
+        x0=305+math.sin(phi)*193
+        x1=305+math.sin(phi)*132
+        c.shape([(x0-5,345),(x0+4,345),(x1+5,413),(x1-5,413)],'1d1b2b')
+        c.stroke([(x0+3,345),(x1+3,413)],'74616a',2.4)
+    for y0,y1,r1,r2,palette in [(279,332,135,135,red),(330,351,210,210,metal),(350,367,205,189,red),(366,376,177,151,metal)]:
+        top,bt=band(y0,y1,r1,r2,palette)
+        c.stroke(top,'64556b',3)
+        c.stroke(move(top,dy=2.5),'ad8369',1.35)
+        c.stroke(bt,'1a1627',3)
+    # Lantern and Fresnel lens.
+    c.gradient(rounded(180,151,250,138,7),[(178,'5a252c'),(206,'f28525'),(251,'ffc95f'),(278,'ffef91'),(314,'fff5b6'),(357,'ffd567'),(397,'f29428'),(420,'b54815'),(431,'572333')])
+    c.gradient(rounded(180,151,250,138,7),[(150,'913818'),(168,'ffad45'),(198,'ffec8d'),(231,'fff6dc'),(259,'ffbb53'),(282,'993811')],'y','multiply',.70)
+    for j in range(12):
+        yy=166+j*9
+        c.stroke(arc(305,yy,91,2.9),'e37b18',1.45)
+        c.stroke(arc(305,yy+1.76,91,2.9),'ffdc73',1.12)
+    c.dot(305,218,58,'ffdf73',46)
+    c.dot(305,218,44,'ffec94',38)
+    c.dot(305,218,30,'fffbcf',31)
+    for x0 in [180,201,249,359,407,430]:
+        c.bevel([(x0,151),(x0,291)],8,['311d29','6a2727','c87531'])
+        for yy in [166,272]:c.dot(x0+1,yy,2.1,'f4ac4a')
+    for y0,y1,r1,r2,palette in [(121,137,152,163,metal),(134,148,156,142,red),(146,157,129,126,metal),(278,291,127,135,metal)]:
+        top,bt=band(y0,y1,r1,r2,palette)
+        c.stroke(top,'904939',2.3)
+        c.stroke(bt,'2d182b',3)
+    # Riveted red zinc lantern dome and lightning finial.
+    dome='M 148 124 Q 196 100 241 65 Q 264 44 305 41 Q 344 44 368 65 Q 414 103 465 124 Q 312 115 148 124 Z'
+    c.gradient(dome,[(147,'43132d'),(224,'93182e'),(275,'ba2b25'),(332,'ef5326'),(359,'ff713b'),(416,'c52c19'),(465,'631320')])
+    for i in range(-4,5):
+        u=i/4
+        p=f'M {305+u*22} 49 Q {305+u*62} 70 {305+u*126} 120'
+        c.stroke(p,'681d2e',2.2)
+        c.stroke(move(p,dx=2),'df5631',1.31)
+    c.stroke('M 148 124 Q 309 111 465 124','dc6c3f',3.1)
+    c.bevel([(305,11),(305,56)],5.5,['21162b','b88660'])
+    c.dot(305,41,10,'512131')
+    c.dot(308,39,6,'eb833c')
+    c.dot(305,12,4,'c98746')
+    # Rails curve around the lantern and catch the orange light.
+    for j in range(25):
+        phi=math.pi*j/24
+        x0=305+204*math.cos(phi)
+        yy=332-5*math.sin(phi)
+        c.bevel([(x0,yy),(x0,yy-67)],5.2 if j%3==0 else 3.1,['101628','653532','b15e36'])
+        if j%3==0:c.dot(x0,yy-67,3.7,'35202a')
+    for y in [265,288,311,331]:
+        z=arc(305,y,206,-5)
+        c.bevel(z,5.4 if y==265 else 3.3,['101426','482b36','b86037'])
+    c.glow(305,218,42,'ffca61',.48)
+    c.glow(305,218,91,'ff9129',.20)
+    c.glow(305,218,156,'fc762b',.064)
+    c.glow(294,942,65,'f58936',.24)
+    im=c.finish(2189,.16,2.8)
+    arr=np.array(im,F)
+    rng=np.random.default_rng(4614)
+    h,w=arr.shape[:2]
+    grit=fbm(w,h,41,rng,6,.62,108)
+    arr[:,:,:3]+=grit[:,:,None]*a('040507')
+    x=np.arange(w,dtype=F)[None,:]/w
+    y=np.arange(h,dtype=F)[:,None]/h
+    shaft=smooth((y-.35)/.06)*smooth((.957-y)/.07)
+    shade=smooth((.57-x)/.33)*shaft
+    arr[:,:,:3]=arr[:,:,:3]*(1-.24*shade[:,:,None])+shade[:,:,None]*a('05091a')
+    shade=np.exp(-((y-.347)/.036)**2)*smooth((y-.299)/.03)
+    arr[:,:,:3]*=1-.24*shade[:,:,None]
+    return img(arr).resize((610,1080),Image.Resampling.LANCZOS)
+
+def rail(ar):
+    r=random.Random(441)
+    c=Studio(W,H,1)
+    pts=[(68,1166),(202,1206),(345,1256),(464,1279),(596,1321)]
+    for j in range(len(pts)-1):
+        x0,y0=pts[j]
+        x1,y1=pts[j+1]
+        for h in [37,67]:
+            p=[(x0,y0-h),(x1,y1-h)]
+            c.bevel(p,5,['0a1021','4d383b','cc8b65'])
+    for xx,yy in pts:
+        c.bevel([(xx,yy-79),(xx,yy)],9,['090d1b','293049','775041'])
+        c.dot(xx,yy-81,8,'212336')
+        c.dot(xx+2,yy-84,3.3,'b58970')
+    # Clumps of maritime grass and seedheads among the stones.
+    for j in range(138):
+        xx=r.randrange(0,1641)
+        yy=np.interp(xx,[0,215,522,1030,1330,1613],[1205,1214,1327,1376,1493,1609])+r.uniform(24,238)
+        if yy>1700:continue
+        ht=r.uniform(21,83)
+        for i in range(21):
+            x0=xx+r.gauss(0,21);y0=yy+r.gauss(0,6)
+            x1=x0+r.gauss(ht*.27,ht*.49)
+            y1=y0-ht*r.uniform(.41,1.11)
+            p=f'M {x0} {y0} Q {x0+(x1-x0)*.31} {y1+5} {x1} {y1}'
+            c.stroke(p,r.choice(['10172c','0b1426','2a273a','352639','212135']),r.uniform(1,4))
+            if i%9==0:
+                c.stroke(path(p)[-6:],r.choice(['765245','9c6c51','785348']),2.5)
+                c.dot(x1,y1,1.3,'cb8a62',2.4)
+    im=over(img(ar),c.im)
+    return np.array(im,F)
+
+def run():
+    base=Image.open(LAY/'coast_raw.png') if (LAY/'coast_raw.png').exists() else sea_base()
+    ar=np.array(base,F)
+    softlight(ar,771,1334,300,59,'212942',-1.37)
+    softlight(ar,790,1373,257,72,'ff8221',.24)
+    softlight(ar,748,657,398,356,'336bb7',.18)
+    sprite=tower()
+    save(sprite,'beacon')
+    im=img(ar)
+    im.paste(sprite,(473,348),sprite)
+    ar=rail(np.array(im,F))
+    # Beams aimed just beneath the title field. A soft Fresnel halo illuminates the glass.
+    x=np.arange(W,dtype=F)[None,:]
+    y=np.arange(H,dtype=F)[:,None]
+    dx=x-778
+    dy=y-566
+    fade=clamp(dx/132)*np.exp(-np.maximum(0,dx)/920)*smooth((1867-dx)/753)
+    dist=np.abs(dy-.216*dx)/(23+np.maximum(0,dx)*.104)
+    beam=np.exp(-dist**2*1.84)*fade
+    ar+=beam[:,:,None]*a('854e25')
+    for rad,color,b in [(332,'f57c31',.12),(184,'ff7e1c',.17),(77,'ffb928',.31),(39,'ffd16d',.44)]:
+        softlight(ar,778,566,rad,rad,color,b)
+    softlight(ar,778,566,410,5,'e89b44',.27)
+    # Three gulls well clear of the reserved lettering.
+    c=Studio(W,H,1)
+    for x0,y0,sc in [(1152,453,.71),(1284,413,1.03),(1365,472,.54),(523,275,.48)]:
+        pts=path('M -49 -13 Q -28 -19 -5 -3 Q 20 -22 49 -21 Q 19 -15 -2 3 Q -11 5 -16 -1 Q -26 -11 -49 -13 Z')
+        c.shape([(x0+x1*sc,y0+y1*sc) for x1,y1 in pts],'c9d9e5')
+    ar=np.array(over(img(ar),c.im),F)
+    v=smooth((((x/W)-.51)**2+.61*(y/H-.53)**2)/.51)
+    ar*=1-.29*v[:,:,None]
+    rng=np.random.default_rng(31310)
+    ar+=rng.normal(0,.92,(H,W,1)).astype(F)
+    im=img(ar)
+    im.save(ROOT/'sea_01.png',compress_level=4)
+    preview(im,'sea_01',1280)
+if __name__=='__main__':run()

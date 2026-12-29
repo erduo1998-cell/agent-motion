@@ -1,0 +1,15 @@
+from composite import *
+import director,beat
+def run(frames,tag):
+ p=Stage(736,2,1536)
+ results={}
+ for start in frames:
+  v=None;seq=[]
+  for f in range(start-5,start+6):
+   im=director.draw(p,f/60.)
+   cur=im[:,:,:3].astype('f')
+   if v is not None:seq.append(round(float(abs(cur-v).mean()),3))
+   v=cur
+  results[start]=seq;print(start,seq)
+ (ROOT/f'review/镜头速度/{tag}.json').write_text(json.dumps(results))
+if __name__=='__main__':run([int(f) for f in sys.argv[2:]],sys.argv[1])

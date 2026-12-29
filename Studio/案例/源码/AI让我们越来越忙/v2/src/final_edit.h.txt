@@ -1,0 +1,116 @@
+#pragma once
+// The same desk and same computer. Commands, focus, keys and the neighbouring
+// film reels are on separate planes. Every key depression drives a fingertip.
+inline M board(){return T(.072,.801,.422)*Ry(-.038)*S(.867);}
+inline float enterKey(float f){return e(15038,15043,f)*(1-e(15047,15053,f));}
+inline void workspace(float f,const Morning &r){
+ float s=f/60.f;
+ litRoom(s,.851,0,true);windowLight(s,.85,0);
+ C.vignette=.30;C.rim*=1.094;C.lower=.472;C.glow=.13;
+ desk(Id);chair(Id,-.211);
+ alarm(r.timepiece,r);cup(T(1.274,.782,1.105)*Ry(2.69)*S(.747),s);
+ plant(T(1.238,.783,.329)*S(.867),s,.83);
+ for(int j=0;j<2;j++)book(T(-1.262,.783+.091*j,.381)*Ry(-.123+.091*sin(j*3.62))*S(.695,.841,.638),colour(j),jobs[j]);
+ mouseAndHand(T(r.mouseAt)*Ry(.014),r,false);
+ keys(board(),(f-14957)/60.f,enterKey(f));
+ movieUI(r.monitor,r,true);
+}
+inline void compose(float f){
+ Morning r(249.45f);
+ workspace(f,r);
+ bool send=f>=15032;
+ float s=(f-14957)/60.f;
+ float q=step(send?15032:14960,send?15056:14984,f);
+ M k=board(),kit=k*T(.016,-.801,-.501);
+ Pose p;p.observer=true;p.time=f/60;p.sit=1;p.closeRig=true;
+ p.lean=.01;p.nod=.222;p.yaw=-.191;p.smile=.92;p.eyeY=-.9;
+ p.upper=.253;p.lower=.253;
+ for(int j:{0,1}){
+  float key=send&&j?enterKey(f):hitKey(s,j);
+  float enter=j?e5(15027,15039,f):0;
+  float lift=send?e(15047,15063,f):1-e(14948+4*j,14970+2*j,f);
+  typingHand(p,j,key,0,lift*.57,0,0,0,kit,enter);
+ }
+ p.elbowY[0]+=.019;p.elbowY[1]+=.006;
+ castMember(Id,p);
+ C.clock=-.511;C.beam=.067;C.lower=send?.29:.618;C.dust=.219;C.near=.004;
+ if(!send){
+  V at=pt(k,v(-.089+.162*q,.112,.033));
+  V eye=pt(k,v(-.382+.495*q,.423-.089*q,.576+.098*q));
+  camera(eye,at,36.3,.015,0,.072-.107*q);focus(pt(k,v(.051,.108,.03)));
+  C.bulb(1,pt(k,v(.196,.334,.216)),0xffbc67,1.318,.443);
+  C.bulb(0,pt(k,v(-.268,.216,.186)),0x70e3ff,.789,.332);
+ }else{
+  V tapKey=pt(k,v(.256,.0733-.014*enterKey(f),.078));
+  V at=tapKey+v(-.014,.016+.004*enterKey(f),0);
+  C.cameraUp=Z;V eye=at+v(-.074+.102*q,.204-.003*q,.223+.011*q);
+  camera(eye,at,27.1,.009,0,-.112+.078*q);focus(tapKey);
+  C.bulb(1,tapKey+v(.052,.16,.135),0xffc86e,1.342,.334);
+  C.bulb(0,tapKey+v(-.026,.115,-.028),0x71d9ff,.63+1.853*enterKey(f),.334);
+  C.glow=.113+.043*enterKey(f);
+  witness("SEND_TO_AI",T(tapKey),.04);
+ }
+}
+void filmstrip(M m,float f){
+ float t=e5(15054,15098,f);
+ for(int i=-2;i<=2;i++){
+  float u=e5(15052+4*(i+2),15068+4*(i+2),f);
+  float spin=settle(f/60.f,(15068+4*(i+2))/60.f,10,32);
+  M frame=m*T(.227*i,.041*(1-u)-.009*spin,.001+.014*(1-u))*Rx(-.82*(1-u))*Rz(.033*spin+.023*(1-u));
+  rect(frame,0,0,0,.225,.207,night,.009,.004);
+  for(int j=-3;j<=3;j++)for(int side:{-1,1})
+    rect(frame,j*.029,.09*side,.006,.014,.01,lamp(0x649294,.657+.395*u),.002);
+  if(u>.002){
+   filmScreen(frame,v(0,0,.008),.205,.154,20+17*(i+2)+int(t*6),.367+.36*u);
+   float gl=clamp(1.f-abs((f-15067-4*i)/11));
+   if(gl>0)border(frame,Z*.012,.212,.16,green.hot(.35+gl),.004);
+  }
+ }
+ rect(m,-.56+.56*t,-.123,.003,1.12*t,.008,green);
+ rect(m,-.56+1.12*t,-.003,.021,.006,.246,lava.hot(1.042));
+}
+void instruction(float f){
+ Morning r(249.431);
+ workspace(f,r);
+ bool make=f>=15056;
+ M b=r.monitor*S(.789);
+ Mat softBlue(0x77b5ca,.569,.0,PLAIN,.684);
+ rect(b,0,0,.01,1.272,.945,navy,.007);
+ for(int j=0;j<7;j++)rect(b,-.562+j*.021,.394,.017,.011,.025,softBlue);
+ txt(b,FN_LOOK,-.321,.393,.019,.129,softBlue);
+ rect(b,.196,.389,.015,.816,.004,softBlue);
+ // The same miniature from the cut is the seed frame for the new take.
+ filmScreen(b,v(-.378,.131,.025),.414,.31,121,.521);
+ border(b,v(-.378,.131,.028),.427,.32,steel,.005);
+ M word=b*T(.218,.21,.035);
+ txt(word,FN_FLY,-.009,0,.009,.697,lamp(0xffedd3,.842));
+ float typed=e(14984,15004,f);
+ // One short command, typed to the same sync marks as the mechanical keys.
+ float mask=.697*(1-typed);
+ if(!make&&mask>.001)rect(word,.34-.5*mask,0,.014,mask,.153,navy,.003);
+ if(!make&&f<15024)rect(word,.36-mask,0,.018,.007,.117,lamp(0xffc263,1.52));
+ M status=b*T(.22,.037,.031);
+ rect(status,0,0,0,.699,.145,tile.hot(make?.236:.11),.009,.004);
+ txt(status,AI,-.238,0,.009,.106,green);
+ txt(status,FN_MAKE,.022,0,.009,.313,make?green:chalk);
+ if(make){
+  check(status,v(.265,.0,.015),.089,e(15082,15091,f),green);
+ }else{
+  for(int i:{-1,1})beam(status,v(.232,.029*i,.011),v(.27,0,.011),.009,.005,green,.001);
+ }
+ filmstrip(b*T(0,-.236,.032),f);
+ witness("COMMAND",word,.697);
+ C.near=.005;C.glow=.067;C.lower=.419;C.clock=.0;C.beam=.021;C.key*=.085;
+ C.rim*=.126;C.ambient*=.107;C.bulb(0,O,0,0,1);C.bulb(1,O,0,0,1);C.vignette=.247;
+ if(!make){
+  float q=step(14984,15032,f);
+  camera(pt(b,v(-.073+.286*q,.237+.013*q,1.129-.065*q)),pt(b,v(.022+.067*q,.085,.025)),47.5,.004,0,.037-.069*q);
+  focus(pt(word));
+ }else{
+  float q=e5(15055,15084,f),h=e(15081,15106,f);
+  V target=rail(f,{{15056,v(.179,.053,.027)},{15067,v(.069,-.046,.027)},{15085,v(.004,-.055,.027)},{15105,v(-.267,.007,.025)}});
+  V eye=rail(f,{{15056,v(.309,-.117,.848)},{15067,v(.233,-.107,.976)},{15085,v(.048,-.026,1.208)},{15105,v(-.308,.147,.741)}});
+  camera(pt(b,eye),pt(b,target),46.35,.006,0,-.062+.076*q+.079*h);focus(pt(b,target));
+  C.lower=.174;
+ }
+}

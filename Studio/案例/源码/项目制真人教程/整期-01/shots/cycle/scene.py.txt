@@ -1,0 +1,644 @@
+"""TL01 [16206,19349).  A physical proof moves from a folder to the review bench.
+All timing and camera controls are based on the master frame, never render order.
+"""
+from director.stage import *
+from art.kit import *
+from snow.scene import frame as cable
+from functools import lru_cache
+import math
+import cv2
+
+cv2.setNumThreads(1)
+BEFORE={1:'snow_01_before',2:'snow_02_before',3:'snow_03_before'}
+FINAL=(64,81,896,549)
+COPPER=(255,189,128)
+MIDNIGHT=(27,33,58)
+SLATE=(84,96,131)
+
+def brace(f,a,b,overshoot=.065):
+    """Travel with damped, finite overshoot under one frame at rest."""
+    v=phase(f,a,b)
+    return 1-(1-v)**3+overshoot*math.sin(math.pi*v)**2*v*3.1
+
+def boxat(x,y,w,h=None):
+    if h is None:h=w*9/16
+    return x-w/2,y-h/2,x+w/2,y+h/2
+
+def interp(a,b,t):
+    return tuple(mix(x,y,t) for x,y in zip(a,b))
+
+def rgb(c,d,t):
+    return tuple(round(mix(a,b,t)) for a,b in zip(c,d))
+
+def span(box):
+    x,y,r,b=box
+    return mix(x,r,.575),mix(y,b,.1),mix(x,r,.95),mix(y,b,.42)
+
+def stroked(k,im,points,col,width=1,a=1):
+    if a<=0:return
+    s=k.s
+    arr=np.asarray(points)*s
+    x,y=np.floor(arr.min(axis=0)-width*s-2).astype(int)
+    w,h=np.ceil(arr.max(axis=0)+width*s+3).astype(int)-(x,y)
+    m=np.zeros((h,w),np.uint8)
+    pts=np.round((arr-(x,y))*16).astype(np.int32)
+    cv2.polylines(m,[pts],False,round(255*clamp(a)),max(1,round(s*width)),cv2.LINE_AA,shift=4)
+    im.paste(tuple(col),(int(x),int(y),int(x+w),int(y+h)),Image.fromarray(m))
+
+def mark(k,im,box,c=COPPER,a=1,len_=20,width=3,loose=0,shadow=True):
+    if a<=0:return
+    x,y,r,b=box
+    x-=loose;y-=loose;r+=loose;b+=loose
+    length=min((r-x)/3,(b-y)/3,len_)
+    if length<.5:return
+    if shadow:k.rect(im,(x,y,r,b),6,None,.23*a,c,1)
+    for X,dx in [(x,1),(r,-1)]:
+        for Y,dy in [(y,1),(b,-1)]:
+            pts=[(X+dx*length,Y),(X+dx*4,Y),(X+dx*1.25,Y+dy*1.25),
+                 (X,Y+dy*4),(X,Y+dy*length)]
+            if shadow:stroked(k,im,[(px,py+1.3) for px,py in pts],INK,width+1,.52*a)
+            stroked(k,im,pts,c,width,a)
+
+def background(k,f):
+    return k.bg(f/30)
+
+def still(k,i):
+    return pic(BEFORE[i],round(832*k.s))
+
+def path(k,im,x,y,name,alpha=1,align='lm',size=20):
+    k.text(im,name,x,y,size,MUTED,'medium',align,alpha)
+
+def _host_intro(k,f,live):
+    # The guest's glance opens the folder. Return it to the practical before the
+    # next cut, so the raised index finger has the entire frame to itself.
+    if f<16258: return crop(live,1.007+.018*u(f,16206,16257),482,318)
+    if f>=16439:
+        return crop(live,1.128+.034*u(f,16439,16556),480,289)
+    im=crop(live,1.04-.04*u(f,16280,16343),493,326)
+    p=win(f,16257,16277,16363,16384)
+    if p>0:
+        a=brace(f,16258,16287,.045)
+        b=u(f,16350,16382)
+        x=mix(225,188,a*(1-b));y=mix(316,192,a*(1-b))
+        w=172*a*(1-b)+24
+        q=win(f,16278,16296,16350,16366)
+        k.glow(im,x,y,w*1.03,GOLD,p*.16)
+        k.folder(im,x,y,w,.88 if f<16350 else max(0,.88*(1-b)),alpha=p)
+        if q>0:
+            # Retain the original bevel on the cover by clipping the slip to its lip.
+            top=y-w*(.27+.31*q);bottom=y-w*.148
+            k.paper(im,x,(top+bottom)/2,w*.79,bottom-top,alpha=q)
+            k.text(im,'AGENTS.md',x,top+24,18,INK,'bold','mm',u(q,.37,.83))
+            for t,v in enumerate((.53,.37)):
+                yy=top+43+t*8
+                if yy+1<bottom:k.rect(im,(x-w*.285,yy,x-w*.285+w*v,yy+2),1,SLATE,q*.48)
+        # Keep the name within the bevel while the folder opens and closes.
+        k.text(im,'生图项目',x,y+.13*w,23,INK,'bold','mm',p*u(w,114,164))
+    return im
+
+def rulepage(k,im,f):
+    t=brace(f,16560,16585,.045)
+    rise=u(f,16625,16670)
+    x=480;y=303+70*(1-t)-114*rise
+    w=(688-62*rise)*(.82+.18*t);h=w*.416
+    box=boxat(x,y,w,h)
+    l,top,r,b=box
+    sk=w/688; a=1-u(f,16642,16655)
+    if a<=0:return
+    k.shadow(im,box,20,31,16,.40*a)
+    k.paper(im,x-7,y+10,w*.99,h,angle=2.5,alpha=a)
+    k.paper(im,x+6,y+9,w*.99,h,angle=-2.2,alpha=a)
+    k.paper(im,x,y,w,h,alpha=a)
+    k.text(im,'AGENTS.md',l+45*sk,top+65*sk,41*sk,INK,'bold',alpha=a)
+    k.text(im,'初版',r-46*sk,top+65*sk,22*sk,SLATE,'bold','rm',a,2)
+    k.rect(im,(l+46*sk,top+108*sk,r-46*sk,top+109*sk),0,SLATE,.30*a)
+    a2=a*u(f,16571,16586)
+    k.text(im,'各期按需求、构图、出图、验收依次交接',x,top+163*sk,30*sk,INK,'medium','mm',a2)
+    # Hand-off sequence emphasized one phrase at a time using a single underline.
+    ww=k.tw('各期按需求、构图、出图、验收依次交接',30*sk)
+    xx=x-ww/2+90*sk
+    line=phase(f,16587,16623)
+    if line>0:
+        k.rect(im,(xx,top+192*sk,xx+330*sk*out(line),top+197*sk),2,'#729ee9',a*.85)
+    if f>=16583:
+        t=win(f,16583,16603,16627,16639)
+        k.text(im,'生图项目',l+1,top-40,23,WHITE,alpha=t*a)
+
+def _sample_print(k,im,f):
+    # The edge of each print becomes the edge of the next print. On the 02
+    # registration stop all cards are square to camera for the macro push.
+    steps=((1,16640,16657),(3,16694,16711),(2,16748,16765))
+    center=(480,333)
+    for i,(n,start,end) in enumerate(steps):
+        if f<start:continue
+        q=brace(f,start,end,.02)
+        indexmove=sum(u(f,a,b) for _,a,b in steps[i+1:])
+        z=1-indexmove*.041
+        w=(724+32*int(n==2))*z
+        x=center[0]+(1-q)*(144 if i==1 else -123)-24*indexmove
+        y=center[1]+(1-q)*223-21*indexmove
+        box=boxat(x,y,w)
+        a=u(f,start,start+9)
+        if a<=0:continue
+        l,t,r,b=box
+        k.shadow(im,(l-6,t-6,r+6,b+6),16,18,7,.42*a)
+        k.rect(im,(l-5,t-5,r+5,b+5),16,WHITE,a)
+        k.fit(im,still(k,n),box,11,a)
+        if indexmove<1:snowtype(k,im,box,a=a*u(f,start+6,end+8))
+    if f<16640:return
+    prefix='生图项目    /    去看雪    /'
+    path(k,im,103,77,prefix,win(f,16640,16657,16823,16836),size=21)
+    anchor=103+k.tw(prefix,21)+19
+    for i,(n,start,end) in enumerate(steps):
+        a=u(f,start,end)*(1-u(f,16823,16836))
+        if i+1<len(steps):a*=1-u(f,steps[i+1][1],steps[i+1][1]+7)
+        if a<=0:continue
+        if i>0:a*=u(f,start+7,start+13)
+        path(k,im,anchor,77,'0'+str(n),a,size=21)
+    k.text(im,'需求   标题放右上角',857,77,22,WHITE,'medium','rm',win(f,16654,16674,16823,16836))
+    if f>=16813:
+        q=u(f,16813,16823)
+        b=span(box)
+        mark(k,im,b,COPPER,q,23,3,(1-q)*32)
+        if f>=16837:
+            p=u(f,16837,16855)
+            # A hard-edged optical loupe with the very same registration points.
+            # The crop keeps the whole title visible as it fills the frame.
+            x,y,r,b=b
+            mask=(x-42,y-23,r+31,b+25)
+            k.focus(im,mask,17,5,.37,p,11)
+
+def _first(k,f):
+    im=background(k,f)
+    rulepage(k,im,f)
+    clean=im.crop((0,round(k.s*578),*k.size))
+    _sample_print(k,im,f)
+    im.paste(clean,(0,round(k.s*578)))
+    if f<16837:return im
+    p=u(f,16837,16855)
+    return _optical_falloff(k,crop(im,1+.61*p,838,97),u(f,16837,16845))
+
+def _optical_falloff(k,im,a):
+    if a<=0:return im
+    start=round(477*k.s);hh=k.H-start
+    v=np.clip((np.arange(hh)/k.s)/125,0,1)
+    m=Image.fromarray(np.uint8(218*a*(v*v*(3-2*v))).reshape(hh,1)).resize((k.W,hh))
+    im.paste((7,9,21),(0,start,*k.size),m)
+    return im
+
+def _voice(k,f,live):
+    if f<16944:return crop(live,1.012+.012*u(f,16891,16943),482,318)
+    if f<16984:return crop(live,1.12,480,305)
+    if f<17548:return crop(live,1.006+.048*u(f,17467,17542),485,320)
+    if f<17689:return crop(live,1.143-.022*u(f,17548,17640),479,281)
+    if f<18366:return crop(live,1.004+.046*u(f,18298,18365),481,302)
+    return crop(live,1.015+.039*u(f,18861,18944),474,314)
+
+# --- The old review loop. A spiral-bound date book as a single physical object. ---
+
+@lru_cache(maxsize=3)
+def clockface(s):
+    # A brushed double bezel; render at a larger footprint than the first close-up.
+    r=round(272*s);d=2*r
+    yy,xx=np.mgrid[-r:r,-r:r].astype(np.float32)/r
+    rho=np.sqrt(xx*xx+yy*yy)
+    phi=np.arctan2(yy,xx)
+    chrom=.50+.27*np.cos(3.7*phi-.3)+.14*np.cos(8*phi+.4)+.08*np.cos(phi*17-.6)
+    spec=np.exp(-((xx+.34)**2+(yy+.91)**2)*94)
+    cyl=chrom*.7+np.sin((rho-.91)*81)*.16+spec*.35
+    rim=(np.array([62.,41.,63.],'f')+np.clip(cyl,0,1)[:,:,None]*np.array([194,185,154],'f'))
+    core=np.zeros((d,d,3),'f');core[:]=[23,27,51]
+    for px,py,c,pow_ in [(-.5,-.68,(55,52,62),1.2),(.57,.75,(33,23,55),2.1)]:
+        core+=np.exp(-((xx-px)**2+(yy-py)**2)*pow_)[:,:,None]*np.array(c,'f')
+    core*=1.-.45*np.exp(-((rho-.906)/.033)**2)[:,:,None]
+    mat=np.where((rho>.91)[:,:,None],rim,core)
+    for ring,col in [(.995,(242,222,191)),(.966,(70,52,80)),(.924,(246,217,190)),(.913,(169,146,140)),(.89,(51,48,72)),(.711,(102,96,123))]:
+        mat[np.abs(rho-ring)<.0029]=col
+    im=Image.fromarray(mat.clip(0,255).astype(np.uint8))
+    local=Kit(s)
+    for n in range(60):
+        angle=n*math.pi/30
+        tick=n%5==0
+        def point(dist):
+            return (272+dist*math.sin(angle),272-dist*math.cos(angle))
+        stroked(local,im,[point(208 if tick else 220),point(231)],GOLD if tick else MUTED,5 if tick else 2,.97 if tick else .76)
+        if n%15==0:
+            local.text(im,str(n//5 if n else 12),*point(158),47,WHITE,'medium','mm')
+    im.putalpha(Image.fromarray(np.uint8(255*np.clip((1-rho)*r,0,1))))
+    return im
+
+@lru_cache(maxsize=4)
+def _face(s):
+    return clockface(s).resize((round(242*s),)*2,Image.Resampling.LANCZOS)
+
+def _dial(k,im,f,x,y,r,a=1):
+    if a<=.001:return
+    sc=r/121
+    target=round(2*r*k.s)
+    obj=_face(k.s) if abs(r-121)<.1 else clockface(k.s).resize((target,target),Image.Resampling.BICUBIC)
+    k.shadow(im,boxat(x,y+6*sc,242*sc,242*sc),r,r*.085,3*sc,a*.60)
+    k.paste(im,obj,x,y,a,anchor='mm')
+    sec=sum(brace(f,i,i+6,.14) for i in [17689,17725,17761,17797,17833,17869,17905,18013,18049,18084,18120,18156,18192,18210])
+    rush=u(f,17923,17977)
+    for angle,beg,end,c,w in [(306+41*rush+sec*.22,-14,55,WHITE,6.6),(52+477*rush+sec*.97,-15,82,ICE,4.2),(192+sec*6+720*rush,-25,94,COPPER,1.9)]:
+        angle*=math.pi/180
+        pt=lambda n:(x+n*sc*math.sin(angle),y-n*sc*math.cos(angle))
+        pts=[pt(beg),pt(end)]
+        stroked(k,im,[(xx+1*sc,yy+3*sc) for xx,yy in pts],(3,4,13),w*sc+1,.54*a)
+        stroked(k,im,pts,c,w*sc,a)
+    for radius,col in [(9.1,(63,44,61)),(7.3,GOLD),(4.2,(93,70,88)),(1.6,WHITE)]:
+        rr=radius*sc
+        k.rect(im,boxat(x,y,rr*2,rr*2),rr,col,a)
+
+def _odometer(k,im,f,a=1):
+    if a<=0:return
+    t=phase(f,17923,17977)
+    day=1+14*ease(t)
+    value=int(day)
+    shift=day-value
+    x,y=258,456
+    k.text(im,'第',x-65,y,23,MUTED,'medium','mm',a)
+    k.text(im,'天',x+65,y,23,MUTED,'medium','mm',a)
+    k.rect(im,boxat(x,y,91,58),9,(9,13,31),a,(88,94,121))
+    mask=Image.new('RGBA',(round(85*k.s),round(52*k.s)))
+    k.text(mask,'%02d'%value,42,26-shift*58,39,WHITE,'bold','mm',1)
+    if shift>0:k.text(mask,'%02d'%(value+1),42,26+(1-shift)*58,39,WHITE,'bold','mm',1)
+    k.paste(im,mask,x,y,a,'mm')
+
+def _ring(k,im,x,a=1):
+    # Twin punched slots with a bright polished edge on each top wire.
+    k.rect(im,(x-10,128,x+10,152),10,(16,20,43),a)
+    k.shadow(im,(x-4,73,x+7,143),6,4,4,a*.45)
+    k.gradient(im,(x-6,70,x+6,143),['#563e52','#d8b495','#fff5dd','#ae836e','#443b58'],6,a,0)
+    k.gradient(im,(x-4,70,x+3,143),['#5f5266','#ffd6a3','#fff2dd','#c49579','#e2d0c8','#8f6f70'],4,a*.63,90)
+    k.rect(im,(x-3,78,x-2,132),1,WHITE,a*.67)
+
+def _board(k,im,f,a=1):
+    if a<=0:return
+    for n in range(4,-1,-1):
+        b=92+n*1.3,99+n*3.5,868-n*1.3,535+n*3.3
+        if n==4:k.shadow(im,b,31,23,10,.49*a)
+        k.gradient(im,b,('#eaecf8','#bdc1dd','#8c8aa9') if n else ('#fffdf6','#f1f2f9','#e3e4ef'),27,a,88)
+        k.rect(im,b,27,None,a,outline=(108,110,140) if n else WHITE)
+    k.gradient(im,(101,108,414,526),('#404862','#202943','#171f3c'),20,a,62)
+    k.rect(im,(101,108,414,526),20,None,a*.80,'#8286a6')
+    k.rect(im,(425,120,426,516),1,(130,138,161),.44*a)
+    for xx in (156,192,323,359,491,527,739,775):
+        _ring(k,im,xx,a)
+    _odometer(k,im,f,a*u(f,17763,17782))
+    # Barely visible rail on the right; each date has a real indexed detent.
+    p=1+14*u(f,17923,17977)
+    for n in range(15):
+        xx=490+n*20
+        v=clamp(p-n)
+        k.rect(im,boxat(xx,492,10,3+3*v),3,rgb((179,185,210),(66,96,159),v),a)
+    k.text(im,'传统团队  ·  流程示意',94,47,18,MUTED,'medium','lm',a*u(f,17783,17796))
+
+def _proof(k,im,x,y,w,a,marks,title=1):
+    h=w*.5625
+    box=boxat(x,y,w,h)
+    outer=boxat(x,y,w+12,h+12)
+    k.shadow(im,outer,11,10,5,a*.26)
+    k.rect(im,outer,11,WHITE,a)
+    k.fit(im,still(k,2),box,7,a)
+    snowtype(k,im,box,a=a*title)
+    mark(k,im,span(box),COPPER,marks*a,13,2,.0)
+    return box
+
+def _meeting(k,im,f,a):
+    if a<=0:return
+    t=brace(f,17851,17869,.09);x,y=638,292
+    for j in range(4):
+        xx=x+(-61 if j%2==0 else 61)
+        yy=y+(-1 if j<2 else 1)*(80+26*(1-t))
+        box=boxat(xx,yy,83,47)
+        k.shadow(im,box,19,6,4,.30*a)
+        k.gradient(im,box,('#7c8bb4','#324269'),18,a,76)
+        yy+=(-7 if j<2 else 7)
+        k.gradient(im,boxat(xx,yy,79,21),('#a4b1d5','#687ba1'),10,a)
+    box=boxat(x,y,288,146)
+    k.shadow(im,box,54,17,10,.37*a)
+    k.rect(im,boxat(x,y+6,288,146),54,'#845f6e',a)
+    k.gradient(im,box,('#fff3d7','#f9cd9c','#e8b18e'),54,a,70)
+    k.rect(im,box,54,None,a*.81,WHITE,1.7)
+    for xx in [535,742]:
+        k.shadow(im,boxat(xx,290,19,19),9,4,2,.33*a)
+        k.rect(im,boxat(xx,290,19,19),10,'#ecf4ff',a)
+        k.rect(im,boxat(xx,290,13,13),7,'#805751',a)
+    k.text(im,'开会定计划',x,442,26,INK,'bold','mm',a)
+
+def _carbon(k,im,f,a):
+    if a<=0:return
+    # Each sheet lands in front of the *same* instruction. Its actual opacity
+    # eats away at the ink of the previous copy, including the printed target.
+    x=639;y=321
+    w=337;h=209
+    travel=brace(f,17887,17905,.12)
+    expand=u(f,17879,17895)
+    if expand<1:
+        k.paper(im,x,mix(292,y+8,expand),mix(163,w+3,expand),mix(97,h+2,expand),alpha=a)
+    else:k.paper(im,x,y+8,w+3,h+2,alpha=a)
+    ink=a*u(f,17888,17896)
+    k.text(im,'验收标准',x,y-37,23,SLATE,'medium','mm',ink)
+    k.rect(im,(x-133,y-6,x+133,y-5),0,SLATE,.32*ink)
+    k.text(im,'标题区留空',x,y+39,39+13*(1-travel),INK,'bold','mm',a*travel)
+    for j,(b,e) in enumerate([(18013,18031),(18049,18066),(18084,18102),(18120,18138)]):
+        if f<=b:continue
+        t=brace(f,b,e,.043)
+        px=x+((1-t)*63+5*j)*(1 if j%2==0 else -1)
+        py=y+8-(1-t)*98+(j-1)*7
+        q=u(f,b,b+8)*a
+        bb=boxat(px,py,w,h)
+        k.shadow(im,bb,10,8,5,.108*q)
+        k.gradient(im,bb,('#feffff','#edf0fa','#eef0fa'),10,.34*q,68)
+        k.rect(im,bb,10,None,.93*q,WHITE,1.6)
+        k.rect(im,boxat(px+134,py-83,16,6),3,'#adb8d9',q*.4)
+
+def _review_book(k,im,f,a):
+    x,y=638,298
+    p=u(f,17833,17852)
+    r=brace(f,18156,18174,.07)
+    _meeting(k,im,f,a*p*(1-u(f,17879,17890)))
+    _carbon(k,im,f,a*float(f>=17879)*(1-u(f,18162,18190)*.88))
+    if f<17895:
+        _proof(k,im,x,mix(y,292,p),mix(346,151,p),a*(1-u(f,17879,17888)),win(f,17787,17797,17834,17845),u(f,17772,17786))
+        k.text(im,'发现问题',x,442,26,INK,'bold','mm',a*win(f,17787,17797,17833,17842))
+    if f>18156:
+        _proof(k,im,x,y+38*(1-r),346*(.79+.21*r),u(f,18156,18167)*a,u(f,18183,18192))
+        k.text(im,'验收结果',x,442,26,INK,'bold','mm',a*u(f,18170,18183))
+
+def _calendar(k,f):
+    im=background(k,f)
+    a=1-u(f,18246,18270)
+    v=u(f,17717,17788)
+    z=mix(2.14,1,v)
+    # Camera pulls off the sweeping hand; the brass rim is rendered at native
+    # resolution even at the closest point in the move.
+    if a>0:
+        clean=im.copy() if a<1 else None
+        _board(k,im,f,1)
+        _review_book(k,im,f,1)
+        if a<1:im=blend(clean,im,a)
+    if v<1:
+        xp=mix(449,258,v);yp=mix(318,290,v)
+        mat=np.float32([[z,0,(xp-258*z)*k.s],[0,z,(yp-290*z)*k.s]])
+        im=Image.fromarray(cv2.warpAffine(np.asarray(im),mat,k.size,flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE))
+        _optical_falloff(k,im,1-u(f,17772,17787))
+    else:xp=258;yp=290
+    lamp=u(f,18248,18281)
+    x=mix(xp,226,lamp);y=mix(yp,315,lamp)
+    _dial(k,im,f,x,y,mix(121*z,27,lamp),1-u(f,18267,18281))
+    if lamp>0:
+        k.glow(im,x,y,116,GOLD,.35*lamp)
+        k.rect(im,boxat(x,y,55,49),25,'#fff3da',u(f,18267,18281))
+    return im
+
+# --- Accelerated single-line experiment. ---
+# Header changes owners at the right level. The project rule file names the
+# handoff order. The composition Skill owns this local order of operations.
+OLD='先放主体，再加标题'
+NEW='先框出标题区，再放主体'
+
+def _edit(k,im,f):
+    if f>=18599:return
+    q=u(f,18471,18486)
+    r=u(f,18576,18598)
+    a=1-u(f,18574,18587)
+    x=480;y=mix(294,117,q)-31*r
+    w=mix(750,684,q)
+    h=mix(224,72,q)
+    box=boxat(x,y,w,h)
+    l,t,rr,b=box
+    k.shadow(im,box,18,20,11,.43*a)
+    k.gradient(im,box,('#fffdf8','#f1f4fe','#e0e7f9'),18,a,67)
+    k.rect(im,box,18,None,a,WHITE)
+    # A physical title tab, not a reproduction of a product editor.
+    k.text(im,'构图 Skill',l+42,y-57,28,INK,'bold','lm',(1-u(f,18471,18479))*a)
+    if q<1:
+        k.rect(im,(l+42,y-21,rr-42,y-20),.5,'#b4bfdc',(1-q)*a)
+    left=mix(l+61,l+42,q)
+    baseline=y+39*(1-q)
+    size=mix(38,31,q)
+    old_width=k.tw(OLD,size)
+    selected=u(f,18377,18409)
+    xr=left+old_width+6
+    if f<18425:
+        if selected>0:
+            k.rect(im,(left-5,baseline-size*.73,left+selected*(old_width+13)-5,baseline+size*.73),5,'#b1daff',1)
+        k.text(im,OLD,left,baseline,size,INK,'medium','lm')
+        m=u(f,18366,18377)
+        cx=mix(left+112,left-4,m)+selected*(old_width+13)
+        cy=baseline+mix(99,9,m)+5*math.sin(math.pi*selected)
+        k.cursor(im,cx,cy,win(f,18376,18378,18409,18413),win(f,18366,18374,18413,18420))
+    else:
+        ons=(18425,18429,18433,18437,18440,18444,18448,18452,18456,18461,18466)
+        count=sum(f>=t for t in ons)
+        text=NEW[:count]
+        end=left+k.tw(text,size)
+        count0=len('先框出标题区')
+        k.rich(im,[(text[:count0],(21,76,134)),(text[count0:],INK)],left,baseline,size,'medium','lm',a)
+        if f<18479:
+            k.rect(im,(end+4,baseline-22,end+7,baseline+22),1,'#396dbd',(1-u(f,18472,18479)))
+    if q>.02:
+        k.text(im,'构图 Skill',rr-36,baseline,20,SLATE,'medium','rm',u(f,18479,18488)*a)
+
+def _crop_compare(k,im,f,box):
+    # Single registration, old at left, new at right. Only the photographed
+    # content is compared. The title is never doubled across the wipe.
+    x,y,r,b=box;w=r-x;h=b-y
+    old=ramp(f,(18614,0),(18662,1),(18725,1),(18773,0))
+    p=u(f,18528,18583)
+    live=cable(round(832*k.s),p,(f-18472)/30)
+    if old>0:
+        prior=still(k,2)
+        cut=round(old*prior.width)
+        if cut>0:live.paste(prior.crop((0,0,cut,prior.height)),(0,0))
+    k.shadow(im,box,19,24,9,.42)
+    k.fit(im,live,box,19)
+    snowtype(k,im,box,a=u(f,18518,18534))
+    hdr=span(box)
+    l,top,rr,bt=hdr
+    if f<18529:
+        q=u(f,18488,18519)
+        cx=mix(l,rr,q);cy=mix(top,bt,q)
+        if q>.004:
+            k.rect(im,(l,top,cx,cy),5,ICE,.15)
+            mark(k,im,(l,top,cx,cy),ICE,u(f,18488,18497),18,2.5)
+        if 18480<=f<18529:
+            v=u(f,18483,18488)
+            k.cursor(im,cx-14*(1-v),cy-45*(1-v),win(f,18487,18490,18519,18523),win(f,18480,18487,18522,18529))
+    else:
+        # Approval follows the visible physical separation of the objects.
+        success=u(f,18562,18583)
+        col=rgb(ICE,MINT,success)
+        a=1-u(f,18589,18603)
+        mark(k,im,hdr,col,a,22,3)
+    # A steel comparison bar has one pass in each direction. During the long
+    # center hold, the old frame remains fully visible for reading.
+    if 18599<=f<18783:
+        x0=x+w*old
+        cy=y+h*.56
+        drag=win(f,18612,18616,18662,18665)+win(f,18723,18726,18773,18778)
+        a=win(f,18599,18611,18773,18783)
+        k.rect(im,(x0-2,y+15,x0+2,b-15),2,WHITE,.92*a)
+        k.shadow(im,boxat(x0,cy,42,42),21,6,4,.38*a)
+        rad=23-3*drag
+        k.gradient(im,boxat(x0,cy,rad*2,rad*2),('#ffffff','#c5d5f1'),rad,a)
+        for dx in [-3.5,3.5]:k.rect(im,(x0+dx-1,cy-8,x0+dx+1,cy+8),1.5,INK,.66*a)
+        k.cursor(im,x0+3,cy+4,drag,a)
+    if f>=18644:
+        a=win(f,18644,18662,18725,18737)
+        mark(k,im,hdr,COPPER,a,20,3)
+    if f>=18754:
+        a=u(f,18754,18773)
+        mark(k,im,hdr,MINT,a,20,3,14*(1-a))
+        t=u(f,18792,18800)
+        if t>0:
+            cx=rr-5;cy=bt
+            rad=18*brace(f,18792,18800,.12)
+            k.rect(im,boxat(cx,cy,rad*2,rad*2),rad,MINT,t)
+            v=phase(f,18797,18805)
+            if v>0:
+                p0=(cx-8,cy);p1=(cx-2,cy+6);p2=(cx+9,cy-7)
+                pts=[p0,interp(p0,p1,clamp(v*3))]
+                if v>1/3:pts.append(interp(p1,p2,clamp((v-1/3)*1.5)))
+                stroked(k,im,pts,INK,3)
+        if a>0:k.glow(im,rr-5,bt,55,MINT,.19*win(f,18791,18799,18804,18816))
+
+def _trial(k,f):
+    im=background(k,f)
+    label(k,im)
+    if f<18481:
+        path(k,im,905,54,'生图项目    /    构图 Skill',1-u(f,18469,18480),'rm')
+    else:
+        path(k,im,905,54,'生图项目    /    去看雪    /    02',u(f,18481,18496),'rm')
+    if f>=18472:
+        small=u(f,18472,18488)
+        full=u(f,18576,18598)
+        w=mix(684,832,full)
+        y=mix(364,325,full)
+        box=boxat(480,y,w)
+        # A reveal by exposure under the working strip. No white interference
+        # from the animated paper in the eye-line of either subtitle.
+        if small<1:
+            clean=im.copy()
+        _crop_compare(k,im,f,box)
+        if small<1:
+            edge=round(k.s*mix(box[1],box[3],small))
+            im.paste(clean.crop((0,edge,*k.size)),(0,edge))
+    _edit(k,im,f)
+    if f>=18602:
+        a=win(f,18602,18615,18628,18643)+u(f,18738,18759)
+        b=win(f,18644,18660,18725,18737)
+        if a>0:k.text(im,'试改后',480,54,22,MINT,'bold','mm',a)
+        if b>0:k.text(im,'原图',480,54,22,COPPER,'bold','mm',b)
+    return im
+
+# --- Registration bench. All three windows share a continuous optical zoom. ---
+def _sight(k,im,f,lens,merge):
+    if f<19002 or merge>=1:return
+    # Corner jaws travel first. The three real pieces of art can then be
+    # inspected through the same aperture without a change of scale.
+    q=brace(f,19029,19061,.065)
+    p=win(f,19002,19028,19286,19306)
+    d=133+lens*63+(1-q)*19
+    x=mix(40,45,q)
+    mark(k,im,(x,313-d,960-x,313+d),ICE,p*.9,28,2,0,False)
+    for j in range(3):
+        cx=196+j*284
+        y=313-d+13
+        if p>0:
+            for n in range(-8,9):
+                tick=(n%4==0)
+                xx=cx+n*14.5
+                k.rect(im,(xx-1,y,xx+1,y+(9 if tick else 4)),1,ICE,p*(.74 if tick else .4))
+    k.text(im,'观察窗口',480,82,37,WHITE,'bold','mm',win(f,19009,19031,19273,19290),2)
+
+def _plate(k,im,f,n,lens,merge):
+    ident=n-1
+    arrival=(18965,18981,18997)[ident]
+    snap=(19221,19253,19285)[ident]
+    z=brace(f,arrival-22 if n==1 else arrival-19,arrival,.054)
+    a=u(f,arrival-26 if n==1 else arrival-19,arrival-6)
+    if a<=0 or (n!=2 and merge>=1):return
+    pulse=win(f,snap-15,snap,snap+5,snap+16)
+    light=u(f,snap-12,snap); pin=light*(1-merge)
+    align=u(f,19301,19317)
+    x=mix(196+284*ident,480,align)+(1-z)*(112 if n!=3 else -112)
+    y=mix(296,305,lens)+65*(1-z)-pulse*13
+    w=mix(266,832,merge)
+    h=mix(mix(266*9/16,280,lens),468,merge)
+    y=mix(y,315,merge)
+    box=boxat(x,y,w,h)
+    left,top,right,bottom=box
+    # Keep the same title coordinates as every other department. Magnify
+    # the image through the glass instead of enlarging the lettering alone.
+    logical=mix(mix(266,590,lens),832,merge)
+    dx=max(0,(logical-w)*.96)
+    reg=(left-dx,top,left-dx+logical,top+logical*9/16)
+    img=still(k,n)
+    source_box=(dx*img.width/logical,0,min(img.width,(dx+w)*img.width/logical),min(img.height,h*img.width/logical))
+    size=(round(right*k.s)-round(left*k.s),round(bottom*k.s)-round(top*k.s))
+    if lens>0 and merge<1: view=img.resize(size,Image.Resampling.BICUBIC,source_box)
+    else:view=img
+    if n!=2:a*=1-u(f,19309,19317)
+    surface=a*(1-merge)
+    rad=mix(11,22,merge)
+    if surface>0:
+        mount=(left-5,top-5,right+5,bottom+5)
+        k.shadow(im,mount,15,15,7,.40*surface)
+        k.gradient(im,mount,('#f6faff','#8ba6c9','#444967'),15,surface,58)
+        k.rect(im,mount,15,None,surface*.75,WHITE)
+    k.fit(im,view,box,rad,a)
+    if n!=2:
+        opacity=a*(1-u(f,19299,19308))
+    else:opacity=a
+    snowtype(k,im,reg,a=opacity)
+    m=span(reg)
+    focus=1-u(f,19325,19342)
+    col=rgb(COPPER,(255,232,196),pulse)
+    mark(k,im,m,col,opacity*focus*u(f,19062,19089),mix(11,21,lens),2+pin,7*(1-light)*(1-merge))
+    if pin>0:
+        k.rect(im,box,rad,None,pin*.9,COPPER,2)
+    if pulse>0:
+        # The touch of the registration stop catches a narrow moving highlight.
+        xx=mix(left+15,right-15,phase(f,snap-13,snap+10))
+        yy=top+18
+        k.glow(im,xx,yy,72,GOLD,.34*pulse)
+    if f<19304:
+        ya=bottom+38
+        number='%02d'%n
+        name=('松枝','缆车','气球')[ident]
+        caption_a=win(f,arrival-6,arrival+6,19291,19304)
+        k.text(im,number,x-14,ya,21,ICE if light<1 else GOLD,'bold','rm',caption_a)
+        k.text(im,name,x+2,ya,23,WHITE,'medium','lm',caption_a)
+
+def _bench(k,f):
+    im=background(k,f)
+    if f>=19342:
+        k.fit(im,pic('snow_02_before',round(832*k.s)),FINAL,22)
+        snowtype(k,im,FINAL)
+        return im
+    lens=u(f,19093,19141)
+    merge=u(f,19301,19317)
+    _sight(k,im,f,lens,merge)
+    for n in [1,3,2]:
+        _plate(k,im,f,n,lens,merge)
+    alpha=win(f,19292,19310,19331,19342)
+    if alpha>0:
+        k.text(im,'右上被占',480,mix(82,51,merge),mix(36,26,merge),GOLD,'bold','mm',alpha,2)
+    return im
+
+def render(k,f,live):
+    if f<16206: raise ValueError(f)
+    if f<16560: return _host_intro(k,f,live)
+    if f<16891: return _first(k,f)
+    if f<16984: return _voice(k,f,live)
+    if f<17438: return slate(k,f,16984,17438,'PDSA')
+    if f<17689: return _voice(k,f,live)
+    if f<18282: return _calendar(k,f)
+    if f<18366: return _voice(k,f,live)
+    if f<18821: return _trial(k,f)
+    if f<18946: return _voice(k,f,live)
+    if f<19349: return _bench(k,f)
+    raise ValueError(f)

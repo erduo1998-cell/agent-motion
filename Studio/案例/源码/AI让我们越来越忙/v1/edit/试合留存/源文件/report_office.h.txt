@@ -1,0 +1,246 @@
+#pragma once
+// A cut-away office that unfolds at the foot of the research sheet.
+// Local units designed for the same vinyl figures as the studio and the movie.
+Mat spruce(0x163f47,.42,.19,ENAMEL),merlot(0x9b2c29,.75,.008,LEATHER),fur(0xa7341e,.53,.01,HAIR);
+void hat(M h,float s){
+ Mat mint=cloth(0x0da38c);
+ M top=h*T(.024,.36,-.023)*Rz(-.121)*Rx(.15);
+ ell(top,O,v(.47,.16,.39),mint,clothID);
+ ell(top,v(.021,.077,-.023),v(.425,.125,.351),mint*.92,clothID);
+ ring(top*T(.016,.008,0)*S(1,1,.865),O,.462,.008,bright);
+ cyl(top,Y*.199,.03,.046,night,rodID);
+ M b=top*T(.257,.072,.333)*Ry(.54)*Rx(PI*.5);
+ cyl(b,O,.066,.022,bright,rodID);cyl(b,Y*.012,.05,.012,oxblood,rodID);
+ for(int i=0;i<5;i++)ell(b*Ry(i*tau/5),v(0,.023,.021),v(.012,.008,.019),cream,tinyID);
+ ball(b,Y*.026,.013,brass,tinyID);
+ for(float j:{-1.f,1.f}){
+  M pony=h*T(j*.327,-.107,-.156)*Rz(j*.41+.067*sin(4.76*s+j));
+  ell(pony,O,v(.143,.152,.119),fur,smallID);
+  ring(pony,-Y*.077,.109,.015,mint,ringID);
+  for(int k:{1,2})ell(pony,v(-j*.029*k,-.105*k,.026),v(.111,.118,.103),fur*(1-.055*k),smallID);
+  M eye=h*T(j*.151,-.054,.355)*Ry(j*.19)*Rx(.087);
+  ring(eye*Rx(PI*.5),O,.112,.009,bright,ringID);
+  rod(eye,X*(j*.109),v(j*.203,.034,-.22),.006,brass);
+ }
+ pipe3(h,v(-.042,-.049,.358),v(0,-.02,.381),v(.043,-.049,.358),.009,brass,8);
+}
+void planfile(M m,int k,Mat c){
+ // Real folder, stepped tab and graphic exhibit.
+ block(m,v(0,-.01,0),v(.508,.368,.039),c,.013);
+ block(m,v(-.131,.18,-.013),v(.223,.065,.019),c,.008);
+ block(m,v(.014,.014,.019),v(.442,.285,.012),paper,.005);
+ line(m,.015,.012,.409,.008,c,.031);
+ text(m,k,.009,.083,.255,nite,.033);
+ for(int j=0;j<4;j++)line(m,.015,-.024-j*.026,.327-.044*(j%2),.009,c,.031);
+ block(m,v(-.232,-.014,.028),v(.016,.323,.019),bright,.004);
+}
+void pc(M m,float shine){
+ block(m,v(0,.044,0),v(.305,.043,.205),teal,.012);
+ block(m,v(0,.154,0),v(.087,.244,.066),steel,.017);
+ M l=m*T(0,.303,0)*Rx(-.136);
+ block(l,O,v(.634,.47,.068),spruce,.024);
+ block(l,Z*.032,v(.593,.433,.023),black,.009);
+ block(l,Z*.046,v(.552,.389,.009),Mat(0x0e3a45,.36,.12,ENAMEL,.16+shine*.68));
+ text(l,L::AI,0,.01,.224,lamp(0x89fff6,.61+shine*3),.052);
+ block(l,-Z*.04,v(.50,.33,.039),teal,.017);
+ for(int i=-6;i<=6;i++)block(l,v(i*.021,-.114,-.063),v(.009,.05,.011),carbon,.005);
+}
+void seat(M h,float tilt){
+ Mat c=merlot; 
+ cyl(h,Y*.241,.045,.412,steel);
+ ring(h,Y*.139,.061,.011,bright);
+ for(int j=0;j<5;j++){
+  M a=h*Ry(.48+j*tau/5);
+  beam(a,Y*.122,v(0,.078,.334),.049,.039,brass,.011);
+  cyl(a*T(0,.047,.336)*Rz(PI/2),O,.046,.052,charcoal,rodID);
+ }
+ block(h,Y*.38,v(.676,.117,.631),c,.057);
+ M back=h*T(.0,.42,-.289)*Rx(tilt);
+ block(back,Y*.489,v(.719,1.124,.156),c,.077);
+ for(int j=-3;j<=3;j++)block(back,v(j*.084,.55,.069),v(.079,.89,.041),c*.83,.019);
+ for(int j:{-1,1}){
+  block(h,v(j*.352,.545,0),v(.026,.32,.136),brass,.01);
+  block(h,v(j*.352,.698,0),v(.075,.067,.416),oak,.031);
+ }
+}
+void fixture(M m,float phase){
+ for(int i:{-1,1})rod(m,v(i*.477,.0,.0),v(i*.477,.739,0),.009,brass);
+ block(m,O,v(1.335,.105,.451),spruce,.035);
+ block(m,-Y*.046,v(1.231,.032,.342),lamp(0xffdd9a,3*phase),.014);
+}
+void propPlant(M m,float s,int count=11){
+ cyl(m,Y*.128,.121,.231,cream,cylID);
+ cyl(m,Y*.244,.112,.008,walnut,rodID);
+ ring(m,Y*.218,.119,.008,brass,wireID);
+ for(int i=0;i<count;i++){
+  float r=rnd(i+26);
+  M p=m*T(0,.192,0)*Ry(i*2.399+.033*sinf(s*1.37+i))*Rz(.225+.918*r);
+  V b=v(.014,.294+.141*r,0);
+  rod(p,O,b,.005,green,pinID);
+  ell(p*T(b)*Rx(.218)*Rz(.23),O,v(.083,.18,.027),Mat(i%2?0x217459:0x81ad5a,.68,.0,LEAF),smallID);
+ }
+}
+void job(M m,int who,float s){
+ bool lead=who==0,reader=who==1;
+ bool later=s>125;
+ float w=who*1.087;
+ float up=e5(120.88,121.63,s)*(1-e(122.021,122.86,s));
+ float get=e(119.75,120.35,s),hand=e(120.31,120.78,s);
+ float low=e(130.52,132.674,s);
+ float resting=e5(137.41,138.87,s);
+ float open=e(134.91,135.853,s);
+ float relax=reader?resting:0,shift=-.746*relax;
+ M root=m*T(0,0,shift);
+ seat(root,-.131-.508*relax);
+ // Desk with monitor turned three quarters to the camera.
+ block(m,v(0,.751,.612),v(2.02,.09,.95),wood(0xae6b41),.031);
+ for(float x:{-.901f,.901f})for(float z:{.295f,.959f})block(m,v(x,.349,z),v(.055,.733,.058),spruce,.016);
+ block(m,v(0,.618,1.041),v(1.908,.201,.023),spruce,.008);
+ block(m,v(0,.713,1.067),v(1.95,.009,.011),brass);
+ pc(m*T(-.592,.784,.666)*Ry(.584)*S(.873),lead?get:0);
+ block(m,v(-.119,.814,.532),v(.445,.037,.174),teal,.015);
+ for(int j=-4;j<5;j++)for(int k=-1;k<2;k++)block(m,v(j*.044-.119,.836,k*.048+.531),v(.036,.022,.036),cream,.004);
+ if(!lead)propPlant(m*T(.803,.794,.68)*S(.87),s);
+ M fileLocal=Id;
+ if(lead){
+  // The same yellow file returns atop the in-tray in the second shot.
+  M tray=m*T(.669,.825,.681);
+  block(tray,O,v(.588,.051,.473),green,.02);
+  for(int j:{-1,1})block(tray,v(j*.284,.04,0),v(.021,.11,.473),brass,.007);
+  if(!later){
+   float take=hand,tip=sin(PI*take);
+   fileLocal=T(.662-.448*take,.887+.037*take+.122*tip,.654-.127*take)*Ry(.066*take)*Rx(-1.484+.226*tip);
+   M f=m*fileLocal;
+   planfile(f,HB_MOVE,sun);witness("OFFICE_FILE",f,.508);
+   if(s>122.14)planfile(m*T(.68,.889+1.29*(1-in(122.13,122.605,s)),.66)*Rx(-1.487)*Rz(.06),HB_PROMO,brick);
+  }else{
+   for(int j=0;j<10;j++){
+    float dt=130.76+j*.217;
+    float p=in(dt-.26,dt,s);if(p==0)continue;
+    float a=dt>s?0:.036*abs(sin((s-dt)*38.f))*expf(-8*(s-dt));
+    planfile(tray*T(.03*sin(j*2),.059+.052*j+2.93*(1-p)+a,0)*Rx(-PI*.5)*Rz(.102*sinf(j*12)),j%2?HB_MOVE:HB_PROMO,j%2?sun:brick);
+   }
+  }
+ }else{
+  planfile(m*T(-.691,.823,.962)*Rx(-1.571)*Rz(-.328),HB_PROMO,brick);
+ }
+ Pose p;p.sit=1;p.time=s+w;p.yaw=.212*sin(s*2.88+w);p.nod=.033+.066*cosf(5*s+w);
+ p.friendship=reader||who==-2?1:0;p.age=who<0?.58:0;p.smile=.346;
+ p.set(1,v(.154,.879+.022*sin(s*22),.351));p.set(0,v(-.197,.875+.027*sin(s*27),.373));
+ if(lead){
+  p.yaw=-.628+.946*get-.407*up+.171*low;p.nod=.233-.199*get-.219*up+.015*cos(s*6)+.114*low;
+  p.smile=.15+.82*get-.44*e(122.49,122.86,s)-1.175*low;
+  p.lean=.109+.064*sin(PI*hand)-.145*up-.208*low;
+  p.uneasy=low;p.gaze=clamp((get-.44)*2,-1,1)-.7*up;p.eyeY=-.638+.498*up+.774*low;
+  if(!later){
+    p.forearmRoom=.76;
+    p.set(0,v(-.246-.231*up,.864+.584*up,.359-.307*up),v(-.84,-.27,0));
+    // Sculpted pads settle on top of the folder. The finger contacts are tied
+    // to its surface through the lift and the short drag back to the keyboard.
+    V contact=pt(fileLocal,v(-.093,.059,.034));
+    V home=v(.152,.855,.449);
+    M palm=T(mix(home,contact,get)+Y*(.126*sin(PI*get)))*Ry(.066*hand-.082*(1-get))*Rx((.0868+.226*sin(PI*hand))*get);
+    p.set(1,pt(palm,v(0,.093,-.113)),v(.77,-.38,0));p.carry[1]=2;
+    inspectPart("palm_file",m*fileLocal*T(0,-.01,.006),v(.254,.184,.026));
+    inspectPart("palm_desktop",m*T(0,.751,.612),v(1.01,.045,.475));
+    M g=m*palm;Mat skin=toySkin();
+    ell(g,v(.001,.074,-.048),v(.079,.063,.096),skin,faceID);
+    ell(g*Ry(-.51),v(-.048,.052,-.013),v(.036,.041,.071),skin,faceID);
+    for(int k=-1;k<=1;k++){
+     V root=v(.043*k,.064,-.017),pad=v(.05*k,.026,.095-.014*abs(k));
+     softly(g,root,pad,.026,.026,skin,limbID,.036);
+     ball(g,pad,.026,skin,smallID);
+    }
+    inspectPart(nullptr);
+
+  }
+ }else if(reader){
+  p.yaw=-.49+.56*e(133.56,135.39,s);p.nod=.125-.061*open-.047*relax;p.smile=.106+.691*open;
+  p.lean=.05-.466*relax; p.roll=-.135*relax;p.forearmRoom=.868;p.gaze=-.886+.89*open;
+  p.open=lid(s,.27)*(1-.986*e(138.44,138.79,s));p.eyeY=-.5*open; p.sway=.04;
+  V q=v(.253,.865,.39);float a=open*(1-.56*relax);
+  V pos=v(.144+.124*a,.826+.148*a,.669-.129*a);
+  p.set(1,pos+v(.276-.12*(1-open),.012,-.042),v(.62,-.21,0));p.carry[1]=2;
+  p.set(0,v(-.21-.13*relax,.874-.091*relax,.378-.184*relax));
+  M h=root*T(pos)*Rx(-1.57+1.498*open-.063*relax)*Ry(-.111)*Rz(.124);
+  scoreTicket(h,.483);witness("OFFICE_TICKET",h,.483);
+  M grip=h*T(.232,.001,.0);
+  ell(grip,v(.035,.002,-.009),v(.055,.068,.059),toySkin(true),softID);
+  ell(grip,v(-.021,.012,.021),v(.034,.036,.017),toySkin(true),smallID);
+  for(int k=0;k<3;k++)ell(grip,v(-.013,.04*(k-1),-.022),v(.028,.023,.013),toySkin(true),smallID);
+ }
+ Actor actor=castMember(root,p);
+ if(reader)hat(actor.head,s);
+ if(lead){witness("EMP_HEAD",actor.head,.78);witness("EMP_R",actor.hand[1],.152);witness("EMP_L",actor.hand[0],.152);witness("EMP_DESK",m*T(0,.796,.612),2.02);}
+ if(reader){witness("READ_HEAD",actor.head,.78);witness("READ_R",actor.hand[1],.152);witness("READ_DESK",m*T(0,.796,.612),2.02);}
+ if(lead||reader){
+   Mat edge=lead?teal:merlot;
+   M tag=m*T(-.582,.916,.737)*Ry(.539)*S(.731);
+   block(tag,O,v(.708,.155,.037),edge,.017);
+   text(tag,reader?HB_READY:later?HB_ALL:HB_DESK,0,0,reader?.335:later?.561:.235,cream.hot(.25),.024);
+ }
+}
+void bays(M m,float s,bool small){
+ block(m,v(0,-.064,-.136),v(10.55,.128,3.508),Mat(0x704b32,.44,.0,BOARDS),.04);
+ block(m,v(0,1.332,-1.748),v(10.491,2.647,.106),teal);
+ for(int j=-2;j<=2;j++){
+  M g=m*T(j*2.08,0,0);
+  // Venetian backlight across the desks.
+  M win=g*T(0,1.533,-1.665);
+  block(win,O,v(1.889,1.989,.07),lamp(j%2?0x2168a7:0xff842c,j==0?2.84:j==1?1.31:.448));
+  for(int r=-7;r<=7;r++){
+   float sl=sin(.78*s+j)*.089;
+   block(win*T(0,.136*r,.086)*Rx(.295+sl),O,v(1.947,.081,.104),j%2?spruce*.34:wood(0x381c1b),.005);
+  }
+  for(int k=-1;k<=1;k++)block(win,v(k*.91,0,.134),v(.029,2.088,.067),teal,.006);
+  block(g,v(0,.453,-1.49),v(1.91,.058,.382),oak,.01);
+  propPlant(g*T(.619,.479,-1.464)*S(1.75),s);
+  for(int k=0;k<8;k++){
+   float h=.416+.314*rnd(k+j+192);
+   block(g,v(-.795+.091*k,.476+.5*h,-1.481),v(.082,h,.215),k%2?brick:teal,.002);
+   block(g,v(-.794+.091*k,.512+.5*h,-1.37),v(.063,.022,.019),brass);
+  }
+  fixture(g*T(0,2.263,-.054),j==0?1.:.673);
+  job(g,j,s);
+ }
+}
+inline M model(){return T(0,-1.966,.064)*Rz(.018)*Rx(.5*PI)*S(.254);}
+void popOffice(float s){
+ float u=.032+.968*e(108.51,109.268,s);
+ if(s<108.51)return;
+ M m=model()*S(1,u,1);
+ bays(m,s,true);
+}
+void setup(V target,V eye,float s){
+ key(v(.913,2.711,-1.02),v(.0,1.104,.471),0xffcf86,4.227,31,3.27,1.58);C.cone=.7;
+ C.ambient=rgb(0x79add3)*.191;C.exposure=.939;C.vignette=.403;C.lower=.71;C.glow=.152;
+ C.rim=rgb(0xffbf66)*5.52;C.rimDir=v(.46,.415,-1);
+ C.bulb(0,v(-.428,1.41,.821),0xb4e1ff,1.255,.823);
+ C.bulb(1,v(.834,1.86,1.032),0xffb163,1.107,1.094);
+ C.haze=rgb(0x25243e);C.density=.017;C.beam=.106;
+ camera(eye,target,35,.025);
+}
+void office(float s){
+ if(s>=124)bays(Id,s,false);
+ if(s<124){
+  float b=e(118.45,119.65,s),c=e5(120.26,121.455,s),a=drift(118.5,123.79,s);
+  V eye=mix(v(.974,4.747,4.33),v(.189,1.822,2.43),b)+v(-.628*c,-.353*c,.749*a);
+  V aim=mix(v(.265,1.194,0),v(.021,1.182,.198),b)+v(-.079*c,.074*c,0);
+  setup(aim,eye,s);
+  // Now use the model's own frame to follow the actor.
+  M m=model();
+  C.eye=pt(m,eye);C.target=pt(m,aim);C.cameraUp=Z;
+  C.keyP=pt(m,C.keyP);C.keyAt=pt(m,C.keyAt);C.width*=.254f;
+  C.rimDir=norm(vec(m,C.rimDir));
+  for(int j:{0,1}){C.lp[j]=pt(m,C.lp[j]);C.lr[j]*=.254f;}
+  C.near=.006;C.density/=.254f; C.place=0.;C.focus=0; C.beam=.057;
+ }else{
+  float a=drift(131.04,133.59,s),b=e5(132.583,134.927,s),c=drift(134.938,137.4,s),back=e5(137.358,139.759,s);
+  V target=v(.201-.042*a+1.977*b+.071*c,1.089+.075*b+.025*c+.12*back,.217-.066*b-.43*back);
+  V eye= v(.652-1.424*a+3.736*b-.879*c-.392*back,1.439+1.273*a-1.01*b-.362*c-.115*back,3.218+1.075*a-1.345*b-.44*c+.254*back);
+  setup(target,eye,s);
+  C.bulb(0,v(-.454+2.084*b,1.481,.807),0x9bddff,1.516,.88);
+  C.bulb(1,v(.834+2.08*b,1.79,1.05),0xffb072,1.136,1.08);
+  C.keyAt.x+=2.19*b;C.keyP.x+=2.09*b; C.blur=.011;
+ }
+}

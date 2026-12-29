@@ -1,0 +1,5 @@
+from pen import *
+p=Pen(1080,810)
+p.box(800,600,1600,1200,'#193F37',to='#041614',mode=20,aux=(.49,.32,.12,.13),params=(.079,0,0,0),bleed=0)
+p.box(800,555,720,460,mode=22,params=(1.05,.9,0,0))
+Image.fromarray(p.flush()).save('review/金鱼.png')

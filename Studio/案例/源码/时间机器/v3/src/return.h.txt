@@ -1,0 +1,123 @@
+// The same close-up on either side of the fifteen years. Cut on the eyelid.
+void lookUp(int k,float s){
+ bool older=k==47;
+ float lift=out(302.075,303.594,s),youth=out(304.19,304.74,s);
+ float close=e5(302.64,304.145,s)*(1-e5(304.173,305.682,s));
+ float hear=out(306.616,307.208,s);
+ Pose p;p.time=s;p.age=older;p.sit=1;
+ p.lean=.118-.084*lift;p.nod=.284-.351*lift-.069*hear;
+ p.yaw=.036-.181*lift+.534*hear;p.gaze=-.517*lift+1.46*hear;
+ p.roll=.061*lift-.143*hear;p.eyeY=-.59+.726*lift;
+ p.smile=-.113+.179*lift+.22*youth+.163*hear;p.uneasy=.617-.213*lift-.391*youth;
+ p.open=1-.99*pulse(304.024,304.34,.114,s)-.934*pulse(301.364,301.582,.089,s);
+ p.set(0,v(-.314,.869,.362));p.set(1,v(.315,.869,.34));
+ Actor a=castMember(Id,p);
+ chair(Id,teal);workDesk(Id,s);studyBehind(Id,s);
+ if(older)chronos(T(.005,.764,.56)*Ry(PI),.36,0,15,s*.2,1,true,false);
+ else {
+  // The surface the machine once occupied is now free for a ping-pong ball.
+  float roll=out(305.22,306.93,s);
+  ball(Id,v(.328-.273*roll,.792,.571+.104*roll),.029,ivory);
+ }
+ stage(v(0,1.33,.12),.79,.82);
+ C.rim=rgb(older?0x63ccff:0xffac52)*2.46f;C.rimDir=v(.99,.29,-.74);C.beam=.024;C.dust=.19;
+ key(v(-1.9,2.68,1.12),v(.03,1.43,.17),older?0xffc488:0xffddaa,1.96,26,1.71,3.82);
+ C.bulb(0,v(.671,1.411,.387),older?0x5fc8ff:0xffc781,.68+lift*.31,.546);
+ C.bulb(1,v(-.411,1.024,.64),0xff953e,.49,.426);
+ C.ambient=rgb(0x94abc7)*.214;C.lower=.414;C.texture=.147;C.exposure=.92;
+ V eye=mix(v(.184,1.351,2.063),v(-.446,1.338,1.852),lift)+v(.824,-.114,.462)*youth;
+ V aim=v(.0,1.127+.151*lift-.134*youth+.123*hear,.144);
+ camera(mix(eye,v(-.131,1.316,.914),close),mix(aim,v(-.066,1.291,.322),close),37,.018,0,.037-.064*lift+.04*youth);
+ focus(mix(v(.0,1.25,.36),a.eye,lift));
+}
+void doorUnit(M m,bool school,float s,float aperture,float warmth=1){
+ Mat woodTrim=wood(school?0xaf6737:0x583022),color=school?Mat(0x2d5b57,.57,0,ENAMEL):wood(0x934f29);
+ for(int j:{-1,1}){
+  M h=m*T(.682*j,0,0);
+  block(h,v(0,1.183,0),v(.131,2.366,.22),woodTrim,.009);
+  block(h,v(j*.047,1.18,.11),v(.064,2.36,.068),woodTrim,.008);
+  block(h,v(-j*.038,1.17,.111),v(.012,2.34,.011),oldBrass,.003);
+  wallTrim(m*T(j*2.248,0,-.032),3,school);
+ }
+ block(m,v(0,2.375,0),v(1.51,.143,.23),woodTrim,.012);block(m,v(0,2.951,0),v(1.495,1,.129),school?paper:night);
+ block(m,v(0,.012,0),v(1.26,.025,.279),woodTrim,.003);
+ M d=m*T(.607,.022,-.083)*Ry(aperture);
+ block(d,v(-.603,1.133,0),v(1.206,2.266,.076),color,.012);
+ for(int j=0;j<3;j++){
+  M g=d*T(-.603,.409+j*.727,.041);
+  block(g,O,v(.962,.616,.021),woodTrim,.007);
+  block(g,v(0,0,.012),v(.919,.563,.021),color,.011);
+ }
+ for(int j=0;j<3;j++)cyl(d,v(0,.267+j*.892,.037),.022,.152,oldBrass);
+ M knob=d*T(-1.076,1.032,.049)*Rx(PI*.5);
+ cyl(knob,O,.052,.025,oldBrass);cyl(knob,Y*.034,.018,.054,brass);ball(knob,Y*.061,.038,brass);
+ if(school){
+  M tag=m*T(-.963,1.91,.038);
+  block(tag,O,v(.371,.136,.035),teal,.008);
+  label(tag,L::SENIOR,Z*.018,.321,cream.hot(.53));
+ }
+}
+void invitingFriend(float s,bool youth,M m,float ready,float tap){
+ Pose p;p.friendship=1;p.glasses=false;p.backpack=youth;p.child=youth;
+ p.time=s+1.22;p.lean=.065+.062*ready;p.roll=.042+.09*ready;
+ p.smile=.38+.47*ready;p.yaw=.118-.189*ready;p.nod=.026+.118*pulse(310.26,310.97,.31,s);
+ p.open=1-.97*pulse(309.58,309.75,.074,s);
+ p.gaze=-.31+.69*ready;
+ float lower=e(.08,.96,ready);
+ V knockAt=mix(v(-.4234+.079*(1-tap),1.094-.011*tap,.318+.005*tap),v(-.332,.761,.225),lower);
+ M fist=m*T(knockAt)*Ry(-PI*.5+1.824*lower)*Rx(.364*lower);
+ setWrist(p,0,m,pt(fist),v(-.541,-.925,.205));
+ M red=m*T(mix(v(.347,.777,.332),v(.221,.889,.584),ready))*Ry(-.143)*Rz(-.437-.107*ready);
+ setWrist(p,1,m,gripWrist(red),v(.747,-.714,-.403));
+ castMember(m,p);
+ handSimple(fist,toySkin(true),true);
+ witness("knuckles",fist,tap);
+ paddleInHand(red,0,true,1.392);
+}
+// One unbroken shot, and one costume from the first glimpse in the doorway to black.
+void returnDoor(float s){
+ float ready=e5(310.996,312.153,s),nod=pulse(311.191,311.945,.366,s);
+ float come=out(310.661,312.053,s),focusIn=e(311.648,312.641,s);
+ float reach=e5(311.766,312.694,s);
+ float close=e5(312.523,312.791,s);
+ float release=e5(312.851,313.156,s);
+ float take=e(313.132,313.65,s);
+ floorBoards(Id);doorUnit(Id,false,s,-1.731-.113*come);
+ M m=T(.025,0,-.492);
+ Pose p;p.time=s;p.friendship=1;
+ p.lean=.057+.046*ready;p.smile=.291+.306*ready;p.nod=.002+.139*nod+.023*focusIn;
+ p.yaw=.037-.114*ready;p.roll=-.093+.14*ready;p.gaze=.03-.217*ready;p.eyeY=.077-.367*focusIn;
+ p.open=1-.968*pulse(311.396,311.624,.104,s);
+ M red=m*T(.323+.021*ready,.737+.042*nod,.361+.024*ready)*Ry(-.171)*Rz(-.306-.124*nod)*Rx(-.162);
+ M offer=m*T(mix(v(-.275,.695,.405),v(-.156,.772,.755),ready))*Ry(.174-.223*ready)*Rz(.354-.19*ready)*Rx(-.259+.163*ready);
+ M spare=T(v(-.143,.033,.269)*take)*offer*Rz(-.264*take)*Rx(-.038*take);
+ M rim=offer*T(-.11991-.159*release,.204-.069*release,-.027*release-.061*sq(release))*Ry(.278*release);
+ setWrist(p,1,m,gripWrist(red),v(.641,-.87,-.442));
+ setWrist(p,0,m,edgeWrist(rim),v(-.671,-.876,-.43));
+ castMember(m,p);
+ witness("sameHoodie",m,p.child);
+ paddleInHand(red,0,true,1.44);
+ bat(spare*S(1.482),1);
+ gripBlade(rim,release);
+ if(s>311.762){
+  M palm=T(v(-.207,-.233,.83)*(1-reach))*spare*Ry(PI+.24*(1-reach));
+  receiver(palm,reach,close);
+ }
+ wallTrim(T(0,0,-3.91),7,true);
+ for(int j=0;j<9;j++){
+  M light=T(-1.874+j*.477,1.62,-3.81);
+  block(light,O,v(.363,1.62,.055),lamp(0xffc684,.82+.055*j),.016);
+ }
+ pot(T(-.829,0,-1.91)*S(3.79),s);pot(T(1.447,0,.315)*S(2.696),s);
+ key(v(1.211,2.18,1.862),v(0,1.281,-.11),0xffe9c8,2.033,32,2.533,3.7);
+ C.bulb(0,v(-.496,1.29,.373),0xffbb6b,.691,.57);C.bulb(1,v(-.613,1.723,-1.33),0xff9a3c,4.193,.928);
+ C.rim=rgb(0xffb460)*2.47;C.rimDir=v(-.54,.369,-1);C.beam=.039;
+ C.ambient=rgb(0x92c1d0)*.205;C.texture=.311;C.lower=.353;C.dust=.619;
+ C.density=.052;C.haze=rgb(0xffb65b)*.248f;C.glow=.194;
+ V eye=bez(v(-.175,1.453,2.194),v(-.015,1.294,2.203),v(.207,1.191,1.861),come);
+ V center=mix(v(.023,1.193,-.09),v(-.056,1.139,.074),focusIn);
+ camera(eye,center,39.4-.25*come,.016,0,-.014+.018*come);
+ focus(mix(v(.017,1.359,-.112),pt(spare,Y*.113f),focusIn));
+ C.fade=1-e(313.256,313.691,s);
+}
+void doorFriend(float s){returnDoor(s);}

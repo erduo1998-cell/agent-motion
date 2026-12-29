@@ -1,0 +1,22 @@
+from director.stage import *
+from subs.overlay import apply
+from PIL import ImageFont
+ds=ROOT/'reviews/opening'
+font=ImageFont.truetype('/System/Library/Fonts/Menlo.ttc',14)
+def fetch(f):
+ part='opening' if f<3966 else 'obstacles'
+ off=0 if part=='opening' else 3966
+ raw=subprocess.check_output(['ffmpeg','-loglevel','error','-threads','1','-ss',f'{(f-off)/30:.8f}','-i',str(ROOT/'stage/native'/f'{part}.mkv'),'-frames:v','1','-vf','format=rgb24','-f','rawvideo','-'])
+ return Image.frombytes('RGB',(960,720),raw)
+def make(name,frames,box,cols,scale=1):
+ x,y,x1,y1=box
+ w=int((x1-x)*scale); h=int((y1-y)*scale)
+ dst=Image.new('RGB',(cols*w,(h+20)*math.ceil(len(frames)/cols)));d=ImageDraw.Draw(dst)
+ for i,f in enumerate(frames):
+  im=apply(lower(fetch(f),.8),f).crop(box).resize((w,h),Image.Resampling.LANCZOS)
+  l=i%cols*w; t=i//cols*(h+20); dst.paste(im,(l,t));d.text((l+4,t+h),str(f),font=font,fill='white')
+ dst.save(ds/(name+'.jpg'),quality=96)
+if __name__=='__main__':
+ make('labels',[3030,3033,3035,3038,3040,3043,3046,3049,3054,3060,3064,3075],(124,324,830,400+59),2)
+ make('cut',[3962,3965,3966,3969],(0,0,960,720),2,.48)
+ make('pressure',[2091,2094,2098,2103,2107,2112],(585,160,881,350),3,1.5)

@@ -1,0 +1,39 @@
+"""审听用的单独放映。关掉三个讲述角色，所有其他声音保持原混音时值和电平。"""
+from assemble import *
+import numpy as np,soundfile as sf
+QA=OUT/'审听'/'AI选择题-v4-去口播听声画.mp4'
+def prepare():
+ QA.parent.mkdir(parents=True,exist_ok=True)
+ signal=np.zeros((D*S,2),'float64')
+ for i in [4,5,6,7,8]:
+  y,sr=sf.read(next(Path('mix').glob('%02d-*.wav'%i)))
+  assert len(y)==len(signal) and sr==S
+  signal+=y
+ assert abs(signal).max()<.94
+ # 这条比对片与成片的差，应该逐采样等于三轨讲述。
+ sf.write('build/声画听审.wav',signal,S,'PCM_24')
+ tmp,sr=sf.read('build/声画听审.wav')
+ assert np.max(abs(tmp-signal))==0
+ for i in [1,2,3]:tmp+=sf.read(next(Path('mix').glob('%02d-*.wav'%i)))[0]
+ err=float(np.max(np.abs(sf.read('mix/09-完整混音.wav')[0]-tmp)))
+ assert err==0
+ print('solo peak',20*np.log10(abs(signal).max()),'recover',err,flush=True)
+ return round(float(20*np.log10(abs(signal).max())),3),err
+def listen():
+ peak,err=prepare()
+ path='build/声画审听.mp4'
+ cmd=['ffmpeg','-nostdin','-v','error','-y','-threads','5','-i',str(CLEAN),'-i','build/声画听审.wav',
+      '-map','0:v:0','-map','1:a:0','-map_metadata','-1','-map_chapters','-1','-vf','scale=1440:1080:flags=lanczos,setsar=1',
+      '-c:v','libx264','-crf','17.5','-threads','7','-preset','veryfast','-g','120','-pix_fmt','yuv420p',
+      '-c:a','aac','-ar','48000','-b:a','320k',*meta(),'-metadata','title=AI 选择题 · 去口播听声画',
+      '-metadata:s:a:0','handler_name=样片原声、配乐、拟音、环境和观众反应','-progress','review/solo.progress',path]
+ sp.run(cmd,check=True)
+ v,a=probe(path)['streams']
+ frames(path,N)
+ assert (v['width'],v['height'],int(v['nb_frames']),v['avg_frame_rate'])==(1440,1080,N,'60/1')
+ assert a['duration_ts']==S*D and a['start_pts']==v['start_pts']==0
+ assert v['duration_ts']==D*60000 and a['sample_rate']=='48000'
+ os.replace(path,QA)
+ write('review/审听版.json',dict(file=str(QA),width=v['width'],height=v['height'],frames=N,duration=D,bytes=QA.stat().st_size,sha256=sha(QA),source=[4,5,6,7,8],pcm_recovery_peak_error=err,pcm_dbfs=peak))
+ print(QA,QA.stat().st_size,flush=True)
+if __name__=='__main__':prepare() if '--test' in sys.argv else listen()

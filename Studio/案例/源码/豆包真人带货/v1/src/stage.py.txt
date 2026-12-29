@@ -1,0 +1,157 @@
+from probe import *
+import numpy as np, cv2 as c,math,json,sys,os,glob
+from PIL import ImageFont
+from functools import lru_cache
+c.setNumThreads(1)
+S=float(os.getenv('SCALE','2')); W,H=round(1440*S),round(1080*S)
+def p(n):return round(n*S)
+def pt(x,y):return (p(x),p(y))
+def lim(x):return min(max(x,0),1)
+def t01(t,a,b):return lim((t-a)/(b-a))
+def ease(x):return x*x*x*(10-15*x+6*x*x)
+def e(t,a,b):return ease(t01(t,a,b))
+def out(t,a,b):return 1-(1-t01(t,a,b))**4
+def mix(a,b,v):return a+(b-a)*v
+def rgb(x):return tuple(bytes.fromhex(x)[::-1])
+WHITE='f8f8f5';GRAY='acb7ca'; SKY='8fbaff'; B='2864f5';BLACK='0b101c'; TANG='ff8758';ICE='d3e4ff'
+fonts={'cn':(glob.glob('/System/Library/AssetsV2/*Font*/*/AssetData/PingFang.ttc')[0],11),'m':('LOCAL_ROOT/Library/Fonts/JetBrainsMono-Medium.ttf',0),'i':('/System/Library/Fonts/Supplemental/Bodoni 72.ttc',1),'b':('/System/Library/Fonts/HelveticaNeue.ttc',1),'cond':('/System/Library/Fonts/Supplemental/DIN Condensed Bold.ttf',0),'song':('/System/Library/Fonts/Supplemental/Songti.ttc',0)}
+fonts['reg']=(fonts['cn'][0],3);fonts['th']=(fonts['cn'][0],15)
+@lru_cache(140)
+def font(f,s):
+ path,j=fonts[f];return ImageFont.truetype(path,s,j)
+@lru_cache(230)
+def glyph(text,f,size,track):
+ ft=font(f,max(6,p(size)));gap=p(track);x=0
+ box=ft.getbbox(text)
+ wi=(round(sum(ft.getlength(k) for k in text))+(len(text)-1)*gap) if gap else box[2]-box[0]
+ m=Image.new('L',(max(20,wi+2*p(size)),p(2*size)+35))
+ d=ImageDraw.Draw(m)
+ if not gap:d.text((p(size),p(size*.22)),text,font=ft,fill=255)
+ else:
+  for ch in text:d.text((p(size)+x,p(size*.22)),ch,font=ft,fill=255);x+=ft.getlength(ch)+gap
+ return np.array(m.crop(m.getbbox()))
+@lru_cache(22)
+def img(k):
+ if type(k)!=str:k='desk'+str(k)
+ if k.startswith('c_'):path='art/live/'+k.replace('c_','c')+'.jpg'
+ else:path='art/'+k+'.png'
+ z=c.imread(path,c.IMREAD_UNCHANGED if k.startswith('letter') else c.IMREAD_COLOR)
+ assert z is not None,path
+ return z
+@lru_cache(5)
+def bg(i):
+ if len(str(i))==6:return np.full((H,W,3),rgb(i),np.uint8)
+ return c.resize(img('bg%d'%i),(W,H),interpolation=c.INTER_CUBIC)
+@lru_cache(34)
+def rounded(w,h,r):
+ m=np.zeros((h,w),np.uint8);r=min(w//2,h//2,r)
+ c.rectangle(m,(r,0),(w-r-1,h-1),255,-1);c.rectangle(m,(0,r),(w-1,h-1-r),255,-1)
+ for i in [r,w-1-r]:
+  for j in [r,h-1-r]:c.circle(m,(i,j),r,255,-1,c.LINE_AA)
+ return m
+@lru_cache(10)
+def shad(w,h,r):
+ m=np.zeros((h+80,w+80),np.uint8);m[40:h+40,40:w+40]=rounded(w,h,r)
+ return c.GaussianBlur(m,(0,0),11)
+def frame(k,sec):return 'c_%d_%03d'%(k,min(360 if k==6 else 359,max(0,round(sec*24))))
+def sliceof(k,box=None):
+ u=img(k) if isinstance(k,(str,float,int)) else k
+ if box is not None:
+  a,b,x,y=map(round,box);u=u[b:y,a:x]
+ return u
+class Art:
+ def __init__(self,n=0):
+  self.a=bg(n).copy()
+ def fade(self,col,o):
+  if o>.001:
+   if isinstance(col,str):c.addWeighted(self.a,1-o,self.a,0,0,self.a);c.add(self.a,tuple(t*o for t in rgb(col)),self.a)
+   else:c.addWeighted(self.a,1-o,col,o,0,self.a)
+ def overlay(self,y,x,z,o=1,mask=None):
+  if o<.001:return
+  h,w=(mask if mask is not None else z).shape[:2]
+  l=max(x,0);r=min(W,x+w);t=max(y,0);b=min(H,y+h)
+  if l>=r or t>=b:return
+  roi=self.a[t:b,l:r];sl=np.s_[t-y:b-y,l-x:r-x]
+  if isinstance(z,str):src=np.empty_like(roi);src[:]=rgb(z)
+  else:src=z[sl]
+  if mask is not None:
+   m=mask[sl]
+   if o>.999 and (b-t)*(r-l)>int(380000*S*S):c.copyTo(src,m,roi)
+   else:
+    a=m.astype('float32')*(o/255)
+    c.blendLinear(src,roi,a,1-a,roi)
+  elif o<.999:c.addWeighted(src,o,roi,1-o,0,roi)
+  else:roi[:]=src
+ def txt(self,word,x,y,size,col=WHITE,ft='cn',align='l',o=1,track=0,maxw=None):
+  if o<.005 or not word:return 0
+  m=glyph(word,ft,size,track)
+  if maxw and m.shape[1]>p(maxw):m=c.resize(m,(p(maxw),round(m.shape[0]*p(maxw)/m.shape[1])),interpolation=c.INTER_AREA)
+  h,w=m.shape
+  self.overlay(p(y)-h//2,p(x)-(w//2 if align=='c' else w if align=='r' else 0),col,o,m)
+  return w/S
+ def line(self,x,y,a,b,col=WHITE,w=1):
+  c.line(self.a,pt(x,y),pt(a,b),rgb(col),max(1,p(w)),c.LINE_AA)
+ def dot(self,x,y,r,col=WHITE,w=-1):
+  c.circle(self.a,pt(x,y),max(1,p(r)),rgb(col),-1 if w<0 else max(1,p(w)),c.LINE_AA)
+ def box(self,x,y,w,h,col,r=0,o=1):
+  if o<.001:return
+  if r or o<.999:self.overlay(p(y),p(x),col,o,rounded(p(w),p(h),p(r)))
+  else:c.rectangle(self.a,pt(x,y),pt(x+w,y+h),rgb(col),-1)
+ def bracket(self,x,y,w,h,col=WHITE,b=20,th=2):
+  for i in [-1,1]:
+   for j in [-1,1]:
+    a=x+i*w/2;d=y+j*h/2
+    self.line(a-i*b,d,a,d,col,th);self.line(a,d,a,d-j*b,col,th)
+ def pic(self,k,x,y,w,h=None,box=None,z=1,u=.5,v=.5,r=0,o=1,drop=False):
+  if o<.003 or w<2:return
+  im=sliceof(k,box);hh,ww=im.shape[:2];h=h or w*hh/ww
+  a=p(x-w/2);b=p(y-h/2);wi=p(w);he=p(h)
+  if a>=W or b>=H or a+wi<0 or b+he<0:return
+  scale=min(ww/wi,hh/he)/max(1,z)
+  iw=min(ww,max(1,round(wi*scale)));ih=min(hh,max(1,round(he*scale)))
+  l=round(max(0,min(ww-iw,u*ww-iw/2)));top=round(max(0,min(hh-ih,v*hh-ih/2)))
+  if drop:
+   sm=shad(round(w/3),round(h/3),round(max(r,8)/3));mask=c.resize(sm,(wi+p(240),he+p(240)))
+   self.overlay(b-p(97),a-p(120),'010306',.57*o,mask)
+  re=c.resize(im[top:top+ih,l:l+iw],(wi,he),interpolation=c.INTER_AREA if scale>1.32 else c.INTER_CUBIC if scale<.9 else c.INTER_LINEAR)
+  m=None if not r else rounded(wi,he,p(r))
+  if re.shape[2]==4:m=re[:,:,3];re=re[:,:,:3]
+  self.overlay(b,a,re,o,m)
+ def caption(self,x,y,a,b='',dark=False):
+  self.txt(a,x,y,29,BLACK if dark else WHITE)
+  if b:self.txt(b,x,y+45,19,B if dark else SKY,'m',track=1)
+ def tag(self,code,text,inv=False):
+  color=BLACK if inv else WHITE
+  self.txt(code,66,62,22,B if inv else SKY,'m',track=1)
+  self.txt(text,1374,62,24,color,'reg','r',track=2)
+  self.line(66,103,1374,103,'a6afbc' if inv else '465065')
+ def wordmark(self,x,y,sz,t):
+  for j in range(3):
+   v=out(t,.091*j,.52+.091*j);q=e(t,.23,.86)
+   self.pic('letter%d'%j,x+(j-1)*(sz*1.026+19*(1-q)),y+(1-v)*104,sz,sz,o=v)
+ def desk(self,k,dim=0,w=1360,y=488):
+  self.pic(k,720,y,w,r=18,drop=True)
+  if dim>0:self.box(720-w/2,y-w*.31382,w,w*.62764,'060c19',18,dim)
+ def focus(self,k,rect,phase=1,w=1160,x=720,y=480,title='',detail='',k2=None,edge=True):
+  a,b,u,v=rect
+  self.desk(k,phase*.69)
+  xi=720+((a+u)/2-1512)*1360/3024;yi=488+((b+v)/2-949)*1360/3024
+  if phase<.002:return
+  xx=mix(xi,x,phase);yy=mix(yi,y,phase);ww=mix((u-a)*1360/3024,w,phase);hh=ww*(v-b)/(u-a)
+  if edge:self.box(xx-ww/2-2,yy-hh/2-2,ww+4,hh+4,'799eff',21,phase)
+  self.pic(k if k2==None else k2,xx,yy,ww,box=rect,r=19)
+  if title:self.txt(title,xx-ww/2,yy-hh/2-49,31,WHITE,'cn','l',phase**4)
+  if detail:self.txt(detail,xx+ww/2,yy-hh/2-49,21,SKY,'reg','r',phase**4,1)
+ def floor(self):
+  start=p(872)
+  q=self.a[start:];m=np.clip((np.arange(len(q),dtype=np.float32)/len(q))*1.75,0,.88)
+  c.multiply(q,np.repeat((1-m)[:,None,None],W,1).repeat(3,2),q,dtype=c.CV_8U)
+def test(sheet,times,name='test',w=480,cols=3):
+ h=w*3//4
+ out=Image.new('RGB',(w*cols,(h+18)*math.ceil(len(times)/cols)))
+ for i,t in enumerate(times):
+  z=sheet(t);u=c.resize(z,(w,h),interpolation=c.INTER_AREA)
+  x=i%cols*w;y=i//cols*(h+18)
+  out.paste(Image.fromarray(u[:,:,::-1]),(x,y));ImageDraw.Draw(out).text((x+3,y+h+1),str(t))
+ out.save('review/'+name+'.jpg',quality=95)
+

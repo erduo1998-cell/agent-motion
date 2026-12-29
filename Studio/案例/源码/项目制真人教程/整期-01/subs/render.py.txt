@@ -1,0 +1,202 @@
+"""Build the frame-accurate standalone TL01 bilingual subtitle track.
+
+Usage (from any directory)
+    /opt/homebrew/bin/python3 render.py
+    /opt/homebrew/bin/python3 render.py --scale 3
+The latter also fits a 2880x2160 master. It does not export video.
+"""
+
+from pathlib import Path
+from PIL import Image, ImageFont, ImageDraw, ImageFilter
+from hashlib import file_digest
+import argparse, json, re, wave
+from statistics import median
+
+HOME = Path(__file__).resolve().parent
+EDIT = HOME.parent / 'edit'
+ZH_FONT = '/System/Library/Fonts/STHeiti Medium.ttc'
+EN_FONT = '/System/Library/Fonts/Supplemental/AmericanTypewriter.ttc'
+ZH_INDEX, EN_INDEX = 1, 3
+ZH_SIZE, EN_SIZE = 32, 24
+ZH_BASE, EN_BASE = 638, 675
+UPSAMPLE = 3
+WIDTH, HEIGHT = 960, 720
+MARGIN, LOW = 50, 588
+FPS = 30
+FRAMES = 25218
+OPENING = {'1a':(66,71),'1b':(71,81),'1c':(83,95)}
+REPAIRS = {142:8252,152:8900,207:11896}
+END_REPAIRS = {207:11927}
+# Measured on TL01-v1.3 speech. Exclude breaths and early ASR starts.
+ATTACK = {
+    16:1011,27:1749,30:1986,85:5213,111:6676,123:7358,133:7784,161:9430,
+    200:11626,209:12115,244:13700,250:14037,301:17747,323:19390,332:19954,
+    278:16207,288:16651,290:16757,311:18430,334:20173,343:20681,
+    361:21928,373:22756,397:24381,
+}
+# End of each audible syllable at a segment boundary; all values remain
+# inside the edit's voice region. Source lines 206 and 302 end mid-syllable.
+RELEASE = {
+    6:469,32:2145,40:2647,61:3838,71:4476,84:5140,99:5946,110:6603,
+    122:7249,138:8033,149:8659,151:8886,160:9357,179:10294,182:10553,206:11883,
+    224:12730,229:13008,273:15507,277:16085,290:16819,294:17148,
+    302:17844,308:18209,315:18725,321:19219,344:20757,357:21620,
+    364:22228,382:23419,391:24004,
+}
+
+def save_json(path, value):
+    path.write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n', encoding='utf-8')
+
+def load(path):
+    return json.loads(path.read_text(encoding='utf-8'))
+
+def sha(path):
+    with path.open('rb') as f:
+        return file_digest(f,'sha256').hexdigest()
+
+def srtstamp(f):
+    secs, ms = divmod(round(f*1000/FPS),1000)
+    mins, ss = divmod(secs,60)
+    hh, mm = divmod(mins,60)
+    return f'{hh:02}:{mm:02}:{ss:02},{ms:03}'
+
+def make_srt(cues, path, languages):
+    dst=[]
+    for i,c in enumerate(cues,1):
+        dst.append(f'{i}\n{srtstamp(c["start"])} --> {srtstamp(c["end"])}\n' +
+                   '\n'.join(c[key] for key in languages) + '\n')
+    path.write_text('\n'.join(dst), encoding='utf-8')
+
+def timing():
+    timeline = load(EDIT/'timeline.json')
+    assert (timeline['version'],timeline['fps'],timeline['total_frames'])==('TL01',FPS,FRAMES)
+    voice = [s for s in timeline['segments'] if s['kind']=='voice']
+    assert len(voice)==38
+    ts={c['id']: c for c in timeline['cues']}
+    assert sorted(ts)==list(range(1,410))
+    parts={i:seg for seg in voice for i in range(seg['first_cue'],seg['last_cue']+1)}
+    cues=[]
+    refs=[]
+    counter=2
+    for i, row in enumerate((HOME/'lines.txt').read_text(encoding='utf-8').splitlines()):
+        tag,zh,en=row.split('|')
+        if tag in OPENING:
+            assert list(OPENING)[i]==tag
+            lo,hi=1,1
+            start,end=OPENING[tag]
+        else:
+            lo,hi=int(tag.split('-')[0]),int(tag.split('-')[-1])
+            assert counter==lo and hi>=lo,tag
+            counter=hi+1
+            start=REPAIRS.get(lo,ATTACK.get(lo,ts[lo]['start']))
+            end=END_REPAIRS.get(hi,RELEASE.get(hi,ts[hi]['end']))
+        seg=parts[lo]
+        assert seg==parts[hi] and seg['start']<=start<end<=seg['end'],tag
+        assert zh.strip()==zh and en.strip()==en and zh and en
+        # Filename separators are not Chinese sentence punctuation.
+        plain=zh.replace('CLAUDE.md','CLAUDEmd').replace('GEMINI.md','GEMINImd')
+        assert not re.search(r'[^\u4e00-\u9fffA-Za-z0-9 ]',plain),tag
+        cues.append(dict(start=start,end=end,zh=zh,en=en))
+        refs.append(dict(index=i+1,source=tag,source_ids=list(range(lo,hi+1)),
+                         segment=seg['id'],vo_start=start,vo_end=end))
+    assert counter==410
+    # Fill a few frames of inter-phrase air to avoid flashes. Never bridge a
+    # visual interlude, a cut repair or a separately spoken opening greeting.
+    for i,(c,n) in enumerate(zip(cues,cues[1:])):
+        r=refs[i]
+        gap=n['start']-c['end']
+        assert gap>=0
+        if r['segment']!=refs[i+1]['segment'] or r['source'] in OPENING or r['source']=='207':
+            continue
+        if refs[i+1]['source_ids'][0] in REPAIRS:
+            continue
+        hold = 9 if r['source']=='202-203' else 4
+        c['end']+=gap if gap<=10 else min(hold,gap)
+    assert all(any(v['start']<=c['start']<c['end']<=v['end'] for v in voice) for c in cues)
+    return timeline,cues,refs,voice
+
+def typeset(cues, refs, scale, preflight=False):
+    size=UPSAMPLE*scale
+    zf=ImageFont.truetype(ZH_FONT,ZH_SIZE*size,index=ZH_INDEX)
+    ef=ImageFont.truetype(EN_FONT,EN_SIZE*size,index=EN_INDEX)
+    root=HOME/('alpha' if scale==1 else f'alpha_x{scale}')
+    if not preflight: root.mkdir(exist_ok=True)
+    records=[]
+    diagnostics=[]
+    for idx,(c,r) in enumerate(zip(cues,refs),1):
+        texts=[(c['zh'],zf,ZH_BASE,(255,255,253,255)),(c['en'],ef,EN_BASE,(247,248,247,255))]
+        widths=[round(f.getlength(t)/size,1) for t,f,_,_ in texts]
+        duration=(c['end']-c['start'])/FPS
+        cz=len(re.sub(r'\s+|[A-Za-z]+(?:\.md)?',lambda m: '' if m.group(0).isspace() else 'x',c['zh']))/duration
+        ce=len(c['en'])/duration
+        if max(widths)>WIDTH-2*MARGIN or max(cz/10,ce/20)>1 or duration<.95:
+            print(f'{idx:3} #{r["source"]:>7}  {duration:.2f}s   width {widths}  cps {cz:.1f} {ce:.1f}    {c["zh"]} | {c["en"]}')
+        diagnostics.append(dict(**r, start=c['start'],end=c['end'],zh_px=widths[0],en_px=widths[1],
+                                zh_cps=round(cz,2),en_cps=round(ce,2)))
+        if preflight: continue
+        assert max(widths)<=WIDTH-2*MARGIN,r
+        w=min(WIDTH,2*(int(max(widths)/2)+18))
+        x=(WIDTH-w)//2
+        img=Image.new('RGBA',(w*size,(HEIGHT-LOW)*size))
+        draw=ImageDraw.Draw(img)
+        for txt,ft,baseline,color in texts:
+            draw.text((w*size//2,(baseline-LOW)*size),txt,font=ft,fill=color,anchor='ms')
+        mask=img.getchannel('A').filter(ImageFilter.GaussianBlur(1.65*size))
+        mask=mask.point([int(n*.75) for n in range(256)])
+        alpha=Image.new('RGBA',img.size,(4,6,11,0))
+        alpha.paste((4,6,11,255),(0,1*size,w*size,img.height+size),mask)
+        alpha.alpha_composite(img)
+        alpha=alpha.resize((w*scale,(HEIGHT-LOW)*scale),Image.Resampling.LANCZOS)
+        left,top,right,bottom=alpha.getbbox()
+        box=[left+x*scale,top+LOW*scale,right+x*scale,bottom+LOW*scale]
+        assert box[0]>=36*scale and box[1]>=LOW*scale and box[2]<=(WIDTH-36)*scale and box[3]<=696*scale, (r,box)
+        name=f'{idx:04d}.png'
+        alpha.crop((left,top,right,bottom)).save(root/name,compress_level=5)
+        records.append(dict(index=idx,start=c['start'],end=c['end'],file=name,bbox=box))
+    if preflight: return
+    manifest=dict(version='TL01-v1.3',width=WIDTH*scale,height=HEIGHT*scale,
+        fps=FPS,frames=FRAMES,pixel_format='straight RGBA',offset='top-left, [left,top,right,bottom)',
+        baseline_px=[ZH_BASE*scale,EN_BASE*scale],
+        fonts=[{'family':ft.getname()[0],'weight':ft.getname()[1],'size':sz*scale}
+               for ft,sz in [(zf,ZH_SIZE),(ef,EN_SIZE)]],
+        records=records)
+    save_json(root/'track.json',manifest)
+    if scale==1: save_json(HOME/'source_map.json',diagnostics)
+    return root,manifest,diagnostics
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--scale',type=int,default=1,choices=[1,2,3,4])
+    parser.add_argument('--check-only',action='store_true')
+    args=parser.parse_args()
+    tl,cues,refs,voice=timing()
+    result=typeset(cues,refs,args.scale,args.check_only)
+    if args.check_only: return
+    root,track,stats=result
+    if args.scale!=1: return
+    audio=EDIT/'v13'/'voice.wav'
+    audio_sha=sha(audio)
+    assert load(EDIT/'v13'/'patch.json')['result_sha256']==audio_sha
+    with wave.open(str(audio),'rb') as v:
+        assert v.getnframes()==FRAMES*1600 and v.getframerate()==48000
+    save_json(HOME/'cues.json',cues)
+    save_json(HOME/'narration_ranges.json',dict(narration_ranges=[[s['start'],s['end']] for s in voice]))
+    make_srt(cues,HOME/'zh-en.srt',['zh','en'])
+    make_srt(cues,HOME/'zh.srt',['zh'])
+    make_srt(cues,HOME/'en.srt',['en'])
+    box=[f(rr['bbox'][i] for rr in track['records']) for i,f in enumerate([min,min,max,max])]
+    report=dict(edition='TL01-v1.3', timeline_sha256=sha(EDIT/'timeline.json'),voice_sha256=audio_sha,
+                frames=FRAMES,fps=FPS,source_cues=len(tl['cues']),track_cues=len(cues),
+                voice_segments=len(voice),gap_segments=len(tl['segments'])-len(voice),
+                first_three=cues[:3],patched_cues=[142,152,207,250],
+                max_zh_width=max(c['zh_px'] for c in stats),max_en_width=max(c['en_px'] for c in stats),
+                pixel_extent=box,
+                min_frames_after_opening=min(c['end']-c['start'] for c in cues[3:]),
+                median_frames=median(c['end']-c['start'] for c in cues),
+                max_en_cps_after_opening=max(c['en_cps'] for c in stats[3:]),
+                max_zh_cps_after_opening=max(c['zh_cps'] for c in stats[3:]))
+    save_json(HOME/'report.json',report)
+    print(json.dumps(report,indent=2,ensure_ascii=False))
+
+if __name__=='__main__':
+    main()

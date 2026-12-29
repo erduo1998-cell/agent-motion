@@ -1,0 +1,63 @@
+"""Run from the TL01 work root with python3 -m shots.handoff.verify.
+No media is written except small evidence sheets and a compact log in this shot.
+"""
+from director.stage import *
+from .scene import render
+import time, json, hashlib
+from collections import defaultdict
+from statistics import mean
+HERE=Path(__file__).resolve().parent
+A,B=7357,10960
+LIVE=((7357,7440),(8105,8225),(10403,10564))
+SAMPLES=[7357,7375,7427,7434,7440,7517,7536,7537,7575,7695,7841,7891,7908,8008,8060,8104,8105,8158,8224,8225,8248,8302,8320,8345,8356,8391,8452,8500,8548,8626,8661,8688,8715,8751,8831,8877,8917,9019,9108,9180,9233,9304,9358,9409,9466,9556,9610,9700,9754,9826,9862,9917,9955,10061,10114,10137,10159,10187,10241,10295,10349,10385,10402,10403,10511,10563,10564,10654,10735,10772,10815,10816,10890,10959]
+EVENT=json.loads((HERE/'events.json').read_text())
+def needs_live(f):return any(a<=f<b for a,b in LIVE)
+def preview(pairs,filename,cols=4,w=300):
+ h=round(w*.75); sheet=Image.new('RGB',(cols*w,(h+18)*math.ceil(len(pairs)/cols)))
+ d=ImageDraw.Draw(sheet)
+ for i,(f,img) in enumerate(pairs):
+  x=i%cols*w;y=i//cols*(h+18)
+  sheet.paste(img.resize((w,h),RES.LANCZOS),(x,y));d.text((x+5,y+h+1),str(f))
+ sheet.save(HERE/filename,quality=94)
+def main():
+ assert RANGES['handoff']==(A,B)
+ assert EVENT==sorted(EVENT,key=lambda e:e['f'])
+ for e in EVENT:
+  assert A<=e['f']<e['end']<=B and e['weight'] in (1,2,3)
+ k=Kit();pl=Plates(k);t0=time.monotonic()
+ last=None;hist=[];errors=[];peaks=[];sheets=[];digests={}
+ under=[];voice=0;framecost=[]
+ try:
+  for f in range(A,B):
+   real=needs_live(f);voice+=real
+   img=pl(f) if real else None
+   if real:assert img is not None
+   st=time.monotonic()
+   im=render(k,f,img)
+   framecost.append((time.monotonic()-st)*1e3)
+   assert im.mode=='RGB' and im.size==k.size,(f,im.mode,im.size)
+   sm=np.asarray(im.resize((160,120),RES.BILINEAR))
+   if last is not None:hist.append((float(cv2.absdiff(sm,last).mean()),f))
+   last=sm
+   if not real:
+    red=np.asarray(im)[588:,::3,:]
+    under.append((float(np.mean(np.max(red,axis=2)>136)),f))
+   if f in SAMPLES:
+    digests[f]=hashlib.sha256(im.tobytes()).hexdigest()
+    sheets.append((f,im.resize((332,249),RES.LANCZOS)))
+   if (f-A+1)%600==0: print(f,round(time.monotonic()-t0,1),flush=True)
+ finally:pl.close()
+ for i in range(0,len(sheets),28):preview(sheets[i:i+28],f'cut-{i//28+1}.jpg')
+ # A second render with reverse order catches nondeterministic state/caches.
+ for f in SAMPLES[::-1]:
+  if not needs_live(f):assert hashlib.sha256(render(k,f,None).tobytes()).hexdigest()==digests[f],f
+ hi=Kit(scale=3)
+ checks=(7773,8018,8340,8538,8702,9130,9301,9556,9861,10167,10385,10804)
+ for f in checks:
+  im=render(hi,f,None)
+  assert im.size==(2880,2160) and im.mode=='RGB',(f,im.size)
+ print('Complete',len(framecost),'frames,',len(checks),'3x checks',flush=True)
+ report={'shot':'handoff','timeline':'TL01','interval':[A,B],'frames':len(framecost),'live_frames':voice,'live_segments':LIVE,'events':len(EVENT),'pixel_format':'RGB 960x720','seconds':round(time.monotonic()-t0,3),'mean_render_ms':round(mean(framecost),2),'p95_render_ms':round(float(np.percentile(framecost,95)),2),'large_jumps':[(f,round(v,2)) for v,f in sorted(hist,reverse=True)[:24]],'cg_area_bright_below_588_max':max(under),'same_frame_reverse_repeats':sum(1 for f in SAMPLES if not needs_live(f)),'3x_frames':checks,'scene_sha256':hashlib.sha256((HERE/'scene.py').read_bytes()).hexdigest()}
+ (HERE/'check.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+ print(report)
+if __name__=='__main__':main()

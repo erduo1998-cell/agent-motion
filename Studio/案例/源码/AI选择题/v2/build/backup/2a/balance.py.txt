@@ -1,0 +1,50 @@
+from reply import *
+def readfile(name):return sf.read('build/'+name+'.wav',dtype='float32')[0]
+def keep(x,name):sf.write('mix/'+name+'.wav',x,S,'PCM_24')
+def peakcurve(x,ms=10):
+ n=round(S*ms/1000);return np.max(np.abs(x.reshape(len(x)//n,n,-1)),axis=(1,2))
+def pad(x,v):
+ return np.interp(np.arange(len(x),dtype=float)/len(x),np.arange(len(v),dtype=float)/len(v),v).astype('f')
+def writeout(draft=False):
+ src=[readfile('voice%d'%i) for i in range(3)]
+ allv=np.sum(src,axis=0)
+ voice=np.clip((20*np.log10(peakcurve(allv)+1e-7)+43)/28,.0,1.)
+ duck=ndi.gaussian_filter1d(ndi.maximum_filter1d(voice,40),12.)
+ def speech(src,slot):
+  x=src[slot]
+  # Original three voices, narrator 1.15x at source pitch. Different depths for the phone voices.
+  x=fil(x,52 if slot==0 else 84,'highpass')
+  pk=peakcurve(x,4);env=ndi.gaussian_filter1d(ndi.maximum_filter1d(pk,29),10)
+  dyn=db(-np.maximum(0,20*np.log10(env+1.e-6)+7.0)*.43)
+  z=x*pad(x,dyn)*db([.25,-.34,-.7][slot])
+  return pan(z,[0,.135,-.135][slot])
+ vn=[speech(src,i) for i in range(3)];score=readfile('music');y=readfile('samples')+readfile('replay')
+ # Compensation by section, then very slow voice duck, protecting the end of each chord.
+ adjustments=[(0,-.27),(2.1,.31),(3,-.23),(14.4,-.23),(16,0),(35,0),(50,.37),(63,-.31),(76,.31),(94,.12),(109,-.37),(122,0),(131,-.1),(157,-.38),(173,-.35),(182,.36),(209,.19),(223,-.23),(228,0),(235,.37),(238,-.38),(240,-.63),(247,0),(260,-.1),(278,-.14),(286,.33),(298,-.24),(305,.03),(306,.64),(307,1.06)]
+ adj=np.interp(np.arange(D*100)/100,*zip(*adjustments))
+ score*=pad(score,db(adj-2.0*duck))[:,None]
+ reaction=readfile('reaction');reaction*=pad(reaction,db(-duck*1.2))[:,None]
+ air=readfile('air');air*=pad(air,db(-duck*2.6))[:,None]
+ foley=readfile('fx') if Path('build/fx.wav').is_file() else np.zeros_like(air)
+ parts=[*vn,y,score,foley+readfile('kitten'),air,reaction]
+ mix=sum(parts)
+ pk=peakcurve(mix,2)
+ lead=ndi.maximum_filter1d(pk,17)
+ gr=np.minimum(1,db(-2.05)/(lead+1e-8))
+ gr=np.minimum(gr,ndi.gaussian_filter1d(gr,10))
+ gr=ndi.gaussian_filter1d(ndi.minimum_filter1d(gr,14),3)
+ curve=pad(mix,gr)
+ mix*=curve[:,None]
+ print('max',sigdb(np.max(abs(mix))),'dBFS rms',sigdb(rms(mix)),'min gain',sigdb(curve.min()),'GR>0.5dB',round((gr<db(-.5)).mean()*100,2),'%')
+ if draft:sf.write('build/rough.wav',mix,S,'PCM_24')
+ else:
+  labels=['01-旁白','02-耳朵微信','03-朋友微信','04-样片原声','05-配乐','06-动作拟音','07-环境','08-观众反应']
+  sum24=np.zeros_like(mix,dtype=np.float64)
+  for p,name in zip(parts,labels):
+   scaled=p*curve[:,None]
+   assert np.max(np.abs(scaled))<1.
+   scaled=np.round(scaled.astype('d')*8388608)/8388608.
+   keep(scaled,name);sum24+=scaled
+  keep(sum24,'09-完整混音')
+  write('mix/分轨.json',dict(labels=labels,rate=S,frames=N,samples=D*S,score_trim=adjustments,peak_before_aac=sigdb(abs(sum24).max()),gain_reduction_db=sigdb(curve.min())))
+if __name__=='__main__':writeout('--rough' in sys.argv)

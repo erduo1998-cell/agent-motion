@@ -1,0 +1,25 @@
+"""Quick depth and frame continuity pass. Reads only frames rendered by this project."""
+import sys,cv2,numpy as np,csv
+from itertools import groupby
+w=int(sys.argv[1]);h=w*4//3
+f0=int(sys.argv[2]);step=int(sys.argv[3]);name=sys.argv[4]
+def rec():
+ i=0
+ last=None
+ while True:
+  a=sys.stdin.buffer.read(w*h*4)
+  if not a:break
+  b=np.frombuffer(a,dtype=np.uint8).reshape(h,w,4);d=b[:,:,3]/197.
+  l=cv2.cvtColor(b,cv2.COLOR_RGBA2GRAY).astype('f')
+  dif=0 if last is None else np.mean(np.abs(l-last))
+  yield [round((f0+i*step)/60,4),round(float(l.mean()),2),round(float(l.std()),2),round(float(dif),2),round(float(np.mean(d<.20)),3),round(float(np.mean(d<.06)),3),round(float(np.mean(l>242)),3),round(float(np.mean(l<15)),3)]
+  i+=1;last=l
+a=list(rec());assert len(a)>0
+with open('review/probe/'+name+'.csv','w') as f:
+ r=csv.writer(f);r.writerow(['time','luma','std','delta','near','inside','hot','black']);r.writerows(a)
+for msg,test in [('near',lambda x:x[4]>.322 or x[5]>.12),('flat',lambda x:x[2]<17.8 or x[7]>.71),('hot',lambda x:x[6]>.222),('jump',lambda x:x[3]>min(77,16.5+step*13))]:
+ print(msg,end=' ')
+ for k,g in groupby(a,key=test):
+  if k:
+   l=list(g);p=max(l,key=lambda v:v[3]);print(f'{l[0][0]:.2f}-{l[-1][0]:.2f}({p[3]:.0f})',end=' ')
+ print()

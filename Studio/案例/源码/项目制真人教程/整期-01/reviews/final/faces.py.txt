@@ -1,0 +1,35 @@
+exec(open("reviews/final/measure.py").read().split('points=')[0])
+choices={}
+for a,b in faces['input_intervals']:
+ for f in range(a+12,b-10,9): choices[f]=a
+sidx=-1; refbuf={}
+results=[]
+for f in range(n):
+ ok=capture.grab()
+ if f not in choices: continue
+ _,im=capture.retrieve()
+ ref=int(rows[f]['原口播对应画面帧'])
+ while sidx<ref+2:
+  sidx+=1;assert orig.grab()
+  if sidx>=ref-2:
+   _,raw=orig.retrieve();refbuf[sidx]=cv.cvtColor(cv.resize(raw,(480,360),interpolation=cv.INTER_AREA),cv.COLOR_BGR2GRAY)
+ if len(refbuf)>8:refbuf={k:v for k,v in refbuf.items() if abs(k-ref)<=2}
+ aim=cv.cvtColor(cv.resize(im,(480,360),interpolation=cv.INTER_AREA),cv.COLOR_BGR2GRAY)
+ r=refbuf[ref]
+ p0=cv.goodFeaturesToTrack(r[:265],180,.01,7)
+ p1,s,e=cv.calcOpticalFlowPyrLK(r[:265],aim[:265],p0,None,winSize=(21,21),maxLevel=3)
+ sel=(s.flatten()>0)&(e.flatten()<19)
+ if sel.sum()<12: continue
+ mat,inlier=cv.estimateAffinePartial2D(p0[sel],p1[sel],ransacReprojThreshold=1.1)
+ if mat is None or np.sum(inlier)<10:continue
+ normalized=cv.warpAffine(aim,mat,(480,360),flags=cv.WARP_INVERSE_MAP|cv.INTER_LINEAR)
+ p=normalized[70:185,155:320]
+ distances=np.array([cv.mean(cv.absdiff(p,refbuf[ref+i][70:185,155:320]))[0] for i in range(-2,3)])
+ results.append([choices[f],f,ref,np.sum(inlier),*distances,np.argmin(distances)-2])
+np.savetxt(R/'face-anchors.csv',results,delimiter=',',fmt='%.4f',header='spot_start,spot_frame,src_frame,aligned_keypoints,delta-2,delta-1,delta0,delta1,delta2,best_offset')
+a=np.array(results)
+print(a.shape,'matched',np.count_nonzero(a[:,-1]==0))
+for u,v in faces['input_intervals']:
+ sel=a[a[:,0]==u]
+ if len(sel)>0:print(u,v,len(sel),'matches',np.count_nonzero(sel[:,-1]==0),'min-MAE',round(sel[:,6].min(),2),'ambig',sel[sel[:,-1]!=0,1])
+ else: print(u,v,'no matched keypoint')

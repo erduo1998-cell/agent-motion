@@ -1,0 +1,15 @@
+#!/bin/zsh
+set -euo pipefail
+mkdir -p delivery/字幕
+cp -n captions/轨道/中英.srt captions/轨道/中文.srt captions/轨道/英文.srt delivery/字幕/
+if [[ ! -f 'edit/时间机器·混音.m4a' ]]; then
+ ffmpeg -nostdin -v error -n -i 'mix/总混.wav' -c:a aac -b:a 320k -ar 48000 -ac 2 -movie_timescale 240000 -movflags faststart 'edit/时间机器·混音.m4a'
+fi
+pair=('双语画面' '中英字幕' '底片' '无字幕')
+for idx in 1 3; do
+ file="delivery/时间机器-v1-$pair[$((idx+1))].mp4"
+ ffmpeg -loglevel error -nostdin -n -i "edit/时间机器·$pair[$idx].mp4" -i 'edit/时间机器·混音.m4a' -map 0:v:0 -map 1:a:0 -map_metadata -1 -c copy -tag:v hvc1 -metadata title="时间机器" -metadata:s:a:0 language=zho -movie_timescale 240000 -video_track_timescale 60000 -movflags +faststart "$file"
+ ls -lh "$file"
+ ffprobe -v error -show_entries stream=codec_name,codec_tag_string,r_frame_rate,channels,sample_rate,start_time,width,height,pix_fmt,nb_frames,duration_ts,duration -of csv "$file"
+done
+

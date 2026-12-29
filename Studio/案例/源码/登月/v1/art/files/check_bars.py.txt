@@ -1,0 +1,30 @@
+"""Single-pixel cross-section test for the crest of a rounded, continuous 3D stroke."""
+from pathlib import Path
+import cv2,numpy as np, json
+base=Path(__file__).resolve().parent
+def center_dip(path,code):
+ v=cv2.imread(str(path),cv2.IMREAD_UNCHANGED)
+ assert v.dtype==np.uint16
+ lum=v[:,:,:3].astype('float32').mean(axis=2)/257
+ px=1800/5.46
+ if code=='WAV':
+  profile=lum[805:849].mean(axis=0)
+  where=[720+.244*(i-5)*px for i in range(11)]
+ else:
+  profile=lum[:,425:590].mean(axis=1)
+  where=[900-(y+.053)*px for y in (.46,-.563)]
+ peaks=[]
+ for pos in where:
+  x=round(pos)
+  v=profile[x-4:x+5]
+  peaks.append(round(float(np.max(np.abs(v[1:-1]-.5*(v[:-2]+v[2:])))),3))
+ return peaks
+if __name__=='__main__':
+ result={}
+ for name in ['WAV','SRT']:
+  path=base/(name+'.png')
+  if path.exists():
+   result[name]=center_dip(path,name)
+   print(name,result[name]);assert max(result[name])<1.4
+ if len(result)==2:
+  (base/'geometry-test.json').write_text(json.dumps(result,indent=2)+'\n')

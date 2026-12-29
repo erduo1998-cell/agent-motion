@@ -1,0 +1,199 @@
+#include <metal_stdlib>
+using namespace metal;
+constant float PI=3.14159265;
+struct U {
+ float4x4 vp,cam,sun;
+ float4 meta,opt,ambient,key,keyCol,sky,low,fog,grade,post,tilt;
+ float4 lp[8],lc[8];
+};
+struct Vt{float4 p,n;float2 st,pad;};
+struct Shape{float4x4 m;float4 col,extra,st;};
+struct Out{float4 clip[[position]];float3 pos;float3 n;float2 uv;float4 c[[flat]],pr[[flat]];float3 op;};
+constant sampler rep(coord::normalized,address::repeat,filter::linear,mip_filter::linear,max_anisotropy(4));
+constant sampler lin(coord::normalized,address::clamp_to_edge,filter::linear,mip_filter::linear);
+constant sampler nearPt(coord::normalized,address::clamp_to_edge,filter::nearest);
+constant sampler cmp(coord::normalized,address::clamp_to_edge,filter::linear,compare_func::less_equal);
+float3 screenray(float2 uv,constant U&u){
+ float2 p=(2*uv-1)*float2(.75,-1)*u.opt.x;return normalize(u.cam[0].xyz*p.x+u.cam[1].xyz*p.y-u.cam[2].xyz);
+}
+float gau(float a){return exp(-a*a);}
+float hash(float2 x){
+ float3 p=fract(float3(x.xyx)*float3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
+}
+float3 stardust(float2 d,float n,float bright){
+ float2 q=d*n;float2 p=fract(q)-.5;
+ float2 r=floor(q);float a=hash(r);p-=float2(hash(r+2.25),hash(r-.294))*.64-.32;
+ float w=.02+.055*pow(a,30.);float f=smoothstep(w+.02,w-.022,length(p))*(.08+pow(a,18.));
+ return mix(float3(.8,.9,1.),float3(1.4,.96,.43),hash(r+5.3))*f*bright*smoothstep(.5,1.,n*length(dfdx(d))<1?.99:.5);
+}
+vertex float4 skyvert(uint id[[vertex_id]]){
+ return float4(float2((id<<1)&2,id&2)*2-1,1,1);
+}
+fragment half4 horizon(float4 fc[[position]],constant U&u[[buffer(0)]],texture2d_array<float> field[[texture(0)]]){
+ float2 st=fc.xy/u.meta.xy;
+ float3 d=screenray(st,u);
+ float2 q=float2(atan2(d.x,-d.z)*(.5/PI),asin(d.y)*(1./PI));
+ float2 uv=q*float2(4,2.5);
+ float3 low=u.low.rgb,high=u.sky.rgb;
+ float4 h=field.sample(rep,uv*float2(.75,.76)+float2(.125,.45),2,level(0));
+ float4 j=field.sample(rep,uv*float2(1.5,1.36)+float2(-.3,.15),2,level(0));
+ float4 f=field.sample(rep,uv*float2(1.25,1.16),0,level(0));
+ float a=saturate(.094+d.y*1.27+u.low.w+(h.r-.5)*.11);
+ float3 sky=mix(low,high,pow(a,.60));
+ float t=clamp(.35+dot(d,u.key.xyz)*.55,0.,1.);
+ float r=pow(saturate(dot(d,u.key.xyz)),24.);
+ sky+=u.keyCol.rgb*(.04*t+.21*r)*max(0.f,u.tilt.w);
+ float m=(h.x-.5)*.53+(j.y-.5)*.21+(h.z-.5)*.32+(f.g-.5)*.079;
+ sky=sky*(1.+m*.73)+(float3(.10,.132,.16)*m+(f.b-.5)*.057);
+ sky+=u.sky.w*(stardust(uv,67,1.2)+stardust(uv+.041,169,.82));
+ return half4(half3(max(.0,sky)),1);
+}
+vertex float4 zvert(uint id[[vertex_id]],uint i[[instance_id]],device const Vt*v[[buffer(0)]],device const Shape*g[[buffer(1)]],constant U&u[[buffer(2)]]){
+ if(g[i].extra.w>.45||g[i].extra.x>=8.5||g[i].col.a>=.62)return float4(2,2,2,1);
+ return u.sun*(g[i].m*v[id].p);
+}
+vertex Out paintvert(uint id[[vertex_id]],uint ii[[instance_id]],device const Vt*v[[buffer(0)]],device const Shape*g[[buffer(1)]],constant U&u[[buffer(2)]]){
+ Shape o=g[ii];Vt p=v[id];float4 wp=o.m*p.p;
+ Out a;a.clip=u.vp*wp;a.pos=wp.xyz;a.uv=o.st.xy+p.st*o.st.zw;a.c=o.col;a.pr=o.extra;
+ float3x3 mat=float3x3(o.m[0].xyz,o.m[1].xyz,o.m[2].xyz);
+ float3 sc=float3(length_squared(mat[0]),length_squared(mat[1]),length_squared(mat[2]));
+ a.n=normalize(mat*(p.n.xyz/max(.000000001f,sc)));a.op=p.p.xyz*sqrt(sc);return a;
+}
+float sunTest(float3 w,float3 n,constant U&u,depth2d<float> dep){
+ float4 v=u.sun*float4(w+n*.015,1);
+ float2 a=v.xy*float2(.5,-.5)+.5;
+ float fade=smoothstep(.41,.497,max(abs(a.x-.5),abs(a.y-.5)));
+ if(fade>.997||v.z<0||v.z>1)return 1;
+ float z=v.z-.000088-(1-saturate(dot(u.key.xyz,n)))*.000127;
+ float t=1./dep.get_width();
+ float l=dep.sample_compare(cmp,a,z)*2;
+ for(int i=0;i<7;i++){float k=i*2.4;
+ l+=dep.sample_compare(cmp,a+float2(cos(k),sin(k))*t*(.9+.159*i),z);}
+ return mix(l/9.,1.f,fade);
+}
+float4 triplane(texture2d_array<float> tx,float3 p,float3 a,uint layer){
+ float3 b=abs(a);b=b*b*b;b/=max(dot(b,float3(1)),.0001);
+ return tx.sample(rep,p.yz,layer)*b.x+tx.sample(rep,p.xz,layer)*b.y+tx.sample(rep,p.xy,layer)*b.z;
+}
+fragment half4 paint(Out i[[stage_in]],bool front[[front_facing]],constant U&u[[buffer(0)]],texture2d_array<float> tx[[texture(0)]],depth2d<float> shadow[[texture(1)]]){
+ float3 V=u.cam[3].xyz-i.pos;float dist=length(V);V=normalize(V);
+ float3 N=normalize(i.n);if(dot(N,V)<0)N=-N;
+ float2 st=i.uv;
+ float3 pos=i.pos;
+ float3 K=u.key.xyz;
+ float3 al=i.c.rgb;
+ int m=int(i.pr.x+.25);
+ float gloss=i.pr.y,sz=i.pr.z;
+ float emission=i.c.w;
+ float2 uv=st;
+ if((m>=20&&m<36)||m>=40){
+  int ix=m>=40?m-24:m-20;
+  float2 id=float2(ix%2,(ix%16)/2);
+  float cover=tx.sample(rep,(clamp(st,.001,.999)+id)*float2(.5,.125),3)[ix/16];
+  if(cover<.396)discard_fragment();
+ }
+ if(m==15){
+  float2 d=st*2.-1;float f=dot(d,d);if(f>1.)discard_fragment();
+  N=normalize(N+float3(d.x,-d.y,.15)*.48);al*=1.02-f*.32;
+ }
+ float3 coord=pos*sz;
+ float2 weave=uv*float2(1.2,.82)*sz;
+ float4 p=triplane(tx,coord*.41,N,0);
+ float4 g=triplane(tx,coord*.113+float3(.31,.04,.13),N,2);
+ float4 a=tx.sample(rep,weave+float2(.22,.15),0);
+ float4 b=tx.sample(rep,weave,1);
+ float pigment=(p.x-.5)*.238+(p.y-.5)*.293+(g.z-.5)*.216+(g.x-.5)*.143+(p.b-.5)*.12;
+ if(i.pr.w>0.f){
+  float fade=pos.x*.93+.264*pos.y+.979*(g.y-.5)+.951*(p.b-.5)-mix(2.722,-2.15,i.pr.w);
+  if(fade>0.)discard_fragment();
+  if(fade>-.165)al=mix(al,float3(.965,.781,.436),smoothstep(-.197,.0,fade));
+  emission+=.32*gau(fade/.124);
+ }
+ if(m==1||m==11||m==12||m==13||m==14){
+  float2 tile=(m==1?pos.xz:st)*sz;
+  if(m==12)tile=float2(tile.x+tile.y,tile.y-tile.x);
+  if(m==13)tile+=.013*(p.rr-.5);
+  if(m==14){float r=length(pos.xz);tile=float2(atan2(pos.x,pos.z)*(24/PI),r*sz);}
+  float2 uvv=fract(tile);
+  float sum=floor(tile.x)+floor(tile.y);
+  float mixf=smoothstep(.15,.6,max(fwidth(tile.x),fwidth(tile.y)));
+  float ch=fract(sum*.5)*2;
+  float f=(m==14?fract(floor(tile.y)*.161):fract(dot(floor(tile),float2(.231,.443))));
+  float3 c=al;if(m==14)c=mix(c,float3(.61,.135,.084),step(.68,f));
+  if(m==12||m==11)c=mix(al,float3(.029,.064,.155),.26+f*.35);
+  al=mix(c,float3(.925,.78,.596)*(.90+.21*f),mix(ch,.48,mixf));
+  float2 ed=min(uvv,1-uvv);float distedge=min(ed.x,ed.y);
+  al*=.89+.17*f;
+  al=mix(al,m==12?float3(.91,.588,.23):float3(.154,.07,.048),(1-smoothstep(.002,.014,distedge))*(1-mixf)*.85);
+  al+=.116*(1-mixf)*gau((distedge-.016)/.003);
+  pigment*=1.28;
+ }
+ if(m==3||m==4||m==5||m==6||m==7){
+  float4 fabric=tx.sample(rep,st*float2(2.54,1.55)*sz,0);
+  pigment=.40*pigment+(a.x-.5)*.116+(fabric.g-.5)*.309+(a.b-.5)*.142+(fabric.a-.5)*.073;
+  float gold=m==4?b.r:m==5?b.g:m==6?b.b:m==7?b.r*.32:0;
+  if(m==3)gold=b.g*.06;
+  if(m==7)gold+=smoothstep(.945,1.,(1-abs(fract(uv.x)-.5))*1.76)*.0;
+  al=mix(al,float3(.977,.65,.254)*(.85+.34*fabric.a),gold*.91);
+  gloss+=.5*gold;emission+=.12*gold;
+ }
+ if(m==2){
+  al*=.70+.55*a.x;
+  al+=(p.r-.5)*float3(.13,.28,.25);gloss*=.69+.62*p.a;
+  pigment*=1.23;
+ }
+ if(m==8){
+  float a1=tx.sample(rep,uv,2).x;
+  pigment+=.39*(a1-.5);al+=float3(.074,.035,.02)*a1;
+ }
+ if(m==16){
+  float2 z=uv-.5;float x=length(z)*2.;
+  al=mix(float3(.068,.13,.228),al,1-smoothstep(.17,1.,x+.27*(g.x-.5)));
+  emission+=.25*(1-x);al+=float3(.73,.51,.24)*smoothstep(.8,.975,p.a);
+ }
+ if(m==17||m==18){
+  float2 v=st*float2(1,2.5);float l=tx.sample(rep,v,2).b;
+  pigment=.7*pigment+.49*(l-.5)+.18*(a.r-.5);
+  al=mix(al,float3(.993,.76,.32),.53*smoothstep(.73,.94,a.a));
+  if(m==18)al*=.98+.10*cos(82*st.y);
+ }
+ if(m==19){
+  pigment*=.62;al=mix(al,al.gbr,.23*(p.x+.3));
+ }
+ if(m==37){
+  float2 w=st-.5;
+  float f=length(w*float2(2.,2.));
+  if(f>.999)discard_fragment();
+  float z=atan2(w.y,w.x);float c=sin(z*28+sin(f*28)*.33);
+  pigment+=.15*c;al*=.74+.23*f;
+ }
+ float3 h=normalize(V+K);float fres=pow(1-saturate(dot(V,N)),2.46);
+ float sh=sunTest(pos,N,u,shadow);
+ float nk=dot(N,K);
+ float morning=(.16+.84*sh)*(.92*saturate((nk+.15)*.87)+.10*smoothstep(-.63,.25,nk));
+ float3 irr=u.ambient.rgb*(.76+N.y*.19)+u.keyCol.rgb*morning*.73;
+ float3 spec=gloss*u.keyCol.rgb*sh*(.66*pow(saturate(dot(N,h)),41)+.34*pow(saturate(dot(N,h)),12));
+ spec+=(.072+.29*gloss)*fres*u.keyCol.rgb*(.41+.8*sh);
+ if(m==3||m==4||m==5||m==6||m==7)spec+=fres*al*(.38+.53*a.g);
+ if(m==2)spec+=gloss*float3(.61,.48,.33)*(.32+.44*pow(abs(reflect(-V,N).y),6)+.33*fres);
+ if(m==19)spec+=.26*fres*float3(1,.83,.62);
+ for(int j=0;j<8;j++){
+  float4 l=u.lp[j];if(l.w<.0001)break;
+  float3 d=l.xyz-pos;float d2=dot(d,d)/(l.w*l.w);if(d2>1)continue;
+  float power=pow(1-sqrt(d2),2.)/(1+2*d2);
+  float3 e=u.lc[j].rgb*(u.lc[j].w*power);float3 ll=normalize(d);
+  irr+=e*(.147+.93*saturate(dot(ll,N)));
+  spec+=e*gloss*pow(saturate(dot(normalize(ll+V),N)),31.);
+ }
+ float3 paint=al*(irr+emission)+spec;
+ paint+=pigment*(.178+.659*al)*min(1.4,.59+length(irr)*.36);
+ paint+=float3(.13,.079,.031)*smoothstep(.77,.986,p.a);
+ if(m==9)paint=al*(1.+emission+pigment*.28);
+ if(m==10)paint=al*(.94+emission+.49*pigment);
+ if(m==38)paint=al*(.95+pigment*.97)+spec*.3;
+ float f=1.-exp(-u.fog.w*max(0.,dist-2.5));
+ if(m==9)f*=.61;
+ float3 fog=u.fog.rgb*(.87+.48*g.x);
+ paint=mix(paint,fog,saturate(f*.96));
+ return half4(half3(clamp(paint,.0005,6.f)),1);
+}

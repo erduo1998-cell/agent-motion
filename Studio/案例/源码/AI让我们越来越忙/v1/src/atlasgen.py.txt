@@ -1,0 +1,47 @@
+import sys,os,json,pathlib,importlib
+sys.path.append('LOCAL_ENV')
+from PIL import Image,ImageFont,ImageDraw
+def ink(t,f='/System/Library/Fonts/STHeiti Medium.ttc',sz=240,i=1,k=0,sw=2):
+ face=ImageFont.truetype(f,sz,index=i)
+ x=sz*.45
+ im=Image.new('L',(round(face.getlength(t)+len(t)*(k+3)+sz*2),sz*2))
+ draw=ImageDraw.Draw(im)
+ for ch in t:
+  draw.text((x,sz*1.34),ch,font=face,anchor='ls',fill=255,stroke_width=sw)
+  x+=face.getlength(ch)+k
+ return im.crop(im.getbbox())
+def ticket():
+ # Hand-drawn coupon numerals with a little central cut for the ticket punch.
+ im=Image.new("L",(635,401));d=ImageDraw.Draw(im)
+ for q in [(35,5,276,213),(13,161,294,394),(325,5,620,394)]:d.ellipse(q,fill=255)
+ for q in [(115,67,199,169),(103,226,204,329),(419,72,526,328)]:d.ellipse(q,fill=0)
+ for x in (16,271,325,598):d.rectangle([x,196,x+30,205],fill=0)
+ return im.crop(im.getbbox())
+def make(name):
+ base={'EAR':ink('耳'),'AI':ink('AI','/System/Library/Fonts/Avenir Next.ttc',232,2,8,5)}
+ base['SCOREPT']=ink('分',sz=220,sw=7)
+ base['SCORE80']=ticket()
+ modules=['cinema','craft','studio','report'] if not name else [name]
+ for n in modules:
+  if pathlib.Path('src/'+n+'_type.py').exists():
+   for k,m in importlib.import_module(n+'_type').tiles().items():
+    assert k.upper()==k and k not in base and m.mode=='L',k
+    base[k]=m
+ p=pathlib.Path('review/'+name) if name else pathlib.Path('art')
+ p.mkdir(exist_ok=True,parents=True)
+ wid=8192;atlas=Image.new('L',(wid,wid));x=y=8;h=0
+ rects={};header=['#pragma once','namespace Label {','enum : int {']
+ for k,m in sorted(base.items(),key=lambda p:-p[1].height):
+  if x+m.width>=wid-8:y+=h+16;x=8;h=0
+  assert y+m.height+8<=wid and x+m.width<=wid-8,(k,x,y,m.size)
+  atlas.paste(m,(x,y));rects[k]=(x,y,m.width,m.height);x+=m.width+16;h=max(h,m.height)
+  header.append(k+',')
+ header.append('NAMES };\nstatic V4 box[NAMES]={')
+ for k,(x,y,w,h) in rects.items():header.append('{%.9ff,%.9ff,%.9ff,%.9ff}, // %s'%(x/wid,y/wid,w/wid,h/wid,k))
+ header.append('};\n}')
+ (p/'atlas.h' if name else pathlib.Path('src/atlas.h')).write_text('\n'.join(header))
+ (p/'glyphs.bin').write_bytes(atlas.tobytes())
+ (p/'字形定位.json').write_text(json.dumps(rects,ensure_ascii=False,indent=1))
+ atlas.crop((0,0,wid,y+h+8)).resize((1830,round(1830*(y+h+8)/wid))).save(str(p/'字稿.png'))
+ print(len(rects),y+h+8, sum(w*h for x,y,w,h in rects.values()),file=sys.stderr)
+if __name__=='__main__':make(sys.argv[1] if len(sys.argv)>1 else '')

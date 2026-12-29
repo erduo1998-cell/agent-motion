@@ -1,0 +1,32 @@
+"""按最终图像和图层比较返修影响范围，确保保留镜头沿用已确认的视频。"""
+from common import *
+from timebase import CUTS,CUTINDEX,N
+from PIL import Image
+old=R.parent/'v4'
+changes={2,5,21,22}
+def marks(folder):
+ table=read(folder/'captions/贴片表.json');rows=[]
+ for a,b,path,rect,n in table:
+  assert a==len(rows) and b>a
+  if path:
+   with Image.open(folder/path) as im:
+    raw=im.convert('RGBA');key=hashlib.sha256(raw.tobytes()).hexdigest()
+   ref=(key,rect)
+  else:ref=None
+  rows.extend([ref]*(b-a))
+ assert len(rows)==N
+ return rows
+if __name__=='__main__':
+ before=marks(old);after=marks(R)
+ diff=[x!=y for x,y in zip(before,after)]
+ report=[]
+ for j,(name,t) in enumerate(CUTS):
+  a,b=CUTINDEX[j:j+2];delta=sum(diff[a:b])
+  report.append(dict(shot=j,name=name,art_review=j in changes,subtitle_delta=delta,start=a,end=b,rebake=bool(delta or j in changes)))
+  print('%02d %-10s %d / %d'%(j,name,delta,b-a),'*' if j in changes else '')
+  for pre in [Path('render')]+([] if delta else [Path('render/labelled')]):
+   if j not in changes:
+    file=pre/f'{j:02d}_{name}.mp4'
+    assert sha(file)==sha(old/file),file
+ save('review/调整范围.json',report)
+ print(' '.join(str(q['shot']) for q in report if q['rebake']))

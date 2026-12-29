@@ -1,0 +1,23 @@
+from contacts import *
+f=sel('RISING_EAR')
+for k,offset,r in [('SHOE',(0,-.06,.047),.122),('KNEE',(0,0,0),.113)]:
+ a,b=[pt(mat(k+'_'+j,f),offset) for j in 'LR']
+ report(k+' centres',f,norm(b-a)-2*r)
+for k in ('SHOE_L','SHOE_R'):
+ a=pt(mat(k,f),(0,-.141,.047));h=pt(mat('FLOOR3',f))[:,1]
+ s=abs(a[:,1]-h)<.00005
+ r=np.where(s[1:]&s[:-1])[0]
+ rt(k+' slip',f[r],norm(np.diff(a[:,[0,2]],axis=0))[r])
+def shellpower(q,p):return np.sign(q)*np.abs(q)**p
+a,b=np.meshgrid(np.linspace(0,2*np.pi,35),np.linspace(-np.pi*.5,np.pi*.5,19))
+pts=shellpower(np.array([np.cos(b)*np.sin(a),np.sin(b),np.cos(b)*np.cos(a)]).reshape(3,-1).T,.69)
+pts[:,[0,2]]*=(1-.06*pts[:,1:2])
+clouds=[((0,-.032,.047),(.123,.11,.181)),((0,-.108,.047),(.128,.033,.188)),((0,-.051,.17),(.115,.069,.074))]
+C=np.vstack([pts*size+pos for pos,size in clouds])
+m=loc('SHOE_L','SHOE_R',f)
+r=[]
+for group in np.array_split(m,30):
+ part=points(group,C)
+ r.extend(np.minimum.reduce([(((np.abs((part-pos)/size)**(2/.69)).sum(axis=-1)**(.69/2)).min(axis=1)-1)*min(size) for pos,size in clouds]))
+report('shoe shapes',f,r)
+print('risk frames',f[np.array(r)<0][:40])

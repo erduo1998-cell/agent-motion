@@ -1,0 +1,17 @@
+from grab import *
+import numpy as np,re
+def events(i,start,length,crop,areas):
+ p=src[i-1]['path']
+ x,y,w,h=crop
+ r=subprocess.run(['ffmpeg','-hide_banner','-nostdin','-threads','2','-copyts','-ss',str(start),'-t',str(length),'-i',p,'-map','0:v:0','-an','-vf',f'trim=start={start}:end={start+length},crop={w}:{h}:{x}:{y},format=gray,showinfo','-fps_mode','passthrough','-threads','1','-f','rawvideo','pipe:1'],capture_output=True)
+ ts=[float(v) for v in re.findall('pts_time:([0-9.]+)',r.stderr.decode())]
+ im=np.frombuffer(r.stdout,dtype=np.uint8).reshape(-1,h,w)
+ print(len(ts),len(im))
+ for j,t in enumerate(ts):
+  vals=[]
+  for a,b,c,d in areas:
+   roi=im[j,b-y:b-y+d,a-x:a-x+c]
+   vals.extend((round(roi.mean(),2),np.sum(roi>150),int(roi.max())))
+  print(' '.join(map(str,[t]+vals)))
+if __name__=='__main__':
+ events(3,52,0.36,(760,1100,260,300),[(907,1126,28,32),(766,1192,180,60),(766,1300,180,48),(780,1360,80,40)])

@@ -1,0 +1,63 @@
+"""先从定剪实声与剪辑留白定界，独立于分句。成片从 0 帧开始，出点不含。"""
+import json
+from pathlib import Path
+import math
+import numpy as np
+import soundfile as sf
+
+BASE = Path(__file__).resolve().parent
+CUT = BASE.parent / 'edit'
+sound = json.loads((CUT/'时间映射.json').read_text())
+rows = json.loads((CUT/'实声.json').read_text())
+fps, total, sr = [sound[k] for k in ('fps', 'frames', 'sr')]
+assert fps==60 and total==11077 and sr==48000
+assert len(rows)==71
+assert [r['id'] for r in rows if r['role']!='旁白']==[35,37,38,39]
+source = {r['id']:r for r in rows if r['role']=='旁白'}
+
+def write(p,d):
+    (BASE/p).write_text(json.dumps(d,indent=2,ensure_ascii=False)+'\n')
+
+def layout():
+    audio,s = sf.read(BASE.parent/'mix/voice.wav',dtype='float32')
+    assert s==sr and audio.shape==(total*(sr//fps),)
+    holds=[]
+    for r in sound['segments']:
+        k=r['film'][1]
+        if r['after']:
+            assert np.max(np.abs(audio[k:k+r['after']]))<1.0e-7
+            holds.append([math.floor(k*fps/sr),math.ceil((k+r['after'])*fps/sr)])
+    speeches=[]
+    for r in rows:
+        a,b=r['frames']
+        assert [a,b] == [round(r[p]*fps) for p in ('start','end')]
+        assert abs(audio[a*800:b*800]).max()>.001
+        if r['role']!='旁白':continue
+        # 在提问、重音和段落收尾处留至原录音当前句的气口结束。
+        # 不进入人为延长的音乐空拍，纪录片、角色对白和片尾收声处按实声止字。
+        if r['id'] in [9,12,16,20,40,55,59,64,70]:
+            reserve=next(i for i,j in holds if i>=b)
+            assert reserve-b<=int(.4*fps)
+            b=reserve
+        # 同一段内连续口播短气口留读，问答、配乐间奏、刻意停顿断开。
+        if speeches and a-speeches[-1][1]<round(.70*fps) and not any(l<a and h>speeches[-1][1] for l,h in holds):
+            speeches[-1][1]=b
+        else:
+            speeches.append([a,b])
+    blanks=[]
+    cursor=0
+    for a,b in speeches:
+        if cursor<a:blanks.append([cursor,a])
+        cursor=b
+    if cursor<total:blanks.append([cursor,total])
+    roles=[dict(id=r['id'],role=r['role'],frames=r['frames']) for r in rows if r['role']!='旁白']
+    for a,b in holds+[d['frames'] for d in roles]:
+        assert any(l<=a and b<=h for l,h in blanks),[a,b]
+    assert [5159,5176] in speeches and rows[35]['frames']==[5159,5176]
+    assert sum(b-a for a,b in speeches+blanks)==total
+    obj=dict(fps=fps,frames=total,narration_ranges=speeches,blank_ranges=blanks,
+             roles=roles,added_pauses=holds,ink_ranges=[],english_baseline=2064,scale_percent=90)
+    write('旁白区间.json',obj)
+    return obj
+
+if __name__=='__main__':print(json.dumps(layout(),ensure_ascii=False))

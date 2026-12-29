@@ -1,0 +1,30 @@
+"""Render the miniature sequence onto a roll and print the last auditorium frame inside the monitor."""
+import sys, subprocess,os
+from pathlib import Path
+import numpy as np
+dest=Path("art/screen.bgra")
+temp=Path("art/screen.swap")
+def read(mod,width,args):
+ env=os.environ.copy()
+ env['GLYPH_FILE']=f'review/{mod}/glyphs.bin'
+ p=subprocess.Popen([f"review/{mod}/film",str(width),"4","-"]+args,stdout=subprocess.PIPE,env=env)
+ size=width*width*3
+ while True:
+  buf=p.stdout.read(size)
+  if not buf:break
+  assert len(buf)==size
+  yield np.frombuffer(buf,np.uint8).reshape(width*3//4,width,4)
+ assert p.wait()==0
+if __name__=='__main__':
+ a=np.memmap(temp,dtype='uint8',shape=(8192,8192,4),mode='w+')
+ if dest.exists():a[:]=np.memmap(dest,dtype='uint8',shape=a.shape,mode='r')
+ if sys.argv[1]=='plane':
+  for i,d in enumerate(read('wing',704,['range','4702','4822','1'])):
+   y=(i//11)*528;x=(i%11)*704;a[y:y+528,x:x+704]=d
+  assert i==119
+  a[5856:8160,3104:6176]=list(read('wing',3072,['4726']))[0]
+ elif sys.argv[1]=='screen':
+  a[5856:8160,:3072]=list(read('cinema',3072,['11076']))[0]
+ else:raise RuntimeError()
+ a.flush()
+ temp.replace(dest)

@@ -1,0 +1,25 @@
+"""Art Deco theatre title. Split thick strokes with a narrow gilt rail; keep hairlines whole."""
+from PIL import Image,ImageDraw,ImageFont
+import numpy as np
+from scipy.ndimage import distance_transform_edt
+SS='/System/Library/Fonts/Supplemental/'
+def tiles():
+    rows={}
+    f=ImageFont.truetype(SS+'Songti.ttc',600,index=0)
+    for j,ch in enumerate('剧场效应'):
+        layer=Image.new('L',(690,740))
+        painter=ImageDraw.Draw(layer)
+        painter.text((340,340),ch,anchor='mm',font=f,stroke_width=7,fill=255)
+        box=layer.getbbox()
+        # Thick shafts have twin rails like the gilt surrounds on our auditorium.
+        im=np.array(layer.crop(box).resize((505,572)))
+        dist=distance_transform_edt(np.pad(im>127,10))[10:-10,10:-10]
+        inner=(dist>=11)&(dist<17)
+        wide=distance_transform_edt(dist<=24)
+        im[inner&(wide<=18)]=0
+        rows['CI_T'+str(j)]=Image.fromarray(im)
+    for j in range(1,10):
+        t=Image.new('L',(240,158))
+        ImageDraw.Draw(t).text((120,72),f'{j:02}',font=ImageFont.truetype(SS+'DIN Alternate Bold.ttf',132),anchor='mm',fill=255)
+        rows['CI_N'+str(j)]=t.crop(t.getbbox())
+    return rows

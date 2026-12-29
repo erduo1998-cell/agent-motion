@@ -1,0 +1,157 @@
+from pen import *
+from objects_ import *
+def view(p,t):
+ # Move directly off the uncut output onto the two inputs.
+ st=21.98+max(0,(p.fr-1089.45)/30)
+ if t>=42.315:st+=3.07*ease(p.fr/30,43.82,46.58)
+ if t<42.315:
+  hero(p,st);return
+ k=ease(t,42.315,43.71)
+ arc=bump(t,43.12,.37)
+ exit=ease(t,46.75,48.025)
+ later=ease(t,50.26,50.9333)
+ p.back('#FAFAFE','#E7EFFE','#BDCFFF','#FFD9D1',.53,.44,phase=t*.46)
+ w=mix(2133.333,1146,k)+sm(t,43.7,47.25)*66
+ with p.group(800+32*arc,600-163*k+80*exit,rx=9*arc+8*exit,ry=-15*arc-102*sm(exit,0,.76),rz=2.8*arc-7*exit,s=1-.55*exit,a=1-sm(exit,.46,.64)):
+  tx=p.film(st)
+  screen(p,tx,0,0,w,h=w*9/16,r=k*47,light=k*.52,shadow=k>.05)
+ for i in range(2):
+  u=1 if i else -1
+  tm=43.23+.72*i;f=pop(t,tm,tm+.69,.65);g=ease(t,46.19+.11*i,47.16+.12*i)
+  if f<=.0001:continue
+  x=800+u*(462-166*f+90*g)-u*185*exit
+  y=950+350*(1-f)-43*g+326*exit+12*sin(t*2.3+2*i)
+  width=153*f
+  with p.group(x,y,0,26*(1-f),u*(1-f)*33,-u*(1-f)*16,s=.88+.12*f,a=f*(1-sm(exit,.1,.86))):
+   fileIcon(p,i,-101,0,width,rz=u*(4+2*sin(t*2+i)),angle=True,shade=.8)
+   p.txt('口播音频' if i==0 else 'SRT 字幕',14,-7,53,'#16233A','pm',sm(f,.44,1),align='l',res=158)
+ if t>47.21:
+  turn=sm(exit,.46,1.)
+  with p.group(800,600-28*(1-turn)-130*later,s=.88+.12*turn-.25*later,a=sm(exit,.48,.70)*(1-later)):
+   # Opener turns into a book. The lifted rocket carries the viewer into the app.
+   v=t-47.7
+   with p.group(-400*turn,-4,ry=91-83*turn,rz=-9+2*cos(2*v)):
+    p.shade(0,0,368,460,37,lift=1.2)
+    for k2 in range(6):
+     p.box(-3*k2,-4*k2,365,452,'#B9C9E6' if k2%2==0 else '#FAFAF7',28,rim=4)
+    p.box(-19,-26,366,454,'#FDF9EF',28,to='#FCF9F6',rim=3)
+    p.img(p.art('lunarRidge'),-19,107,351,117,feather=(.03,.09))
+    p.box(-149,-20,3,433,'#92877A',.8,.24)
+    p.glow(-14,131,197,29,'#4D3D27',.37)
+    p.img(p.art('slsRocket'),-9,2-32*rise(v,0,1.48),238,rz=5)
+   p.txt('纸艺长镜头',-127,-93,118,INK,'pb',align='l',track=-.024,res=298,a=sm(exit,.72,.98))
+   p.txt('Skill 已开源',-124,38,73,BLUE,'pm',align='l',a=rise(t,47.7,48.1),to='#5361ED',ang=0,res=170)
+   p.txt('github.com/author1998-cell/agent-motion',-125,150,42,'#424F65','en',align='l',a=sm(t,47.85,48.17),res=146)
+ if later>0:
+  # The computer corner sweeps up through the light tabletop.
+  cy=600+(1-later)*1420
+  with p.group(800,cy,rx=-13*(1-later),ry=-16*(1-later),rz=4*(1-later)):
+   p.shade(0,0,1794,1384,105,c='#02071A')
+   p.box(0,0,1794,1384,'#DBE3F4',105,to='#343644',rim=10)
+   p.box(0,0,1764,1354,'#000000',90,rim=7)
+   p.img(p.ui('chat'),0,-87,1350,feather=(.17,.2))
+   p.img('art/doubao.png',0,-279,274)
+def models(p,t):
+ # Establish the actual toggle, close in, then travel with the lower-right corner.
+ if t<54.74:
+  p.box(800,600,1600,1200,0.)
+  s=sm(t,51.18,52.9);away=ease(t,53.29,54.52)
+  tangle=bump(t,53.98,.38)
+  frame=p.frames('toggle',(t-51.94)*30,48)
+  with p.group(800-86*s-200*away,513-67*s-1306*away,ry=-3*s-20*tangle,rx=7*tangle,rz=-1.4*s-5*tangle,s=1+.225*s+.26*away,a=1-sm(t,53.79,54.39)):
+   p.img(frame,0,0,1350)
+   uiout=ease(t,51.3,51.98)
+   if uiout<1:p.img('art/doubao.png',0,-192-82*uiout,274-90*uiout,a=1-uiout,rx=40*uiout)
+  if t>52.83:
+   k=rise(t,52.83,53.52)
+   fx=inter(t,52.83,0,53.58,0,54.57,1,fn=ease)
+   wid=mix(1438,4870,fx)
+   posx=800-wid*.408*fx
+   posy=1190-217*k-454*fx
+   with p.group(posx,posy,rx=12*tangle,ry=9*tangle,rz=-3*tangle,a=k):
+    p.glow(wid*.393,0,740,310,'#165EE6',.28*k*(1-fx))
+    # Recorded empty field and macro automatic button are different takes.
+    p.img(p.ui('work_clear'),0,0,wid,mode=9,a=1-sm(t,53.95,54.38))
+    if t>53.95:
+     p.img(p.ui('auto_input'),0,0,wid,a=sm(t,53.95,54.38))
+  return
+ if t<62.99:
+  p.box(800,600,1600,1200,0.)
+  p.dark(phase=t*.53,la=.31,ra=.21,a=sm(t,55.14,55.9))
+  u=ease(t,55.1,56.32)
+  key=ease(t,56.42,57.52)
+  v=ease(t,59.44,61.07)
+  z=ease(t,61.34,62.84)
+  # Keep the upper promotional rows and the chosen model in different focus pulls.
+  centre=inter(t,55.07,1000,56.33,336,57.49,197,59.47,204,61.06,587,62.55,594,62.99,614,fn=ease)
+  scale=inter(t,55.07,2.472,56.23,1.79,57.69,2.325,59.44,2.38,60.32,2.07,61.33,2.55,62.99,2.62,fn=ease)
+  x=inter(t,55.07,248.2,56.07,758,57.58,800,59.46,789,61.11,785,62.7,816,62.99,805,fn=ease)
+  ry=inter(t,55.07,0,55.74,13,56.5,4,57.55,-2.2,59.32,-2.5,60.27,-11,61.18,0,62.99,0)
+  rz=-2.67*bump(t,55.72,.285)+1.2*bump(t,60.24,.34)
+  rx=inter(t,55.07,.0,55.75,8,56.43,5,57.61,0,59.45,0,60.2,-10.5,61.18,0,62.99,0)
+  sframe=inter(t,55.12,0,58.83,9,59.81,38,60.45,56,61.31,75,62.94,118,fn=lin)
+  tx=p.frames('menu',sframe,119)
+  with p.group(x,630-30*u,rx=rx,ry=ry,rz=rz,s=scale,anchor=(275.5,centre)):
+   if t<55.54:
+    nr=round((t-54.677)*30)
+    p.img(p.frames('corner',nr,24),323,788,712,crop=(0,0,712,596),a=1-sm(t,55.29,55.54))
+   if t<55.135:return
+   p.box(275.5,480,551,960,0.,26,.66*sm(t,55.14,55.51),soft=31)
+   p.edge(275.5,480,556,965,29,10,.23,t*.26,.58,6,.06,soft=18)
+   p.img(tx,275.5,480,551,960,r=25,lod=-.19,params=(.5,centre/960.,(7.0+v*5.)*sm(t,55.17,55.64),pi/2))
+   # reduce contrast far outside focal strip; no redrawing or new controls
+   shade=swell(t,56.82,57.41,59.44,60.09)
+   if shade:
+    for dy in [-1,1]:
+     y=198+dy*235
+     p.box(275.5,y,554,204,0.,0,.36*shade,soft=25)
+   if v>.35:
+    g=sm(v,.35,.98)
+    for dy in [-1,1]:
+     y=594+dy*267
+     p.box(275.5,y,551,434,0.,0,.48*g,soft=22)
+    p.box(275.5,594,542,78,'#568CFF',11,.15*g,soft=24)
+    p.img(tx,275.5,594,550,76,10,g,crop=(.5,556,550,76))
+  if t>62.75:
+   q=sm(t,62.75,62.99);p.box(800,600,1600,1200,'#06070A',0,.28*q)
+  return
+ u=sm(t,62.99,63.72)
+ p.box(800,600,1600,1200,0.)
+ with p.group(800,603,s=2.55-.5*u,anchor=(2262+14*u,1810)):
+  p.img(p.ui('selected_input'),1553,1765,1970)
+  p.img(p.frames('select',10+(t-62.99)*30,23),2289,1763,478,feather=(.08,.12))
+  p.box(2291,1810,255,65,'#457DFF',28,.28*(1-u),soft=23)
+def install(p,t):
+ # Isolated, unmodified sent bubble and status. No implied cursor on the install message.
+ p.dark(phase=4+.46*t,la=.16,ra=.17)
+ op=ease(t,63.72,64.54);put=ease(t,65.96,66.94);out=ease(t,68.12,68.61)
+ tilt=11*(1-op)-4*bump(t,66.51,.4)
+ with p.group(800,597+460*(1-op)-216*put-1082*out,rx=15*(1-op)-5*put,ry=-tilt,rz=2.6*(1-op),s=.84+.16*op-.05*put,a=sm(op,0,.45)):
+  p.edge(0,0,1400,240,29,16,.44,t*.3,.27,8,0,soft=18)
+  p.img(p.ui('install_command'),0,0,1392,r=27,crop=(32,26,1200,204))
+  p.box(0,0,1392,236.64,'#E6EDFF',27,.19,stroke=1.45)
+  p.txt('安装纸艺长镜头',0,-242,62,'#EFF3FF','pm',1-put,track=-.025,res=168)
+  p.box(-111,-67,1060,45,'#5288FF',9,.18*swell(t,64.52,64.93,65.85,66.45),soft=14)
+ q0=sm(t,63.72,64.19)
+ if q0<1:
+  with p.group(800,603-1320*q0,s=2.05,anchor=(2276,1810),a=1-q0):
+   p.img(p.ui('selected_input'),1553,1765,1970)
+ if put>0:
+  with p.group(800,703+146*(1-put)-920*out,a=put,ry=11*(1-put)):
+   pr=sm(t,66.18,67.42)
+   p.img(p.ui('install_steps'),0,0,836,202,mode=9,crop=(0,16+365*pr,598,144),feather=(.035,.21),a=.81*(1-sm(t,67.01,67.54)))
+   ok=pop(t,67.01,67.64,.65)
+   p.img(p.ui('installed'),0,92*(1-ok),964,mode=9,feather=(.065,.42),a=sm(ok,0,.8))
+   p.glow(388,14,296,197,'#45E4AE',.21*bump(t,67.5,.28))
+ if out>0:p.back(a=out)
+from first import blank
+from first import imagine,reveal
+from lessons import files,request
+from clips import activity
+
+from chapter import crew,evidence
+from lunar import world
+from rhythm import beat
+from rhythm import timing
+from returning import style,mobile
+from outro import offer,end

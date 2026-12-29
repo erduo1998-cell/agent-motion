@@ -1,0 +1,120 @@
+from actor import *
+import studio
+import retime, pulse
+def performer(p,t,filmframe,truck):
+ from reference import second
+ intro=sm(t,188.62,189.334)
+ if intro<1:second(p,t)
+ if intro<=0:return
+ q=sm(t,189.871,191.117);v=sm(t,191.77,192.732)
+ lost=ease(t,193.996,194.918);lookup=sm(t,194.69,195.515);end=sm(t,196.414,197.099)
+ f=inter(t,189.47,0.,190.06,1.,190.47,0,191.4,1.,192.82,.77,193.68,.5,194.269,1.,194.79,.1,195.73,1.,196.74,.04)
+ x=inter(t,188.81,0.,190.186,-106.,191.793,117.,193.449,-63.,194.719,62.,195.634,0.,196.97,-46.)
+ lift=sm(t,195.112,196.19);wobble=sin(12*t)*swell(t,195.097,195.42,196.36,196.958)
+ with p.group(800,600+617*(1-intro),a=intro,anchor=(800,600)):
+  deskback(p,t,1.192+.15*v,.003,.33)
+  w=setup(p,EYE,SNOWPIC)
+  w.m=truck
+  with w.group(803+x,413+21*f+75*lift+60*end,0,s=.97+.091*q-.226*v+.171*lift,ry=-4+12*v-8*lift):
+   sweater(w,t,sin(t*4.1))
+   with w.group(11*sin(t*3),24*(1-f)+28*lift,1,rx=-8+10*f,ry=2-6*v+20*sin(pi*lost)-4*lift,rz=4.-7*f+4.6*lift):
+    gaze=inter(t,189.29,-3.,190.55,14.,191.96,-13,192.629,4,194.131,2,194.52,18,194.964,18,195.42,-5,196.74,2)
+    face(w,t,(gaze,11-22*lost+8*lift),bl(t,189.438,190.09,192.26,194.81,195.42,196.63),(.43+.86*q-.85*f,.46+1.12*lost),-5.2+19*lost,(.23+.21*f,.51+.18*f-1.197*lost,-.34+f*.47),sin(6*t),.044,(0,0),3*lift)
+   pose=(64-103*v+103*lift-45*lift,433+465*(1-q)-80*v-331*lift+34*end+14*wobble,475+233*v+45*lift,-4+7*lift,-7.1+5*v-3*lift,8-15*v+7.5*lift+4*wobble)
+   arm=reach(filmframe,pose)
+   pose_matrix=w.m @ mat(*arm)
+   holder(w,t,(520,354),arm,True,lost)
+  w.box(800,1117,243,2132,347,162,21,'#4C3032',39)
+  w.box(800,946,324,2144,13,6,2,'#A3754E',38)
+  p.img(w.end('holding'),800,600,1600,1200)
+  lower(p)
+ lowlight(p,10886,10924,11006,11054)
+ return pose_matrix
+
+def reach(f,pose):
+    v=sm(f,11304,11359)
+    x,y,z,rx,ry,rz=pose
+    return (x+13*sin(v*pi),y+18*v,z+178*v,rx*(1-v),ry*(1-v),rz*(1-v)-5.05*sin(pi*v))
+def follow(t,f):
+    mood=inter(t,195.73,1.,196.74,.04)
+    end=sm(t,196.414,197.099)
+    x=inter(t,195.634,0.,196.97,-46.)
+    yy=413+21*mood+75+60*end
+    hand=reach(f,(19,22+34*end,753,3,-5.1,.5))
+    m=mat(803+x,yy,0,s=1.006)@mat(*hand)
+    u=ease(f,11299,11368)
+    # 机身与镜头共用的缓动，近处双手移得比后景快。
+    approach=sm(f,11303,11379)
+    forward=(2462-m[2,3])*approach
+    return mat((800-m[0,3])*u,(600-m[1,3])*u,forward)
+def aperture(m):
+    pts=np.array([[-230.5,-147.5,0,1],[230.5,-147.5,0,1],[230.5,147.5,0,1],[-230.5,147.5,0,1]],'f')
+    coords=(m@pts.T).T[:,:3]
+    return (coords[:,:2]-[800,600])/(1.-coords[:,2:3]/2850)+[800,600]
+def gate(p,f):
+    if f>=11375:
+        a=retime.to_old(f,27);p.t=a/60;t=pulse.played(p.t,27)
+        p.v=t
+        return studio.light(p,t)
+    old=retime.to_old(f,26)
+    p.t=old/60
+    t=pulse.played(p.t,26);p.v=t
+    m=performer(p,t,f,follow(t,f));pts=aperture(m)
+    p.portal=pts
+    if f<=11301:return
+    u1=swell(f,11301,11306,11307,11317)
+    if u1:
+        bx,by=pts.mean(axis=0)
+        tilt=math.degrees(math.atan2(*(pts[1]-pts[0])[::-1]))
+        p.glow(bx,by,536.,36.,'#FFE8B4',.8*u1,rz=tilt)
+        p.glow(bx,by,747.,143.,'#FFCE56',.35*u1,rz=tilt)
+    if f<=11306:return
+    # 机芯由取景框里面亮起来。沿胶片方向扫开，不遮住外侧的手。
+    g=sm(f,11306,11334)
+    y=(pts[0]+pts[3])*.5
+    z=(pts[1]+pts[2])*.5
+    pts=np.array([y+(pts[0]-y)*g,z+(pts[1]-z)*g,z+(pts[2]-z)*g,y+(pts[3]-y)*g])
+    st=p.n
+    # 调用与后一个镜头相同的摄影机模型、照明、卷盘相位。直到旧剪点前已经穿出空框。
+    q=sm(f,11305,11374)
+    since=(f-11375)*.66
+    p.t=(11396+since)/60
+    s=.361+.639*q
+    bx,by=pts.mean(axis=0)
+    x=mix(bx,823,q)
+    y=mix(by+14.,638,q)
+    deskback(p,t,1.35,.115,.68,.186)
+    w=setup(p);scale=1.17*s
+    p.glow(x,y+scale*259,scale*823,scale*122,'#070A16',.72)
+    with w.group(x,y,0,s=scale,rx=-9-7*(1-q),ry=-54+37*(1-q),rz=-1.37+5*(1-q)):
+        studio.mill(w,p.t,0,106+since*1.9)
+    p.img(w.end('mill'),800,600,1600,1200)
+    lower(p)
+    fade=sm(f,11305,11313)*(1-sm(f,11339,11356))
+    if fade:
+        for l,r in [(0,1),(1,2),(2,3),(3,0)]:
+            lo,hi=pts[l],pts[r]
+            angle=math.degrees(math.atan2(*(hi-lo)[::-1]))
+            width=np.linalg.norm(hi-lo)
+            cx,cy=(lo+hi)*.5
+            p.box(cx,cy,width+39,21,'#000610',3,.49*fade,rz=angle,soft=9.5)
+    # 孔径中擦过一次台灯的焦散，摄影机在正中央时已经完全褪去。
+    bloom=swell(f,11305,11313,11315,11338)
+    if bloom>0:
+        p.glow(bx,by,722,328,'#FFD58B',.54*bloom)
+        p.glow(bx,by,938,46,'#FFF8C9',.71*bloom)
+    for row in p.data[st:p.n]:
+        assert row[50]==0 and row[55]==0
+        row[2]+=100*(round(float(row[54]))+1)
+        row[48:56]=pts.reshape(-1)
+    # 过片光边从中间分向上下两侧，退入卷槽。
+    bead=swell(f,11305,11309,11315,11333)
+    if bead:
+        for l,r in [(0,1),(3,2)]:
+            x,y=(pts[l]+pts[r])*.5
+            angle=math.degrees(math.atan2(*(pts[r]-pts[l])[::-1]))
+            width=np.linalg.norm(pts[r]-pts[l])
+            p.glow(x,y,width*.93,142,'#FFAA2B',.47*bead,rz=angle)
+            p.glow(x,y,width*.65,29,'#FFE688',.79*bead,rz=angle)
+            p.box(x,y,width-4,3.1,'#FFF1A7',1,.88*bead,soft=1.08,rz=angle)
+

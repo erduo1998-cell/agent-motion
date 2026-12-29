@@ -1,0 +1,98 @@
+"""V7. Re-render selected closed GOPs from the production UI shader with the original scene shutter."""
+from v7 import *
+import os,sys,math
+from export_4k import Film,SCENES,render
+from PIL import Image,ImageDraw
+import numpy as np
+os.environ['DOUBAO_LOCAL_ONLY']='1'
+# Stages are measured in the original coordinates. The 16-second cut is already in the V6 release.
+BANDS=[(60.969,87.635),(163.51,169.09),(182.08,186.25),(197.42,203.44),(214.57,219.61),(223.14,228.1875),(253.29,257.19)]
+def windows():
+ meta=probe(CC)
+ K=[i for i,m in enumerate(meta)if m['flags'].startswith('K')]+[len(meta)]
+ assert len(meta)==N
+ cuts=[]
+ for o,h in BANDS:
+  a=math.floor((o-16)*48-.23);b=math.ceil((h-16)*48+.23)
+  left=max(v for v in K if v<=a);right=min(v for v in K if v>=b)
+  if cuts and left<=cuts[-1][1]:cuts[-1][1]=right
+  else:cuts.append([left,right])
+ result=[]
+ for j,(a,b) in enumerate(cuts):
+  # Render in shorter independent runs, split only on source keyframes.
+  while b-a>562:
+   c=max(t for t in K if a<t<a+510)
+   result.append([a,c]);a=c
+  result.append([a,b])
+ print('windows',result,'frames',sum(b-a for a,b in result),flush=True)
+ return [dict(start=a,end=b,path=str(D/f'entry-{a}-{b}.mp4')) for a,b in result]
+def representative():
+ ks=[45.27,45.86,46.26,46.83,47.19,47.66667,47.6875,47.91,48.19,48.345,48.57,48.8125,49.05,49.25,49.52,49.87,52.67,56.68,62.45,67.06,149.1,166.95,183.17,199.30,207.95,238.79]
+ return [round(t*48) for t in ks]
+def gallery():
+ p=Film()
+ p.rail_calls=set()
+ w=403;h=302
+ nums=representative()
+ def grid(code,ks,cols):
+  frame=Image.new('RGB',((w+3)*cols,(h+21)*math.ceil(len(ks)/cols)),(24,24,29))
+  mark=ImageDraw.Draw(frame)
+  for j,f in enumerate(ks):
+   a=render(p,f+768,1)
+   im=Image.fromarray(a).convert('RGB')
+   if code=='related':
+    im=im.crop((80,230,1000,920))
+   if f in [2288,2289,2343]:
+    im.resize((1400,1050),Image.Resampling.LANCZOS).save(PD/f'look-{f}.jpg',quality=94)
+   x=j%cols*(w+3);y=j//cols*(h+21)
+   frame.paste(im.resize((w,h),Image.Resampling.LANCZOS),(x,y))
+   mark.text((x+4,y+h),f'{f} / {f/48:.3f}s',fill=(235,235,240))
+   if j%5==4:p.purge()
+  frame.save(PD/f'{code}.jpg',quality=96)
+ grid('ui',nums[:16],4);p.purge()
+ grid('related',nums[16:],4);p.purge()
+ print('inspected',len(nums),'appearances',sorted(p.rail_calls))
+def encode():
+ assert not MASTER.exists()
+ plan=windows()
+ save('edit/窗口重绘.json',plan)
+ p=Film();p.rail_calls=set()
+ n=0;begin=time.monotonic()
+ flag=['-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0','-video_track_timescale','48000','-movie_timescale','48000','-movflags','+faststart+write_colr']
+ for entry in plan:
+  a,b,dest=entry['start'],entry['end'],Path(entry['path'])
+  if dest.is_file():
+   check_part(dest,a,b)
+   assert dest.with_suffix('.json').is_file()
+   print('verified',a,b);continue
+  p.rail_calls.clear()
+  with tempfile.TemporaryDirectory(dir=D) as td:
+   v=Path(td)/'window.mp4'
+   ff=['ffmpeg','-v','error','-nostdin','-n','-f','rawvideo','-framerate',str(F),'-pixel_format','rgba','-video_size',f'{W}x{H}','-i','pipe:0','-an','-map_metadata','-1','-filter_threads','4','-vf','scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd,format=yuv420p,setsar=1','-fps_mode','passthrough','-c:v','libx264','-preset','veryfast','-crf','13.5','-profile:v','high','-threads','10','-g','96','-maxrate','118M','-bufsize','200M','-pix_fmt','yuv420p',*flag,str(v)]
+   proc=sp.Popen(ff,stdin=sp.PIPE)
+   try:
+    for sc in SCENES:
+     start,stop=max(sc['first_frame'],a+768),min(sc['end_frame'],b+768)
+     if stop<=start:continue
+     for k in range(start,stop):
+      arr=render(p,k,sc.get('samples',2))
+      assert arr.shape==(H,W,4)
+      assert proc.stdin.write(arr.data)==W*H*4
+      n+=1
+      if n%192==0:print('release frame',k-768,'count',n,'fps',round(n/(time.monotonic()-begin),1),flush=True)
+     p.purge()
+   finally:proc.stdin.close();rc=proc.wait()
+   assert rc==0
+   if extra(v)!=extra(CC):
+    temp=Path(td)/'tag.mp4'
+    sp.run(['ffmpeg','-v','error','-nostdin','-n','-i',v,'-map','0:v','-c:v','copy',*flag,temp],check=True)
+    v=temp
+   check_part(v,a,b)
+   save(dest.with_suffix('.json'),dict(start=a,end=b,rail=sorted([[t-768,k]for t,k in p.rail_calls]),sha=digest(v)))
+   v.replace(dest)
+   print('ready',a,b,dest.stat().st_size,'time',round(time.monotonic()-begin,2),flush=True)
+ print('rendered',n,flush=True)
+if __name__=='__main__':
+ if '--sheet' in sys.argv:gallery()
+ elif '--encode' in sys.argv:encode()
+ else:windows()

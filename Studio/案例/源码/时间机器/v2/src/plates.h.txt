@@ -1,0 +1,41 @@
+// A still interview illustration is composited only on the locked two-shot.
+// No animated texture, change of pose, camera motion or digital move on the sitters.
+#include <cstring>
+struct PrintInsert{
+ vector<unsigned char> pixels;
+ int size=0;
+ void load(int width){
+  size=int(.2928571429/1.4*(width*3/4))*2;
+  pixels.resize(2*size*size*4,0);
+  NSString *file=@"assets/双头像.png";
+  CGImageSourceRef input=CGImageSourceCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:file],0);
+  if(!input){fprintf(stderr,"no portrait still\n");exit(5);}
+  CGImageRef both=CGImageSourceCreateImageAtIndex(input,0,0);
+  CGColorSpaceRef cs=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  int sw=CGImageGetWidth(both),sh=CGImageGetHeight(both);
+  for(int j=0;j<2;j++){
+   auto draw=CGBitmapContextCreate(pixels.data()+j*size*size*4,size,size,8,4*size,cs,kCGBitmapByteOrder32Little|kCGImageAlphaPremultipliedFirst);
+   CGContextSetInterpolationQuality(draw,kCGInterpolationHigh);
+   CGContextAddEllipseInRect(draw,CGRectMake(0,0,size,size));CGContextClip(draw);
+   double scale=size/(.931*sh);
+   CGContextDrawImage(draw,CGRectMake(size*.5-(j+.5)*sw*.5*scale,size*.5-sh*.5*scale,sw*scale,sh*scale),both);
+   CGContextRelease(draw);
+  }
+  CGColorSpaceRelease(cs);CGImageRelease(both);CFRelease(input);
+ }
+ void composite(unsigned char* out,int width,int height){
+  if(!size)load(width);
+  for(int j=0;j<2;j++){
+   int x0=lroundf(width*.5f+(2*j-1)*height*.44286f/1.4f)-size/2;
+   int y0=lroundf(height*(.5f-.161f/1.4f))-size/2;
+   for(int y=0;y<size;y++){
+    auto p=&pixels[(j*size*size+y*size)*4];
+    auto q=out+((y+y0)*width+x0)*4;
+    for(int x=0;x<size;x++,q+=4,p+=4){
+     if(p[3]==255)memcpy(q,p,4);
+     else if(p[3])for(int k=0;k<3;k++)q[k]=std::min(255,int(p[k]+((255-p[3])*q[k]+127)/255));
+    }
+   }
+  }
+ }
+} printInsert;

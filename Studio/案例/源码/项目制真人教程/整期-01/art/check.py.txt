@@ -1,0 +1,82 @@
+"""Verify safety margins, speech onsets, chapter motion, scalable components and color modes."""
+from .kit import *
+from .proof import titles,base
+import json
+import time
+def check():
+    observations={}
+    k=Kit()
+    threshold=38
+    for name,d in titles:
+        bbox=np.asarray((960,720,0,0))
+        active=0
+        onset={}
+        old=k.text
+        for i in range(d):
+            layer=k.layer()
+            def capture(im,txt,*a,**kw):
+                if name=='PDSA' and a[6]>.025 and txt not in onset:onset[txt]=i+16984
+                return old(im,txt,*a,**kw)
+            k.text=capture
+            k.title(layer,name,i/30,d/30)
+            k.text=old
+            m=layer.getchannel('A').point([0]*threshold+[255]*(256-threshold))
+            bb=m.getbbox()
+            if bb:
+                active+=1
+                bbox[:2]=np.minimum(bbox[:2],bb[:2])
+                bbox[2:]=np.maximum(bbox[2:],bb[2:])
+        observations[name]=dict(active=active,frames=d,visible_bounds=bbox.tolist(),spoken_words=onset)
+    print(observations,flush=True)
+    for s in (1,3):
+        k=Kit(s)
+        times=[]
+        sheet=Image.new('RGB',(960,720))
+        for q,(name,d) in enumerate(titles):
+            start=time.perf_counter()
+            im=k.bg(1.3)
+            k.title(im,name,round(d*.51)/30,d/30)
+            assert im.size==(960*s,720*s)
+            times.append(round(time.perf_counter()-start,3))
+            sheet.paste(im.resize((320,240),RES.LANCZOS),(q%3*320,q//3*240))
+        im=k.bg(2)
+        k.pdsa(im,1.8,focus='S',scale=.74,cy=293)
+        sheet.paste(im.resize((320,240),RES.LANCZOS),(640,240))
+        im=k.bg(3)
+        k.paper(im,280,242,210,250,-7)
+        k.folder(im,486,328,376,.9,'生图项目')
+        k.cursor(im,573,409,.45)
+        sheet.paste(im.resize((320,240),RES.LANCZOS),(0,480))
+        im=k.bg(4)
+        k.panel(im,(115,70,801,543),36,True)
+        k.text(im,'AGENTS.md',174,151,39,INK,'bold')
+        k.rich(im,[('交接 ',INK),('去看雪 02', '#5b55ac')],174,242,30)
+        k.gradient(im,(174,311,764,459),(ICE,LILAC,GOLD),27,1,30)
+        sheet.paste(im.resize((320,240),RES.LANCZOS),(320,480))
+        tile=im
+        im=k.bg(5)
+        layer=k.layer()
+        k.panel(layer,(157,110,800,537),32,False)
+        k.fit(layer,tile,(189,145,767,429),20)
+        k.rect(layer,(189,459,722,492),24,ICE,.45)
+        k.paste(im,layer)
+        sheet.paste(im.resize((320,240),RES.LANCZOS),(640,480))
+        sheet.save(base/('reduced-%sx.png'%s))
+        probe=k.layer()
+        k.title(probe,'PDSA',453/30,454/30)
+        caps=[]
+        mask=probe.getchannel('A').point([0]*70+[255]*186)
+        for anchor,word in zip((186,382,578,774),('Plan','Do','Study','Act')):
+            run=k._textmask(word,29,'medium')[0]
+            l=round(anchor*s-run.width/2)
+            upper=mask.crop((l,305*s,l+15*s,348*s)).getbbox()
+            caps.append([upper[1]+305*s,upper[3]+305*s])
+        assert max(a for a,b in caps)-min(a for a,b in caps)<=1,caps
+        assert max(b for a,b in caps)-min(b for a,b in caps)<=2,caps
+        observations['scale'+str(s)]=dict(cold_seconds=times,cap_top_bottom=caps)
+    (base/'check.json').write_text(json.dumps(observations,ensure_ascii=False,indent=2))
+    assert observations['PDSA']['spoken_words']==dict(Plan=17033,Do=17050,Study=17061,Act=17082,计划=17093,执行=17107,研究=17122,处置=17136)
+    for name,d in titles:
+        a,b,c,y=observations[name]['visible_bounds']
+        assert a>=42 and b>=42 and c<=918 and y<588,(name,a,b,c,y)
+if __name__=='__main__':check()

@@ -1,0 +1,45 @@
+exec(open("base/过程/refine.py").read().split('modify("engine.h"')[0])
+modify('clock.h',('totalFrames=15840','totalFrames=16200'),('n+=46; // 换季，同一个十点','n+=286; // 飞出屏幕 / 换季，同一个十点'),('n+=72; // 第二次两秒，等他决定','n+=192; // 想象影院空场，回到同一个按钮'))
+modify("cut.h",('#include "report.h"','#include "report.h"\n#include "finale.h"'),('case DESK:if(f>=14251','case DESK:if(f>=14895)Finale::draw(f);else if(f>=14251'))
+modify('studio_morning.h',('bool late;', 'float raised=0,tremor=0;\n bool late;'),('arm=late?0:e5(250.235,250.881,s);','''arm=late?0:e5(248.936,249.428,s);
+  if(late){
+   raised=e(257.798,258.691,s)-.52*e(258.714,258.982,s)+.47*e(258.985,259.262,s)-.425*e(260.880,261.341,s);
+   tremor=.008f*raised*sinf(41.8*s)+.004*raised*cosf(27.3*s);
+  }'''),('void morning(float s){','void morning(float s,bool insertHand=false,bool insertEye=false){'),(' p.forearmRoom=.91;',''' p.forearmRoom=.91;
+ p.closeRig=true;p.upper=.27;p.lower=.265;
+ p.reachDir[0]=v(.084,-.25,.989);
+ p.elbowY[0]=.908+.034*r.bright+.011*r.doubt;
+ p.elbowY[1]=.916+.022*r.bright;
+ p.twist[1]=.34+.099*r.still;
+ p.curl[1]=.341+.19*r.still+.26*r.doubt;
+ p.reachDir[1]=v(-.159,-.023+.25*r.bright,.901);
+ p.uneasy+=late?.166*r.still:0.f;
+ p.smile-=late?.161*r.still:0.f;
+ if(insertEye){
+   float lookUp=e(258.721,258.982,s);
+   p.eyeY+=.712*lookUp;p.gaze+=.123*lookUp;
+   p.open=1+.213*lookUp;
+   p.nod-=.126*lookUp;p.roll+=.036*lookUp;
+ }'''),('+.14*r.arm,.133+.096*r.arm+.009*r.still,-.111-.269*r.arm','+.141*r.arm,.140+.097*r.arm+.009*r.still,-.13-.274*r.arm'),('v(.203+.012*sin(s)+.066*r.bright+.074*r.arm,.919+.079*r.bright-.048*r.arm,.308+.045*r.bright+.025*r.arm-.094*r.still)','v(.257+.012*sin(s)+.052*r.bright+.034*r.arm,.969+.064*r.bright-.032*r.arm,.288+.031*r.bright+.011*r.arm-.065*r.still)'),(' if(late)C.fade=', ''' if(insertHand){
+  float q=e(258.022,258.933,s);
+  camera(pt(hand,v(.308-.145*q,.235-.052*q,.305+.018*q)),pt(hand,v(.013,.139,.057)),36.4,.0105,0,-.033+.057*q);
+  focus(pt(hand,v(.024,.123+.05*r.raised,.087)));
+  C.clock=-.013;C.beam=.025;C.near=.005;C.lower=.291;
+  C.bulb(0,r.mouseAt+v(-.077,.29,.318),0x83c8ff,2.451,.54);
+  C.bulb(1,r.mouseAt+v(.176,.224,-.232),0xe9b380,.711,.378);
+ }else if(insertEye){
+  float q=e(258.69,259.06,s);
+  V front=pt(h.head,v(-.107,-.014,.917-.205*q));
+  V goal=pt(h.head,v(-.117,-.038,.335));
+  camera(front,goal,34.3,.007,0,.039-.09*q);focus(goal);C.near=.004;
+  C.clock=-.285; C.glow=.141;C.lower=.24;
+  C.bulb(0,pt(h.head,v(-.32,.39,.72)),0x7fccff,1.61,.71);
+ }
+ if(late)C.fade='''),('-.111-.269*r.arm','-.111-.269*r.arm') if False else (' p.open=1.+.126*r.bright',' p.open=1.+.147*r.bright'))
+modify('studio_mouse.h',('void mouseAndHand(M m,const Morning& r){','''void mouseAndHand(M m,const Morning& r,bool showHand=true){'''),(' M palm=m*T(',''' if(!showHand)return;
+ shapeBegin(0);
+ M palm=m*T('''),('''  emit(fingerMesh[i],palm,skin);
+  witness(i==2?"MOUSE_INDEX":i==1?"MOUSE_MIDDLE":"MOUSE_SIDE",palm*T(fingers[i].d),fingers[i].r);''','''  float lift=i==2?.888f*r.raised+r.tremor:i==1?.184f*r.raised:0.f;
+  M joint=palm*T(fingers[i].a)*Rx(-lift)*T(-fingers[i].a);
+  emit(fingerMesh[i],joint,skin);
+  witness(i==2?"MOUSE_INDEX":i==1?"MOUSE_MIDDLE":"MOUSE_SIDE",joint*T(fingers[i].d),fingers[i].r);'''),(' witness("MOUSE_BODY",m,.174);',' shapeEnd();witness("MOUSE_BODY",m,.174);'))

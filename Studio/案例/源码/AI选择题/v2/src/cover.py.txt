@@ -1,0 +1,35 @@
+"""片头角色重新摆位，独立出片名海报。"""
+from gag import *
+from design import *
+def poster(p):
+ t=.135
+ p.f=8;p.ft=t;p.v=0
+ p.begin(t)
+ deskback(p,t,1.25,-.095,.51,.3)
+ w=setup(p)
+ mascot(w,p,1220,398,1.18,-17.2,10.1,(-11,5),(1.2,-.1),-12,(.46,-.78,.4),wide=(1.21,1.1),pupil=.82)
+ hybrid(w,t,462,498,235,924,tilt=8,heading=-11,rot=30,look=(3.8,-2.92))
+ p.img(w.end('cover'),800,600,1600,1200)
+ for x,y,z,a in [(772,158,156,-14),(609,263,82,-24)]:
+  mark(p,'?',x,y,z,LAMP if z>100 else MILK,1,1,angle=a)
+ for i in range(3):
+  x=408+i*39;y=280-i*9
+  p.line(x,y,x-16+15*i,y-38-19*(i==1),9,LAMP if i%2 else MILK)
+ dark='#05151F'
+ p.box(800,953,1608,613,opa(dark,0),0,1,to=opa(dark,.99),ang=90)
+ p.box(800,1231,1610,798,opa(dark,0),0,1,to=dark,ang=90)
+ with p.group(704,982,rz=-2.9):
+  for y,c1,c2,acc in [(11,'#0D121C','#0D121C','#0D121C'),(0,'#FFFFE5','#FFC055','#FFF0A1')]:
+   p.txt('让 AI 给你出',-274,y,124,c1,'nbk',res=450,track=-.03)
+   lockup(p,'选择题',355,y-1,183,1,c2,acc,tracking=1.071)
+  p.line(109,134,410,118,10,'#F86828')
+  p.line(410,118,598,118,8,'#FA8831')
+  p.line(598,118,476,133,6,'#FAA637')
+ return p.flush()
+if __name__=="__main__":
+ w=int(sys.argv[1]) if len(sys.argv)>1 else 3840
+ p=Pen(w,w*3//4)
+ x=poster(p)
+ f='delivery/封面-让AI给你出选择题.jpg' if w==3840 else 'review/封面排版.jpg'
+ subprocess.run(["ffmpeg","-v","error","-y","-f","rawvideo","-pix_fmt","rgba","-s",f"{p.w}x{p.h}","-i","pipe:0","-frames:v","1","-pix_fmt","yuvj444p","-q:v","1",f],input=x.data,check=True)
+ p.purge()

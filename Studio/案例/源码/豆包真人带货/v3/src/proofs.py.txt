@@ -1,0 +1,62 @@
+"""Transparent title masters and small proof strips from V3's actual H.264."""
+from pack import *
+from letter import CUT,drawings,measure
+from PIL import Image,ImageDraw
+import cv2
+def art():
+ base=Path('art/字稿');base.mkdir(exist_ok=True)
+ samples=[('像是要去','leading'),('收购公司','lapel'),('都不用','reply'),('上班打卡','leading'),('三组提示词','headline'),('拍谁','round'),('在哪拍','round'),('怎么拍','round'),('已复制','process'),('利落','leading'),('短发','wind'),('墨镜','camera'),('黄昏','leading'),('高架桥下','lapel'),('富士','camera'),('X-T5','camera'),('等效','camera'),('28','camera'),('mm','camera'),('广角','camera'),('局部','camera'),('硬闪','camera'),('局部硬闪','camera'),('迎面走来','run'),('后退跟拍','run'),('撩头发','wind'),('风吹乱头发','wind'),('伸手','wind'),('撩到耳后','wind'),('抬眼','wind'),('慢放','speed'),('原速','speed'),('修正前','label'),('修正后','label'),('01','index'),('06','stamp'),('09','register'),('3','number'),('0','number'),('评论区自取','reply')]
+ index=[]
+ for j,(word,style) in enumerate(samples,1):
+  track={'像是要去':.033,'上班打卡':.28,'黄昏':.084,'X-T5':.048,'收购公司':.034}.get(word,0)
+  em=525
+  inks,total=drawings(word,style,track,em)
+  label=f'{j:02d}-{word}'
+  files=[]
+  for i,mask in enumerate(inks):
+   image=Image.new('RGBA',mask.size,(255,255,255,0));image.putalpha(mask)
+   f=base/(label+('-强调' if i else '')+'.png')
+   image.save(f,compress_level=5)
+   files.append(str(f))
+  index.append(dict(text=word,style=style,em=em,tracking=track,files=files))
+ save(base/'图层索引.json',index)
+ print('exported',len(index),'titles',sum(len(x['files']) for x in index),'layers')
+def readat(cap,t):
+ n=round(F*t);cap.set(cv2.CAP_PROP_POS_FRAMES,n)
+ assert int(cap.get(cv2.CAP_PROP_POS_FRAMES))==n
+ ok,im=cap.read();assert ok
+ return im
+def proof():
+ cv2.setNumThreads(1)
+ positions=[108.696,112.589,124.54,240.812]
+ im=Image.new('RGB',(1608,1208),'#d5e1f0')
+ cap=cv2.VideoCapture(str(cleanfile),cv2.CAP_FFMPEG,[cv2.CAP_PROP_N_THREADS,3])
+ for j,t in enumerate(positions):
+  img=readat(cap,t)
+  im.paste(Image.fromarray(cv2.resize(img,(800,600),interpolation=cv2.INTER_AREA)[:,:,::-1]),((j%2)*808,(j//2)*608))
+ im.save('review/字形实帧.jpg',quality=94,subsampling=0)
+ cap.release()
+ # Small adjacent-frame strips for the new bounces, press, hand-off and verb accents.
+ cap=cv2.VideoCapture(str(mainfile),cv2.CAP_FFMPEG,[cv2.CAP_PROP_N_THREADS,3])
+ samples=[(48.1,49.382),(50.201,51.21),(51.76,52.239),(111.57,112.47),(113.04,113.49),(114.175,115.178),(239.97,240.81),(241.61,242.31)]
+ w=234;h=176
+ im=Image.new('RGB',((w+3)*6,len(samples)*(h+21)),'#152230');pen=ImageDraw.Draw(im)
+ passed=[]
+ for j,(t0,t1) in enumerate(samples):
+  a,b=map(lambda t:round(t*F),(t0,t1))
+  cap.set(cv2.CAP_PROP_POS_FRAMES,a)
+  sel=np.linspace(a,b,6).round().astype(int);prev=None;moving=[]
+  for n in range(a,b+1):
+   ok,frame=cap.read();assert ok
+   thumb=cv2.resize(frame,(w,h),interpolation=cv2.INTER_AREA)
+   if prev is not None:moving.append(float(cv2.absdiff(prev,thumb).mean()))
+   prev=thumb
+   if n not in sel:continue
+   x=int(np.nonzero(sel==n)[0][0])*(w+3);y=j*(h+21)
+   im.paste(Image.fromarray(thumb[:,:,::-1]),(x,y))
+   pen.text((x+5,y+h+1),'%.3f    %d'%(n/F,n),fill='#d7e4ff',font_size=13)
+  passed.append(dict(range_inclusive=[a,b],deltas_mad=list(np.round(moving,3))))
+ im.save('review/局部连帧.jpg',quality=94,subsampling=0)
+ save('review/局部连帧.json',passed)
+ cap.release()
+if __name__=='__main__':art();proof()

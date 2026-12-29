@@ -1,0 +1,152 @@
+"""Travel poster compositor. Public functions accept width, eased progress and seconds.
+Every frame is independently reproducible. No image carries baked-in lettering.
+"""
+from functools import lru_cache
+from pathlib import Path
+import math
+import random
+import numpy as np
+from PIL import Image
+import cv2
+
+_BASE=Path(__file__).resolve().parent/'layers'
+_W,_H=2880,1620
+
+def _size(width):
+    width=int(width)
+    if width<1: raise ValueError("width must be positive")
+    return width,max(1,round(width*9/16))
+
+@lru_cache(maxsize=14)
+def _load(name,width):
+    with Image.open(_BASE/f'{name}.png') as f:
+        sc=width/_W
+        sz=max(1,round(f.width*sc)),max(1,round(f.height*sc))
+        return f.resize(sz,Image.Resampling.LANCZOS) if f.size!=sz else f.copy()
+
+def _paste(bg,sprite,x,y):
+    # Resolve the carriage position at a fraction of a pixel, avoiding false holds.
+    ix,iy=round(x),round(y)
+    dx,dy=x-ix,y-iy
+    if abs(dx)+abs(dy)>.04:
+        sprite=sprite.transform(sprite.size,Image.Transform.AFFINE,(1,0,-dx,0,1,-dy),resample=Image.Resampling.BILINEAR)
+    bg.paste(sprite,(ix,iy),sprite)
+
+@lru_cache(maxsize=3)
+def _flakes(seed):
+    r=np.random.default_rng(seed)
+    pools=[]
+    for n,lo,hi,speed,drift in [(388,.72,1.96,51,17),(124,1.7,3.48,88,31),(32,3.7,7.9,153,47),(9,7.3,15.2,239,66)]:
+        x=r.uniform(-85,_W+85,n)
+        y=r.uniform(-65,_H+65,n)
+        z=r.uniform(lo,hi,n)
+        v=r.uniform(.81,1.22,n)*speed
+        d=r.uniform(.67,1.32,n)*drift
+        p=r.uniform(0,2*math.pi,n)
+        op=r.uniform(.38,.96,n)*(1 if lo<2 else .45 if lo<6 else .22)
+        pools.append((x,y,z,v,d,p,op))
+    return pools
+
+def _snow(im,t,seed=822):
+    w,h=im.size
+    sc=w/_W
+    canvas=np.zeros((h,w),np.uint8)
+    for layer,(x,y,z,v,d,p,op) in enumerate(_flakes(seed)):
+        xx=(x-d*t+np.sin(.86*t+p)*d*.53+85)%(_W+170)-85
+        yy=(y+v*t+np.cos(.63*t+p)*d*.39+65)%(_H+130)-65
+        factor=np.ones_like(xx)
+        # Preserve an even, dark backdrop for the top-right lettering.
+        in_title=(xx>_W*.566)&(xx<_W*.958)&(yy>_H*.09)&(yy<_H*.44)
+        factor[in_title]*=.48
+        opa=op*(.89+.11*np.sin(1.56*t+2*p))*factor
+        opa*=np.clip((z*sc)**1.17,.12,1)
+        sz=2
+        mat=np.zeros_like(canvas)
+        coords=np.round(np.c_[xx,yy]*sc*16).astype(int)
+        sizes=np.maximum(3,np.round(z*sc*16)).astype(int)
+        for (cx,cy),r,a0 in zip(coords.tolist(),sizes.tolist(),(opa*255).astype(int).tolist()):
+            cv2.circle(mat,(cx,cy),r,a0,-1,cv2.LINE_AA,shift=4)
+        if layer:
+            rad=round([.35,.8,3.,7.7][layer]*sc*2.7)
+            if rad:mat=cv2.GaussianBlur(mat,(rad*2+1,rad*2+1),max(.36,[.35,.8,3.,7.7][layer]*sc))
+        canvas=cv2.add(canvas,mat)
+    im.paste((236,245,255),(0,0,w,h),Image.fromarray(canvas))
+
+@lru_cache(maxsize=8)
+def _glow_map(kind,width):
+    base=_load(kind,width)
+    im=np.asarray(base,dtype=np.int16)
+    region=im[round(base.height*.53):,:,:3]
+    # Only the lit windows respond. Blue mountain highlights remain untouched.
+    m=np.clip(region[:,:,0]-region[:,:,2]-18,0,180).astype(np.float32)/180
+    h,w=m.shape
+    x=np.arange(w,dtype=np.float32)[None,:]/width
+    y=np.arange(h,dtype=np.float32)[:,None]/width
+    p=np.sin(27*x+56*y+np.sin(31*x)*3)*np.pi
+    blur=cv2.GaussianBlur(m,(0,0),max(.55,11*width/_W))
+    m=m*.5+blur*1.42
+    return (m*np.sin(p)*12).astype(np.int16),(m*np.cos(p)*12).astype(np.int16)
+
+def _breath(bg,kind,t):
+    if bg.width<8:return
+    s,c=_glow_map(kind,bg.width)
+    pulse=(s*math.cos(1.15*t)+c*math.sin(1.15*t)).astype(np.int16)
+    y0=bg.height-s.shape[0]
+    reg=np.array(bg.crop((0,y0,bg.width,bg.height)),dtype=np.int16)
+    reg[:,:,0]+=pulse
+    reg[:,:,1]+=(pulse*.65).astype(np.int16)
+    reg[:,:,2]+=(pulse*.27).astype(np.int16)
+    bg.paste(Image.fromarray(np.clip(reg,0,255).astype(np.uint8)),(0,y0))
+
+def frame(width:int,progress:float=1.,t:float=0.)->Image.Image:
+    """02 — the carriage runs down the same catenary, from right to left."""
+    w,h=_size(width)
+    sc=w/_W
+    p=min(1.,max(0.,float(progress)))
+    x=.745-.44*p
+    y=.36575-.44772727*x+.055*(x-.305)*(x-.745)
+    bg=_load('master_bg',w).copy()
+    _breath(bg,'master_bg',t)
+    sprite=_load('car_lit',w)
+    _paste(bg,sprite,x*w-(368+84)*sc,y*h-(58+84)*sc)
+    _snow(bg,t)
+    return bg
+
+def frame01(width:int,progress:float=1.,t:float=0.)->Image.Image:
+    """01 — a snow-laden bough reframes the cabin from the left."""
+    w,h=_size(width)
+    p=min(1.,max(0.,float(progress)))
+    bg=_load('cabin_bg',w).copy()
+    _breath(bg,'cabin_bg',t)
+    branch=_load('bough',w)
+    right=branch.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    # A branch stays rooted to an edge. Guide the original off before the new frame enters.
+    _paste(bg,right,w-branch.width+branch.width*min(1,p*1.46),0)
+    _paste(bg,branch,-branch.width*(1-max(0,p*1.46-.46)),0)
+    _snow(bg,t,931)
+    return bg
+
+def frame03(width:int,progress:float=1.,t:float=0.)->Image.Image:
+    """03 — a small burner-lit balloon crosses the frozen lake."""
+    w,h=_size(width)
+    p=min(1.,max(0.,float(progress)))
+    bg=_load('lake_bg',w).copy()
+    balloon=_load('balloon',w)
+    x=w*(.756-.46*p)
+    y=h*(.26+.042*p-.036*math.sin(math.pi*p)+.0023*math.sin(t*.72))
+    reflected=_load('reflection',w)
+    _paste(bg,reflected,x-reflected.width*.5,2*1004*w/_W-y-balloon.height*.55)
+    _paste(bg,balloon,x-balloon.width*.5,y-balloon.height*.45)
+    _snow(bg,t,548)
+    return bg
+
+def export(prefix='02'):
+    targets={'01':frame01,'02':frame,'03':frame03}
+    fn=targets[prefix]
+    for p,end in [(0,'_before'),(1,'_after' if prefix=='02' else '')]:
+        im=fn(_W,p,0.)
+        name=f'snow_{prefix}{end}'
+        im.save(_BASE.parent/(name+'.png'),compress_level=4)
+        im.resize((1280,720),Image.Resampling.LANCZOS).save(_BASE.parent/'proof'/(name+'.jpg'),quality=97,subsampling=0)
+
+if __name__=='__main__':export()

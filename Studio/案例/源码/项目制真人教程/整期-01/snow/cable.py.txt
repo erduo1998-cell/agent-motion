@@ -1,0 +1,216 @@
+"""Original enamel funicular gondola. No fonts or photographic references."""
+from lacquer import *
+
+ORIGIN=(368,58)
+DROP=392.0
+BAD=.745
+GOOD=.305
+
+def hanger(c):
+    rng=random.Random(737)
+    # Link arm and hydraulic safety fittings.
+    p='M 269 254 L 330 104 Q 338 84 363 76 L 406 75 L 387 106 L 357 115 L 306 257 Z'
+    c.gradient(p,[(310,'0b0e1c'),(336,'202b4e'),(338,'6e85ba'),(345,'3e496c'),(349,'0e172e'),(352,'15182e'),(360,'333955'),(366,'585979'),(368,'1b1e37'),(395,'080b1e')],axis=(1,.36))
+    c.stroke('M 269 255 L 330 104 Q 338 84 363 76','8f9fce',2.5)
+    c.stroke('M 283 251 L 340 111 Q 345 102 369 95','6a769b',3.5)
+    c.stroke('M 293 252 L 347 110 Q 352 101 375 95','0c0e1c',9)
+    c.stroke('M 296 252 L 350 111 Q 353 101 376 97','534b60',2.5)
+    for p in ['M 358 114 L 447 235','M 351 111 L 386 232']:
+        c.bevel(p,13,['080d23','41435c','68738b'])
+    c.bevel('M 374 99 Q 429 86 454 241',5,['141527','6073a2'])
+    c.stroke('M 348 94 C 416 107 387 178 441 223','151b34',4)
+    c.stroke('M 348 94 C 416 107 387 178 441 223','8b5e45',1)
+    for xx,yy in [(328,145),(309,194)]:
+        c.bevel([(xx-14,yy-7),(xx+19,yy+5)],9,['0c1328','22243f','646c8e'])
+    # Cable carriage with four cast-steel sheaves.
+    def q(x,y): return (ORIGIN[0]+x*.9708+y*.24,ORIGIN[1]-x*.24+y*.9708)
+    def pts(coords): return [q(u,v) for u,v in coords]
+    for x in [-99,-52,52,99]:
+        X,Y=q(x,-8)
+        for r,color in [(18,'0b0f25'),(16,'556485'),(13,'1a213e'),(9,'080e25'),(5,'687597'),(2,'2d2a3e')]:
+            c.dot(X,Y,r,color)
+        c.stroke(move(ring(X,Y,16),dy=-1)[:27],'987966',1.2)
+    c.bevel(pts([(-124,5),(-106,15),(103,15),(123,4)]),13,['121529','303857','7380a3'])
+    for sign in [-1,1]:
+        c.gradient(pts([(sign*121,-15),(sign*40,-16),(sign*22,6),(sign*84,17),(sign*119,3)]),[(17,'576894'),(43,'263353'),(55,'161d34'),(88,'47567c'),(99,'080c1b')],'y')
+        for i in [52,99]:
+            x,y=q(sign*i,-7)
+            for r,rgb0 in [(6,'11162a'),(4,'887f88'),(2,'45415b')]:c.dot(x,y,r,rgb0)
+        c.stroke(pts([(sign*117,-16),(sign*46,-18),(sign*20,4)]),'91a4c8',2)
+    c.gradient(pts([(-46,-19),(36,-20),(59,9),(42,22),(16,37),(-18,38),(-52,19)]),[(36,'707a99'),(42,'10162c'),(53,'354469'),(67,'18203a'),(82,'13182c'),(98,'485577')],'y')
+    c.stroke(pts([(-46,-18),(37,-19),(59,10)]),'9aaad3',2)
+    for x,y in [(-15,4),(12,3),(2,21)]:
+        X,Y=q(x,y)
+        c.dot(X,Y,5,'121931');c.dot(X,Y-1,2.6,'8389a5')
+    for x in [-133,134]:
+        c.bevel(pts([(x,-4),(x,5)]),7,['1e203a','7c849c'])
+
+def glass(c,shape,index):
+    pts=path(shape)
+    ar=np.array(pts,F)
+    left,top=ar.min(axis=0);right,bottom=ar.max(axis=0)
+    width,height=right-left,bottom-top
+    main=index<3
+    c.stroke(move(pts,dy=2.0),'ffb58c',10.0)
+    c.stroke(move(pts,dy=-1.0),'500b17',9.0)
+    c.stroke(pts,'150f22',6)
+    c.stroke(move(pts,dy=1.5),'966042',3.5)
+    c.gradient(pts,[(top,'7b281a'),(top+6,'c75c1c'),(top+13,'fb9e2c'),(top+28,'ffcc5f'),(top+53,'ffe0a4'),(bottom-61,'ffb538'),(bottom-21,'e45c13'),(bottom,'7a201a')],'y')
+    def interior(s):
+        d=1 if main else -1
+        # Soft amber illumination and the opposite wall passing behind the glass.
+        s.gradient(pts,[(left,'62354a'),(left+9,'bd7961'),(left+48,'ffe499'),(right-35,'ffd294'),(right,'b66027')],mode='multiply',amt=.62)
+        for dy,c0,w in [(16,'af501d',5),(20,'fca026',2),(24,'fff1bd',4),(30,'ffbb58',4)]:
+            s.stroke([(left-10,top+dy+2*d),(right+10,top+dy-2*d)],c0,w)
+        # Silhouetted pine slopes pass across the far-facing panes.
+        rng=random.Random(310+index)
+        b=[]
+        for j in range(46):
+            frac=j/45
+            xx=left+frac*width
+            yy=bottom-53-17*math.sin(3*(xx/88)+1.2)-rng.random()*5
+            b.append((xx,yy))
+        s.gradient([*b,(right,bottom),(left,bottom)],[(bottom-72,'f79736'),(bottom-31,'b9481b'),(bottom-9,'6a261c')],'y')
+        for j in range(3):
+            frac=[.13,.57,.88][j]
+            x=left+frac*width
+            if j==1 and index not in [0,3]:continue
+            for dx,color,w in [(0,'be6726',6),(-1,'ffba5d',2)]:
+                s.stroke([(x+dx,top+32),(x+dx+4*d,bottom)],color,w)
+        # Pendant bulb with a dark bronze socket.
+        xx=left+width*.52
+        if index in [1,3]:
+            s.stroke([(xx,top+16),(xx,top+43)],'7b321b',2.7)
+            s.dot(xx,top+53,13,'fff4ac',12)
+            s.dot(xx,top+54,8,'fffcdd')
+            s.shape([(xx-4,top+43),(xx+4,top+43),(xx+12,top+50),(xx-12,top+50)],'9f441d')
+        # Seat back, barrier and a low rail.
+        base=bottom-19
+        s.shape(rounded(left+6,base-6,width*.65,51,9),'53202a')
+        s.stroke([(left-10,bottom-35),(right+10,bottom-31)],'71311b',6)
+        s.stroke([(left-10,bottom-37),(right+10,bottom-33)],'f8b258',1.7)
+        s.stroke([(left+width*.81,top),(left+width*.84,bottom)],'7a321a',3.2)
+        s.stroke([(left+width*.81+1.8,top),(left+width*.84+1.8,bottom)],'ffdb75',1.1)
+        for frac,k,opacity in [(.81,17,.24),(.56,6,.11),(.24,37,.085)]:
+            x=left+width*frac
+            s.gradient([(x-4,top-7),(x+k,top-4),(x+k-65,bottom+7),(x-68,bottom+4)],[(top,'e8f9ff'),(bottom,'6a8cc4')],'y',amt=opacity)
+        s.gradient(pts,[(top,'ffde97'),(top+30,'fff6ba'),(bottom-25,'ffd499'),(bottom,'ffc27c')],'y',mode='add',amt=.078)
+    c.inset(pts,interior)
+    c.stroke(pts,'231021',3.8)
+    c.stroke(zoom(pts,.961,.974),'8e3c25',1.5)
+    c.stroke(pts[:11],'d5693a',1.4)
+
+def gondola():
+    c=Studio(736,688,3)
+    rng=random.Random(4902)
+    hanger(c)
+    # Underbody and suspension plates silhouetted against the snow.
+    c.gradient('M 93 565 L 648 573 Q 652 611 597 624 L 501 652 Q 467 662 405 654 L 141 626 Q 87 620 93 565 Z',[(93,'221021'),(164,'200d20'),(431,'0c1021'),(475,'373044'),(536,'191128'),(641,'090c22')])
+    c.stroke('M 149 624 L 448 651 Q 474 654 510 644 L 601 621','494159',3.5)
+    for xx in [180,219,244,337,361]:
+        c.bevel([(xx,617),(xx+9,626+.09*(xx-160))],5,['0c0d20','473754'])
+    cap='M 68 291 Q 86 260 164 252 L 354 235 Q 389 229 433 235 L 613 260 Q 651 265 668 289 L 611 324 L 103 321 Z'
+    c.gradient(cap,[(236,'22283d'),(241,'654045'),(252,'3e1d2e'),(261,'990e12'),(280,'4d1119')],'y')
+    c.gradient('M 227 261 L 232 234 Q 237 226 258 225 L 360 217 Q 384 216 407 219 L 468 226 Q 481 228 483 241 L 484 258 Z',[(228,'5d6076'),(248,'17182c'),(331,'313b55'),(368,'17203d'),(447,'0f1429'),(482,'505875')])
+    c.stroke('M 232 235 Q 234 227 258 226 L 357 218 Q 386 217 408 220 L 474 228','c2d6e7',6)
+    c.bevel('M 266 237 L 370 230 L 468 236',7,['101223','454b69','8c97ba'])
+    for x in [244,276,341,444,461]:c.dot(x,237,2,'acb9d4')
+    body='M 53 314 Q 56 285 91 280 L 435 248 Q 478 245 506 251 L 643 279 Q 675 286 680 315 C 693 395 689 501 672 563 Q 665 593 641 601 L 509 638 Q 485 645 442 641 L 119 611 Q 82 607 75 577 C 56 505 47 389 53 314 Z'
+    varnish=[(46,'2f1025'),(55,'8c1220'),(71,'ed3729'),(92,'ff4631'),(110,'e5211a'),(196,'cc1616'),(320,'c31016'),(403,'e01b14'),(445,'fa381d'),(469,'ff592a'),(479,'ff2d18'),(496,'cf1212'),(513,'820c18'),(533,'ae1117'),(602,'c81b1a'),(646,'9d0a1e'),(660,'d32327'),(672,'f66e44'),(689,'57102a')]
+    c.gradient(body,varnish)
+    c.gradient(body,[(250,'701025'),(262,'ffc0ac'),(276,'cf363b'),(290,'eee2e4'),(313,'ffe1d7'),(356,'ffedbf'),(466,'d26446'),(488,'9c1b18'),(502,'ffb896'),(535,'ffc2a7'),(576,'cf3440'),(608,'961127'),(635,'5e1828')],'y','multiply',.78)
+    c.stroke(body,'4d1528',3)
+    c.stroke('M 74 567 C 58 500 50 389 55 314 Q 57 286 91 282','ffd0a0',3)
+    c.stroke('M 678 318 C 690 396 688 497 670 561 Q 664 588 641 599','f89664',2)
+    # The flared red roof with accumulated frost and a narrow chrome cornice.
+    eave='M 45 300 Q 45 275 78 270 L 422 237 Q 471 231 503 238 L 655 267 Q 688 273 690 299 Q 690 310 672 309 L 508 278 Q 474 270 429 275 L 64 316 Q 48 318 45 300 Z'
+    c.gradient(eave,varnish)
+    c.gradient(eave,[(245,'ffb090'),(261,'d92830'),(278,'ffd689'),(296,'fc4c4b'),(315,'820b21')],'y',mode='multiply',amt=.48)
+    backline='M 51 310 Q 56 316 68 314 L 428 274 Q 474 269 508 277 L 673 307 Q 686 309 689 302'
+    c.bevel(move(backline,dy=2),10,['4b101c','241228','ff9763'])
+    c.stroke(move(backline,dy=-4),'ff984a',1.8)
+    c.stroke(move(backline,dy=8),'c1724c',1.3)
+    roof='M 48 287 Q 41 263 92 257 L 238 239 Q 259 233 302 236 L 373 229 Q 399 222 419 226 Q 458 220 493 224 L 646 255 Q 691 261 687 286 Q 679 291 655 281 L 509 250 Q 462 241 416 248 L 91 280 Q 67 282 48 287 Z'
+    c.gradient(roof,[(45,'6f80aa'),(118,'bac4e5'),(295,'8d9ecb'),(422,'bec7e1'),(477,'dce5ef'),(551,'8794c8'),(681,'a2b2db')])
+    c.stroke('M 50 285 Q 46 267 90 259 L 229 242 Q 249 236 294 237 L 411 226 Q 462 221 493 224 L 646 256 Q 685 261 686 284','eff6ff',4.3)
+    for j in range(67):
+        x=rng.uniform(58,675)
+        y=282-.10*(x-67) if x<461 else 243+.203*(x-461)
+        y+=rng.uniform(-5,.4)
+        c.dot(x,y,rng.uniform(2,12),rng.choice(['9baed8','b3c5e5','c4d2ea']),rng.uniform(1.4,5.0))
+        if j%6==0: c.shape([(x-1,y),(x+2,y),(x,y+rng.uniform(4,12))],'bac9e8')
+    # Five luminous windows in soft rubber and brass trim.
+    windows=[
+    'M 81 348 Q 81 330 98 328 L 163 322 Q 179 320 179 336 L 182 465 Q 182 478 170 478 L 108 476 Q 93 475 92 460 Q 82 401 81 348 Z',
+    'M 198 336 Q 197 319 216 317 L 304 307 Q 321 306 322 324 L 324 466 Q 325 485 307 485 L 217 482 Q 201 481 201 465 Z',
+    'M 343 321 Q 343 304 360 303 L 444 294 Q 461 293 461 311 L 459 473 Q 459 491 442 490 L 364 487 Q 346 486 346 469 Z',
+    'M 505 311 Q 505 295 521 297 L 573 307 Q 585 309 585 326 L 580 465 Q 579 479 566 481 L 518 487 Q 501 488 501 472 Z',
+    'M 602 330 Q 602 313 615 316 L 645 322 Q 661 326 660 343 Q 661 404 653 452 Q 651 469 639 471 L 607 475 Q 597 476 598 461 Z']
+    for i,p in enumerate(windows):glass(c,p,i)
+    # Door separation and overlapping brass rails.
+    seam='M 330 294 L 333 490 L 331 622'
+    c.stroke(seam,'560e17',3);c.stroke(move(seam,dx=2.5),'ed5736',1.1)
+    for xx,yt,yb in [(188,313,607),(480,289,626),(593,318,599)]:
+        c.stroke([(xx,yt),(xx+2,466),(xx-2,yb)],'571020',1.8)
+        c.stroke([(xx+3,yt),(xx+5,464),(xx+1,yb)],'ee4734',1.3)
+    waist='M 66 486 Q 68 493 89 494 L 437 510 Q 479 513 506 509 L 655 490 Q 672 486 678 481'
+    for k,color,w in [(8,'600e1d',21),(5,'8a1b19',20),(4,'ffc679',16),(1,'ffefb9',8),(12,'6e3027',2),(16,'ff6b33',1.4),(20,'ffd895',2.7)]:
+        c.stroke(move(waist,dy=k),color,w)
+    skirt='M 79 575 Q 85 599 114 603 L 439 633 Q 477 637 503 631 L 637 595 Q 660 589 668 571'
+    for k,color,w in [(2,'361327',10),(-3,'962c23',8),(-6,'f5a161',3.2),(-9,'6a241e',3),(-13,'c24430',1.5)]:
+        c.stroke(move(skirt,dy=k),color,w)
+    # Tapered glints on rolled edges.
+    c.gradient('M 91 513 Q 88 546 99 578 Q 102 587 121 589 L 164 590 L 129 584 Q 110 582 108 570 L 104 515 Z',[(95,'ffab82'),(139,'701014')],mode='add',amt=.32)
+    c.gradient('M 458 539 L 481 537 L 478 613 L 468 616 Z',[(453,'ffa168'),(474,'ff6c31')],mode='add',amt=.25)
+    c.gradient('M 640 510 L 655 506 Q 651 559 643 571 L 626 580 Q 637 553 640 510 Z',[(626,'bf1628'),(650,'ffab63')],mode='add',amt=.35)
+    for x,y in [(104,523),(162,527),(225,530),(298,534),(360,539),(417,542),(517,536),(570,529),(613,522),(637,518)]:
+        c.dot(x,y+1,2,'72191c');c.dot(x-1,y-.8,1,'ffb260')
+    # A tiny enamel mountain badge. Deliberately no lettering or brand.
+    x,y=249,565
+    for r,cs in [(39,'580e1d'),(36,'fdad4f'),(33.5,'fdd391'),(30.5,'a91018')]:
+        c.dot(x,y,r,cs,r*.80)
+    c.shape('M 226 577 L 244 550 L 252 560 L 259 552 L 273 577 L 258 567 L 253 571 L 244 560 Z','ffe6af')
+    c.dot(260,547,2.8,'ffe5aa')
+    for x,y in [(342,546),(591,532)]:
+        c.shape(rounded(x-3,y-3,10,35,4),'591625')
+        c.bevel([(x+2,y+2),(x+2,y+26)],5.5,['231523','da8c50','ffe6be'])
+    # Edge lights and brass body hinges.
+    for x,y in [(97,549),(635,539)]:
+        for r,cs in [(10,'3a1827'),(8,'cf9354'),(6,'fd4c0c'),(4,'ffe192'),(2.5,'fff5bd')]:c.dot(x,y,r,cs)
+        c.glow(x,y,10,'ff4b09',.65)
+    for x,y in [(188,345),(190,440),(480,341),(481,448)]:
+        c.bevel([(x,y),(x,y+17)],7,['560c15','c64c27','ffd484'])
+    for p in windows:
+        l=np.asarray(path(p),F)
+        w,h=l.max(0)-l.min(0)
+        x,y=l.min(0)+(w*.5,h*.38)
+        c.glow(x,y,w*.52,'fe8b13',.115,h*.45)
+    # Restrained grain to match the mountain plates.
+    im=c.finish(2049,.105,2.29)
+    return im.resize((736,688),Image.Resampling.LANCZOS)
+
+def cable_y(x):
+    return .36575-.44772727*x+.055*(x-.305)*(x-.745)
+
+def track():
+    layer=Image.new('RGBA',(W,H))
+    d=ImageDraw.Draw(layer)
+    for dy,width,c0 in [(21,3,'#0c1124'),(19,1,'#63738a'),(3,7,'#0f1226'),(-1,6,'#17162d'),(-4,2,'#7180a6'),(-5,1,'#a4acca'),(-2,1,'#414c6e')]:
+        d.line([(x,round(H*cable_y(x/W))+dy) for x in range(-8,W+8,4)],fill=c0,width=width)
+    return layer.filter(ImageFilter.GaussianBlur(.54))
+
+def preview_cab():
+    g=gondola()
+    save(g,'car')
+    tr=track()
+    save(tr,'cable')
+    bg=over(Image.open(LAY/'village.png'),tr)
+    save(bg,'plate')
+    checker=Image.new('RGB',g.size,'#373e69')
+    checker.paste(g,mask=g.getchannel('A'))
+    checker.save(QA/'car.jpg',quality=98,subsampling=0)
+    for name,x in [('after',GOOD),('before',BAD)]:
+        im=bg.copy()
+        im.paste(g,(round(x*W-ORIGIN[0]),round(H*cable_y(x)-ORIGIN[1])),g)
+        preview(im,'04_'+name,1440)
+if __name__=='__main__':preview_cab()

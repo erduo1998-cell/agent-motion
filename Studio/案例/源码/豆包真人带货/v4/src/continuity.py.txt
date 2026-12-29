@@ -1,0 +1,44 @@
+from conform4k import *
+import soundfile as sf
+def test():
+ p=load(PLAN);result={}
+ for sel,records in [('a','audio'),('v','video')]:
+  old=probe(CC,sel,True)
+  new=probe(MASTER,sel,True)
+  assert len(old)==len(new)
+  exp=[z.copy()for z in old]
+  if sel=='a':wave=probe(AAC,'a',True)
+  for z in p[records]:
+   start=z['start'];end=z['end']
+   if sel=='v':
+    patch=probe(z['path'],'v',True)
+    for q in patch:q['pts']+=1000*start;q['dts']+=1000*start
+   else:patch=wave[start:end]
+   assert len(patch)==end-start
+   exp[start:end]=patch
+  for i,(x,y) in enumerate(zip(exp,new)):
+   assert all(x[k]==y[k]for k in ['pts','dts','duration','flags','data_hash']),(sel,i,x,y)
+  result[records]=dict(total=len(exp),match=len(new),unchanged=sum(x['data_hash']==y['data_hash']for x,y in zip(old,new)))
+ def audio(movie):
+  return np.frombuffer(sp.check_output(['ffmpeg','-nostdin','-v','error','-xerror','-i',movie,'-map','0:a:0','-acodec','pcm_f32le','-f','f32le','-']),np.float32).reshape(-1,2)
+ x=audio(CC);y=audio(MASTER)
+ assert x.shape==y.shape and x.shape[0]>=N*1000
+ a_mask=np.ones(len(x),bool)
+ for r in p['audio']:a_mask[(r['start']-1)*1024:r['end']*1024]=False
+ assert not np.any((x!=y)[a_mask])
+ for k,start,end in [('desktop',60.60,64.50),('cross_device',254.10,259.15),('benefits_to_end',277,295),('after_final_change',219.60,295)]:
+  i=round(start*48000);j=round(end*48000)
+  assert np.array_equal(x[i:j],y[i:j])
+  result[k]=dict(range_s=[start,end],identical_pcm=True,stereo_samples_per_channel=j-i)
+ result['audiomatch_excluding_seven_windows']=True
+ result['tracks_equal']=[]
+ for f in sorted(Path('mix').glob('0[23456]-*.wav')):
+  assert digest(f)==digest(Path('../v3')/f)
+  result['tracks_equal'].append(f.name)
+ assert len(result['tracks_equal'])==5
+ y,_=sf.read('mix/总混.wav',dtype='float32');a=np.zeros_like(y)
+ for f in sorted(Path('mix').glob('0?-*.wav')):a+=sf.read(f,dtype='float32')[0]
+ result['stems_error']=float(np.abs(y-a).max())
+ assert result['stems_error']<5e-7
+ print(json.dumps(result,ensure_ascii=False));save(PD/'拼接核验.json',result)
+if __name__=='__main__':test()

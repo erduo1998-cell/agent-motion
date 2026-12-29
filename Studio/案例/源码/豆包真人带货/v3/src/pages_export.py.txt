@@ -1,0 +1,47 @@
+"""One self-contained document for handoff. Copyable text = original brief only."""
+from pages import *
+from letter import drawings
+from io import BytesIO
+from base64 import b64encode
+from hashlib import sha256
+from html import escape
+def data(img,fmt):
+ f=BytesIO()
+ img.save(f,format=fmt,quality=91,optimize=True)
+ return 'data:image/'+('png' if fmt=='PNG' else 'jpeg')+';base64,'+b64encode(f.getvalue()).decode()
+def titlepic(s):
+ masks,w=drawings(s,'headline',0,180)
+ out=Image.new('RGBA',masks[0].size,(20,31,53,0))
+ out.putalpha(masks[0])
+ return data(out.crop(out.getbbox()),'PNG')
+def thumb(k):
+ im=Image.open('art/'+k+'.png').convert('RGB');im.thumbnail((295,531))
+ return data(im,'JPEG')
+def main():
+ d=Path('delivery')
+ paths=[Path('art/text/%02d-%s.txt'%(i+1,tag)) for i,tag in enumerate(TITLE)]+[Path('art/scene.txt'),Path('art/text/银扣方向修正.txt'),Path('art/text/成片实发词.txt')]
+ titles=TITLE+['摄影参考图原词','银扣方向修正','15 秒成片提示词']
+ index=['01','02','03','补充 A','补充 B','补充 C']
+ detail=[
+ '先把自己的商品图和摄影参考图交给豆包。这段对话里指定了亚洲面孔，按服装、人物和场景改写即可。',
+ '沿用第一步得到的人物图。开头要求改写成八张分镜，后面仍保留四格参考原文。先核对服装细节，再挑片。',
+ '这是用来提出 8 秒试作的对话。更换图号、动作和时长后再用。最后展示的 15 秒样片用词另列在补充 C。',
+ '这是片中分析光线和构图的参考文字，人物仍是银白短发。第一步会替换人物设定。',
+ '这是录屏里发现方向不一致后发出的修正要求。按你的商品确定方向，修正后再出片。',
+ '这份是 15 秒成片的提示词。把里面的图片占位符和你实际上传的参考图逐一对应。']
+ spots=['01:12','02:41','03:35','01:28','03:18','04:21']
+ data_set=[]
+ for i,path in enumerate(paths):
+  body=path.read_text().strip()
+  data_set.append(dict(marker=index[i],title=titles[i],description=detail[i],time=spots[i],body=body,letters=len(body),sha256=sha256(body.encode()).hexdigest(),source=str(path),thumb=thumb(['model','g3','f09','scene','f02','f07'][i])))
+ assert [x['body'] for x in data_set[:3]]==DOC
+ def group(a):
+  return '\n\n'.join(x['marker']+'  '+x['title']+'\n\n'+x['body'] for x in a)
+ (d/'三组提示词.txt').write_text(group(data_set[:3])+'\n')
+ (d/'附录·摄影原词与银扣修正及成片.txt').write_text(group(data_set[3:])+'\n')
+ text=json.dumps(data_set,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
+ page=Path('src/pages-template.html').read_text().replace('_THREE_',titlepic('三组提示词')).replace('_PROMPTS_',text)
+ (d/'提示词.html').write_text(page)
+ (Path('plan')/'提示词出处.json').write_text(json.dumps([{k:v for k,v in x.items() if k not in ('thumb','body')} for x in data_set],indent=2,ensure_ascii=False))
+ print([(x['marker'],x['letters']) for x in data_set])
+if __name__=='__main__':main()

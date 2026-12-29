@@ -1,0 +1,398 @@
+from desktop import *
+prompt=Path('art/scene.txt').read_text().strip().split('\n\n')
+@lru_cache(maxsize=16)
+def wrap(word,n):
+ out=[];piece=''
+ for c in word:
+  if tw(piece+c,1,'pf')>n and c not in '，。）、/；、':
+   out.append(piece);piece=''
+  piece+=c
+ return out+[piece]
+def longpage(p,t):
+ light(p)
+ emerge=accent(t,87.65,88.47)
+ peel=accent(t,92.47,93.31)
+ out=accent(t,93.27,94.02)
+ drag=inter(t,88.89,0.,89.97,.26,90.64,.31,91.25,.88,92.1,1)
+ colors=['#cfe3ff','#fbe4bb','#dad6ff']
+ if out<.994:
+  with p.group(371-752*out,509,ry=-6.5*sin(emerge*pi),rz=-4*peel,s=1-.085*peel,a=1-out):
+   soft(p,'place',0,0,439,781,44)
+   p.txt('场景图',0,449,42,MIST,'pm',emerge)
+  if emerge:
+   with p.group(1046+537*(1-emerge)+567*out,516,ry=-25*(1-emerge),rx=-13*peel,rz=6*peel,s=.85+.15*emerge-.15*peel,a=emerge*(1-out)):
+    glass(p,0,0,789,852,56,.21+.52*sin(drag*pi),t)
+    p.txt('摄影参考图的原提示词',-333,-337,42,DARK,'pm',align='l')
+    p.line(-333,-271,324,-271,1.8,'#e1e6f2')
+    groups=[wrap(g,20.4) for g in prompt]
+    ht=sum((len(g)*46+31) for g in groups)
+    y=-223-drag*(ht-584)
+    for j,g in enumerate(groups):
+     for row in g:
+      if -291<y<428:
+       ident=[0,0,0,1,2,2][j]
+       hl=sm(t,90.77+j*.18,91.33+j*.18)
+       length=min(655,tw(row,31,'pf')+13)
+       if hl:p.box(-329+length*hl/2,y,length*hl,42,colors[ident],6,.84,clip=(0,61-y,705,610),cr=0)
+       p.txt(row,-327,y,31,DARK,'pf',align='l',clip=(0,61-y,1567,596),cf=7)
+      y+=46
+     y+=31
+    p.box(359,-198+511*drag,5,81,'#6492e4',3,1)
+ # Distill three bands of the real text into live labels.
+ if peel:
+  for j,yy in enumerate((110,195,301)):
+   a=accent(t,92.7+j*.092,93.72+j*.092)
+   if a:
+    x=mix(1035,800+(j-1)*374,a);y=mix(488+yy,526,a)-165*sin(a*pi)
+    with p.group(x,y,a=a,rx=18*(1-a),rz=12*(1-a),ry=-25*(1-a)):
+     p.shade(0,0,331,132,66,.34*peel,.57)
+     p.box(0,0,mix(560,331,a),mix(41,132,a),colors[j],66)
+     p.txt(['人物','环境','拍法'][j],0,-1,58,DARK,'pm',sm(a,.45,.88))
+def formula(p,t):
+ light(p)
+ out=accent(t,100.6,101.69)
+ title=accent(t,93.93,94.73)
+ p.txt('一张照片，拆成三个问题',800,223+64*(1-title)-299*out,63,DARK,'pm',title*(1-sm(t,95.71,96.48)))
+ for j,(label,key,words,mark) in enumerate(zip(['人物','环境','拍法'],['f07','f02','f03'],['拍谁','在哪拍','怎么拍'],[95.85,97.1,98.66])):
+  a=accent(t,mark,mark+.92)
+  color=['#cfe3ff','#fbe4bb','#dad6ff'][j]
+  x=mix(800+(j-1)*374,800+(j-1)*458,a)
+  w=mix(331,401,a);h=mix(132,663,a)
+  with p.group(x,526-45*sin(a*pi)-(j+1)*363*out,s=1-.15*out,rz=5*(j-1)*sin(a*pi)-6*out,ry=(1-j)*16*sin(a*pi),a=1-out):
+   p.shade(0,0,w,h,66,.52,.59)
+   p.box(0,0,w,h,color,66)
+   if a:
+    # The lens opens inside the chip. Each photograph has its own editorial point.
+    pic(p,key,0,-49*a,w-27,(h-129)*a,55,u=[.5,.156,.46][j],v=[.43,.312,.29][j],z=[1.08,1.48,1.76][j],a=sm(a,.18,.47))
+    p.edge(0,0,w,h,66,3,.91*sin(a*pi),t*.51)
+   y=(h-132)/2*a
+   p.txt(label,0,y,58,DARK,'pm',1-sm(a,.02,.22))
+   p.txt(words,0,y+5,51,DARK,'pm',sm(a,.41,.84))
+ if out:costume(p,t,out)
+def costume(p,t,q):
+ z=accent(t,102.19,103.49)
+ x=mix(800,416,z)
+ with p.group(x,526+719*(1-q),ry=17*(1-q),rz=-7*(1-q),s=.92+.08*q-.19*z,a=q):
+  soft(p,'product',0,0,690,863,48)
+def digits(p,x,y,start,end,q,w=127,fs=182):
+ for j,key in enumerate([start,end]):
+  if (j==0 and q>.995) or (j==1 and q<.005):continue
+  yy=(j-q)*fs*1.07
+  p.txt(key,x,y+yy,fs,DARK,'em',clip=(0,-yy,w,fs*1.021),cr=10,cf=5)
+def needle(p,t,x,y,q,scale=1):
+ with p.group(x,y,s=scale,rz=-7*(1-q),a=q):
+  p.arc(0,0,492,16,'#e8edfa',ticks=60,weight=.248)
+  p.arc(0,0,492,28,SAPPHIRE,ticks=12,weight=.094)
+  for i,duration in [(60,183),(12,115)]:
+   angle=mix(-.27,0,q)+(.75 if i==12 else 0.)
+   with p.group(rz=angle*360):
+    p.line(0,0,0,-duration,18,SAPPHIRE if i==12 else DARK)
+  p.circle(0,0,37,RED)
+def timecard(p,t):
+ light(p)
+ desc=accent(t,102.19,103.49);out=accent(t,103.67,104.59);q=accent(t,104.12,104.83)
+ if out<1:
+  with p.group(-802*out,96*out,ry=25*out,a=1-out):costume(p,t,accent(t,100.6,101.69))
+  if desc:
+   with p.group(1076+527*out,501,a=desc*(1-out),ry=-18*(1-desc)):
+    soft(p,'f08',0,0,529,677,72,1,v=.368)
+    for i in [-1,1]:p.glow(i*224,277,208,86,'#327dff',.07)
+    bx(p,0,347,'谁会穿它？',h=112,fs=53,c=W,tone=SAPPHIRE)
+ if out:
+  end=ease(t,105.78,106.164)
+  with p.group(800,525+631*(1-out),rx=37*(1-out),s=.67+.33*out-.34*end,a=out*(1-end)):
+   glass(p,0,0,1254,567,155,.25+.71*sin(q*pi),t)
+   needle(p,t,-318,0,q,.823)
+   for j,(f,e) in enumerate(zip('0859','0900')):
+    k=accent(t,104.18-.052*j,104.99-.049*j)
+    digits(p,34+j*122+(58 if j>1 else 0),-33,f,e,k,132,186)
+   for j in [-1,1]:p.circle(247,-33+38*j,21,RED,1-.76*bump(t,104.33,.05))
+   p.txt('上班打卡',239,128,41,SAPPHIRE,'pm',q,track=.28)
+  if end:
+   x=mix(1047,800,end);y=mix(530,600,end)
+   p.circle(x,y,11+2140*end,'#1261fc')
+   d=2012*end**1.62
+   if d>1:pic(p,still(p,6,24),800,600,1600,1200,v=.32,z=1.03,clip=(x-800,y-600,d,d),cr=d/2)
+def power(p,t):
+ z=accent(t,106.1,106.88);slide=accent(t,107.02,107.89);off=accent(t,109.68,110.58)
+ a=1-.31*sm(t,108.91,109.8)
+ deep(p)
+ k=min(128,max(24,24+int((t-106.16)*24)))
+ # Bus glides left. Let the full body emerge into a real-time vertical frame.
+ tx=raw(p,6,k)
+ pic(p,tx,800,600,1600,1200,0,v=.32,z=1.03,a=1,lod=3.2*slide)
+ if slide:
+  p.box(800,600,1600,1200,'#020710',0,.69*slide)
+  w=mix(1600,579,slide)
+  x=mix(800,1105,slide)
+  with p.group(x,600-45*slide+802*off,ry=12*sin(pi*slide),rz=3*off,a=1-off):
+   pic(p,tx,0,0,w,1200-178*slide,51*slide,v=mix(.337,.5,slide))
+   p.edge(0,0,w,1200-178*slide,51*slide,2,.37*slide,t*.11)
+  # Smaller pickup and the four stressed characters set on separate baselines.
+  # The final stroke in 公 and a pinpoint of blue light share the angle of the lapel.
+  with p.group(437-787*off,532-115*off,a=1-off):
+   lead=accent(t,107.093,107.81)
+   if lead:
+    with p.group(-151-89*(1-lead),-132+41*(1-lead),a=lead):
+     p.txt('像是要去',0,0,81,W,'pm',track=.033)
+   rule=accent(t,107.328,108.049)
+   if rule:
+    p.line(53,-127,53+238*rule,-127,1.35,'#b4d4fb',.805*rule)
+    p.box(300+12*rule,-127,23,23,'#e0efff',5,rule,rz=45*rule,to='#739eff',ang=40)
+    p.circle(300+12*rule,-127,9,'#21345b',rule)
+   for j,ch in enumerate('收购公司'):
+    when=107.548+j*.049
+    m=accent(t,when,when+.637)
+    if not m:continue
+    with p.group(-250+j*165+56*(1-m),59+119*(1-m)-9*bump(t,when+.329,.128),rx=31*(1-m),rz=4*(1-m),a=m):
+     p.txt(ch,0,0,165,'#e2efff' if j<2 else '#b0d4ff','pb',cut='lapel',accent='#599afa')
+   cut=sm(t,108.138,108.664)
+   if cut:
+    # This tail is tangent to the drawn diagonal on 公.
+    x1,y1=128,128
+    x2,y2=x1+21*cut,y1+36*cut
+    p.line(x1,y1,x2,y2,2.9,'#76b7ff',cut)
+    p.line(x2,y2,x2+166*cut,y2,2.9,'#76b7ff',cut)
+    p.glow(x2+166*cut,y2,95,94,'#4d8eff',.67*sin(pi*cut))
+    p.circle(x2+166*cut,y2,8,W,sin(pi*cut))
+ floor(p,.81)
+ if off:
+  light(p,a=off)
+  with p.group(800+267*(1-off),523-507*(1-off),s=.89+.11*off,ry=22*(1-off),a=off):
+   soft(p,'f03',0,0,729,806,56,v=.25,z=1.89)
+def profile(p,t):
+ light(p)
+ from optics import inspect
+ inspect(p,t)
+ finish=accent(t,116.35,117.31)
+ if finish:
+  p.circle(800,526,2236*finish,'#080b12')
+  lens(p,800,526,t,finish*1.53,finish)
+def images(p,t,k):
+ if k<93.81:longpage(p,t)
+ elif k<101.52:formula(p,t)
+ elif k<106.165:timecard(p,t)
+ elif k<110.55:power(p,t)
+ elif k<117.27:profile(p,t)
+ elif k<126.98:camera(p,t)
+ elif k<148.85:wide(p,t)
+ else:replace(p,t)
+def camera(p,t):
+ p.box(800,600,1600,1200,'#080b12')
+ enter=accent(t,117.53,118.64)
+ deep(p,a=enter)
+ unfold=accent(t,118.25,119.46)
+ focus=accent(t,121.39,122.72)
+ done=accent(t,126.14,126.87)
+ ribbon(p,t,enter,0,.72*enter*(1-sm(unfold,.2,.93)))
+ xx=800-413*enter;yy=526-41*enter
+ with p.group(xx,yy,s=1+.17*enter+.09*done,ry=12*sin(pi*enter)):
+  # Dynamic aperture ring around the camera lens
+  p.glow(0,0,604,604,'#1150e1',.26*enter)
+  for j in range(2):
+   p.arc(0,0,435+j*18,5-j*2,'#c1d6fe',start=t*.1+j*.5,amount=enter*.79,a=.32*enter)
+  p.arc(0,0,398,19,'#9abff9',start=enter*.29+focus*.41+sm(t,123.67,124.48)*.21,ticks=104,weight=.133,a=enter)
+  p.arc(0,0,398,33,W,start=enter*.29+focus*.41+sm(t,123.67,124.48)*.21,ticks=13,weight=.156,a=enter)
+  p.box(0,-202,9,27,RED,5,enter)
+  lens(p,0,0,t,1.53)
+  p.txt('28 mm',0,275,45,W,'em',sm(t,123.76,124.22))
+ if enter and focus<1:
+  with p.group(1042+520*(1-enter),532-557*focus,ry=-13*(1-enter),a=enter*(1-focus)):
+   p.txt('摄影参考图的原词',-296,-304,42,PALE,'pm',align='l')
+   for j,line in enumerate(['90 年代独立时装杂志的','黄昏快照，低照度，','环境比人物受光面明显更暗，','冷蓝深影、微暖高光、','强反差，细密彩色负片颗粒。']):
+    a=accent(t,118.04+j*.111,118.74+j*.111)
+    if j==0:
+     p.box(-296+276*unfold,-145,574*unfold,80,'#2866e9',16,unfold)
+    p.txt(line,-296,-145+92*j+72*(1-a),53 if j==0 else 45,W if j==0 else '#d5e2f8','pm',a,align='l',cut='headline' if j==0 else 'label')
+ if focus:
+  with p.group(713,511+359*(1-focus),a=focus,ry=-8*(1-focus)):
+   # Each rotating index notch lands on the spoken parameter.
+   seek=sm(t,123.514,124.02)+sm(t,125.05,125.589)
+   pos=-202+202*seek
+   p.line(0,-289,0,290,2.3,'#859dce',.29)
+   p.glow(52,pos,293,224,'#286dfc',.32)
+   p.box(0,pos,9,97,RED,4.5)
+   for j,when in enumerate((122.451,123.879,125.366)):
+    y=(j-1)*202
+    u=sm(t,when-.30,when+.28)
+    hit=bump(t,when+.069,.134)
+    a=u*(1-[sm(t,123.64,124.082),sm(t,125.21,125.686),0][j])
+    section=accent(t,121.47+.09*j,122.109+.09*j)
+    if section<=0:continue
+    with p.group(50,y+51*(1-section),a=section):
+     if j<2:p.line(0,101,635,101,1.64,'#89a3cc',.24)
+     p.txt(['富士','等效','局部'][j],0,6,58,tint('#aec1db','#a2d1ff',a),'pm',align='l',cut='camera')
+     val=tint('#91a5c6',W,a)
+     with p.group(184,0,s=1.+.041*hit,a=.563+.437*u):
+      if j==0:
+       p.txt('X-T5',0,0,131,val,'pm',align='l',track=.048,cut='camera')
+       p.box(395,-28,25,25,RED,4,sm(t,122.305,122.649))
+      elif j==1:
+       p.txt('28',0,0,139,val,'pm',align='l',cut='camera')
+       p.txt('mm',182,34,52,val,'pm',align='l',cut='camera')
+       p.txt('广角',314,10,69,val,'pm',align='l',cut='camera')
+      else:
+       p.txt('硬闪',0,0,118,val,'pm',align='l',cut='camera')
+       with p.group(357,0):
+        p.arc(0,0,87,3,'#7893b0',a=.5)
+        p.arc(0,0,87,3.5,'#87cfff',amount=u,a=.82)
+        p.glow(0,0,159,159,'#79baff',.8*bump(t,125.641,.201))
+        for x0,y0,x1,y1 in ((6,-23,-12,3),(-12,3,10,-3),(10,-3,-4,22)):
+         p.line(x0,y0,x1,y1,6,tint('#8fa4c6','#fafcff',a),.7+.3*a)
+ if done:
+  p.glow(xx,yy,1150,1100,'#e3fcff',.58*done)
+  p.box(800,600,1600,1200,W,a=ease(t,126.58,126.85))
+def mag(p,x0,y0,w0,h0,k,u,v,x,y,diam,z,show,label,lit=1):
+ # Source and magnified crop share exact UV coordinates
+ sx=x0+(u-.5)*w0;sy=y0+(v-.5)*h0
+ if show<.001:return
+ x=mix(sx,x,show);y=mix(sy,y,show);d=diam*show
+ l=math.hypot(x-sx,y-sy)
+ if l>d*.49:
+  xx=x-(x-sx)/l*.48*d;yy=y-(y-sy)/l*.48*d
+  p.line(sx,sy,xx,yy,2.6,'#aadfff',.78*show)
+ p.glow(sx,sy,70,70,'#56a0ff',.43*show)
+ p.arc(sx,sy,43,4,W,a=show)
+ p.circle(sx,sy,9,'#78b6ff',show)
+ with p.group(x,y,a=sm(show,.08,.48)):
+  p.glow(0,0,d*1.46,d*1.46,'#1f64e2',.17+.11*lit)
+  pic(p,k,0,0,d,d,d*.5,u,v,z)
+  p.edge(0,0,d,d,d/2,5,1,p.t*.12,.46,11,0)
+  if label:bx(p,0,d*.505,label,h=84,fs=44,c=DARK,tone='#ebf2ff',alpha=sm(show,.7,1))
+def wide(p,t):
+ # Match flash, then withdraw from her glasses to the bus and pavement.
+ deep(p)
+ out=accent(t,128.77,132.4)
+ bus=accent(t,132.53,133.91)*(1-accent(t,135.98,136.84))
+ back=accent(t,136.09,137.76)
+ enter=accent(t,138.13,139.05)
+ exit=accent(t,143.47,144.57)
+ reel=accent(t,144.34,146.04)
+ pull=accent(t,147.74,148.88)
+ if out<1:
+  x=mix(800,800,out); y=mix(600,528,out)
+  w=mix(1600,526,out);h=mix(1200,935,out)
+  z=mix(3.76,1,out)
+  pic(p,'f02',x,y,w,h,r=42*out,u=.466,v=mix(.212,.50,out**3.9),z=z)
+  if t<127.59:p.box(800,600,1600,1200,W,a=1-sm(t,126.98,127.57))
+  if t>127.41:
+   q=swell(t,127.41,128,131.45,132.29)
+   bracket(p,x,y,360+173*out,347+540*out,'#eff4fc',q,3,40)
+   bx(p,247,181,'28 mm',w=236,h=82,fs=44,c=DARK,tone=W,alpha=q)
+  floor(p)
+  return
+ if pull:light(p,a=pull)
+ # Same shot at the centre of an arcing proof strip. The wings acquire focus as the camera approaches.
+ if reel:
+  for j,key in [(-2,'f01'),(2,'f07'),(-1,'f03'),(1,'f05')]:
+   v=j+.28*sin(pi*reel)-.13*pull
+   with p.group(800+v*525,527+9*v*v+(1-reel)*706,z=-abs(v)*127,ry=-26*v,rz=3.3*v,s=.92+.04*reel,a=reel*(1-pull)):
+    soft(p,key,0,0,505,893,34,lod=abs(j)*.91)
+ w=526;h=935
+ x=800-402*bus-341*back*(1-exit);y=528
+ x+=.0*reel
+ if bus:
+  bx(p,1131,239,'成片里的巴士',h=85,fs=44,c=W,tone='#1f4077',alpha=bus)
+  wid=702*bus
+  with p.group(1099+207*(1-bus),558,a=bus,ry=-11*(1-bus)):
+   soft(p,raw(p,6,min(85,31+int(max(0,t-133.59)*24))),0,0,wid,485,35,u=.428,v=.313,z=1.14)
+   bracket(p,0,0,wid-64,384,'#ebf3ff',bus,3,37)
+  bracket(p,x-168,429,142,185,'#b7e1ff',bus,3,21)
+ if back and exit<1:
+  p.glow(x,428,991,974,'#1948ba',.15*back*(1-exit))
+ w=mix(w,495,pull);h=mix(h,816,pull)
+ scale=1-.066*sin(pi*reel)
+ with p.group(x,y,s=scale,ry=-3.7*sin(pi*reel)):
+  pic(p,'f02',0,0,w,h,42,u=.5,v=.5)
+  p.box(0,0,w,h,'#f7faff',42,.29,stroke=1.7)
+  if .01<back and exit<.995:
+   p.box(0,0,w,h,'#040614',42,.24*back*(1-enter))
+ if back and exit<1:
+  a=back*(1-exit)
+  reveal=sm(t,137.54,138.62)
+  p.txt('局部硬闪',1104,153,51,PALE,'pm',a)
+  if enter<1:
+   lens(p,1105,521,t,.87*back,back*(1-enter))
+   for j in range(12):
+    with p.group(1105,521,rz=j*30,a=a*(1-enter)):
+     p.box(0,-172,7,36,'#c8e8ff',4)
+  u=inter(t,139.46,.464,140.09,.555,140.87,.555,141.65,.437)
+  v=inter(t,139.46,.211,140.09,.313,140.87,.313,141.65,.38)
+  z=inter(t,139.46,3.67,140.09,3.84,140.87,3.84,141.65,6.91)
+  mag(p,x,y,w,h,'f02',u,v,1104,552,583,z,enter*(1-exit),'')
+  for j,text in enumerate(['脸','驳领','银扣']):
+   hq=inter(t,138.37,0,139.12,1,139.46,1,140.11,2,140.87,2,141.65,3)
+   ey=1-abs(hq-(j+1))
+   if ey>0:bx(p,1104,896,text,h=89,fs=44,c=DARK,tone='#eff6ff',alpha=ey*(1-exit))
+  if t>142.54:
+   v=bump(t,143.01,.18)
+   p.glow(1104,555,297,156,'#fffef7',v*.38)
+   p.arc(1104,552,608+69*sm(t,142.61,143.36),4,'#a3ecff',start=.05,amount=.77,a=v)
+ if reel and not pull:
+  p.edge(x,y,w,h,42,2.4,.37*reel,t*.16)
+
+def replace(p,t):
+ light(p)
+ arrive=accent(t,148.85,149.94);sweep=inter(t,149.84,0,150.41,.4,151.46,2.9,152.49,4)
+ select=accent(t,152.41,153.49)
+ unfold=accent(t,153.47,154.65)
+ change=accent(t,157.31,158.46)
+ tidy=accent(t,160.18,161.16)
+ choose=['f06','f04','f02','f03','f09','f01','scene','f05','f08']
+ for j in sorted(range(len(choose)),key=lambda j:-abs(j-2-sweep)):
+  u=j-2-sweep
+  if abs(u)>3.5:continue
+  isref=j==6
+  if not isref and select>=1:continue
+  v=abs(u)
+  a=1 if isref or j==2 else arrive
+  x=800+u*425 if not isref else mix(800+u*425,399,unfold)+843*tidy
+  y=528+31*u*u
+  if not isref:
+   x+=math.copysign(260*select,u);y+=165*select
+   a*=1-select
+  else:
+   y-=51*sin(pi*select)
+  w=495-115*arrive+114*select;h=816-139*arrive+181*select
+  if isref:w=mix(w,410,tidy);h=mix(h,610,tidy)
+  with p.group(x,y,z=-56*u*u-151*(1-arrive)*(j!=2),ry=-21*u+(-42*sin(pi*change) if isref else 0),rz=-3.8*u,s=1-.06*min(v,3),a=a):
+   key=choose[j]
+   soft(p,key,0,0,w,h,47,lod=min(3.7,v*1.14))
+   if isref:
+    if change:
+     pic(p,'f02',0,0,w,h,47,clip=(-w*(1-change),0,w,h),cr=17)
+     if tidy:pic(p,'place',0,0,w,h,47,clip=(0,-h*(1-tidy),w,h),cr=17)
+     if 0<change<1:p.line((change-.5)*w,-h*.452,(change-.5)*w,h*.452,5,W,sin(change*pi))
+    p.edge(0,0,w,h,47,7,.86*select*(1-tidy),t*.18)
+    u0=swell(t,152.49,152.93,153.73,154.31)
+    if u0:
+     p.circle(w*.39,-h*.432,61,SAPPHIRE,u0)
+     tick(p,w*.39,-h*.432,45,u0)
+ a=swell(t,151.42,151.96,152.81,153.17)
+ if a:
+  move=accent(t,151.67,152.63)
+  pointer(p,1428-494*move,914-263*move,96,a,-11,bump(t,152.54,.079))
+ if unfold and tidy<1:
+  with p.group(1073+187*(1-unfold),491,ry=-23*(1-unfold),a=unfold*(1-sm(tidy,0,.23)),s=1-.44*tidy):
+   p.txt('拆开这张照片',0,-250-88*change,69,DARK,'pm',1-sm(change,0,.48))
+   p.txt('替换人物设定',0,-250+68*(1-change),69,DARK,'pm',sm(change,.48,.98))
+   for j,(one,two) in enumerate([('人物','银白密卷寸头'),('环境','黄昏的高架桥下'),('拍法','广角，硬闪')]):
+    v=accent(t,154.16+j*.57,154.93+j*.57)
+    x=-221;y=-53+152*j
+    with p.group(x+72*(1-v),y,a=v):
+     p.box(0,0,157,92,['#cfe3ff','#fbe4bb','#dad6ff'][j],46)
+     p.txt(one,0,-1,43,DARK,'pm')
+     if j==0:
+      p.box(327,0,425*change,103,SAPPHIRE,24,change)
+      p.txt(two,149,-39*change,48,DARK,'pm',1-sm(change,0,.46),align='l')
+      p.txt('利落短发，墨镜',149,36*(1-change),48,W,'pm',sm(change,.45,.97),align='l')
+     else:p.txt(two,149,0,48,DARK,'pm',align='l')
+   if change<1:
+    u=swell(t,156.68,157.14,157.56,157.83)
+    pointer(p,606-387*u,34-62*u,91,u,-9,bump(t,157.44,.086))
+ if tidy:
+  riseup=sm(tidy,.28,1)
+  for j,key in enumerate(['product','model']):
+   with p.group(800-(438 if j==0 else 0)*tidy,528+521*(1-riseup),a=riseup,s=.44+.56*riseup,ry=26*(1-tidy)):
+    soft(p,key,0,0,410,610,47)
+

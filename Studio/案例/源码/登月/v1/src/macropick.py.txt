@@ -1,0 +1,13 @@
+"""Zoom past the real lower edge of the menu. Same recording and real PTS as entry."""
+import json,subprocess,os
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+ROOT=Path(__file__).resolve().parent.parent;os.chdir(ROOT)
+idx=json.load(open('../交接-1216/素材索引.json'))
+src=idx['实操录屏'][0]['path']
+ref=json.load(open('screen/entry/motion.json'))['clips']['open']['src_pts_600']
+Path('screen/entry/motion/corner').mkdir(exist_ok=True)
+def pick(s):
+ i,t=s
+ subprocess.run(['ffmpeg','-v','error','-y','-threads','2','-ss','%.8f'%((t-.02)/600),'-i',src,'-map','0:v:0','-vf','crop=744:596:1824:1300,scale=in_color_matrix=bt709:out_range=full,format=rgb24','-frames:v','1','-compression_level','2','screen/entry/motion/corner/%03d.png'%i],check=True)
+with ThreadPoolExecutor(4) as executor:list(executor.map(pick,enumerate(ref)))

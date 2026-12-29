@@ -1,0 +1,91 @@
+from verify import *
+def dump(path,o):
+ Path(path).write_text(json.dumps(o,ensure_ascii=False,indent=2)+'\n')
+def get_times(i):
+ file=src[i-1]['path']
+ frames=json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','packet=pts_time','-of','json',file]))['packets']
+ return sorted(float(p['pts_time']) for p in frames)
+def track_count():
+ v=cv2.VideoCapture('video/expand.mp4')
+ v.set(1,39)
+ t=cv2.imread('stills/expanded.png',0)[1212:1240,746:796]
+ out=[]
+ for i in range(39,135):
+  ok,x=v.read()
+  assert ok
+  y=cv2.cvtColor(x[1150:1450,720:830,:],cv2.COLOR_BGR2GRAY)
+  score=cv2.matchTemplate(y,t,cv2.TM_CCOEFF_NORMED)
+  _,val,__,(j,k)=cv2.minMaxLoc(score)
+  if val<.87: print(i,'value 111 lost',val);continue
+  out.append([i,j+745,k+1164,round(val,5)])
+ v.release()
+ dump('qc/expand-111.json',out)
+ return [r[:3] for i,r in enumerate(out) if i==0 or r[1:3]!=out[i-1][1:3]]
+cues={
+ 'overview':{'request_and_two_attachments':29,'first_complete_log_label':43,'followup_request':75,'follow_up_with_worklog':110,'worklog_audio_check':148},
+ 'scroll':{'follow_up_with_worklog':2,'worklog_audio_check':40,'paper':130,'image_gen':182,'design':272,'art':360,'camera':532,'scale':847,'timing':993,'blocking':1131},
+ 'expand':{'caret':33,'panel':36,'value_111':39,'value_settled':54},
+ 'delivery':{'four_files':12,'result_reflow':22,'cover_appears':24,'result_and_cover':80},
+ 'preview':{'hover':14,'split_view':42,'v1_press_play_start':51,'pause_icon':101},
+ 'player':{'rocket':35,'enter':69,'crew':102,'climb':158}}
+geometry={
+ 'window':[0,0,3024,1898], 'left_sidebar':[0,0,560,1898],'brand':[28,116,210,66],'current_chat':[16,948,530,66],
+ 'wide':{'header':[560,0,1984,112],'chat':[560,112,1984,1554],'log':[602,112,696,1554],'input':[592,1666,1920,200],'summary':[2544,0,480,1898]},
+ 'split':{'header':[560,0,1058,112],'chat':[560,112,1058,1554],'input':[592,1666,994,200],'preview_panel':[1618,0,1406,1898],'player_and_gutter':[1638,676,1368,770],'player':[1700,711,1244,700],'player_radius':32,'preview_card_left':[636,266,640,480],'report_111_left':[602,1142,982,134]}}
+rois={
+ 'sent':{'follow_up':[1548,1400,954,144]},
+ 'work_first':{'header_and_first_rows':[602,438,696,768]},
+ 'work_stage':{'time_spent':[602,160,448,90],'voice_analysis':[602,572,486,74]},
+ 'paper':{'paper_and_texture':[602,252,674,252],'finished_image':[602,536,416,80]},
+ 'image_gen':{'created':[602,1088,412,428]},
+ 'design':{'generating_and_checking':[602,522,596,856]},
+ 'timing':{'camera_and_reading':[602,1310,666,344]},
+ 'before':{'progress_label':[610,1106,356,78]},
+ 'after':{'render_count':[728,1352,88,64]},
+ 'expanded':{'render_count':[728,1194,88,64],'progress_label':[610,940,356,78]},
+ 'files':{'status':[602,590,560,192]},
+ 'result':{'full_result':[602,294,1328,640],'cover_card':[636,430,640,480],'report_111':[602,1130,1330,98]},
+ 'report_111':{'cover_card':[636,210,640,480]},
+ 'cover':{'cover_card':[636,210,640,480]},
+ 'cover_hover':{'cover_card':[636,210,640,480]}}
+def build_index():
+ out={'version':'登月-v2-deskB','coordinates':'[x,y,width,height], original top-left pixels. Time in seconds from recording start. Local frames are zero-based, end exclusive.','geometry':geometry,
+ 'source_index':'../../../交接-1216/素材索引.json','source_key':'实操录屏','sources':{str(i):{'order':i,'sha256':src[i-1]['sha256']} for i in [3,4]},
+ 'privacy':'本次会话、功能、结果保留原像素。私人历史、底部账号与头像、无关提示、后台任务名、私人路径、用量及无关记忆做局部强虚化。标准临时目录 /tmp 的检查记录保留。掩模记录为 [name,x,y,width,height,sigma_px]，视频按 frame 更新后沿用至下一条。',
+ 'validation':json.load(open('qc/verified_stills.json')),
+ 'still':{},'video':{},'v1_still_to_full':{},'v1_video_to_full':{}}
+ times={i:get_times(i) for i in [3,4]}
+ media=[]
+ shift_list=json.load(open('qc/scroll_offsets.json'))
+ for r in json.load(open('qc/stills_manifest.json')):
+  name=r['tag']; i=r['source']; t=r['t']
+  f=r['file']; media.append(f)
+  pts=next(z for z in times[i] if z>=t-1e-6)
+  strip_pos={}
+  if i==3 and 3.5<t<44:
+   shift,corr=locate(cv2.imread(f,0),None)
+   strip_pos={'strip_shift_y':shift,'strip_corr':corr}
+  for old,crop in r['detail'].items():
+   ref=next(c for c in v1['still'] if c['id']==old)
+   assert ref['source_pts_s']==pts and ref['xywh']==crop
+   out['v1_still_to_full'][old]={'file':f,'xywh':crop,'description':ref['description']}
+  entry=dict(file=f,source=i,t=t,source_pts_s=pts,sha256=sha(f),v1_crops=r['detail'],detail_rois=rois.get(name,{}),privacy_masks=r['regions'],**strip_pos)
+  out['still'][name]=entry
+ for name in video:
+  detail=f'qc/{name}_masks.json'
+  r=json.load(open(detail));q=json.load(open(f'qc/verified_{name}.json'))
+  f=r['file'];media.append(f);assert q['sha256']==sha(f)
+  entry={'file':f,'source':r['source'],'range_s':r['range_s'],'frames':r['frames'],'cues':cues[name],'privacy_masks':detail,'v1_crops':r['detail'],'sha256':q['sha256'],'probe':q['probe']}
+  if name=='expand':entry.update(progress_click_xy=[803,1150],render_count_frame_center_xy=track_count(),render_count_track='qc/expand-111.json')
+  if name=='player':entry.update(film_frame_offset=630,match_reference='../../../v1/screen/process/player_match.json')
+  for key,z in r['detail'].items():
+   d=next(c for c in v1['video'] if c['id']==key)
+   out['v1_video_to_full'][key]={'file':f,**z,'source_events_s':d['source_events_s'],'match':q['comparison_to_v1'][key]}
+  out['video'][name]=entry
+ out['scroll']={'v1_strip':'../../../v1/screen/process/cut/log_strip.png','source':'video/scroll.mp4','data':'qc/scroll_offsets.json','columns':['zero_based_frame','shift','correlation'],'visible_window':[602,112,696,1554],'transform':'Xscreen = Xstrip + 602, Yscreen = Ystrip - shift','frame_count':len(shift_list),'min_corr':min(k[2] for k in shift_list),'first_center':211,'row_pitch':58,'overview_join':{'overview_in':0,'overview_out_exclusive':108,'scroll_in':0,'overlap_frames':72,'qc':'qc/join.json'}}
+ out['validation'].update(video_count=len(video),video_decoded_frames=sum(e['frames'] for e in out['video'].values()),v1_matched_frames=sum(e['match']['count'] for e in out['v1_video_to_full'].values()),total_bytes=sum(Path(p).stat().st_size for p in media))
+ dump('index.json',out)
+ paths=sorted(media+['index.json','qc/scroll_offsets.json','qc/expand-111.json','qc/join.json']+[f'qc/{name}_masks.json' for name in video])
+ Path('checksums.txt').write_text(''.join(f'{sha(p)}  {p}\n' for p in paths))
+ print(out['validation'],out['video']['expand']['render_count_frame_center_xy'])
+if __name__=='__main__':build_index()

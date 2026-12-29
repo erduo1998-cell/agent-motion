@@ -1,0 +1,72 @@
+ if(k>=11&&k<=16){
+  float2 uvR=float2(1920,804);
+  float2 coord=uv;
+  float x=coord.x-974.,y=coord.y-537.,sgn=sign(x);
+  float2 st=coord/uvR;
+  float3 rim=float3(1.,.683,.29);
+  if(k==14){
+   // 眼球在睑缘内滚动；跟随金鱼，保留原片瞳孔和角膜点光。
+   float side=uv.x>968.?1.:-1.;
+   float2 center=float2(side<0.?645.:1300.,198.);
+   float2 gaze=m.b.xy-float2(side*6.1,0.)*u.extra.w;
+   float2 d=coord-center;
+   float2 at=d-gaze;
+   float2 e=at/(1.+.095*u.extra.w*bell(length(at)/70.));
+   float r=length(e);
+   float2 iu=center+e;
+   float3 base=src.sample(smp,iu/uvR).rgb;
+   float3 mirror=src.sample(smp,float2(iu.x,center.y+abs(e.y))/uvR).rgb;
+   float dark=smoothstep(2.,32.,gaze.y);
+   float hole=smoothstep(8.,43.,-e.y)*dark;
+   float3 iris=mix(base,mirror*float3(.57,.73,.81),hole);
+   float3 internal=float3(.017,.038,.057)+.15*base;
+   iris=mix(internal,iris,mix(1.,smoothstep(32.,47.,r),dark));
+   float2 bright=at-float2(-10,-18)+.12*gaze; 
+   iris+=float3(.87,.73,.31)*dark*(bell(length(bright)/3.47)+.38*bell(length(bright)/11.6));
+   iris+=float3(.79,.39,.106)*.59*u.extra.w*spot((at.x+16.)/17.,(at.y-55.)/8.1);
+   float occlusion=saturate(.31+.76*smoothstep(0.,.83,n.z));
+   c=iris*occlusion;
+   c+=float3(.497,.747,.83)*u.extra.y*(.23+.55*bell((e.y+22.)/31.));
+  }else if(k==15){
+   float2 uv1=v.uv.zw;
+   float r=length((uv1-float2(.5,.748))*float2(2.52,2.04));
+   c=mix(float3(.043,.021,.028),float3(.368,.137,.173),bell(r*1.9));
+   c+=float3(.24,.095,.095)*bell(17.*(uv1.y-.657))*bell((uv1.x-.5)*5.7);
+   c*=.4+.6*m.p.w;
+  }else if(k==16){
+   c=mix(float3(.92,.764,.57),float3(.49,.714,.81),smoothstep(-580.,613.,v.point.x));
+   a*=.34+.65*sin(PI*uv.y);
+  }else{
+   float2 puv=coord;puv.y=abs(puv.y);
+   float2 rawuv=puv/uvR;
+   float3 old=src.sample(smp,rawuv).rgb;
+   float2 fg=(float2(849.3,564.)+float2(x*.966,y*.987))/float2(1672,941);
+   float3 newer=fill.sample(smp,fg).rgb;
+   newer*=mix(float3(.895,.91,.923),float3(.92,.99,1.057),smoothstep(310.,1010.,coord.x));
+   float join=smoothstep(293.,457.,coord.y-94.*bell((abs(x)-336.)/168.));
+   float cap=1.-smoothstep(-210.,1.,coord.y);
+   c=mix(old,newer,join);
+   c=mix(c,fill.sample(smp,float2(fg.x,abs(coord.y)*.00041)).rgb,cap);
+   float g=grain2(uv*.22+grain2(uv*.68)*.37)-.5;
+   float blink=v.w.y;
+   float er=abs(abs(x)-326.);
+   float blinkZone=blink*(1.-smoothstep(88.,171.,er))*(1.-smoothstep(0.,51.,v.uv.w));
+   if(k==11||k==12){
+    // 落睑时伸出真实眼睑，不把虹膜挤扁。
+    float2 br=uv+float2(1.45*g,(k==11?-27.:25.)*blink);
+    float3 fur=src.sample(smp,float2(br.x,abs(br.y))/uvR).rgb;
+    c=mix(c,fur,blinkZone*.97);
+    float rim1=bell(v.uv.w/4.64)*smoothstep(.01,5.,abs(v.uv.z));
+    c*=1.-.19*v.w.x-.607*rim1;
+    c+=.043*blink*g+.0061*sin(v.uv.w*.54+g*2.)*blinkZone;
+    c+=float3(.049,.054,.061)*blinkZone*bell((v.uv.w-18.)/12.);
+   }
+   c*=1.-.136*bell((coord.y-479.)/14.)*m.p.z*bell(x/93.);
+   float d=dot(n,normalize(float3(-.69,-.56,.21)));
+   c+=float3(.094,.105,.121)*m.p.z*(d-.32)*bell(x/240.)*bell(y/131.);
+   c+=.47*float3(.58,.79,.89)*u.extra.y*(.71+.42*n.y);
+   c*=.987+.061*n.z;
+   c+=.05*float3(.96,.53,.22)*u.extra.z*bell(x/330.)*bell(y/227.);
+   c=mix(c,float3(.04,.105,.157),smoothstep(771.,996.,coord.y)*.76);
+  }
+ }

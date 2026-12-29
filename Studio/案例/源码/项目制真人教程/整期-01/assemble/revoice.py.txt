@@ -1,0 +1,117 @@
+"""Preserve the accepted picture and all prior evidence while replacing only the stereo master."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess as sp
+import sys
+sys.dont_write_bytecode=True
+from assemble import cfg, HERE, ROOT, FF, DELIVERY, SPF, SR, N, require, sha, save, probe
+from verify import audio_check, container_info
+
+
+def packets(mp4, n):
+    cmd=['ffprobe','-v','error','-select_streams','v:0','-show_entries',
+         'stream=extradata_hash:packet=pts,dts,duration,size,flags,data_hash',
+         '-show_data_hash','sha256','-of','compact',str(mp4)]
+    lines=sp.check_output(cmd)
+    require(lines.count(b'packet|')==n and lines.count(b'data_hash=SHA256:')==n+1,'Video digest count error')
+    return lines
+
+def fetch(p):
+    return json.loads(p.read_text(encoding='utf-8'))
+
+def context(args):
+    trial=args.action=='trial'
+    a,b,wav,old,source=cfg('trial' if trial else 'master')
+    orig=fetch(old/'assembly.json')
+    require(not Path(args.wav).is_absolute() and Path(args.wav).name==args.wav,'Supply a file name inside mix/')
+    if not trial:
+        source=DELIVERY
+        wav=ROOT/'mix'/args.wav
+    run=HERE/('audio-trial' if trial else 'audio-02')
+    run.mkdir(exist_ok=True)
+    candidate=run/'candidate.mp4'
+    ref=run/'previous.mp4' if trial else HERE/'first-export'/source.name
+    return trial,a,b,wav,old,source,orig,run,candidate,ref
+
+def prepare(args):
+    trial,a,b,wav,old,source,orig,run,candidate,ref=context(args)
+    digest=sha(wav)
+    require(digest==(orig['audio_sha256'] if trial else args.sha256),'Wrong new sound master')
+    require(sha(source)==orig['mp4_sha256']==fetch(old/'decoded.json')['sha256'],'Old cut differs from verified original')
+    aud,=probe(wav)['streams']
+    require((aud['sample_rate'],aud['channels'],aud['time_base'],aud['duration_ts'])==
+            ('48000',2,'1/48000',N*SPF),'Wrong sample rate, channels or length')
+    ref.parent.mkdir(exist_ok=True)
+    if not ref.exists():
+        shutil.copy2(source,ref)
+    require(sha(ref)==orig['mp4_sha256'],'Archive copy not verified')
+    print('Original saved and verified',ref,flush=True)
+    cmd=FF+['-y','-v','info','-i',str(ref),'-i',str(wav),'-map','0:v:0','-map','1:a:0',
+        '-map_metadata','-1','-map_chapters','-1','-c:v','copy','-video_track_timescale','30000',
+        '-af',f'atrim=start_sample={a*SPF}:end_sample={b*SPF},asetpts=PTS-STARTPTS',
+        '-c:a','aac','-profile:a','aac_low','-ac','2','-ar',str(SR),'-b:a','320k','-movflags','+faststart',str(candidate)]
+    with (run/'encode.log').open('w') as log:
+        sp.run(cmd,stdout=sp.DEVNULL,stderr=log,check=True)
+    old_video=packets(ref,b-a)
+    new_video=packets(candidate,b-a)
+    require(old_video==new_video,'AVC configuration, sample time, packet flag or encoded bytes changed')
+    (run/'video_packets.sha256').write_bytes(new_video)
+    output=dict(previous_file=str(ref.relative_to(ROOT)),previous_sha256=orig['mp4_sha256'],command=cmd,
+        mix=str(wav.relative_to(ROOT)),mix_sha256=digest,sha256=sha(candidate),bytes=candidate.stat().st_size,
+        unchanged_AVC_frames=b-a,video_packet_and_extradata_digest=hashlib.sha256(new_video).hexdigest(),
+        visual_check=str((old/'decoded.json').relative_to(ROOT)))
+    output['container']=container_info(candidate,run,b-a)
+    print('Identical AVC stream, PTS, DTS, packet flags and durations',b-a,flush=True)
+    output['sound']=audio_check(candidate,wav,run,a,b,orig)
+    require(sha(wav)==digest,'New sound master changed during encoding')
+    print(output['sound'],flush=True)
+    save(run/'remux.json',output)
+    require(all(item['lag_samples'] in (0,None) for item in output['sound']['anchors']),'Unresolved waveform displacement')
+    require(not output['sound']['detected_20dB_dropouts'],'Possible AAC dropout')
+    print('Verified',candidate,output['sha256'],flush=True)
+
+def commit(args):
+    trial,a,b,wav,old,source,orig,run,candidate,ref=context(args)
+    require(not trial and source==DELIVERY,'Master only')
+    out=fetch(run/'remux.json')
+    require(sha(source)==sha(ref)==out['previous_sha256']==orig['mp4_sha256'],'Previous edition changed')
+    require(sha(wav)==args.sha256==out['mix_sha256'] and sha(candidate)==out['sha256'],'New edition changed')
+    require(out['unchanged_AVC_frames']==N and not out['sound']['detected_20dB_dropouts'] and
+            all(i['lag_samples'] in (0,None) for i in out['sound']['anchors']),'Review remux report before promoting')
+    # The first export is already safely copied. Replace the one display path atomically.
+    os.replace(candidate,source)
+    require(sha(source)==out['sha256'],'Published file differs from candidate')
+    save(run/'delivered.json',dict(file=str(source.relative_to(ROOT)),sha256=out['sha256'],bytes=source.stat().st_size))
+    print('New local file',source,out['sha256'],flush=True)
+    project=ROOT.parents[2]
+    with (run/'flash.log').open('w') as log:
+        sp.run([sys.executable,'-B',str(project/'工具/闪帧.py'),str(source)],cwd=project,stdout=log,stderr=sp.STDOUT,check=True)
+    print((run/'flash.log').read_text())
+    require(fetch(run/'flash.log')['frames']==N,'Flash scan incomplete')
+
+def confirm(args):
+    trial,a,b,wav,old,source,orig,run,candidate,ref=context(args)
+    for_report=fetch(run/'remux.json')
+    delivered=fetch(run/'delivered.json')
+    require(sha(source)==delivered['sha256']==for_report['sha256'],'Delivery differs from checked output')
+    require(sha(ref)==orig['mp4_sha256']==for_report['previous_sha256'],'First export differs from archive')
+    require(sha(wav)==for_report['mix_sha256'],'Current sound master differs from approved input')
+    require(packets(source,b-a)==(run/'video_packets.sha256').read_bytes()==packets(ref,b-a),
+            'Encoded video or timing differs from first export')
+    require(fetch(run/'flash.log')['frames']==N,'Flash record incomplete')
+    require(list(source.parent.glob('*.mp4'))==[source],'Extra MP4 in delivery directory')
+    print('Verified current video, prior export, mix, packet hashes and timeline',delivered)
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser()
+    p.add_argument('action',choices=['trial','prepare','commit','check'])
+    p.add_argument('sha256',nargs='?')
+    p.add_argument('--wav',default='master.wav')
+    args=p.parse_args()
+    if args.action=='check': confirm(args)
+    elif args.action=='commit': commit(args)
+    else: prepare(args)

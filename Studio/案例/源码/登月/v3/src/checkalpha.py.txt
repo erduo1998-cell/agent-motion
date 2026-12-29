@@ -1,0 +1,47 @@
+"""Validate every frame time and the emitted image of every unique subtitle state in ProRes 4444."""
+from common import *
+from finish import probe
+from PIL import Image
+import cv2
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+clip=Path('captions/Alpha/中英字幕 Alpha.mov')
+states=read('captions/贴片表.json')
+v=probe(clip)['streams']
+assert len(v)==1
+v=v[0]
+assert (v['codec_tag_string'],v['width'],v['height'],v['avg_frame_rate'],v['start_pts'],int(v['nb_frames']))==('ap4h',3840,2880,'30/1',0,7103)
+assert v['pix_fmt'].startswith('yuva444')
+tb=int(v['time_base'].split('/')[1])
+u=probe(clip,'packet=pts,duration,size,pos')['packets']
+assert len(u)==7103
+assert all(int(z['pts'])*30==j*tb and int(z['duration'])*30==tb for j,z in enumerate(u))
+p=Path('preview/alpha-one-per-state.prores')
+with clip.open('rb')as f,p.open('wb')as dest:
+ for a,b,name,rect,n in states:
+  # One packet per frame. Repeated frames must match the encoded treatment exactly.
+  pkt=None
+  for j in range(a,b):
+   f.seek(int(u[j]['pos']));bit=f.read(int(u[j]['size']));assert bit[4:8]==b'icpf'
+   if pkt is None:pkt=bit;dest.write(bit)
+   else:assert bit==pkt
+# Extract only the 160 unique ProRes pictures at their exact timestamps via the MOV sample table.
+def check(item):
+ i,(a,b,name,box,n)=item
+ # ffmpeg seeks via media's intra-frame index. Verify the projected opacity mask and bounds.
+ out=subprocess.check_output(['ffmpeg','-nostdin','-v','error','-threads','2','-ss',f'{a/30:.9f}','-i',str(clip),'-vf','alphaextract,scale=960:720:flags=area:in_range=full:out_range=full,format=gray','-frames:v','1','-threads','1','-f','rawvideo','-'])
+ alpha=np.frombuffer(out,np.uint8).reshape(720,960)
+ if name:
+  x,y,u,v=box
+  exp=Image.new('L',(3840,2880))
+  with Image.open(name)as d:exp.paste(d.getchannel('A'),(x,y))
+  z=cv2.resize(np.asarray(exp),(960,720),interpolation=cv2.INTER_AREA)
+  m=(z>3)|(alpha>3);mae=np.mean(abs(z[m].astype(float)-alpha[m]));r=float(np.corrcoef(z[m],alpha[m])[0,1])
+  assert r>.991 and mae<5,(i,a,n,mae,r)
+  return [i,a,b,n,round(r,7),round(float(mae),6)]
+ assert alpha.max()==0,(i,a)
+ return [i,a,b,None,None,0.]
+with ThreadPoolExecutor(max_workers=3)as pool:v1=list(pool.map(check,enumerate(states)))
+summary=dict(file=str(clip),codec=v['codec_tag_string'],frames=len(u),types=len(states),distinct_images=sum(1 for z in v1 if z[3]),width=3840,height=2880,rate=30,all_packets_verified=True,lowest_r=min(z[4]for z in v1 if z[4]),highest_mae=max(z[5]for z in v1),details=v1)
+save('review/alpha.json',summary)
+print({k:v for k,v in summary.items()if k!='details'})

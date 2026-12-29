@@ -1,0 +1,259 @@
+"""Render a zero-start, picture-locked ProRes 4444 subtitle track."""
+
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+import unicodedata
+
+from PIL import Image, ImageFilter
+
+from 原版.typography_final import BASELINES, make_typesetter
+
+
+HERE = Path(__file__).resolve().parent
+LETTERING = HERE / "interview.py"
+
+
+def ffmpeg(*args):
+    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", *map(str, args)], check=True)
+
+
+def streams(path):
+    return json.loads(subprocess.check_output([
+        "ffprobe", "-v", "error", "-show_streams", "-of", "json", path,
+    ]))["streams"]
+
+
+def picture_format(stream):
+    fps = Fraction(stream["avg_frame_rate"])
+    count = int(stream["nb_frames"])
+    if fps <= 0 or count <= 0 or fps != Fraction(stream["r_frame_rate"]):
+        raise ValueError("请先锁定恒定帧率的剪辑母片")
+    if Fraction(stream["duration_ts"]) * Fraction(stream["time_base"]) != count / fps:
+        raise ValueError("母片帧数与时间基不一致，请先检查定稿")
+    return (stream["width"], stream["height"]), fps, count
+
+
+def read_input(cue_path, layout, total):
+    cues = json.loads(cue_path.read_text())
+
+    def spans(key, fields):
+        rows = sorted(layout.get(key, []))
+        end = 0
+        for row in rows:
+            if (len(row) != fields or any(type(n) is not int for n in row)
+                    or not end <= row[0] < row[1] <= total):
+                raise ValueError(f"无效或重叠的 {key} 区间: {row}")
+            end = row[1]
+        return rows
+
+    ink = spans("ink_ranges", 2)
+    offsets = spans("vertical_offsets", 3)
+    blank = spans("blank_ranges", 2)
+    ink_offset = layout.get("ink_offset", -18)
+    if type(ink_offset) is not int:
+        raise ValueError("ink_offset 必须是整数")
+    end = 0
+    for number, cue in enumerate(cues, 1):
+        start, stop = cue["start"], cue["end"]
+        if (type(start) is not int or type(stop) is not int
+                or not end <= start < stop <= total
+                or any(start < last and first < stop for first, last in blank)):
+            raise ValueError(f"字幕 {number} 时码重叠、超范围或碰到留空区间")
+        for lang in ("zh", "en"):
+            line = cue[lang]
+            categories = "LMNP" if lang == "en" else "LMN"
+            if not line.strip() or any(
+                c != " " and unicodedata.category(c)[0] not in categories for c in line
+            ):
+                raise ValueError(f"字幕 {number} 的 {lang} 应为有效单行文字")
+        if type(cue.get("x_offset", 0)) is not int:
+            raise ValueError(f"字幕 {number} 的水平偏移参数无效")
+        end = stop
+    return cues, ink, offsets, ink_offset
+
+
+def timeline(cues, ink, offsets, ink_offset, total):
+    changes = sorted({point for row in (*ink, *offsets) for point in row[:2]})
+    states = []
+    tail = 0
+    for cue in cues:
+        start, end = cue["start"], cue["end"]
+        if start > tail:
+            states.append([tail, start, None, "white", 0])
+        points = [start, *(p for p in changes if start < p < end), end]
+        for a, b in zip(points, points[1:]):
+            dark = any(first <= a < last for first, last in ink)
+            default_offset = ink_offset if dark else 0
+            offset = next((y for first, last, y in offsets if first <= a < last), default_offset)
+            states.append([a, b, cue, "ink" if dark else "white", offset])
+        tail = end
+    if tail < total:
+        states.append([tail, total, None, "white", 0])
+    return states
+
+
+def load_type():
+    spec = importlib.util.spec_from_file_location("episode_interview_type", LETTERING)
+    lettering = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lettering)
+    for key, size in {"zh": 87, "en": 62, "mixed": 93}.items():
+        path, index, _ = lettering.FONTS[key]
+        lettering.FONTS[key] = (path, index, size)
+    return make_typesetter(lettering)
+
+
+def write_srt(path, cues, language, fps):
+    def stamp(frame):
+        mins, ms = divmod(round(1000 * frame / fps), 60000)
+        hrs, mins = divmod(mins, 60)
+        sec, ms = divmod(ms, 1000)
+        return f"{hrs:02}:{mins:02}:{sec:02},{ms:03}"
+
+    parts = (f'{n}\n{stamp(cue["start"])} --> {stamp(cue["end"])}\n{cue[language]}\n'
+             for n, cue in enumerate(cues, 1))
+    path.write_text("\n".join(parts), encoding="utf-8")
+
+
+def place_frame(image, x_offset, scale, english_baseline):
+    left, top, right, bottom = image.getbbox()
+    lettering = image.crop((left, top, right, bottom))
+    if scale != 1:
+        scaled_size = tuple(max(1, round(length * scale)) for length in lettering.size)
+        lettering = lettering.resize(scaled_size, Image.Resampling.LANCZOS)
+    center = image.width / 2
+    position = (round(center + (left - center) * scale) + x_offset,
+                round(english_baseline + (top - BASELINES["en"]) * scale))
+    placed = Image.new("RGBA", image.size)
+    placed.alpha_composite(lettering, position)
+    return placed
+
+
+def encode(states, render_frame, size, fps, count, work, prefix, scale, english_baseline, tiles=None):
+    # Keep the approved typography on its 2160-high design grid, even on smaller masters.
+    width, height = size
+    design = (round(width * 2160 / height), 2160)
+
+    def raster(item):
+        i, (_, _, cue, style, offset) = item
+        if tiles is not None:
+            start, end, src, rect, n = tiles[i]
+            assert [start, end] == states[i][:2]
+            assert n == (cue["n"] if cue else None)
+            canvas = Image.new("RGBA", size)
+            if src:
+                with Image.open(src) as cut:
+                    canvas.paste(cut, tuple(rect))
+            canvas.save(work / f"{i:05d}.png", compress_level=1)
+            return
+        image = render_frame(cue, style, design, offset)
+        if cue is not None:
+            x_offset = cue.get("x_offset", 0)
+            if x_offset or scale != 1 or english_baseline != BASELINES["en"]:
+                image = place_frame(image, x_offset, scale, english_baseline)
+        if size != design:
+            image = image.resize(size, Image.Resampling.LANCZOS)
+        image.save(work / f"{i:05d}.png", compress_level=1)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for _ in pool.map(raster, enumerate(states)):
+            pass
+    encoded, counts, movie = (work / name for name in ("states.mov", "counts.txt", "subtitle.mov"))
+    counts.write_text("".join(f"{b-a}\n" for a, b, *_ in states), encoding="utf-8")
+    ffmpeg("-framerate", fps, "-i", work / "%05d.png", "-frames:v", len(states),
+           "-an", "-c:v", "prores_ks", "-profile:v", "4", "-pix_fmt", "yuva444p10le",
+           "-alpha_bits", "8", "-qscale:v", "7", "-color_primaries", "bt709",
+           "-color_trc", "bt709", "-colorspace", "bt709", "-threads", 7, encoded)
+    if prefix:
+        flags = [f"-I{prefix / 'include'}", f"-L{prefix / 'lib'}",
+                 f"-Wl,-rpath,{prefix / 'lib'}", "-lavformat", "-lavcodec", "-lavutil"]
+    else:
+        flags = shlex.split(subprocess.check_output(
+            ["pkg-config", "--cflags", "--libs", "libavformat", "libavcodec", "libavutil"], text=True
+        ))
+    repeat = work / "repeat_packets"
+    subprocess.run(["cc", str(HERE / "repeat_packets.c"), *flags, "-o", str(repeat)], check=True)
+    subprocess.run([repeat, encoded, counts, movie, str(count)], check=True)
+    output, = streams(movie)
+    if (picture_format(output) != (size, fps, count) or int(output["start_pts"]) != 0
+            or output["codec_tag_string"] != "ap4h" or not output["pix_fmt"].startswith("yuva")):
+        raise ValueError("透明 MOV 未通过尺寸、帧率、帧数、零起点或 Alpha 校验")
+    return movie
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", required=True, type=Path, help="剪辑锁定后用于对位的母片")
+    parser.add_argument("--cues", required=True, type=Path, help="校对好的中英提示点 JSON")
+    parser.add_argument("--layout", type=Path, help="炭黑字、让位与来声留空区间 JSON")
+    parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--ffmpeg-prefix", type=Path, default=os.environ.get("FFMPEG_DIR"))
+    args = parser.parse_args()
+
+    size, fps, count = picture_format(next(s for s in streams(args.source) if s["codec_type"] == "video"))
+    layout = json.loads(args.layout.read_text()) if args.layout else {}
+    scale_percent = layout.get("scale_percent", 100)
+    english_baseline = layout.get("english_baseline", BASELINES["en"])
+    if type(scale_percent) is not int or not 1 <= scale_percent <= 100:
+        parser.error("scale_percent 应为 1 到 100 的整数")
+    if type(english_baseline) is not int or not 12 <= english_baseline <= 2148:
+        parser.error("english_baseline 应位于 2160 高设计坐标的安全边界内")
+    scale = scale_percent / 100
+    cues, ink, offsets, offset = read_input(args.cues, layout, count)
+    states = timeline(cues, ink, offsets, offset, count)
+    render_frame, measure = load_type()
+    widths = []
+    design_width = round(size[0] * 2160 / size[1])
+    for n, cue in enumerate(cues, 1):
+        upper, lower, _ = measure(cue["zh"], cue["en"])
+        row_width = (max(upper[1].width, lower[1].width) + 32) * scale
+        if row_width > design_width * .88:
+            raise ValueError(f"字幕 {n} 过长，请按中英语义一起拆分")
+        if row_width + 2 * abs(cue.get("x_offset", 0)) > design_width:
+            raise ValueError(f"字幕 {n} 水平偏移后越过画面边界")
+        widths.append([n, round(upper[2] * scale), round(lower[2] * scale)])
+    for start, _, cue, _, shift in states:
+        if cue:
+            upper, lower, _ = measure(cue["zh"], cue["en"])
+            top = english_baseline + (BASELINES["zh"] - BASELINES["en"] + upper[0] + shift) * scale
+            bottom = english_baseline + (lower[0] + lower[1].height + shift) * scale
+            if not 12 <= top < bottom <= 2148:
+                raise ValueError(f"起始帧 {start} 的两行字越过上下安全边界")
+
+    prefix = args.ffmpeg_prefix
+    if prefix is None and not shutil.which("pkg-config"):
+        homebrew = Path("/opt/homebrew/opt/ffmpeg")
+        if not (homebrew / "include/libavformat").is_dir():
+            parser.error("请用 --ffmpeg-prefix 指定含开发头文件的 FFmpeg")
+        prefix = homebrew
+    folder = args.output_dir.resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    names = ("中英字幕 Alpha.mov", "中文.srt", "英文.srt", "画面状态与测宽.json")
+    if any((folder / name).exists() for name in names):
+        parser.error("请用独立输出目录")
+    with TemporaryDirectory(prefix=".字幕渲染-", dir=folder) as temporary:
+        work = Path(temporary)
+        movie = encode(states, render_frame, size, fps, count, work, prefix, scale, english_baseline)
+        write_srt(work / names[1], cues, "zh", fps)
+        write_srt(work / names[2], cues, "en", fps)
+        (work / names[3]).write_text(json.dumps({
+            "source": str(args.source.resolve()), "fps": str(fps), "frames": count,
+            "scale_percent": scale_percent, "english_baseline": english_baseline,
+            "design_widths": widths, "states": states,
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        for staged, target in ((movie, names[0]), *((work / name, name) for name in names[1:])):
+            staged.replace(folder / target)
+    print(f"{len(cues)} 对字幕，{len(states)} 个画面状态，{count} 帧 @ {fps}：{folder / names[0]}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,42 @@
+"""原片字形定位与交付版复查。只供项目复核，不另存发行片。"""
+from sheets import *
+import json
+from PIL import ImageDraw
+import numpy as np
+def detail(path):
+ cuts=[(4230,1278,662,942,178),(4367,2208,363,960,224),
+       (4367,2238,694,960,210),(4375,1192,1376,960,184),(4357,1898,1536,960,186),(4375,1690,1728,952,218),
+       (4495,781,1708,902,248),(4495,739,2282,860,191),
+       (4711,1844,644,798,242),(4811,613,1500,936,337),(4990,1760,372,862,266)]
+ pairs=[(f,(w,h,x,y)) for f,x,y,w,h in cuts]
+ def frame(d):
+  f,c=d
+  return f,grab(f,690,OLD,c),grab(f,690,path,c)
+ out=Image.new('RGB',(1386,sum(int(690*h/w)+21 for (f,(w,h,_,_)) in pairs)),'#181a1c')
+ pen=ImageDraw.Draw(out)
+ y=0
+ with ThreadPoolExecutor(max_workers=3) as ex:
+  for f,a,b in ex.map(frame,pairs):
+   out.paste(a,(0,y));out.paste(b,(696,y))
+   y+=a.height
+   pen.text((4,y+1),f'{f//3600:02d}:{f/60%60:06.3f}    v5    /    XHS',font_size=14,fill='#ffc079')
+   y+=21
+ out.save(R/'review/复核-文字及波形.jpg',quality=96,subsampling=0)
+def ocr():
+ rows=[]
+ for key in ['原片','成片']:
+  x=json.loads((R/('review/文字'+key+'.json')).read_text())
+  assert len(x)==38 and all(q['f']==q['actual'] for q in x)
+  d={'frame_ids':[q['f'] for q in x],'blocks':sum(v['blocks'] for v in x),'frames_with_hits':sum(bool(v['hits']) for v in x)}
+  for k in ['model','product','linked']:d[k]=sum(v['hits'].get(k,0) for v in x)
+  rows.append(d)
+ assert rows[0]['frame_ids']==rows[1]['frame_ids']
+ print(rows)
+ (R/'review/文字抽查汇总.json').write_text(json.dumps(rows,indent=2))
+ assert rows[0]['model']>0 and rows[0]['product']>0
+if __name__=='__main__':
+ if 'ocr' in sys.argv:ocr()
+ if 'sheets' in sys.argv:
+  path=TEMP if TEMP.exists() else NEW
+  detail(path)
+  sheet('复核-翻页及收尾',[4164,4168,4305,4316,4357,4413,4442,4488,4527,4665,4811,5020,5031,5032,7054,7150,10952,11068,13010,19035],4,344,file=path)

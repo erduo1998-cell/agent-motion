@@ -1,0 +1,66 @@
+"""成片剪辑唯一时码。对保留镜头只移动整条，改速只对动作的中间段。
+口播、微信、双片的声音完全独立。帧 0 起，入包含，出不包含。"""
+from timing import *
+old=json.loads(Path('bridge/原镜头表.json').read_text())
+OLD=[i['first'] for i in old['parts']]+[old['frames']]
+V=[0,2.79833333333,8.43333333333,11.88,15.54,18.48,27.66,30.96,37.18,40.35,40.351,51.44,62.62,67.46,74.02,91.12,95.36,106.2,113.98,119.17,131.43,138.995,148.73,161.36,168.09,181.04,188.62,197.02,202.4,214.67,225.65,225.65,230.35,240.04,253.05,261.22,270.8,279.75,293.7,302.42,306.34,313.38,320.06]
+CUSTOM={7:('想一下','takes.wait'),16:('朋友的整条原话','evidence.verbatim'),
+22:('一条完整消息 · 电影质感','takes.note'),23:('一条完整消息 · 审美底线','takes.note'),
+24:('回到微信','takes.back'),28:('一条完整消息 · 找手法','takes.note'),
+29:('一条完整消息 · 五种拍法','takes.note'),30:('五次曝光','takes.plates'),
+40:('整条回复 · 先让我看看','takes.answer')}
+BANDS=[(CUSTOM.get(i,(r['name'],r['script']))[0],V[i],CUSTOM.get(i,(r['name'],r['script']))[1]) for i,r in enumerate(old['parts'])]
+START=[tick(v) for v in V]+[N]
+START[7]=1626
+START[30]=tick(225.65)+63
+# 绝对音乐相位。样片旧配乐从源零点出发，第49拍重音是第一张试镜的满幅。
+MOON=START[30]/F-38.005
+STOPS=[round((MOON+t)*F) for t in [38.005,38.79,39.57,40.36,41.15,41.94,42.73,43.52,44.32,45.105,45.905,46.68,47.475,48.26,49.04,49.835]]
+START[31]=STOPS[5]
+assert len(V)==len(OLD)-1 and all(a<b for a,b in zip(START,START[1:]))
+def index(f):return min(len(BANDS)-1,max(0,bisect.bisect_right(START,f)-1))
+def describe():
+ doc={'fps':F,'frames':N,'parts':[dict(name=row[0],first=START[i],end=START[i+1],frames=START[i+1]-START[i],time=START[i]/F,script=row[2],file='render/%02d.mp4'%i) for i,row in enumerate(BANDS)]}
+ write('edit/镜头表.json',doc);return doc
+# 锚点中间插值采用单调 Hermite 曲线，端点斜率尽量保持原速。
+# 坐标顺序是原动作帧和成片帧
+PIVOTS={8:[],17:[],41:[],10:[(2971,2731),(3047,2849)],
+26:[(10989,10878),(11079,10973),(11151,11020),(11241,11115),(11277,11162),(11331,11257),(11346,11304),(11383,11362)],
+27:[(11432,11447),(11468,11494),(11504,11541),(11576,11589),(11610,11621)],
+31:[(12955,13314),(12990,STOPS[7]),(13026,STOPS[8]-17),(13044,STOPS[8]+6),(13080,STOPS[9]),(13152,STOPS[10]),(13184,13543)],
+32:[(13215,13578),(13266,STOPS[13]),(13320,STOPS[14]),(13365,STOPS[15]),(13410,13798),(13536,13899),(13576,13939),(13644,14007),(13675,14071),(13707,14119)],
+33:[(14088,14505),(14141,14558),(14199,14616),(14260,14677),(14294,14718),(14327,14820),(14371,14901),(14405,14942)],
+36:[(15763,16300),(15819,16356),(15874,16412),(15885,16440),(15902,16504)]}
+def knots(i):
+ return [(OLD[i],START[i])]+PIVOTS.get(i,[])+[(OLD[i+1],START[i+1])]
+def to_old(f,i):
+ if i not in PIVOTS:
+  if i not in CUSTOM:assert OLD[i+1]-OLD[i]==START[i+1]-START[i],i
+  return OLD[i]+(f-START[i])*(OLD[i+1]-OLD[i])/(START[i+1]-START[i])
+ k=knots(i)
+ for m,((a,x),(b,y)) in enumerate(zip(k,k[1:])):
+  if f<=y:
+   rate=(b-a)/(y-x)
+   l=(a-k[m-1][0])/(x-k[m-1][1]) if m else 1
+   r=(k[m+2][0]-b)/(k[m+2][1]-y) if m<len(k)-2 else 1
+   u=(f-x)/(y-x);u=min(1.,max(0.,u))
+   return a+(b-a)*u*u*(3-2*u)+(y-x)*u*(1-u)*2*rate*(l*(1-u)/(l+rate)-r*u/(r+rate))
+ return float(OLD[i+1])
+def from_old(f):
+ i=min(len(OLD)-2,max(0,bisect.bisect_right(OLD,f)-1))
+ if i not in PIVOTS:return START[i]+(f-OLD[i])*(START[i+1]-START[i])/(OLD[i+1]-OLD[i])
+ a,b=START[i:i+2]
+ for _ in range(32):
+  m=(a+b)/2.
+  if to_old(m,i)<f:a=m
+  else:b=m
+ return round((a+b)*.5,6)
+if __name__=='__main__':
+ describe();print(N,STOPS,MOON)
+ for i in range(len(V)):
+  if i not in CUSTOM:
+   pts=[round(to_old(x,i),4) for x in range(START[i],START[i+1]+1)]
+   assert all(a<b for a,b in zip(pts,pts[1:])),i
+   assert min(pts)==OLD[i] and max(pts)==OLD[i+1],i
+  if i in CUSTOM or i in PIVOTS:print(i,START[i],START[i+1],BANDS[i][0])
+

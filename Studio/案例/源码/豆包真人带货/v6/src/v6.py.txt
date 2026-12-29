@@ -1,0 +1,35 @@
+from pathlib import Path
+import json,hashlib,sys,os,time,subprocess as sp,tempfile
+from fractions import Fraction
+HERE=Path(__file__).resolve().parents[1]
+os.chdir(HERE)
+sys.path.insert(0,str(HERE/'src/subtool'))
+import render_alpha as ra
+CC=Path('../v5/delivery/豆包工作·活人感服装带货教程-v5-4K-中英字幕.mp4')
+MASTER=Path('delivery/豆包工作·活人感服装带货教程-v6-4K-中英字幕.mp4')
+REEL=Path('delivery/豆包工作-v6-开场与第一句.mp4')
+PD=Path('review/4K')
+PD.mkdir(exist_ok=True)
+W,H,F,N=3840,2880,48,13392
+catalog=Path('edit/字幕.json')
+def load(p):return json.loads(Path(p).read_text())
+def save(p,x):Path(p).write_text(json.dumps(x,ensure_ascii=False,indent=2)+'\n')
+def digest(p):
+ with Path(p).open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def audio_sha(f):
+ return sp.check_output(['ffmpeg','-v','error','-nostdin','-i',str(f),'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-']).decode().strip().split('=')[-1]
+D=Path('edit/patches')
+D.mkdir(exist_ok=True)
+PLAN=Path('edit/合版.json')
+AAC=Path('edit/配音-锁定.m4a')
+if not AAC.is_file():AAC=Path('edit/配音.m4a')
+def probe(f,s='v',hashes=False):
+ return json.loads(sp.check_output(['ffprobe','-v','error','-select_streams',s+':0','-show_entries','packet=pts,dts,duration,flags'+(',data_hash' if hashes else ''),*(['-show_data_hash','sha256'] if hashes else []),'-of','json',f]))['packets']
+def extra(f):
+ return json.loads(sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=extradata','-show_data','-of','json',f]))['streams'][0]['extradata']
+def check_part(path,a,b):
+ rows=probe(path)
+ assert len(rows)==b-a and rows[0]['flags'][0]=='K'
+ assert all(z['dts']==(i-2)*1000 and z['duration']==1000 for i,z in enumerate(rows))
+ assert sorted(z['pts'] for z in rows)==[i*1000 for i in range(b-a)]
+ assert extra(path)==extra(CC),(extra(path),extra(CC))

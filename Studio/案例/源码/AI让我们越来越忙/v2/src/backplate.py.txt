@@ -1,0 +1,10 @@
+from pathlib import Path
+import os,subprocess as sp
+raw=sp.check_output(['build/film','1920','4','-','16201'])
+stride=1920*4
+assert len(raw)==stride*1440
+with open('art/screen.bgra','r+b') as f:
+ assert os.fstat(f.fileno()).st_size==8192*8192*4
+ for y in range(1440):
+  f.seek(((5856+y)*8192+6216)*4)
+  f.write(raw[y*stride:(y+1)*stride])

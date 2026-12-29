@@ -1,0 +1,51 @@
+ if(mode==18){
+   // The lids are masks over two lit porcelain spheres. The pupil follows a shared fixation target.
+   float2 xy=p/b;
+   float2 aim=a.params.xy;
+   float open=a.params.z;
+   float dy=xy.y+a.params.w*xy.x;
+   float edgeTop=-.66+(.49-.89*open)-.58*smoothstep(.52,1.,open)+.19*xy.x*xy.x;
+   float edgeBottom=.055+open*1.07-.10*xy.x*xy.x;
+   float2 lid=float2(dy-edgeTop,edgeBottom-dy);
+   float ht=min(lid.x,lid.y);
+   ga*=smoothstep(-.006,.004,ht);
+   float3 N=float3(xy,sqrt(saturate(1.-dot(xy,xy))));
+   float nd=dot(N,normalize(float3(-.44,-.7,1.)));
+   float3 c0=mix(float3(.61,.699,.899),float3(1.047,1.045,1.056),.38+.62*nd);
+   float gl=pow(1.-saturate(N.z),1.36);
+   c0+=gl*float3(.21,.226,.26)+float3(.015,.023,.037)*bell((xy.y-.7)*6.);
+   c0*=1.-.106*exp(-max(0.,lid.x)*10.)*(1.-open);
+   float2 rad=(xy-aim)/a.aux.x;
+   float l=length(rad);float theta=atan2(rad.y,rad.x);
+   float3 C=float3(.034,.069,.137)+float3(.019,.049,.125)*(.5-.5*rad.y);
+   C+=bell((l-.9)*11.)*mix(float3(.075,.225,.63),float3(.04,.55,.79),.5+.5*sin(theta*2.7));
+   C+=float3(.05,.081,.14)*bell((l-.72)*6.)*max(0.,rad.y);
+   C+=float3(.089,.1,.14)*bell((rad.y+.53)*3.)*smoothstep(.08,.35,l);
+   C+=1.16*(1.-smoothstep(.148,.164,length(rad+float2(.295,.382))));
+   C+=.9*(1.-smoothstep(.062,.08,length(rad+float2(.043,.61))));
+   C+=float3(.46,.69,.84)*bell(length(rad-float2(.42,.47))*11.);
+   c=mix(c0,C,1.-smoothstep(.988,1.,l));
+   c+=float3(.06,.083,.134)*bell((xy.x*.62+xy.y+.64)*8.);
+ }
+ if(mode==19){
+  float2 norm=roundnormal(p,b,r);
+  float front=clamp(1.+d/max(1.,r),0.f,1.f);
+  float3 N=float3(norm*front,sqrt(saturate(1.-front*front)));
+  float3 refl=reflect(float3(0.,0.,-1.),N);
+  float an=atan2(norm.x,norm.y);
+  float spec=bell(7.*(refl.y+.38+.16*refl.x));
+  float rim=pow(front,2.6);
+  c=mix(c,.45+.55*prismatic(.21*an+a.params.x),rim*.77);
+  c+=spec*.46+.39*bell((refl.x-.6)*6.)*front;
+  c-=rim*(.21+.19*sin(3.7*an));
+ }
+ if(mode==20){
+   float q0=uv.x-a.params.x;
+   float y=uv.y-.5;
+   float m=pow(max(q0,0.),1.65)*a.params.y;
+   float task=abs(abs(y)-m);
+   c=prismatic(.095*uv.x+.37*uv.y+u.dim.z*.32);
+   float w=a.params.z;
+   al=(.64*bell(task/w)+.32*bell(task/(w*6.))+.165*bell(task/(w*20.))+.1*bell(task/(w*56.)))*smoothstep(.0,.15,uv.x)*(1.-smoothstep(.92,1.,uv.x));
+   c=mix(c,float3(1.),bell(task/(w*.63)));
+ }

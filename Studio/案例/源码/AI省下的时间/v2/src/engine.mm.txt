@@ -1,0 +1,156 @@
+// Pocket stage - offline Metal 3D render, macOS. 16F linear lighting, 2 castPSO maps, AO, DOF, HDR and film finish.
+#import <Metal/Metal.h>
+#import <Foundation/Foundation.h>
+#include <vector>
+#include <unordered_map>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+using namespace std;
+using Tex=id<MTLTexture>;
+using Buf=id<MTLBuffer>;
+using PSO=id<MTLRenderPipelineState>;
+using CB=id<MTLCommandBuffer>;
+using Draw=id<MTLRenderCommandEncoder>;
+using Desc=MTLRenderPassDescriptor*;
+static id<MTLDevice> dev;
+static id<MTLCommandQueue> qq;
+static id<MTLLibrary> lib;
+static PSO shade,castPSO,aoPass,blurPass,glowPass,finishPass,lensPass,cutPass;
+static id<MTLDepthStencilState> depthOn;
+static int W,H,S,M;
+static Buf actors;
+static Tex Aeye,Beye;
+static Tex lit,gn,depth,layer0,layer1,mapTex[2],ao,blurOut,glow,ldr,fine;
+struct Mesh { Buf vertex,index; int count; };
+static unordered_map<int,Mesh> mesh;
+static unordered_map<int,Tex> atlas;
+static vector<int> needMips;
+static void gpuFailure(NSString* why){fprintf(stderr,"Metal error %s\n",why.UTF8String);abort();}
+static Tex image(int w,int h,MTLPixelFormat format,int samples=1,bool cpu=false){
+ auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format width:w height:h mipmapped:NO];
+ d.usage=MTLTextureUsageRenderTarget|MTLTextureUsageShaderRead;
+ d.storageMode=cpu?MTLStorageModeShared:MTLStorageModePrivate;
+ if(samples>1){d.textureType=MTLTextureType2DMultisample;d.sampleCount=samples;}
+ auto t=[dev newTextureWithDescriptor:d];if(!t)gpuFailure(@"Cannot allocate texture");return t;
+}
+static PSO pipe(NSString* v,NSString* f,bool z=false,int n=1,int samples=1,MTLPixelFormat fmt=MTLPixelFormatRGBA16Float){
+ auto p=[[MTLRenderPipelineDescriptor alloc]init];
+ p.vertexFunction=[lib newFunctionWithName:v];
+ if(f!=nil)p.fragmentFunction=[lib newFunctionWithName:f];
+ p.rasterSampleCount=samples;
+ if(z)p.depthAttachmentPixelFormat=MTLPixelFormatDepth32Float;
+ for(int i=0;i<n;i++)p.colorAttachments[i].pixelFormat=fmt;
+ NSError* err=nil;auto s=[dev newRenderPipelineStateWithDescriptor:p error:&err];if(!s)gpuFailure(err.localizedDescription);return s;
+}
+extern "C" int boot(int w,int h,int size,int msaa,const char* shader){
+ @autoreleasepool{
+ dev=MTLCreateSystemDefaultDevice();if(!dev){fprintf(stderr,"Metal device unavailable in current environment\n");return 0;}
+ W=w;H=h;S=size;M=msaa;
+ qq=[dev newCommandQueue];
+ NSError* err=nil;
+ lib=[dev newLibraryWithSource:[NSString stringWithUTF8String:shader] options:nil error:&err];
+ if(!lib){fprintf(stderr,"Metal shader: %s\n",err.localizedDescription.UTF8String);return -1;}
+ auto z=[[MTLDepthStencilDescriptor alloc]init];z.depthWriteEnabled=YES;z.depthCompareFunction=MTLCompareFunctionLess;depthOn=[dev newDepthStencilStateWithDescriptor:z];
+ castPSO=pipe(@"cast",nil,true,0);
+ shade=pipe(@"view",@"light",true,2,M);
+ aoPass=pipe(@"flat",@"occlude",false,1,1,MTLPixelFormatRG16Float);
+ blurPass=pipe(@"flat",@"smoothLight");
+ glowPass=pipe(@"flat",@"bloom");
+ lensPass=pipe(@"flat",@"lens");
+ finishPass=pipe(@"flat",@"finish",false,1,1,MTLPixelFormatRGBA8Unorm);
+ cutPass=pipe(@"flat",@"contact",false,1,1,MTLPixelFormatRGBA8Unorm);
+ for(int i=0;i<2;i++)mapTex[i]=image(S,S,MTLPixelFormatDepth32Float);
+ actors=[dev newBufferWithLength:8*1024*1024 options:MTLResourceStorageModeShared];
+ lit=image(w,h,MTLPixelFormatRGBA16Float);gn=image(w,h,MTLPixelFormatRGBA16Float);
+ depth=image(w,h,MTLPixelFormatDepth32Float,M);
+ if(M>1){layer0=image(w,h,MTLPixelFormatRGBA16Float,M);layer1=image(w,h,MTLPixelFormatRGBA16Float,M);}
+ ao=image(w/2,h/2,MTLPixelFormatRG16Float);
+ blurOut=image(w,h,MTLPixelFormatRGBA16Float);
+ glow=image(w/4,h/4,MTLPixelFormatRGBA16Float);
+ fine=image(w,h,MTLPixelFormatRGBA16Float);
+ ldr=image(w,h,MTLPixelFormatRGBA8Unorm,1,true);
+ return 1;
+ }}
+static Buf makeBuf(Buf old,const void* data,int size){
+ if(old && old.length>=size){memcpy(old.contents,data,size);return old;}
+ return [dev newBufferWithBytes:data length:size options:MTLResourceStorageModeShared];
+}
+extern "C" void verts(int idn,int nv,const void* v,int ni,const void* idx){ @autoreleasepool{
+ auto &g=mesh[idn];g.vertex=makeBuf(g.vertex,v,nv*32);g.index=makeBuf(g.index,idx,ni*4);g.count=ni;
+ }}
+extern "C" void pixels(int idn,int w,int h,void* rgba,int mip=1){@autoreleasepool{
+ auto t=atlas[idn];
+ if(!t||t.width!=w||t.height!=h){
+ auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm_sRGB width:w height:h mipmapped:mip>0];d.storageMode=MTLStorageModeShared;d.usage=MTLTextureUsageShaderRead;t=[dev newTextureWithDescriptor:d];atlas[idn]=t;
+ }
+ [t replaceRegion:MTLRegionMake2D(0,0,w,h) mipmapLevel:0 withBytes:rgba bytesPerRow:w*4]; if(mip)needMips.push_back(idn);
+ }}
+extern "C" void releaseAsset(int n,int type){@autoreleasepool{if(type==1)mesh.erase(n);else atlas.erase(n);}}
+static Draw stage(CB b,Tex t,PSO p,float* globals){
+ auto d=[MTLRenderPassDescriptor renderPassDescriptor];
+ auto a=d.colorAttachments[0];a.loadAction=MTLLoadActionDontCare;a.storeAction=MTLStoreActionStore;a.texture=t;
+ auto e=[b renderCommandEncoderWithDescriptor:d];[e setRenderPipelineState:p];[e setFragmentBytes:globals length:576 atIndex:0];return e;
+}
+static void trim(Draw e){[e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];[e endEncoding];}
+static void addZ(Desc d,Tex t,bool store){
+ auto z=d.depthAttachment;z.texture=t;z.loadAction=MTLLoadActionClear;z.clearDepth=1.;z.storeAction=store?MTLStoreActionStore:MTLStoreActionDontCare;
+}
+static void render(Draw e,float* g,int n,int* list,int pass){
+ [e setDepthStencilState:depthOn];
+ [e setVertexBytes:g length:576 atIndex:1];[e setVertexBuffer:actors offset:0 atIndex:2];
+ [e setVertexBytes:&pass length:sizeof(int) atIndex:3];
+ if(pass==2){
+  [e setFragmentBytes:g length:576 atIndex:1];[e setFragmentBuffer:actors offset:0 atIndex:2];
+  [e setFragmentTexture:mapTex[0] atIndex:0];[e setFragmentTexture:mapTex[1] atIndex:1];
+ }
+ int vm=-1,tx=-1;
+ for(int i=0;i<n;i++){
+  int* row=&list[5*i];
+  if(pass!=2&&(row[4]&(1<<pass)))continue;
+  if(pass==2&&(row[4]&4))continue;
+  auto &geo=mesh.at(row[0]);
+  if(vm!=row[0]){vm=row[0];[e setVertexBuffer:geo.vertex offset:0 atIndex:0];}
+  if(pass==2 && tx!=row[1]){tx=row[1];[e setFragmentTexture:atlas.at(tx) atIndex:2];}
+  [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:geo.count indexType:MTLIndexTypeUInt32 indexBuffer:geo.index indexBufferOffset:0 instanceCount:row[3] baseVertex:0 baseInstance:row[2]];
+ }
+ [e endEncoding];
+}
+extern "C" void drawScene(float* g,int n,int* list,int count,float* instance,void* output){
+ @autoreleasepool{
+ if(count*128>actors.length)gpuFailure(@"Instance overflow");
+ memcpy(actors.contents,instance,count*128);
+ auto b=[qq commandBuffer];
+ if(!needMips.empty()){auto m=[b blitCommandEncoder];for(int i:needMips)if(atlas.count(i))[m generateMipmapsForTexture:atlas[i]];[m endEncoding];needMips.clear();}
+ for(int s=0;s<2;s++){
+  auto d=[MTLRenderPassDescriptor renderPassDescriptor];addZ(d,mapTex[s],true);auto e=[b renderCommandEncoderWithDescriptor:d];
+  [e setRenderPipelineState:castPSO];[e setDepthBias:0.25 slopeScale:1.3 clamp:0.0003];render(e,g,n,list,s);
+ }
+ auto d=[MTLRenderPassDescriptor renderPassDescriptor];addZ(d,depth,false);
+ for(int s=0;s<2;s++){
+  auto t=s?gn:lit;auto a=d.colorAttachments[s];a.loadAction=MTLLoadActionClear;a.clearColor=s?MTLClearColorMake(0.,0.,0.,80.):MTLClearColorMake(0.028,0.044,0.060,1.);
+  a.texture=M>1?(s?layer1:layer0):t;a.storeAction=M>1?MTLStoreActionMultisampleResolve:MTLStoreActionStore;
+  if(M>1)a.resolveTexture=t;
+ }
+ auto e=[b renderCommandEncoderWithDescriptor:d];[e setRenderPipelineState:shade];render(e,g,n,list,2);
+ e=stage(b,ao,aoPass,g);[e setFragmentTexture:gn atIndex:0];trim(e);
+ e=stage(b,blurOut,blurPass,g);[e setFragmentTexture:lit atIndex:0];[e setFragmentTexture:gn atIndex:1];[e setFragmentTexture:ao atIndex:2];trim(e);
+ e=stage(b,glow,glowPass,g);[e setFragmentTexture:blurOut atIndex:0];trim(e);
+ e=stage(b,fine,lensPass,g);[e setFragmentTexture:blurOut atIndex:0];trim(e);
+ e=stage(b,ldr,finishPass,g);[e setFragmentTexture:fine atIndex:0];[e setFragmentTexture:glow atIndex:1];trim(e);
+ [b commit];[b waitUntilCompleted];if(b.error)gpuFailure(b.error.localizedDescription);
+ [ldr getBytes:output bytesPerRow:W*4 fromRegion:MTLRegionMake2D(0,0,W,H) mipmapLevel:0];
+ }}
+
+
+// Two independent cameras. The shutter pass takes their live frames in 709 display space.
+extern "C" void bridge(float *g,void *a, void *b, void *output){
+ @autoreleasepool{
+ if(!Aeye){Aeye=image(W,H,MTLPixelFormatRGBA8Unorm,1,true);Beye=image(W,H,MTLPixelFormatRGBA8Unorm,1,true);}
+ [Aeye replaceRegion:MTLRegionMake2D(0,0,W,H) mipmapLevel:0 withBytes:a bytesPerRow:W*4];
+ [Beye replaceRegion:MTLRegionMake2D(0,0,W,H) mipmapLevel:0 withBytes:b bytesPerRow:W*4];
+ auto c=[qq commandBuffer];auto e=stage(c,ldr,cutPass,g);
+ [e setFragmentTexture:Aeye atIndex:0];[e setFragmentTexture:Beye atIndex:1];trim(e);
+ [c commit];[c waitUntilCompleted];if(c.error)gpuFailure(c.error.localizedDescription);
+ [ldr getBytes:output bytesPerRow:W*4 fromRegion:MTLRegionMake2D(0,0,W,H) mipmapLevel:0];
+ }}

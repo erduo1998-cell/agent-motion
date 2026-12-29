@@ -1,0 +1,257 @@
+#pragma once
+#include <simd/simd.h>
+#include <cstdio>
+#include <cstdlib>
+#include <map>
+#include <vector>
+#include <string>
+#include <array>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <functional>
+#include <random>
+#include <cassert>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+using V=simd_float3;using V2=simd_float2;using V4=simd_float4;using M=simd_float4x4;
+#include "atlas.h"
+namespace L=Label;
+inline M operator*(M a,M b){return simd_mul(a,b);}
+inline V4 operator*(M a,V4 b){return simd_mul(a,b);}
+using std::min;using std::max;using std::string;using std::vector;
+constexpr float PI=M_PI,tau=2*M_PI,deg=M_PI/180;
+constexpr V O={0,0,0},X={1,0,0},Y={0,1,0},Z={0,0,1},ONE={1,1,1};
+const M Id=matrix_identity_float4x4;
+using simd::length;using simd::dot;using simd::cross;using simd::normalize;
+inline float sq(float x){return x*x;}
+inline V v(float x,float y,float z){return {x,y,z};}
+inline V4 w(V a,float b){return simd_make_float4(a,b);}
+inline float clamp(float a,float lo=0,float hi=1){return std::max(lo,std::min(hi,a));}
+template<class T>inline T mix(T a,T b,float u){return a+(b-a)*u;}
+inline float step(float a,float b,float t){return clamp((t-a)/(b-a));}
+inline float smooth(float u){return u*u*(3.f-2*u);}
+inline float e(float a,float b,float t){return smooth(step(a,b,t));}
+inline float e5(float a,float b,float t){float u=step(a,b,t);return u*u*u*(10+u*(-15+6*u));}
+inline float drift(float a,float b,float t){float u=step(a,b,t);return mix(u,smooth(u),.5f);}
+inline float out(float a,float b,float t){return 1-powf(1-step(a,b,t),3);}
+inline float in(float a,float b,float t){return powf(step(a,b,t),3);}
+inline float pulse(float a,float b,float d,float t){return e(a,a+d,t)*(1-e(b-d,b,t));}
+inline float bounce(float a,float b,float t){float u=step(a,b,t)-1;return 1+u*u*(2.15f*u+1.15f);}
+inline float frac(float a){return a-floorf(a);}
+inline float rnd(int i){unsigned u=i;u^=u>>16;u*=0x7feb352d;u^=u>>15;u*=0x846ca68b;u^=u>>16;return (u&0xffffff)/16777216.f;}
+inline int choice(int seed,int n){return (int)(rnd(seed)*n);}
+inline V norm(V d){return dot(d,d)<1e-16f?Y:normalize(d);}
+inline M basis(V x,V y,V z,V p=O){return simd_matrix(w(x,0),w(y,0),w(z,0),w(p,1));}
+inline M T(V p){return basis(X,Y,Z,p);}
+inline M T(float x,float y,float z){return T(v(x,y,z));}
+inline M S(V q){return basis(X*q.x,Y*q.y,Z*q.z);}
+inline M S(float s){return S(ONE*s);}
+inline M S(float x,float y,float z){return S(v(x,y,z));}
+inline M Rx(float a){float c=cosf(a),s=sinf(a);return basis(X,V{0,c,s},V{0,-s,c});}
+inline M Ry(float a){float c=cosf(a),s=sinf(a);return basis(V{c,0,-s},Y,V{s,0,c});}
+inline M Rz(float a){float c=cosf(a),s=sinf(a);return basis(V{c,s,0},V{-s,c,0},Z);}
+inline V pt(M a,V p=O){return (a*w(p,1)).xyz;}
+inline V vec(M a,V d){return (a*w(d,0)).xyz;}
+inline V bez(V a,V b,V c,float u){return mix(mix(a,b,u),mix(b,c,u),u);}
+inline V bez(V a,V b,V c,V d,float u){return mix(bez(a,b,c,u),bez(b,c,d,u),u);}
+inline M pointY(V a,V b,V front=Z){
+ V y=norm(b-a);V x=norm(cross(y,fabsf(dot(front,y))>.996?X:front));return basis(x,y,cross(x,y),.5f*(a+b));
+}
+inline M look(V p,V at,V up=Y,float roll=0){
+ V z=norm(p-at),x=norm(cross(fabsf(dot(up,z))>.999?v(0,0,-1):up,z)),y=cross(z,x);
+ return basis(x,y,z,p)*Rz(roll);
+}
+inline M perspective(float fovy,float aspect,float n,float f){
+ float top=1/tanf(.5*fovy),a=f/(n-f);
+ return simd_matrix(V4{top/aspect,0,0,0},V4{0,top,0,0},V4{0,0,a,-1},V4{0,0,a*n,0});
+}
+inline M ortho(float half,float n,float f){return simd_matrix(V4{1/half,0,0,0},V4{0,1/half,0,0},V4{0,0,1/(n-f),0},V4{0,0,n/(n-f),1});}
+inline V rgb(int i){V a={(float)((i>>16)&255),(float)((i>>8)&255),(float)(i&255)};a/=255.f;return a*a*(.79f+.21f*a);}
+enum Surface {PLAIN=0,OAK,FABRIC,ENAMEL,METAL,SKIN,HAIR,MESH,STONE,LEAF,PAPER,GLAZE,WATER,BLIND,IRIS,FLOOR,BOARDS,KNIT,CHALK,LEATHER,SCREEN};
+struct Mat {
+ V c;float r,m,glow;int type;float scale;
+ Mat(int color=0xffffff,float rough=.53f,float metal=0,int mat=PLAIN,float emit=0,float freq=1):
+ c(rgb(color)),r(rough),m(metal),glow(emit),type(mat),scale(freq){}
+ Mat(V color,float rough=.53f,float metal=0,int mat=PLAIN,float emit=0,float freq=1):
+ c(color),r(rough),m(metal),glow(emit),type(mat),scale(freq){}
+ Mat operator*(float k)const{return Mat(c*k,r,m,type,glow,scale);}
+ Mat hot(float k)const {Mat n=*this;n.glow=k;return n;}
+};
+Mat brass(0xdca762,.28,.86,METAL),oldBrass(0x9a6e40,.34,.79,METAL),bright(0xf1cd88,.23,.8,METAL),chrome(0xc3d1d5,.23,.91,METAL),steel(0x425264,.35,.76,METAL),black(0x15202a,.45,.45),carbon(0x10171d,.67,.14),ink(0x14202a,.7),walnut(0x875037,.44,0,OAK),oak(0xbb8553,.54,0,OAK),paper(0xf0dfbc,.91,0,PAPER),cream(0xffedce,.34,.07,ENAMEL),ivory(0xebe1c5,.48,.02),teal(0x184447,.36,.32,ENAMEL),night(0x153039,.39,.17,ENAMEL),oxblood(0x912d23,.34,.22,ENAMEL),charcoal(0x262635,.63),vanilla(0xfddca2,.54,0,PLAIN,.55);
+Mat lamp(int c,float g){return Mat(c,.38,.04,PLAIN,g);}
+Mat cloth(int c){return Mat(c,.79,.0,FABRIC);}
+Mat wood(int c,float freq=1){return Mat(c,.53,.0,OAK,0,freq);}
+struct Vertex {V4 p,n;};
+struct Draw {M model;V4 x,y,z,base,surf,region,shape;};
+struct Globals{
+ M VP,shadow;
+ V4 eye,right,up,forward,lightPos,lightAt,key,ambient,rim,rimDir,lamp1,col1,lamp2,col2,haze,sky,below,extra,post,story,fx,screen,plane,flash;
+};
+struct Shape {unsigned offset=0,count=0;vector<Draw> instances;bool decal=false;};
+vector<Vertex> vertices;vector<unsigned> indices;vector<Shape> shapes;
+struct Config{
+ V eye={2,1.6,3},target={0,1,0},focusPoint=O;
+ float lens=35,roll=0,focus=0,blur=.016,near=.018;
+ V keyP={-2.8,4,2.3},keyAt={0,.85,0},key=rgb(0xffdbac)*3.2f;
+ float angle=53,cone=.36,width=3.9,soft=1.75;
+ V ambient=rgb(0xa3b8ea)*.28f,rim=rgb(0xffbf79)*1.4f,rimDir={.9,.6,-.95};
+ V lp[2]={{1,1,-1},{-1,1,1}},lc[2]={O,O};float lr[2]={1,1};
+ V haze=rgb(0x253248),sky=rgb(0x050a13),below=rgb(0x162632);
+ float density=.042,beam=.08,sun=0,bgMode=0,texture=0;
+ float dust=.28,exposure=1.05,glow=.12,vignette=.28,grain=.009,fade=1,lower=.44,ao=.81;
+ float clock=0,place=0,day=0;
+ V wash=O;float wipe=0;float tilt=0,edge=0,dolly=0;
+ void bulb(int i,V p,int color,float intensity,float radius){lp[i]=p;lc[i]=rgb(color)*intensity;lr[i]=radius;}
+};
+Config C;float t=0;int frameIndex=0;
+void camera(V from,V to,float fov,float aperture=.018,float distance=0,float roll=0){
+ C.eye=from;C.target=to;C.lens=fov;C.blur=aperture;C.focus=distance;C.roll=roll;
+}
+void focus(V p){C.focus=dot(p-C.eye,norm(C.target-C.eye));}
+void key(V p,V aim,int color,float watts,float angle=52,float radius=4,float soft=2.2){
+ C.keyP=p;C.keyAt=aim;C.key=rgb(color)*watts;C.angle=angle;C.width=radius;C.soft=soft;
+}
+void stage(V center,float width=1,float power=1){
+ C.ambient=rgb(0x6597be)*.105f;
+ C.rim=rgb(0xffb275)*1.44f;
+ C.rimDir=V{.76f,.48f,-1};
+ key(center+v(-1.26f,4.8f,1.15f)*width,center,0xffe3bc,4.32*power,18,2.8f*width,1.86);
+ C.density=.037f/width;C.sky=rgb(0x03060c);C.below=rgb(0x091723);C.haze=rgb(0x142130);
+ C.beam=.125f;C.dust=.5;C.vignette=.44;C.lower=.25;
+}
+Globals globals(float resx,float resy,float stamp){
+ M cameraM=look(C.eye,C.target,Y,C.roll);
+ V k=norm(C.keyP-C.keyAt);
+ float tf=tanf(C.lens*deg*.5f),a=resx/resy;
+ float ar=C.width,dist=length(C.keyP-C.keyAt),sz=max(2*ar,4.f);
+ Globals G{};
+ G.VP=perspective(C.lens*deg,a,C.near,160)*simd_inverse(cameraM);
+ G.shadow=ortho(ar,.05f,2*sz+.2f)*simd_inverse(look(C.keyAt+k*sz,C.keyAt));
+ G.eye=w(C.eye,C.focus>.0001?C.focus:length(C.eye-C.target));
+ G.forward=w(-cameraM.columns[2].xyz,tf);
+ G.right=w(cameraM.columns[0].xyz,a);G.up=w(cameraM.columns[1].xyz,C.blur);
+ G.lightPos=w(C.keyP,cosf(C.angle*deg));G.lightAt=w(-k,cosf(C.angle*deg*(1-C.cone)));
+ G.key=w(C.key,ar);G.ambient=w(C.ambient,C.soft);
+ G.rim=w(C.rim,C.sun);G.rimDir=w(norm(C.rimDir),C.beam);
+ G.lamp1=w(C.lp[0],C.lr[0]);G.lamp2=w(C.lp[1],C.lr[1]);G.col1=w(C.lc[0],0);G.col2=w(C.lc[1],0);
+ G.haze=w(C.haze,C.density);G.sky=w(C.sky,C.bgMode);G.below=w(C.below,C.texture);
+ G.extra=V4{C.dust,stamp,C.grain,C.fade};G.post=V4{C.glow,C.exposure,C.vignette,C.lower};
+ G.story=V4{C.clock,C.place,C.day,C.ao};G.fx=V4{C.wipe,C.tilt,C.edge,C.dolly};
+ G.screen=V4{resx,resy,1/resx,1/resy};G.plane=V4{dist,sz,C.near,0};G.flash=w(C.wash,0);
+ return G;
+}
+int beginShape(){int n=shapes.size();Shape s; s.offset=(unsigned)indices.size();shapes.push_back(s);return n;}
+int endShape(){auto &s=shapes.back();s.count=(unsigned)indices.size()-s.offset;return int(shapes.size()-1);}
+void grid(int m,int n,std::function<Vertex(float,float)> fn){
+ unsigned base=(unsigned)vertices.size();
+ for(int y=0;y<=n;y++)for(int x=0;x<=m;x++){
+  vertices.push_back(fn((float)x/m,(float)y/n));
+  if(x&&y){
+   unsigned i=base+(m+1)*y+x;
+   indices.insert(indices.end(),{i-m-2,i-m-1,i,i-m-2,i,i-1});
+  }
+ }
+}
+int ballMesh(int ww,int h,float exponent=1,float bottom=0){
+ beginShape();
+ grid(ww,h,[&](float u,float r){
+  float a=tau*u,b=mix(-PI*.5f,PI*.5f,r);
+  V n={cosf(b)*sinf(a),sinf(b),cosf(b)*cosf(a)};
+  auto pw=[](V n,float q){return v(copysignf(powf(fabs(n.x),q),n.x),copysignf(powf(fabs(n.y),q),n.y),copysignf(powf(fabs(n.z),q),n.z));};
+  V p=pw(n,exponent);V sn=norm(pw(n,2-exponent));
+  p.xz*=1-bottom*p.y;sn.y+=bottom*.63f;
+  return Vertex{w(p,u),w(norm(sn),1-r)};
+ });
+ return endShape();
+}
+int lathe(vector<V2> prof,int seg=64){
+ beginShape();
+ vector<float> h(prof.size(),0);
+ for(int i=1;i<(int)prof.size();i++)h[i]=h[i-1]+length(prof[i]-prof[i-1]);
+ grid(seg,(int)prof.size()-1,[&](float u,float r){
+  int i=lroundf(r*(prof.size()-1));V2 p=prof[i];
+  V2 tangent=prof[std::min(i+1,(int)prof.size()-1)]-prof[std::max(i-1,0)];
+  float a=tau*u;V d=v(sinf(a),0,cosf(a));
+  return Vertex{w(d*p.x+Y*p.y,u),w(norm(d*tangent.y-Y*tangent.x),1-h[i]/h.back())};
+ });return endShape();
+}
+int cylinderMesh(float top,float bevel,int seg){
+ float b=bevel;
+ vector<V2> p={V2{0,-.5},V2{.91f-b,-.5},V2{1-b,-.5}};
+ for(int j=1;j<=4;j++){
+  float a=PI*.5f*j/4;
+  p.push_back(V2{1-b+b*sinf(a),-.5f+b-b*cosf(a)});
+ }
+ p.push_back(V2{1,-.5f+b+.001f});p.push_back(V2{top,.5f-b-.001f});p.push_back(V2{top,.5f-b});
+ for(int j=1;j<=4;j++){
+  float a=PI*.5f*j/4;
+  p.push_back(V2{top-b+b*cosf(a),.5f-b+b*sinf(a)});
+ }
+ p.push_back(V2{top-.05f-b,.5});p.push_back(V2{0,.5});return lathe(p,seg);
+}
+int boxMesh(int sub){
+ beginShape();
+ for(int axis=0;axis<3;axis++)for(int sign:{-1,1}){
+  int m=sub>0?sub*2+1:1;
+  grid(m,m,[&](float u,float r){
+   int j=(axis+1)%3,k=(axis+2)%3;V p=O,n=O;
+   auto f=[&](float x)->float{if(!sub)return 0;float i=roundf(x*m);return i<=sub?(i-sub)/sub:(i-sub-1)/sub;};
+   p[axis]=sign*.5f;n[axis]=sign;
+   p[j]=u>.5?.5:-.5;p[k]=r>.5?.5:-.5;n[j]=f(u);n[k]=f(r);
+   return Vertex{w(p,u),w(norm(n),r)};
+  });
+ }return endShape();
+}
+int sphereID,smallID,tinyID,clothID,softID,faceID,boxID,roundID,midID,cylID,rodID,pinID,taperID,coneID,quadID,haloID,ringID,wireID,fatID,cone2ID;
+int torusMesh(int u,int r){
+ beginShape();grid(u,r,[](float a,float b){
+  a*=tau;b*=tau;V p={sinf(a),0,cosf(a)};V n=p*cosf(b)+Y*sinf(b);
+  return Vertex{w(p,a/tau),w(n,b/tau)};
+ });return endShape();
+}
+void initGeo(){
+ sphereID=ballMesh(48,32);smallID=ballMesh(24,16);tinyID=ballMesh(10,8);
+ clothID=ballMesh(32,24,.66,.06);softID=ballMesh(32,22,.58);faceID=ballMesh(64,40,.88,-.042);
+ boxID=boxMesh(0);roundID=boxMesh(4);midID=boxMesh(2);
+ cylID=cylinderMesh(1,.036,88);rodID=cylinderMesh(1,.035,22);pinID=cylinderMesh(1,.02,10);
+ taperID=cylinderMesh(.76,.057,28);coneID=cylinderMesh(.18,.03,32);cone2ID=cylinderMesh(.52,.03,48);
+ haloID=torusMesh(160,12);ringID=torusMesh(64,10);wireID=torusMesh(24,6);fatID=torusMesh(104,22);
+ beginShape();grid(1,1,[](float u,float r){return Vertex{{u-.5f,r-.5f,0,u},{0,0,1,1-r}};});
+ quadID=endShape();shapes[quadID].decal=true;
+}
+void emit(int mesh,M model,Mat c,float geo=0,float size=0,int rect=-1){
+ V a=model.columns[0].xyz,b=model.columns[1].xyz,d=model.columns[2].xyz;
+ V dim={length(a),length(b),length(d)};
+ if(simd_reduce_min(dim)<.000001f)return;
+ Draw I{};
+ I.model=model;
+ I.x=w(a/(geo==1?dim.x:sq(dim.x)),dim.x);I.y=w(b/(geo==1?dim.y:sq(dim.y)),dim.y);I.z=w(d/(geo==1?dim.z:sq(dim.z)),dim.z);
+ I.base=w(c.c,c.glow);I.surf=V4{c.r,c.m,float(c.type),c.scale};
+ I.region=rect<0?V4{}:L::box[rect];
+ I.shape=V4{geo,geo==1?min(.499f*simd_reduce_min(dim),size*dim.x):size,0,0};
+ shapes[mesh].instances.push_back(I);
+}
+void block(M m,V p,V dims,Mat c,float bevel=0){
+ if(simd_reduce_min(dims)<.00002)return;
+ if(bevel>0){emit(bevel<.009?midID:roundID,m*T(p)*S(dims),c,1,bevel/dims.x);}
+ else emit(boxID,m*T(p)*S(dims),c);
+}
+void ell(M m,V p,V radius,Mat c,int mesh=-1){emit(mesh<0?(simd_reduce_max(radius)<.04?smallID:sphereID):mesh,m*T(p)*S(radius),c);}
+void ball(M m,V p,float r,Mat c,int mesh=-1){ell(m,p,ONE*r,c,mesh);}
+void cyl(M m,V p,float r,float h,Mat c,int mesh=-1){if(r>0&&h>0)emit(mesh<0?(r<.035?rodID:cylID):mesh,m*T(p)*S(r,h,r),c);}
+void ring(M m,V p,float r,float thick,Mat c,int mesh=-1){if(r>0&&thick>0)emit(mesh<0?(r>.18?haloID:ringID):mesh,m*T(p)*S(r),c,2,thick/r);}
+void rod(M m,V a,V b,float r,Mat c,int mesh=-1){float d=length(b-a);if(d<.00002f)return;emit(mesh<0?(r<.007?pinID:rodID):mesh,m*pointY(a,b)*S(r,d,r),c);}
+void beam(M m,V a,V b,float width,float depth,Mat c,float bevel=0,V front=Z){block(m*pointY(a,b,front),O,V{width,length(b-a),depth},c,bevel);}
+void pipe3(M m,V a,V b,V c,float r,Mat mat,int n=10){
+ V p=a;for(int j=1;j<=n;j++){V q=bez(a,b,c,(float)j/n);rod(m,p,q,r,mat,pinID);if(j!=n)ball(m,q,r,mat,tinyID);p=q;}
+}
+void pipe4(M m,V a,V b,V c,V d,float r,Mat mat,int n=14){
+ V p=a;for(int j=1;j<=n;j++){V q=bez(a,b,c,d,(float)j/n);rod(m,p,q,r,mat,pinID);if(j!=n)ball(m,q,r,mat,tinyID);p=q;}
+}
+float ratio(int k){return L::box[k].z/L::box[k].w;}
+void label(M m,int k,V p,float width,Mat c,float height=0){if(width>.00002f)emit(quadID,m*T(p)*S(width,height>0?height:width/ratio(k),1),c,3,0,k);}
+void flat(M m,int k,V p,float width,Mat c){label(m*T(p)*Rx(-PI*.5f),k,O,width,c);}
+void dotlight(M m,V p,float r,Mat c){ball(m,p,r,c,tinyID);}
+void buildScene(float time);

@@ -1,0 +1,14 @@
+from pathlib import Path
+import sys,numpy as np
+def blocks(a):
+ return np.flatnonzero(np.diff(np.r_[0,a,0])).reshape(-1,2)
+s=(Path('qa/poses')/(sys.argv[1]+'.skin.tsv')).read_text().splitlines()[1:]
+by={}
+for i in s:
+ f,scene,t,d,l=i.split()
+ if ('shaped' in t or 'sleeve' in t or 'palm_' in t or 'eye_' in t or 'lens_' in t or 'headphone' in t):
+  if t not in by:by[t]=np.ones(15840)
+  by[t][int(f)]=float(d)
+for k,v in sorted(by.items()):
+ spans=blocks(v<-.002)
+ print(k,len(v[v<1]),round(float(v.min()),4),'at',int(v.argmin()),[(int(m),int(n),round(float(v[m:n].min()),4)) for m,n in spans])

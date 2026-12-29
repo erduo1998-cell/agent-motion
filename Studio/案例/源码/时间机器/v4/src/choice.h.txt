@@ -1,0 +1,160 @@
+void tomorrow(float s){
+ // The whole pad pivots on one ring at a time. Pages leave along three different arcs.
+ float a=drift(43.08,48.51,s),r=e5(47.91,50.28,s),sweep=e(49.5,52.31,s);
+ stage(v(0,.141,-.10),.233,.59);
+ C.beam=.013;C.rim=rgb(0x80bfcf)*.99;C.lower=.56;C.ambient*=2.12;C.near=.007;C.dust=.19;
+ C.bulb(0,v(-.32,.251,.35),0xffb453,.69,.31);C.bulb(1,v(.45,.35,-.018),0x6accff,.79,.26);
+ key(v(-.491,.83,.536),v(0,.10,-.041),0xffdeb1,2.02,33,.81,2.17);
+ block(Id,v(0,-.049,0),v(3.36,.096,1.82),wood(0x684124),.026);
+ block(Id,v(.065,-.001,0),v(1.184,.003,.687),Mat(0x182b31,.6,.06,LEATHER),.002);
+ // Follow the desk across from the appointment to the device.
+ M pc=T(.551-.508*r,0,-.022+.045*r)*Ry(-.189+.322*r);
+ chronos(pc,.82,0,15,s*1.78,1,false,false);
+ for(int j=0;j<4;j++)bindBook(T(-.701-.41*r,.031*j,.024)*Ry(.201-.031*j),spine(j),.214,.256,.03,j==3?L::MINUTES:-1);
+ mug(T(-.397-.41*r,0,-.132)*Ry(.26),ivory);
+ pencil(T(-.111-.41*r,.008,.108)*Ry(-1.371)*Rx(PI*.5),true);
+ M m=T(-.034-.41*r,.005,-.056)*Ry(.086-.186*r);
+ block(m,v(0,.102,-.044),v(.302,.210,.016),walnut,.006);
+ block(m,v(0,.009,-.003),v(.312,.018,.122),walnut,.005);
+ M pad=m*T(0,.218,-.031)*Rx(-.255);
+ block(pad,v(0,-.101,-.008),v(.294,.202,.014),night,.003);
+ for(int j=-4;j<=4;j++){
+  ring(pad*T(j*.03,-.006,.006)*Rz(PI*.5),O,.019,.00228,brass,wireID);
+ }
+ for(int i=0;i<9;i++){
+  float start= i<3 ? 43.48+.36*i : 48.44+(i-3)*.245;
+  float pass=step(start,start+.747,s);
+  if(pass>=1)continue;
+  float turn=step(start,start+.471,s),lift=e(start+.121,start+.63,s);
+  M page=pad*T(-.739*lift,.207*lift+.174*sinf(pass*PI),.015-.0013*i-.274*lift)*Ry(-.177*turn-.79*lift)*Rx(-2.78*out(.0,.92,turn)-.516*lift)*Rz(-1.04*lift)*T(0,-.096,0);
+  block(page,O,v(.279,.193,.0012),paper,.0005);
+  if(i==3){
+   block(page,v(0,.051,.001),v(.28,.041,.0008),oxblood);
+   label(page,L::TOMORROW,v(-.074,.049,.00143),.063,ivory.hot(.219));
+   label(page,L::HOUR,v(.066,.051,.00145),.086,ivory.hot(.15));
+   label(page,L::MEETING,v(0,-.014,.00076),.19,night);
+   label(page,L::TOM,v(0,-.065,.00076),.09,oxblood);
+   for(int j:{-1,1})block(page,v(.09*j,-.064,.001),v(.05,.0016,.00054),brass);
+  }else{
+   label(page,numID[9-i],v(0,-.011,.0008),.105,i%2?night:oxblood);
+   for(int j=0;j<5;j++) block(page,v((j-2)*.045,.052,.001),v(.033,.003,.0008),j==i%5?oxblood:teal);
+  }
+ }
+ // Under the last passing page the same papers fly in the direction of travel.
+ for(int i=0;i<4;i++){
+  float x=step(49.281+i*.321,50.3+i*.321,s);
+  if(x>0&&x<1){
+   M f=T(.78-1.82*x,.359+.121*sinf(x*PI),.079+.004*i)*Ry(x*1.44)*Rx(-.51-.661*x)*Rz(-.39-.16*i);
+   emit(folioID,f*S(.133,.151,.171),Mat(0xc69b69,.84,.03,PAPER,.26));
+  }
+ }
+ V eye=rail(s,{{43.223,v(-.634,.594,.827)},{44.117,v(-.392,.401,.819)},{45.931,v(.084,.213,.648)},{47.181,v(.067,.214,.467)},{48.382,v(-.192,.273,.379)},{49.618,v(.261,.375,.55)},{50.859,v(.174,.26,.389)},{52.047,v(-.139,.212,.422)}});
+ V aim=mix(v(-.406,.095,-.047),v(-.036,.111,-.035),out(43.251,45.372,s))+v(.084,.019,.052)*r;
+ camera(eye,aim,34,.025,0,.06-.086*a+.073*r-.035*sweep);
+ focus(mix(v(-.391,.076,-.125),mix(v(-.034,.126,-.04),v(.054,.157,-.02),r),e(43.316,44.225,s)));
+}
+void gauge(M m,bool grown,float brightF){
+ Mat mtl=grown?chrome:brass;
+ block(m,O,v(.792,.479,.104),night,.028);
+ block(m,v(0,0,.045),v(.766,.451,.036),mtl,.018);
+ block(m,v(0,0,.061),v(.736,.418,.029),carbon,.013);
+ for(int j=0;j<2;j++)block(m,v(-.194+.246*j,0,.076),v(.238,.349,.022),Mat(0x111820,.54,.28),.009);
+ Mat c=lamp(grown?0x9eefff:0xffbf6f,.03+brightF*1.16);
+ label(m,grown?L::FIFTY:L::THIRTY,v(-.073,.006,.089),.427,c,.293);
+ label(m,L::AGE,v(.264,-.055,.081),.124,c);
+ for(int j:{-1,1}){
+  block(m,v(-.193+.246*(j>0),-.001,.091),v(.229,.004,.003),black,.001);
+  for(int b:{-1,1})screw(m*T(j*.34,b*.17,.081)*Rx(PI*.5),O,(j+b)*.71,1.96);
+ }
+}
+void portrait(int k,float s){
+ bool g=k==18;
+ float time=g?s-100.67:s-95.58;
+ float settle=out(g?.062:.48,g?.79:1.53,time),pull=g?e5(103.07,106.525,s):0;
+ float blackOut=g?e(103.57,106.36,s):0.f;
+ float flash=g?1-e(100.81,101.39,s):0.f;
+ Pose p;p.time=10.17+time;p.age=g;p.sit=1;p.lean=.07+.049*e(0,2.03,time);
+ p.nod=.132+(g?-.14*settle:.206*e(97.76,99.26,s));
+ p.uneasy=.08+(g?.82*settle:.27);p.smile=g?-.17:.16;
+ p.yaw=(g?.22:.041)*settle-.31*pull;
+ p.gaze=g?.84*e(100.64,101.42,s)-1.11*e(102.11,104.04,s):.38;p.eyeY=-.61+.75*settle*(g?1:0);
+ if(g&&s<101.4)p.open=.035+.965*e(100.68,101.014,s);
+ if(!g)p.open=1-.76*pulse(96.35,96.559,.095,s);
+ p.set(0,v(-.323,.872,.473));
+ p.set(1,mix(v(.316,.873,.423),v(.135,1.032,.417),g?1-e(101.44,103.5,s):e(97.755,99.5,s)));
+ M home=T(-.374,0,-.131);
+ Actor man=castMember(home,p);workDesk(home,s,false);chair(home,teal);floorBoards(Id,0x181922,36);
+ chronos(home*T(0,.764,.559)*Ry(PI),.79-.73*blackOut,0,15,s*.47,1,false,false);
+ M sign=T(.559,1.374,-.099)*Ry(-.079)*Rx((1-bounce(g?100.67:96.92,g?101.45:97.95,s))*1.593);
+ float light=e(g?100.77:97.14,g?101.21:97.91,s)*(1-blackOut);
+ if(s>96.844||g){
+  if(blackOut<1){
+   M b=sign*T(.274*blackOut,.107*blackOut,-.041)*S((1-e(103.73,105.823,s))*(g?1.f:out(96.844,97.348,s)));
+   if(s<105.796)gauge(b,g,light);
+  }
+ }
+ if(blackOut<.998){
+  for(int side:{-1,1})for(int j=0;j<12;j++){
+   float q=clamp(1-1.58f*blackOut+j*.059f);
+   if(q>.01)block(Id,v(side*(.313+j*.193),1.86,-1.85-.044*j),v(.011,3.72*q,.012),lamp(g?0x4babce:0xbd865c,.29*q));
+  }
+ }
+ stage(v(-.253,.749,.072),.894,.88);
+ C.beam=.032+.235*blackOut;C.density=.045-.029*blackOut;C.place=blackOut;
+ C.rim=rgb(g?0x73d1f4:0xffc175)*(1.96f-1.075f*blackOut);
+ C.rimDir=v(.76,.57,-1);C.dust=.36+.22*blackOut;C.ambient*=1.82-1.23*blackOut;
+ C.width=2.12;C.glow=.134;C.lower=.41;C.exposure=.91;
+ C.keyP=mix(v(-2.05,3.04,1.78),v(-.57,5.4,.407),blackOut);C.angle=31-17.5*blackOut;C.cone=.54-.26*blackOut;
+ C.key=rgb(0xffdfae)*(2.09f+1.71f*blackOut);C.vignette=.51;
+ C.bulb(0,v(-.12,1.37,.77),0xffc791,.46-.154*blackOut,.67);
+ C.bulb(1,v(.396,1.378,.057),g?0x74d7ff:0xffb04c,light*.71,.479);
+ V eye,aim;
+ if(!g){
+  eye=rail(s,{{95.418,v(-.753,1.294,1.356)},{96.28,v(-.147,1.541,1.947)},{97.155,v(.351,1.621,2.64)},{97.806,v(.565,1.643,2.687)},{98.404,v(.147,1.451,2.671)},{99.573,v(-.381,1.381,2.578)}});
+  aim=rail(s,{{95.473,v(-.384,1.311,.07)},{96.276,v(-.286,1.227,.11)},{97.138,v(.048,1.19,.033)},{98.589,v(.021,1.156,.003)},{99.578,v(.029,1.061,.127)}});
+ }else{
+  // Hold the number in view as the set turns cold. A line of unentered
+  // doorways becomes visible behind the desk, then goes dark in sequence.
+  float arrive=e(102.982,104.678,s);
+  for(int i=0;i<15;i++){
+   float x=(i-7)*.864-.297;
+   float a=arrive*(1-e(104.962+i*.127,105.326+i*.127,s));
+   if(a<.001)continue;
+   M frame=T(x,.004,-1.226-1.251*cosf((i-7)*.218))*Ry(-(i-7)*.086)*S(.598);
+   Mat edge=lamp(0x8adfff,(.521+1.12*pulse(104.678+i*.127,105.181+i*.127,.138,s))*a);
+   if(a>.03)label(frame,numID[i],v(0,1.62*a,.037),.431*a,edge);
+   for(int j:{-1,1})block(frame,v(.554*j,1.18*a,.0),v(.022,2.359*a,.025),edge);
+   block(frame,v(0,2.36*a,0),v(1.139,.027,.027),edge);
+   if(a>.04)block(frame,v(0,.009,1.164*a),v(.015,.008,2.327*a),edge);
+  }
+  eye=rail(s,{{100.47,v(-.071,1.217,1.822)},{101.135,v(-.521,1.384,2.645)},{102.741,v(.118,1.446,2.421)},{103.571,v(.786,1.585,3.078)},{105.731,v(2.358,3.613,9.462)},{106.54,v(.717,4.066,11.119)},{109.832,v(-4.017,2.738,9.416)}});
+  aim=rail(s,{{100.5,v(-.218,1.241,.112)},{100.918,v(.072,1.269,.013)},{103.227,v(.051,1.245,.022)},{105.543,v(-.295,1.134,.021)},{109.878,v(-.32,1.309,.099)}});
+ }
+ C.wash=rgb(0xffcc8e)*flash*.145;
+ camera(eye,aim,32+7*pull,.029-.017*settle,0,-.046*(1-settle));
+ focus(mix(man.eye,v(-.026,1.327,.043),settle));
+}
+void portHole(float s){
+ float u=drift(72.38,81.63,s),x=e5(73.81,77.49,s),down=e(78.36,81.33,s);
+ stage(v(0,1.11,.02),.786,.76);C.lower=.53;C.dust=.31;C.beam=.065;C.ambient*=1.48;
+ C.rim=rgb(0xffc06f)*1.93;C.rimDir=v(.84,.44,-.816);C.texture=.18;
+ key(v(-2.03,2.68,2.49),v(0,1.21,.12),0xffdcaf,2.23,25,2.04);
+ C.bulb(0,v(.21,1.136,.471),0xffad51,.86,.587);
+ C.bulb(1,v(-.836,1.322,-.104),0x9fe3ff,1.17,.68);
+ studyBehind(Id,s);workDesk(Id,s);chair(Id,teal);
+ Pose p;p.observer=true;p.sit=1;p.time=s;p.lean=.104-.059*down;p.uneasy=.21+.5*down;
+ p.smile=.42-.471*down;p.yaw=.214-.229*x-.119*down;p.nod=-.19+.455*x-.178*down;p.gaze=.522-.64*x;
+ p.set(1,mix(v(.304,.861,.367),v(.134,1.041,.413),x));p.set(0,v(-.314,.869,.341));
+ Actor a=castMember(Id,p);
+ chronos(T(.01,.763,.614)*Ry(PI),.84,0,15,.91*s,1,false,false);
+ M b=T(0,1.33,1.29)*Rx(PI*.5);
+ float angle=1.23*u+2.16*e(77.674,81.16,s);
+ // The brass viewfinder of the time machine swallows the blue hour.
+ for(int j=0;j<6;j++)ring(b,Y*(.04*j),.669-.019*j,.024,brass*(j==4?.96:.53),haloID);
+ for(int i=0;i<120;i++){
+  M gr=b*Ry(tau*i/120+angle);
+  block(gr,v(0,.23,.593),v(.008,.004,i%5?.029:.074),lamp(0xffbd61,i%5?.36:.97),.002);
+ }
+ camera(bez(v(-.029,1.531,1.579),v(-.236,1.366,3.407),v(.31,1.773,2.799),u)+v(-.29,-.17,-.69)*down,v(.016,1.225-.085*x+.125*down,.32),36,.018+.025*down);
+ focus(mix(a.eye,v(0,.921,.562),pulse(74.65,78.57,1.03,s)));
+}

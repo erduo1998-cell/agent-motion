@@ -1,0 +1,141 @@
+"""A tungsten bulb on the gondola becomes the desk lamp, then an illuminated point in the conversation."""
+from .draw import *
+from art.kit import _put, _rgbmix
+
+@lru_cache(maxsize=2)
+def _vignette(w,h):
+ y,x=np.mgrid[0:180,0:240].astype('f')
+ l=np.hypot((x-56.5)*1.20,(y-78.75)*1.12)
+ return Image.fromarray(np.uint8(np.clip((l-4)*2.7,0,249))).resize((w,h),RES.BILINEAR)
+@lru_cache(maxsize=1)
+def _village():
+ return np.asarray(snow._load('master_bg',2880)),np.asarray(snow._load('car_lit',2880))
+@lru_cache(maxsize=1)
+def _snowbank():
+ rng=np.random.default_rng(3886)
+ return rng.random((365,6))
+def cold(k,f):
+ # A dolly tracking the left pendant light.  The carriage rolls on the original cable.
+ u0=phase(f,0,63)
+ speed=.16*u0+1.62*u0**2.7
+ w=1402*exp(speed)
+ h=w*9/16
+ x=.561-.188*(u0-.25*u0*u0)
+ y=.36575-.44772727*x+.055*(x-.305)*(x-.745)
+ # Coordinates of the lamp in the rig, pixel-accurate through the final push.
+ cx=226+345*(1-phase(f,0,58))**1.46
+ cy=315-98*(1-phase(f,0,57))**1.55
+ X=cx-(x*2880+347-452)*w/2880
+ Y=cy-(y*1620+444-142)*w/2880
+ aa=k.s*w/2880
+ vx=X*k.s;vy=Y*k.s
+ room,car=_village()
+ def place(arr,ox,oy,border):
+  return cv2.warpAffine(arr,np.float32([[aa,0,ox],[0,aa,oy]]),k.size,flags=cv2.INTER_LINEAR if aa<1.1 else cv2.INTER_CUBIC,borderMode=border)
+ im=Image.fromarray(place(room,vx,vy,cv2.BORDER_REPLICATE))
+ if f>15:im=soft(im,k.s*u(f,15,43)*3.5)
+ fg=Image.fromarray(place(car,(cx-347*w/2880)*k.s,(cy-444*w/2880)*k.s,cv2.BORDER_CONSTANT))
+ im.paste(fg,(0,0),fg.getchannel('A'))
+ # View-space particles cover three depths and streak outwards as the camera approaches.
+ for z in range(3):
+  cloud=np.zeros((k.H,k.W),'uint8')
+  q=_snowbank()[[0,267,341][z]:[267,341,365][z]]
+  dx,dy,sz,mv,shine,offset=q.T
+  e=exp(speed*(.09+.1*z))
+  xx=(480+((dx-.5)*1490+mv*22-f*(1.45+.53*z))*e)
+  yy=(295+((dy-.5)*1180+offset*32+f*(1.65+1.18*z))*e)
+  radii=(.4+sz**2*1.6)*[1,1.7,3.6][z]*e
+  for xp,yp,r,al in zip(xx,yy,radii,shine):
+   if -80<xp<1040 and -80<yp<800:
+    cv2.circle(cloud,(round(xp*k.s*16),round(yp*k.s*16)),max(3,round(r*k.s*16)),int((.43+al*.57)*[173,159,94][z]),-1,cv2.LINE_AA,4)
+  mask=Image.fromarray(cloud)
+  if z:mask=soft(mask,[0,1.75,5.4][z]*e*k.s)
+  _put(im,WHITE,0,0,1,mask)
+ k.glow(im,cx,cy,42+80*u(f,19,42),GOLD,.25+.18*arc(phase(f,7,44)))
+ if f>46:
+  p=u(f,47,65)
+  im=soft(im,30*p*k.s)
+  _put(im,(10,8,20),0,0,p*.949,_vignette(*k.size))
+  k.glow(im,cx,cy,145,GOLD,p*.43)
+  k.glow(im,cx,cy,48,WHITE,p*.82)
+  dot(k,im,cx,cy,27*p,(255,252,232),p*.93)
+ return im
+def greeting(k,f,live):
+ im=crop(live,1+.042*u(f,94,185),492,202)
+ if f<77:
+  p=1-u(f,63,77)
+  k.glow(im,226,315,138,GOLD,.48*p)
+  k.glow(im,226,315,66,WHITE,.41*p)
+ if f>=181:
+  p=u(f,181,193)
+  im=blend(im,k.bg(f/30),p)
+  k.glow(im,226,315,145,GOLD,arc(p)*.15)
+ return im
+
+def team(k,f):
+ im=k.bg(f/30)
+ E=u(f,294,352)
+ F=u(f,345,396)
+ L=u(f,472,506)
+ folx=480
+ foly=mix(339,143,E)-70*L
+ fw=mix(276,151,E)*(1-.14*L)
+ # Single glint travels across the transparent lip, fanning into three surfaces below.
+ for j in range(3):
+  s=f-5*j
+  spread=at(s,321,380)
+  grow=at(s,330,396)
+  tx=480+(j-1)*280*spread
+  ty=mix(foly,338,grow)
+  if grow<=0:continue
+  pts=[(480,foly+25),(480,247),(tx,216),(tx,ty)]
+  path(k,im,pts,ACCENTS[j],1.7,.42*spread*(1-u(f,471,488)))
+  beam(k,im,pts,phase(s,327,381)*1.39,ACCENTS[j],1-L)
+ k.folder(im,folx,foly,fw,1,alpha=1-u(f,472,490))
+ if f<=342:
+  q=win(f,297,309,322,342)
+  k.glow(im,480,foly-24,126,ICE,q*.25)
+  spark(k,im,mix(380,575,u(f,296,335)),foly-30,.85,WHITE,q)
+ for j in (0,2,1):
+  s=f-j*5
+  spread=at(s,321,380)
+  grow=at(s,330,396)
+  if grow<=0:continue
+  pos=(420,432,445)[j]
+  active=win(f,pos-8,pos,pos+3,pos+14)
+  catch=win(f,465,471,473,482)
+  chosen=(j==1)
+  converge=u(f,471+(j==2)*5,496+(j==2)*5)
+  tx=480+(j-1)*280*spread*(1-converge)
+  ty=mix(foly,338,grow)-12*active-66*arc(converge)*(not chosen)-38*L
+  fade=u(s,330,350)*(1 if chosen else 1-u(converge,.24,.86))
+  w=(138+19*active+5*catch+75*L*chosen)*grow
+  col=ACCENTS[j]
+  if fade:
+   k.glow(im,tx,ty,w*1.46,col,fade*(.06+.19*active))
+   chip(k,im,tx,ty,w,j,fade,.57+.28*active)
+   for t in [pos,471 if j!=1 else 487]:
+    pr=phase(f,t-2,t+19)
+    if 0<pr<1:outline_circle(k,im,tx,ty,w*.50+33*out(pr),col,fade*(1-pr)*.66)
+  name=('Claude','Codex','WorkBuddy')[j]
+  txta=u(s,369,389)*(1 if chosen else 1-u(f,472,484))
+  namey=451+13*(1-txta)+L*3
+  title(k,im,name,tx,namey,35+13*L*chosen,_rgbmix(WHITE,col,active),txta)
+ if f>=485:
+  q=u(f,489,502)
+  k.text(im,'本期演示',480,125-14*q,23,ICE,'medium','mm',q,3)
+  if f>=502:
+   q=phase(f,502,517)
+   spark(k,im,mix(424,540,q),499,1,ICE,arc(q))
+   k.rect(im,(424,497,424+116*at(f,502,517),501),2,ICE,.78)
+ if f>511:
+  p=u(f,511,526)
+  k.glow(im,225,315,253,GOLD,.19*p)
+ return im
+def real_open(k,f,live):
+ z=crop(live,1.03-.03*u(f,519,628),485,263)
+ if f<531:
+  a=1-u(f,519,531)
+  k.glow(z,226,315,134,GOLD,.30*a)
+ return z
+

@@ -1,0 +1,252 @@
+#pragma once
+#include <simd/simd.h>
+#include <vector>
+#include <array>
+#include <map>
+#include <string>
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <functional>
+#include <numeric>
+#include <cassert>
+#include <time.h>
+using std::vector;
+using std::string;
+using namespace simd;
+typedef float2 D;
+typedef float3 V;
+typedef float4 Q;
+typedef simd_float4x4 M;
+#define pi Pi
+constexpr float pi=M_PI,rad=M_PI/180.f,twopi=2*M_PI;
+inline V xyz(Q v){return v.xyz;}
+inline V v(float t){return {t,t,t};}
+inline Q q(V x,float w=1){return {x.x,x.y,x.z,w};}
+inline float phase(float x){return x-floorf(x);}
+inline float sat(float x){return fmaxf(0,fminf(x,1));}
+inline float sm(float a,float b,float x){x=sat((x-a)/(b-a));return x*x*(3-2*x);}
+inline float ease(float a,float b,float x){x=sat((x-a)/(b-a));return x*x*x*(10+x*(6*x-15));}
+inline float lin(float a,float b,float x){return sat((x-a)/(b-a));}
+inline float io(float a,float b,float c,float d,float x){return sm(a,b,x)*sm(d,c,x);}
+inline float gau(float x){return expf(-x*x);}
+template<typename T> T ler(T a,T b,float k){return a+(b-a)*k;}
+inline float ler(float a,float b,float k){return a+(b-a)*k;}
+inline unsigned mash(unsigned i){i=(i^(i>>16))*0x7feb352dU;i=(i^(i>>15))*0x846ca68bU;return i^(i>>16);}
+inline float rnd(unsigned i){return float(mash(i)&0xffffff)/16777216.f;}
+inline float rn(unsigned i){return 2*rnd(i)-1;}
+inline V rv(unsigned i){return {rn(i*671+43),rn(i*624+54),rn(i*621+89)};}
+constexpr V X={1,0,0},Y={0,1,0},Z={0,0,1},O={0,0,0};
+inline V rgb(unsigned c){return V{float(c>>16&255),float(c>>8&255),float(c&255)}*(1.f/255);}
+inline M axes(V x,V y,V z,V p=O){return M{q(x,0),q(y,0),q(z,0),q(p)};}
+const M I=matrix_identity_float4x4;
+inline M T(V d){M m=I;m.columns[3]=q(d);return m;}
+inline M T(float a,float b,float c){return T(V{a,b,c});}
+inline M S(float x,float y,float z){return axes(x*X,y*Y,z*Z);}
+inline M S(float x){return S(x,x,x);}
+inline M S(V x){return S(x.x,x.y,x.z);}
+inline M R(V a,float k){return simd_matrix4x4(simd_quaternion(k*rad,normalize(a)));}
+inline M RX(float a){float c=cosf(a*rad),s=sinf(a*rad);return axes(X,c*Y+s*Z,c*Z-s*Y);}
+inline M RY(float a){float c=cosf(a*rad),s=sinf(a*rad);return axes(c*X-s*Z,Y,s*X+c*Z);}
+inline M RZ(float a){float c=cosf(a*rad),s=sinf(a*rad);return axes(c*X+s*Y,c*Y-s*X,Z);}
+inline V pt(M m,V a=O){return (m*q(a)).xyz;}
+inline V dir(M m,V a){return (m*q(a,0)).xyz;}
+inline M aim(V eye,V target,V up=Y){
+ V z=normalize(eye-target);V x=normalize(cross(fabsf(dot(z,up))>.9999?Z:up,z));
+ return axes(x,cross(z,x),z,eye);
+}
+inline M along(V a,V b,V side=Z){
+ V y=normalize(b-a);V x=normalize(cross(y,fabsf(dot(y,side))>.999?X:side));
+ return axes(x,y,cross(x,y),(a+b)*.5f);
+}
+inline M invRigid(M m){
+ V p=pt(m);m.columns[3]=q(O);m=simd_transpose(m);return m*T(-p);
+}
+inline M lens(float fov,float aspect=0.75,float n=.032,float f=440.f){
+ float k=1/tanf(fov*.5f*rad);return M{Q{k/aspect,0,0,0},Q{0,k,0,0},Q{0,0,f/(n-f),-1},Q{0,0,f*n/(n-f),0}};
+}
+inline M ortho(float r,float n,float f){
+ return M{Q{1/r,0,0,0},Q{0,1/r,0,0},Q{0,0,1/(n-f),0},Q{0,0,n/(n-f),1}};
+}
+inline V bez(V a,V b,V c,V d,float t){
+ float u=1-t;return a*(u*u*u)+b*(3*u*u*t)+c*(3*u*t*t)+d*(t*t*t);
+}
+struct Key{float t;V p;float tight=.23;};
+V path(float t,std::initializer_list<Key> ks){
+ auto b=ks.begin(),e=ks.end()-1;if(t<=b->t)return b->p;if(t>=e->t)return e->p;
+ auto i=b;while(i<e-1&&t>i[1].t)++i;
+ auto tan=[&](const Key*k){
+  if(k==b)return (b[1].p-b->p)/(b[1].t-b->t)*(1-k->tight);
+  if(k==e)return (e->p-e[-1].p)/(e->t-e[-1].t)*(1-k->tight);
+  float s1=k->t-k[-1].t,s2=k[1].t-k->t;
+  V a=(k->p-k[-1].p)/s1,bb=(k[1].p-k->p)/s2;
+  float aa=length(a),ab=length(bb);
+  if(aa<1e-6||ab<1e-6)return O;
+  return (a/aa+bb/ab)*(aa*ab/(aa+ab))*(1-k->tight);
+ };
+ float d=i[1].t-i->t;return bez(i->p,i->p+tan(i)*(d/3),i[1].p-tan(i+1)*(d/3),i[1].p,(t-i->t)/d);
+}
+struct Uniform{
+ M vp,cam,sun;
+ Q meta,opt,ambient,key,keyCol,sky,low,fog,grade,post,tilt;
+ Q lp[8],lc[8];
+};
+struct Vertex{Q p,n;D uv,pad;};
+struct Instance{M m;Q col,extra,st;};
+struct Brush{
+ V c;float mat,glow,spec,detail;Q st;
+ Brush(V color,float m=0,float e=0,float r=.15,float d=1,Q coord={0,0,1,1}):c(color),mat(m),glow(e),spec(r),detail(d),st(coord){}
+ Brush(unsigned c,float m=0,float e=0,float r=.15,float d=1):Brush(rgb(c),m,e,r,d){}
+ Brush light(float t)const{return Brush(c,mat,t,spec,detail,st);}
+ Brush tint(float t)const{return Brush(c*t,mat,glow,spec,detail,st);}
+ Brush pattern(int k)const{return Brush(c,k,glow,spec,detail,st);}
+ Brush map(Q uv)const{return Brush(c,mat,glow,spec,detail,uv);}
+};
+constexpr unsigned midnight=0x122339,lapis=0x143e60,lagoon=0x276663,celadon=0x569485,vermilion=0xC32F24,claret=0x69191E,flax=0xE8BB80,paper=0xffe7c0,ink=0x171622,wood=0x653727;
+const Brush gold(0xd89d51,2,.048,.81),gilt(0xf4c478,2,.09,.94),bronze(0x825031,2,.01,.62),ebony(0x241a23,0,0,.24),ivory(0xffebcc,0,.025,.12),veil(0xa72823,3,.018,.17),red(0xd92d21,3,.11,.24),light(0xffcc73,9,1.37,.45),night(0x0e1a2b,0),jade(0x20615d,0,.023);
+inline float dissolve=0;
+struct G {
+ vector<Vertex> verts;vector<uint32_t> idx;vector<Instance> items;
+ void push(V p,V n,D t=D{0,0}){verts.push_back({q(p),q(n,0),t,{}});}
+ void face(int a,int b,int c){idx.push_back(a);idx.push_back(b);idx.push_back(c);}
+ void quad(int a,int b,int c,int d){face(a,b,c);face(a,c,d);}
+ void plane(V mid,V a,V b){
+  int base=verts.size();V n=normalize(cross(a,b));
+  push(mid-a-b,n,{0,1});push(mid+a-b,n,{1,1});push(mid+a+b,n,{1,0});push(mid-a+b,n,{0,0});
+  quad(base,base+1,base+2,base+3);
+ }
+ void revolve(vector<D>l,int n=32,float from=0,float to=twopi){
+  int base=verts.size();
+  for(int j=0;j<l.size();++j){
+   D a=l[j],b=l[std::min(j+1,(int)l.size()-1)]-l[std::max(j-1,0)];
+   for(int i=0;i<=n;i++){
+    float u=float(i)/n,t=ler(from,to,u);
+    V r=V{cosf(t),0,-sinf(t)};
+    push(a.x*r+a.y*Y,normalize(b.y*r-b.x*Y),{u,float(j)/(l.size()-1)});
+    if(i&&j){int k=base+j*(n+1)+i;quad(k-n-2,k-n-1,k,k-1);}
+   }
+  }
+ }
+ template<class F>void grid(int w,int h,F fn,bool flip=false){
+  int start=verts.size();
+  for(int j=0;j<=h;++j)for(int i=0;i<=w;++i){
+   float u=float(i)/w,vv=float(j)/h;
+   push(fn(u,vv),O,{u,1-vv});
+   if(i&&j){int k=start+j*(w+1)+i;if(flip)quad(k-w-2,k-1,k,k-w-1);else quad(k-w-2,k-w-1,k,k-1);}
+  }
+  for(int j=0;j<=h;j++)for(int i=0;i<=w;i++){
+   int k=start+j*(w+1)+i;
+   V a=verts[k+(i<w)].p.xyz-verts[k-(i>0)].p.xyz;
+   V b=verts[k+(j<h)*(w+1)].p.xyz-verts[k-(j>0)*(w+1)].p.xyz;
+   V N=cross(a,b);if(length(N)<1e-9)N=Z;verts[k].n=q(normalize(N)*(flip?-1.f:1.f),0);
+  }
+ }
+ void add(M m,Brush b){
+  items.push_back({m,q(b.c,b.glow),{b.mat,b.spec,b.detail,dissolve},b.st});
+ }
+ void tube(const vector<V>&pts,float r,int sides=6,bool taper=false){
+  int l=pts.size(),base=verts.size();V n={0,0,1};
+  for(int i=0;i<l;i++){
+   float f=(float)i/(l-1);
+   V z=normalize(pts[std::min(l-1,i+1)]-pts[std::max(0,i-1)]);
+   if(fabsf(dot(z,n))>.999)n=Y;
+   V b=normalize(cross(z,n));n=cross(b,z);
+   float rr=taper?r*(.001f+.999f*sinf(pi*f)):r;
+   for(int k=0;k<=sides;k++){
+    float u=float(k)/sides;V nn=n*cosf(u*twopi)+b*sinf(u*twopi);
+    push(pts[i]+rr*nn,nn,{u,f});
+    if(k&&i){int j=(int)verts.size()-1;quad(j-sides-2,j-sides-1,j,j-1);}
+   }
+  }
+ }
+};
+struct Atelier {
+ vector<G> ms;int fixed=0,used=0;
+ std::map<string,int> dict;
+ int plane,cube,ball,bead,orb,rod,taper,disc,ring,slim,hoop,gem,spark,star,pyramid,cone,block;
+ int save(G g){int i=ms.size();ms.push_back(std::move(g));return i;}
+ template<class F>int cached(const string&k,F fn){
+  auto p=dict.find(k);if(p!=dict.end())return p->second;G g;fn(g);return dict[k]=save(std::move(g));
+ }
+ G& dyn(){if(used==dynamic.size())dynamic.emplace_back();G&g=dynamic[used++];g.verts.clear();g.idx.clear();g.items.clear();return g;}
+ vector<G> dynamic;
+ void reset(){used=0;for(auto&g:ms)g.items.clear();}
+ void go(int i,M m,Brush b){ms[i].add(m,b);}
+ int sphere(int n,int k){
+  G g;vector<D>l;for(int i=0;i<=k;i++){float a=(float(i)/k-.5f)*pi;l.push_back(D{cosf(a),sinf(a)});}
+  g.revolve(l,n);return save(g);
+ }
+ int tor(float r,int n,int k){
+  G g;vector<D>l;for(int i=0;i<=k;i++){float a=twopi*i/k;l.push_back(D{1+r*cosf(a),r*sinf(a)});}g.revolve(l,n);return save(g);
+ }
+ int lathe(vector<D>p,int n=32){G g;g.revolve(p,n);return save(g);}
+ Atelier(){
+  ms.reserve(640);dynamic.reserve(1500);
+  G h;h.plane(O,X*.5f,Y*.5f);plane=save(h);
+  h=G{};
+  for(float i:{-1.f,1.f}){
+   h.plane(X*(.5f*i),Y*.5f,Z*(.5f*i));h.plane(Y*(.5f*i),Z*.5f,X*(.5f*i));h.plane(Z*(.5f*i),X*.5f,Y*(.5f*i));
+  }
+  cube=save(h);ball=sphere(24,14);bead=sphere(9,6);orb=sphere(54,34);gem=sphere(6,3);
+  rod=lathe({D{0,-.5},D{1,-.5},D{1,-.47},D{1,.47},D{1,.5},D{0,.5}},12);
+  taper=lathe({D{0,-.5},D{1,-.5},D{1,-.49},D{.68,.48},D{.66,.5},D{0,.5}},16);
+  disc=lathe({D{0,-.5},D{.95,-.5},D{.983,-.445},D{1,-.27},D{1,.27},D{.983,.445},D{.95,.5},D{0,.5}},48);
+  ring=tor(.046,64,9);slim=tor(.009,84,6);hoop=tor(.118,48,10);
+  cone=lathe({D{0,-.5},D{1,-.5},D{.97,-.47},D{0,.5}},22);
+  pyramid=lathe({D{0,-.5},D{1,-.5},D{.95,-.45},D{0,.5}},4);
+  for(int k:{4,8}){
+   G m;m.push(Z*.095f,Z);m.push(-Z*.095f,-Z);
+   for(int i=0;i<k*2;i++){float t=pi*i/k,f=i%2?.16f:(i%4?.67f:1.f);
+    V p=V{sinf(t),cosf(t),0}*f;m.push(p,normalize(p+.32f*Z));int a=i+2,b=(i+1)%(2*k)+2;m.face(0,b,a);m.face(1,a,b);}
+   (k==4?spark:star)=save(m);
+  }
+ }
+} art;
+inline void draw(int id,M m,Brush b){art.go(id,m,b);}
+inline void panel(M m,float w,float h,Brush b){draw(art.plane,m*S(w,h,1),b);}
+inline void box(M m,V size,Brush b){draw(art.cube,m*S(size),b);}
+inline void egg(M m,V size,Brush b){draw(art.ball,m*S(size),b);}
+inline void bead(M m,float r,Brush b){draw(art.bead,m*S(r),b);}
+inline void bulb(M m,float r,Brush b){draw(art.ball,m*S(r),b);}
+inline void drum(M m,float r,float h,Brush b){draw(art.disc,m*S(r,h,r),b);}
+inline void rod(M m,float r,float h,Brush b){draw(art.rod,m*S(r,h,r),b);}
+inline void join(M m,V a,V b,float r,Brush col,int id=-1,float yscale=1){
+ float f=length(a-b);if(f<1e-5)return;draw(id<0?art.rod:id,m*along(a,b)*S(r,f*yscale,r),col);
+}
+inline void dotring(M m,float r,Brush b,int type=0){draw(type==0?art.ring:type==1?art.slim:art.hoop,m*RX(90)*S(r),b);}
+inline void dial(M m,float r,float h,Brush b){drum(m*RX(90),r,h,b);}
+inline void thread(M m,vector<V> pts,float r,Brush b,bool taper=false,int n=6){
+ G&g=art.dyn();g.tube(pts,r,n,taper);g.add(m,b);
+}
+template<class F>void curve(M m,int k,float r,Brush b,F fn,bool taper=false,int n=6){
+ vector<V>pts;pts.reserve(k+1);for(int i=0;i<=k;i++)pts.push_back(fn(float(i)/k));thread(m,pts,r,b,taper,n);
+}
+inline void cubic(M m,V a,V b,V c,V d,float r,Brush col,int k=20,bool taper=false){
+ curve(m,k,r,col,[=](float u){return bez(a,b,c,d,u);},taper);
+}
+struct Stage{
+ Uniform u={};float time=0;int lamps=0;float mix=0,screen=0;int mask=0;
+ V eye,look;float fov,roll;
+ void camera(V e,V l,float angle=49,float bank=0,float focus=0,float dof=.16f,V up=Y){
+  eye=e;look=l;fov=angle;roll=bank;
+  u.cam=aim(e,l,up)*RZ(bank);u.vp=lens(angle)*invRigid(u.cam);
+  u.opt={tanf(angle*.5*rad),focus>0?focus:length(l-e),dof,.032};
+ }
+ void sunlight(V towards,V cent,float area=18,V col={1.12,.94,.76},V amb={.47,.53,.65}){
+  towards=normalize(towards);
+  u.sun=ortho(area,.05,230)*invRigid(aim(cent+towards*108,cent));
+  u.key=q(towards);u.keyCol=q(col);u.ambient=q(amb);
+ }
+ void air(unsigned sky,unsigned horizon,unsigned haze,float den=.017,float bias=0,float gain=1){
+  u.sky=q(rgb(sky),gain);u.low=q(rgb(horizon),bias);u.fog=q(rgb(haze),den);
+ }
+ void lamp(V p,float reach,unsigned col,float k=1){
+  if(lamps<8){u.lp[lamps]=q(p,reach);u.lc[lamps]=q(rgb(col),k);lamps++;}
+ }
+ M face(V p){return axes(u.cam.columns[0].xyz,u.cam.columns[1].xyz,u.cam.columns[2].xyz,p);}
+ void sparkle(V p,float r,float rot=0,Brush b=light){draw(art.spark,face(p)*RZ(rot)*S(r),b);}
+ Stage(float t):time(t){
+  camera({0,2,6},{0,2,0});sunlight({-4,8,4},{0,0,0});air(0x101632,0x4f6686,0x3b5176);
+  u.grade={1,1,1,1};u.post={.18,.8,1,0};u.tilt={0,0,0,0};
+ }
+};

@@ -1,0 +1,3 @@
+#import <Metal/Metal.h>
+#import <Foundation/Foundation.h>
+int main(){@autoreleasepool{id<MTLDevice> device=MTLCreateSystemDefaultDevice(); if(device){ NSLog(@"%@",device.name);return 0;}return 1;}}

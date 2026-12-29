@@ -1,0 +1,37 @@
+"""Review 2. Assert no doubled issue name or overlapping folder labels."""
+from .scene import render,STEPS
+from director.stage import Kit,Image,ImageDraw,RES,Path
+from itertools import combinations
+import json
+DIR=Path(__file__).resolve().parent
+class Inspect(Kit):
+ def text(self,im,txt,x,y,size,color=(249,249,253),weight='medium',anchor='lm',alpha=1,tracking=0):
+  if size>=20 and alpha>0.001 and anchor=='mm' and txt in (*STEPS,'去看雪'):
+   m,_=self._textmask(txt,size,weight,tracking)
+   self.labels.append((txt,x,y,m.width/self.s,m.height/self.s))
+  return super().text(im,txt,x,y,size,color,weight,anchor,alpha,tracking)
+def main():
+ k=Inspect()
+ data=[]
+ for name,start,stop,box,cols,w in [('fold',8878,8902,(260,94,700,482),6,238),('sweep',10576,10612,(195,240,895,413),3,468),('repeat',10748,10784,(195,231,895,575),4,348)]:
+  x,y,r,b=box
+  h=round(w*(b-y)/(r-x)); sheet=Image.new('RGB',(cols*w,((stop-start+cols-1)//cols)*(h+16)))
+  pen=ImageDraw.Draw(sheet)
+  gaps=[];maximum=0
+  for f in range(start,stop):
+   k.labels=[]
+   im=render(k,f,None)
+   same=sum(1 for l in k.labels if l[0]=='去看雪')
+   assert same<=1, (f,k.labels)
+   maximum=max(maximum,same)
+   for a,c in combinations(k.labels,2):
+    if a[0] in STEPS and c[0] in STEPS and abs(c[2]-a[2])<=(a[4]+c[4])*.5:
+     gap=abs(c[1]-a[1])-(a[3]+c[3])*.5
+     assert gap>24,(f,gap,a,c)
+     gaps.append(gap)
+   i=f-start;px=i%cols*w;py=i//cols*(h+16)
+   sheet.paste(im.crop(box).resize((w,h),RES.LANCZOS),(px,py));pen.text((px+7,py+h+1),str(f),fill='white')
+  sheet.save(DIR/f'recheck-{name}.jpg',quality=92)
+  data.append({'interval':[start,stop],'issue_label_max':maximum,'adjacent_step_text_min_gap':round(min(gaps),1) if gaps else None})
+ (DIR/'labels.json').write_text(json.dumps(data,indent=2)+'\n');print(data)
+if __name__=='__main__':main()

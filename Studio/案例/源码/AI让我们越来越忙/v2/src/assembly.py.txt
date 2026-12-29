@@ -1,0 +1,59 @@
+"""V2 preserves untouched coded GOPs, both sound and caption masters are re-timed once."""
+import sys,os,json,subprocess as sp
+from pathlib import Path
+from finish import fast,index,signature,encode,r,ff,stem
+from colour import inspect,check
+N=16200
+old=Path('../v1/edit')
+here=Path('edit')
+P='AI让我们越来越忙·底片.mp4'
+S='合字无声.mp4'
+A='AI让我们越来越忙-v2-4K60-中英字幕.mp4'
+pad=here/'校对汇合'
+pad.mkdir(exist_ok=True,parents=True)
+(here/'校对字幕').mkdir(exist_ok=True)
+Path('delivery').mkdir(exist_ok=True)
+PL=[(0,341),(1125,1290),(1932,4486),(5222,5887),(14192,N)]
+SUB=[(0,227),(1128,1362),(1932,4486),(5188,5887),(14251,N)]
+def replace(src,path,folder,spans):
+ fast(src,15840)
+ sig=signature(src);keys,_=index(src)
+ args=['build/join_v2',src,path]
+ for a,b in spans:
+  f=here/folder/f'{a}-{b}.mp4'
+  fast(f,b-a)
+  assert signature(f)==sig,(f,signature(f),sig)
+  assert a in keys and (b in keys or b==N)
+  args.extend([a,f])
+ if not path.exists():r(args)
+ fast(path,N)
+ print('checked',path,flush=True)
+def plate():
+ replace(old/P,here/P,'校对底片',PL)
+def burn():
+ source=old/'读页'/S
+ encode(source,SUB,here/P)
+ replace(source,pad/S,'校对字幕',SUB)
+def mux():
+ fast(pad/S,N)
+ assert not (Path('delivery')/A).exists()
+ path=pad/A
+ if not path.exists():
+  r(ff+['-i',pad/S,'-i',stem,'-map','0:v:0','-map','1:a:0','-map_metadata','-1','-c','copy','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart+write_colr','-video_track_timescale','60000','-movie_timescale','240000','-metadata:s:a:0','language=zho','-metadata','title='+A[:-4],path])
+ assert check(inspect(path))
+ os.replace(path,Path('delivery')/A)
+ print('Verified',A)
+def compare():
+ pairs=[(old/P,here/P,PL),(old/'读页'/S,pad/S,SUB)]
+ rows=[]
+ for f1,f2,spans in pairs:
+  first=dict(index(f1,True)[1]);out=dict(index(f2,True)[1]);keep=0
+  assert len(out)==N
+  for t in range(N):
+   if not any(a<=t<b for a,b in spans):
+    assert first[t]==out[t],(f2,t);keep+=1
+  rows.append(dict(before=str(f1),after=str(f2),new_ranges=spans,identical_frames=keep,count=N))
+  print(f2,'unchanged',keep,flush=True)
+ Path('qa/旧镜头帧比对.json').write_text(json.dumps(rows,indent=1,ensure_ascii=False))
+if __name__=='__main__':
+ for arg in sys.argv[1:]:{'plate':plate,'burn':burn,'mux':mux,'compare':compare}[arg]()

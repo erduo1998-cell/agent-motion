@@ -1,0 +1,90 @@
+"""第三条。原片最后的蓝眼睛接到同一姿态的三维镜头；前景和天气不切。"""
+from polar import *
+from minnow import onefish,path
+NIGHT='#020F15'
+def spray(p,u):
+ if not -.094<u<1.68:return
+ t=max(0,u-.033)
+ rush=sm(t,.005,.136)*(1-sm(t,.183,.62))
+ p.glow(839,811,286+650*t,153+384*t,'#C0DBEC',.38*rush)
+ for j in range(152):
+  phi=-.27+1.38*sin(j*2.39996)+(pi if j%2 else 0);speed=.27+.73*(.5+.5*sin(j*134.236))
+  start=.012+.057*(1-speed);a=max(0,t-start);drag=1-exp(-a*3.45)
+  h=7.7+57.17*speed;d=drag*speed
+  x=835+cos(phi)*927*d
+  y=809+sin(phi)*219*d+271*a*a-118*d
+  size=1.59+7.37*(.55+.45*cos(167.214*j))**3
+  fade=sm(a,0,.06)*(1-sm(a,.10+.093*speed,.38+.52*speed))
+  if fade>.001:
+   p.box(x,y,size+(h*exp(-a*8.4)),size,'#CAEAF7',size*.5,fade*(.17+.29*speed),rz=math.degrees(math.atan2(486*sin(phi)+570*a,857*cos(phi))),soft=size*.132)
+ for j in (-1,1):
+  p.glow(838+j*496*rise(t,0,.67),803+21*sin(t*8.25),291+130*t,84+180*t,'#D7EBFA',rush*.28,rz=j*12)
+@lru_cache(1)
+def sea_mesh():
+ u,v=plane(440,268)
+ return grid(xyz((u-.5)*3870,0,v*2020-1100))
+def mountain(p,t,m,bolt):
+ u=m['u'];sc=m['sc']
+ k=m['l'];iy=529+18*m['sw']+217*k-38*sm(u,1,3.78)
+ iy+=12*m['hit']-6*bump(u,.21,.21)
+ scale=1.106+.032*m['sw']+.073*k
+ w=1920*scale;h=804*scale
+ p.img(PHOTO,800,iy,w,h,mode=29,params=(p.t,bolt,1.,0),bleed=0)
+ sea=iy+285*scale
+ energy=sm(t,245.6,249.69)*(1-sm(u,-3.42,-1.55))
+ start=iy+217*scale
+ if start<1069:
+  dy=1140-start
+  p.box(800,start+dy*.5,1810,dy,NIGHT,0,.36+.61*energy,mode=27,params=(p.t-228.6,.29+.9*energy,bolt,0),bleed=0)
+ tide=swell(t,247.13,248.979,252.66,253.27)
+ if tide>.001:
+  w=world(p,f=1390)
+  w.shape('break',sea_mesh,25,x=800,y=934-27*tide,z=0,p=(p.t-234.72,1.42*energy,bolt,0))
+  p.img(w.end('ocean'),800,600,1600,1200,a=tide)
+ if energy>.003:
+  p.box(800,545,1770,1190,'#DBF4FF',0,.825,mode=28,bleed=0,params=(p.t-230.,energy,0,0))
+ for j in range(9):
+  phase=j*.398
+  xx=((j*1285.41)-(p.t-238.88)*40*(j+2)/6)%2350-340
+  opacity=(.123+.033*energy)*sm(xx,-314,0)*(1-sm(xx,1478,1973))
+  p.glow(xx,iy+109+24*sin(p.t*.99+phase),386+58*j,64+6*j,'#B7D6E5',opacity,rz=-4+4*sin(j*6.1))
+ dust(p,11,.68+.4*energy,111,800,iy+23,1700,277,-149,-101,'#DDF0F8')
+def credits(p,t):
+ k=swell(t,240.35,240.93,242.63,243.149)
+ if k>.0001:
+  cap(p,'我想的第三条',800,51,34,GOLD,k,'pm',.175)
+  for i in (-1,1):p.line(800+i*166,51,800+i*(166+149*k),51,1.8,GOLD,k*.71)
+def sequence(p,t):
+ m=mood(p,t);u=m['u']
+ p.grain=.70
+ flat(p,NIGHT);op=sm(t,245.09,246.93)
+ sec=inter(t,240.04,0,243.37,2.945,244.94,3.885,246.24,5.08,246.93,5.956,fn=lin)
+ bolt=.41*bump(t,247.951,.086)+.22*bump(t,248.119,.069)+.42*bump(t,250.217,.13)+.321*bump(t,251.519,.11)
+ sea=swell(t,245.84,250.28,252.41,253.59);hit=m['hit']
+ sw=(sin(p.t*24.18)+.52*cos(p.t*46.05))*sea*4.82+hit*8
+ sh=(cos(p.t*13.23)+.55*sin(p.t*26.73))*sea*6.29+hit*12
+ if t<246.93:
+  sc=mix(.84,1.106,sm(t,240.76,243.55))
+  with p.group(800+sw,529+sh,rz=.38*sea*sin(13*t)):
+   p.img(bvideo(p,sec),0,0,1920*sc,804*sc,lod=-.2)
+ if op>0:
+  im=catmesh(p,m,bolt)
+  with p.group(800+sw,530+sh,rz=.53*sea*sin(13*t)+.6*hit,anchor=(800,530),s=1.019+.025*sea+.012*hit):
+   p.img(im,800,600,1600,1200,a=op)
+   with p.group(a=op):mountain(p,t,m,bolt)
+   spray(p,u)
+   if u>.05:onefish(p,u)
+   if sea>.001:
+    p.box(800,565,1697,1111,'#021429',0,.12*sea,to='#06122C')
+    p.glow(314,696,626,474,'#DCECFD',bolt*.32)
+    p.glow(917,526,1266,297,'#AEDEE9',bolt*.14)
+    p.glow(472,548,543,344,'#FFB265',.056*sea)
+   # 室外大雪，近机位较虚，保持眉眼清晰
+   dust(p,18,.48*op,149,800,487,1710,1219,86,138,'#D3EAF4')
+   dust(p,23,.25*op,56,800,548,1740,1177,102,230,'#EFFAFF')
+ er=sm(t,241,243.41);h=sm(t,252.72,253.817)
+ y1=197-110*er-71*h;y2=862+109*er+48*h
+ p.box(800,y1*.5-3,1720,y1+6,NIGHT)
+ p.box(800,(1200+y2)*.5,1720,1201-y2,NIGHT)
+ credits(p,t)
+

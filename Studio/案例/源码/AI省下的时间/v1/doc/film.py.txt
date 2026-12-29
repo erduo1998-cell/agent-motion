@@ -1,0 +1,93 @@
+"""等雨停 / 60 Hz / camera and lab. All source paths relative to this file."""
+from pathlib import Path
+import sys,os,argparse,subprocess as sp,ctypes as c,time
+import numpy as np
+from PIL import Image
+ROOT=Path(__file__).resolve().parent
+os.chdir(ROOT)
+S=ROOT/'src'
+def compile_native():
+ libs=[S/'cinema.mm',*S.glob('*.hpp')]
+ if not (S/'city.dylib').exists() or max(p.stat().st_mtime for p in libs)>(S/'city.dylib').stat().st_mtime:
+  sp.run(['clang++','-fobjc-arc','-O3','-Wno-deprecated-declarations','-std=c++17','-dynamiclib','-framework','Metal','-framework','Foundation','src/cinema.mm','-o','src/city.dylib'],check=True)
+def make_atlas(printed=False):
+ if printed:
+  with Image.open(ROOT/'art/印刷纹理.png') as source:
+   if source.size!=(4096,4096):raise ValueError('atlas must be 4096×4096')
+   return np.ascontiguousarray(source.convert('RGBA'))
+ atlas=Image.new('RGBA',(4096,4096),(255,255,255,0))
+ if (S/'letter.py').exists():
+  sys.path.insert(0,str(S));import letter
+  letter.draw(atlas)
+ return np.ascontiguousarray(atlas)
+def write_art():
+ output=ROOT/'art'
+ output.mkdir(exist_ok=True)
+ full=Image.fromarray(make_atlas())
+ full.save(output/'印刷纹理.png')
+ full.crop((0,0,4096,1120)).save(output/'片名.png')
+ full.crop((1664,3328,3968,3968)).save(output/'车票.png')
+class Engine:
+ def __init__(self,w,aa,grade,expose,printed=False):
+  self.expose=expose
+  compile_native()
+  lib=c.CDLL(str(S/'city.dylib'))
+  lib.city_init.argtypes=[c.c_int,c.c_int,c.c_int,c.c_int,c.c_char_p,c.c_void_p,c.c_void_p]
+  lib.city_frame.argtypes=[c.c_float,c.c_void_p,c.c_int,c.c_float]
+  self.h=h=w*3//4;self.w=w;self.lib=lib
+  shader=(S/'develop.metal').read_text().replace('#include_rain',(S/'rain.metal').read_text()).encode()
+  n=np.random.default_rng(701384).integers(0,256,(1024,1024,4),dtype=np.uint8)
+  art=make_atlas(printed)
+  rc=lib.city_init(w,h,aa,grade,shader,art.ctypes.data,n.ctypes.data)
+  if rc:raise SystemExit('GPU unavailable' if rc==1 else 'shader error')
+  self.image=np.empty((h,w,4),np.uint16)
+ def shoot(self,f):
+  n,shutter=(1,0)
+  if self.expose:
+   if f<120:n,shutter=5,.467
+   elif f<240:n,shutter=4,.433
+   elif f<360:n,shutter=7,.392
+   elif f<419:n,shutter=19,.312
+   elif f<455:n,shutter=5,.405
+   else:n,shutter=2,.387
+  tris=self.lib.city_frame(f,self.image.ctypes.data,n,shutter)
+  return self.image,tris
+def stills(camera,F,name):
+ tic=time.monotonic()
+ for f in F:
+  t=time.monotonic();u,n=camera.shoot(f)
+  print(f,n,'tris',round((time.monotonic()-t)*1000),'ms',flush=True)
+  Image.fromarray((u>>8).astype(np.uint8)).convert('RGB').save(f'review/{name}-{f:04}.jpg',quality=97,subsampling=0)
+ print(len(F)/(time.monotonic()-tic),'fps')
+def film(camera,a,b,path):
+ if not 0<=a<b<=924:raise ValueError
+ tic=time.monotonic()
+ args=['ffmpeg','-nostdin','-loglevel','error','-y','-f','rawvideo','-pix_fmt','rgba64le','-s',f'{camera.w}x{camera.h}','-r','60','-i','-','-an','-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=accurate_rnd+full_chroma_int,format=yuv422p10le,setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709','-c:v','prores_ks','-profile:v','2','-threads','6','-vendor','apl0','-bsf:v','prores_metadata=color_primaries=bt709:color_trc=bt709:colorspace=bt709','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+write_colr+faststart','-video_track_timescale','60000',path]
+ with sp.Popen(args,stdin=sp.PIPE) as p:
+  for f in range(a,b):
+   pix,n=camera.shoot(f)
+   p.stdin.write(memoryview(pix).cast('B'))
+   if f%24==0 or f==b-1:
+    print(f,round((f-a+1)/(time.monotonic()-tic),2),'fps',n,flush=True)
+  p.stdin.close()
+  assert p.wait()==0
+if __name__=='__main__':
+ p=argparse.ArgumentParser()
+ p.add_argument('frames',nargs='*',type=int,default=[50])
+ p.add_argument('--preview',default='sample')
+ p.add_argument('--width',type=int,default=1024)
+ p.add_argument('--grade',type=int,default=0)
+ p.add_argument('--aa',type=int,default=4)
+ p.add_argument('--film',nargs=2,type=int)
+ p.add_argument('--path',default='review/render.mov')
+ p.add_argument('--build',action='store_true')
+ p.add_argument('--expose',action='store_true')
+ p.add_argument('--printed',action='store_true',help='Use the saved printed atlas without loading fonts')
+ p.add_argument('--write-art',action='store_true',help='Rebuild the saved atlas and title layers')
+ args=p.parse_args()
+ if args.build: compile_native();raise SystemExit
+ if args.write_art: write_art();raise SystemExit
+ (ROOT/'review').mkdir(exist_ok=True)
+ cam=Engine(args.width,args.aa,args.grade,args.expose,args.printed)
+ if args.film: film(cam,*args.film,args.path)
+ else: stills(cam,args.frames,args.preview)

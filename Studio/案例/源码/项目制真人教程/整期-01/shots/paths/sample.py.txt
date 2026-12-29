@@ -1,0 +1,29 @@
+from .scene import *
+from time import perf_counter
+import sys
+def samples(frames,w,num,col=3):
+ k=Kit(1); p=Plates(k)
+ h=int(w*.75)
+ im=Image.new("RGB",(col*w,(h+21)*math.ceil(len(frames)/col)),(1,3,11))
+ times=[]
+ try:
+  for j,f in enumerate(frames):
+   start=perf_counter()
+   plate=p(f) if any(l<=f<r for l,r in LIVE) else None
+   out=render(k,f,plate)
+   times.append(perf_counter()-start)
+   if w!=960:out=out.resize((w,h),Image.Resampling.LANCZOS)
+   x,y=(j%col)*w,(j//col)*(h+21)
+   im.paste(out,(x,y))
+   ImageDraw.Draw(im).text((x+7,y+h+3),str(f),fill=WHITE)
+ finally:p.close()
+ im.save(ROOT/'shots'/'paths'/('proof'+str(num)+'.jpg'),quality=94,subsampling=0)
+ print('proof',num,round(sum(times)/len(times)*1000,3),'ms/frame')
+if __name__=='__main__':
+ if len(sys.argv)>1:
+  samples([int(f) for f in sys.argv[1:]],480,'inspect',3)
+ else:
+  samples([12791,12825,12842,12878,12947,13008,13028,13054,13092,13098,13261,13290,13326,13397,13442,13449,13465,13545,13632,13741,13773],364,1)
+  samples([13853,13964,13979,14009,14048,14076,14095,14132,14184,14231,14271,14289,14318,14350,14378,14521,14566,14617,14667,14680,14797],364,2)
+  samples([14824,14868,14925,14979,15027,15084,15168,15219,15250,15278,15304,15318,15351,15365,15505,15518,15529,15854],400,3)
+  samples([15868,15907,15945,15968,15994,16014,16040,16068,16085,16090,16133,16205],400,4)

@@ -1,0 +1,84 @@
+#pragma once
+// The hand and split mouse are sculpted as one pair. The fingertips follow the
+// curved button surface without pressing it. Local +Z is toward the screen.
+int fingerMesh[3],thumbMesh,mouseTop,mouseBase;
+inline float backHeight(float x,float z){
+ float px=powf(fabs(x/.087f),2.6f),pz=powf(fabs(z/.147f),2.6f);
+ return .027f+.058f*powf(max(0.f,1-px-pz),.542f)-.012f*z/.147f;
+}
+inline int mouseShell(bool base){
+ beginShape();
+ grid(112,29,[&](float u,float h){
+  auto pos=[&](float f,float b){
+   float angle=tau*f;
+   float w=base?.991f+.006f*sinf(b*PI):sinf((1-b)*PI*.5f);
+   float x=.087f*w*signedPow(sinf(angle),2.f/2.6f);
+   float z=.147f*w*signedPow(cosf(angle),2.f/2.6f);
+   float y=base?(.001f+(.027f-.0118f*z/.147f)*b):backHeight(x,z);
+   return v(x,y,z);
+  };
+  V p=pos(u,h);float b=clamp(h,.002,.998);
+  V n=norm(1.e6f*cross(pos(u+.00021,b)-pos(u-.00021,b),pos(u,b+.0003)-pos(u,b-.0003)));
+  return Vertex{w(p,u),w(n,h)};
+ });
+ return endShape();
+}
+struct Fingertip{V a,b,c,d;float r;};
+static Fingertip fingers[4];
+int softFinger(Fingertip spec){
+ beginShape();
+ grid(32,48,[&](float u,float h){
+  auto pos=[&](float f,float e){
+   // Hemisphere at either end, straight normal-transport through the two knuckles.
+   float ang=f*tau,l=clamp((e-.18f)/.64f);
+   V center=bez(spec.a,spec.b,spec.c,spec.d,l);
+   V n=norm(bez((spec.b-spec.a)*3.f,(spec.c-spec.b)*3.f,(spec.d-spec.c)*3.f,l));
+   V right=norm(cross(Y,n)),up=norm(cross(n,right));
+   float r=spec.r*(1-.06*l+.038*sin(2*PI*l));
+   float a=(e<.18?(e-.18f)/.18f:e>.82?(e-.82f)/.18f:0.f)*PI*.5;
+   return center+n*(r*sinf(a))+(right*cosf(ang)+up*sinf(ang))*(r*cosf(a));
+  };
+  V p=pos(u,h);float b=clamp(h,.0015,.9985);
+  V n=norm(1.e6f*cross(pos(u+.001,b)-pos(u-.001,b),pos(u,b+.0003)-pos(u,b-.0003)));
+  return Vertex{w(p,u),w(n,h)};
+ });
+ return endShape();
+}
+void clicklessMouseInit(){
+ mouseTop=mouseShell(false);mouseBase=mouseShell(true);
+ for(int i=0;i<3;i++){
+  float x[3]={-.063,-.021,.024},z[3]={.044,.082,.087},r[3]={.018,.0201,.021};
+  V end=v(x[i],backHeight(x[i],z[i])+r[i]*1.033,z[i]);
+  fingers[i]={v(x[i]*.874,.112,-.029),v(x[i]*.971,.127,.014),end+v(.001,.012,-.024),end,r[i]};
+  fingerMesh[i]=softFinger(fingers[i]);
+ }
+ fingers[3]={v(.047,.115,-.074),v(.09,.091,-.051),v(.11,.071,-.027),v(.097,.052,.009),.025};
+ thumbMesh=softFinger(fingers[3]);
+}
+void mouseAndHand(M m,const Morning& r){
+ emit(mouseTop,m,Mat(0xf3e4c2,.37,.032,ENAMEL));
+ emit(mouseBase,m,Mat(0x182830,.43,.062,LEATHER));
+ // Seam runs along the actual curve of the shell.
+ V last=O;
+ for(int i=0;i<=27;i++){
+  float z=.004+.142*sinf(i/27.f*PI*.495);
+  V d=v(.0,backHeight(0,z),z);
+  if(i)rod(m,last,d,.0014,carbon,pinID);last=d;
+ }
+ M wheel=m*T(0,.056,.113)*Rz(.5*PI);
+ cyl(wheel,O,.021,.015,night);
+ for(int i=-4;i<=4;i++){
+  M b=wheel*Ry(.27*i+.32*r.slide);
+  block(b,v(.021,0,0),v(.002,.014,.002),oldBrass);
+ }
+ M palm=m*T(.141*r.arm,.097*r.arm+.009*r.still,-.274*r.arm)*Ry(.321*r.arm)*Rx(-.164*r.arm);
+ Mat skin=toySkin();
+ ell(palm,v(-.001,.132,-.061),v(.085,.051,.096),skin,faceID);
+ ell(palm,v(.048,.115,-.059),v(.041,.038,.059),skin);
+ emit(thumbMesh,palm,skin);
+ for(int i=0;i<3;i++){
+  emit(fingerMesh[i],palm,skin);
+  witness(i==2?"MOUSE_INDEX":i==1?"MOUSE_MIDDLE":"MOUSE_SIDE",palm*T(fingers[i].d),fingers[i].r);
+ }
+ witness("MOUSE_BODY",m,.174);
+}

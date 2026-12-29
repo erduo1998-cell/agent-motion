@@ -1,0 +1,117 @@
+/* 等雨停 - local Metal renderer. */
+#import <Metal/Metal.h>
+#import <Foundation/Foundation.h>
+#include "form.hpp"
+#include "city.hpp"
+#include "tram.hpp"
+#include "rain.hpp"
+static id<MTLDevice> gpu;
+static id<MTLCommandQueue> Qe;
+static id<MTLLibrary> library;
+static id<MTLRenderPipelineState> sky[2],paint[2],shadePipeline;
+static id<MTLComputePipelineState> dof,project;
+static id<MTLDepthStencilState> nearTest;
+static id<MTLTexture> mainHDR,mainZ,MSAA,MSZ,atlas,reflectScene,reflectDepth,shade,blurs,pixels,noise;
+static id<MTLBuffer> mesh,exposure;
+static int width,height,aa,quality,shadowSz;
+static void stop(NSString* s){fprintf(stderr,"city: %s\n",[s UTF8String]);abort();}
+static id<MTLTexture> tex(MTLPixelFormat fmt,int w,int h,int samples=1,bool shared=false,bool mips=false){
+ auto a=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:fmt width:w height:h mipmapped:mips];
+ a.storageMode=shared?MTLStorageModeShared:MTLStorageModePrivate;
+ a.usage=MTLTextureUsageShaderRead|MTLTextureUsageRenderTarget;
+ if(samples>1){a.textureType=MTLTextureType2DMultisample;a.sampleCount=samples;}
+ if(fmt!=MTLPixelFormatDepth32Float&&samples==1)a.usage|=MTLTextureUsageShaderWrite;
+ auto t=[gpu newTextureWithDescriptor:a];
+ if(!t)stop(@"Allocation failed");
+ return t;
+}
+static id<MTLRenderPipelineState> rs(NSString *v,NSString *f,int samples){
+ MTLRenderPipelineDescriptor* a=[[MTLRenderPipelineDescriptor alloc] init];
+ a.vertexFunction=[library newFunctionWithName:v];
+ if(f){a.fragmentFunction=[library newFunctionWithName:f];a.colorAttachments[0].pixelFormat=MTLPixelFormatRGBA16Float;}
+ a.depthAttachmentPixelFormat=MTLPixelFormatDepth32Float;a.rasterSampleCount=samples;
+ NSError* e=nil;auto p=[gpu newRenderPipelineStateWithDescriptor:a error:&e];if(!p)stop(e.localizedDescription);
+ return p;
+}
+static id<MTLComputePipelineState> cs(NSString *fn){
+ NSError* e=nil;auto p=[gpu newComputePipelineStateWithFunction:[library newFunctionWithName:fn] error:&e];
+ if(!p)stop(e.localizedDescription);return p;
+}
+extern "C" int city_init(int w,int h,int samples,int q,const char* src,const void* art,const void* filmNoise){
+ @autoreleasepool{
+ gpu=MTLCreateSystemDefaultDevice();if(!gpu)return 1;
+ width=w;height=h;aa=samples;quality=q;Qe=[gpu newCommandQueue];
+ NSError* e=nil;auto opt=[MTLCompileOptions new];library=[gpu newLibraryWithSource:[NSString stringWithUTF8String:src] options:opt error:&e];
+ if(!library){fprintf(stderr,"%s\n",e.localizedDescription.UTF8String);return 2;}
+ shadowSz=quality?4096:2048;
+ for(int k=0;k<=1;k++){
+  sky[k]=rs(@"fullscreen",@"atmosphere",k?aa:1);paint[k]=rs(@"scene_vertex",@"surface",k?aa:1);
+ }
+ shadePipeline=rs(@"sun_vertex",nil,1);dof=cs(@"aperture");project=cs(@"printFilm");
+ auto desc=[MTLDepthStencilDescriptor new];desc.depthCompareFunction=MTLCompareFunctionLess;desc.depthWriteEnabled=YES;
+ nearTest=[gpu newDepthStencilStateWithDescriptor:desc];
+ mainHDR=tex(MTLPixelFormatRGBA16Float,w,h,1,false,true);mainZ=tex(MTLPixelFormatDepth32Float,w,h);
+ if(aa>1){MSAA=tex(MTLPixelFormatRGBA16Float,w,h,aa);MSZ=tex(MTLPixelFormatDepth32Float,w,h,aa);}
+ shade=tex(MTLPixelFormatDepth32Float,shadowSz,shadowSz);
+ reflectScene=tex(MTLPixelFormatRGBA16Float,w,h,1,false,true);reflectDepth=tex(MTLPixelFormatDepth32Float,w,h);
+ blurs=tex(MTLPixelFormatRGBA16Float,w,h,1,false,true);
+ pixels=tex(MTLPixelFormatRGBA16Unorm,w,h,1,true);
+ exposure=[gpu newBufferWithLength:(long)w*h*8 options:MTLResourceStorageModePrivate];
+ atlas=tex(MTLPixelFormatRGBA8Unorm,4096,4096,1,true,true);
+ noise=tex(MTLPixelFormatRGBA8Unorm,1024,1024,1,true,true);
+ [atlas replaceRegion:MTLRegionMake2D(0,0,4096,4096) mipmapLevel:0 withBytes:art bytesPerRow:4096*4];
+ [noise replaceRegion:MTLRegionMake2D(0,0,1024,1024) mipmapLevel:0 withBytes:filmNoise bytesPerRow:1024*4];
+ auto b=[Qe commandBuffer];auto bl=[b blitCommandEncoder];[bl generateMipmapsForTexture:atlas];[bl generateMipmapsForTexture:noise];[bl endEncoding];[b commit];[b waitUntilCompleted];
+ mesh=[gpu newBufferWithLength:96*1024*1024 options:MTLResourceStorageModeShared];
+ return 0;}}
+static void drawSun(id<MTLCommandBuffer> b,Shot cfg,int n){
+ auto r=[MTLRenderPassDescriptor renderPassDescriptor];r.depthAttachment.texture=shade;
+ r.depthAttachment.clearDepth=1;r.depthAttachment.loadAction=MTLLoadActionClear;r.depthAttachment.storeAction=MTLStoreActionStore;
+ auto e=[b renderCommandEncoderWithDescriptor:r];[e setRenderPipelineState:shadePipeline];[e setDepthStencilState:nearTest];
+ [e setVertexBuffer:mesh offset:0 atIndex:0];[e setVertexBytes:&cfg length:sizeof(Shot) atIndex:1];
+ [e setDepthBias:0.15 slopeScale:.45 clamp:.0007];
+ [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:n];[e endEncoding];
+}
+static void pass(id<MTLCommandBuffer> b,Shot cfg,int n,int mirror){
+ auto r=[MTLRenderPassDescriptor renderPassDescriptor];auto c=r.colorAttachments[0];auto z=r.depthAttachment;bool ms=aa>1&&!mirror;
+ c.texture=mirror?reflectScene:(ms?MSAA:mainHDR);z.texture=mirror?reflectDepth:(ms?MSZ:mainZ);
+ c.loadAction=MTLLoadActionDontCare;z.loadAction=MTLLoadActionClear;z.clearDepth=1;
+ c.storeAction=z.storeAction=ms?MTLStoreActionMultisampleResolve:MTLStoreActionStore;
+ if(ms){c.resolveTexture=mainHDR;z.resolveTexture=mainZ;z.depthResolveFilter=MTLMultisampleDepthResolveFilterSample0;}
+ auto e=[b renderCommandEncoderWithDescriptor:r];
+ cfg.mirror.x=float(mirror);
+ if(mirror){cfg.eyeTime.y=-cfg.eyeTime.y;cfg.fwdShot.y*=-1;cfg.rxTan.y*=-1;cfg.uyTan.y*=-1;}
+ [e setVertexBytes:&cfg length:sizeof(Shot) atIndex:1];[e setFragmentBytes:&cfg length:sizeof(Shot) atIndex:1];
+ [e setFragmentTexture:atlas atIndex:0];[e setFragmentTexture:noise atIndex:1];
+ [e setFragmentTexture:shade atIndex:2];[e setFragmentTexture:mirror?noise:reflectScene atIndex:3];
+ [e setRenderPipelineState:sky[ms]];[e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+ [e setRenderPipelineState:paint[ms]];[e setDepthStencilState:nearTest];
+ [e setVertexBuffer:mesh offset:0 atIndex:0];[e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:n];[e endEncoding];
+ auto u=[b blitCommandEncoder];[u generateMipmapsForTexture:mirror?reflectScene:mainHDR];[u endEncoding];
+}
+static void finish(id<MTLCommandBuffer> b,Shot cfg){
+ MTLSize a=MTLSizeMake(width,height,1),group=MTLSizeMake(16,8,1);
+ auto p=[b computeCommandEncoder];[p setComputePipelineState:dof];[p setBytes:&cfg length:sizeof(Shot) atIndex:0];[p setTexture:mainHDR atIndex:0];[p setTexture:mainZ atIndex:1];[p setTexture:blurs atIndex:2];[p setTexture:noise atIndex:3];[p dispatchThreads:a threadsPerThreadgroup:group];[p endEncoding];
+ auto bl=[b blitCommandEncoder];[bl generateMipmapsForTexture:blurs];[bl endEncoding];
+ auto j=[b computeCommandEncoder];[j setComputePipelineState:project];[j setBytes:&cfg length:sizeof(Shot) atIndex:0];[j setTexture:blurs atIndex:0];[j setTexture:atlas atIndex:1];[j setTexture:pixels atIndex:2];[j setTexture:noise atIndex:3];[j setBuffer:exposure offset:0 atIndex:1];[j dispatchThreads:a threadsPerThreadgroup:group];[j endEncoding];
+}
+extern "C" int city_frame(float frame,void* result,int samples,float shutter){
+ globalTime=frame/60.f;shot=min(3,int(globalTime*.5f));
+ for(int k=0;k<samples;k++){
+ @autoreleasepool{
+ localTime=max(.0f,globalTime-shot*2+shutter*((k+.5f)/samples-.5f)/60.f);
+ verts.clear();cam={};pose=Tform();rng.seed(8422);
+ int n=0;int usesMirror=0;
+ if(shot==0)dawn();
+ if(shot==1)tram();
+ if(shot==2||shot==3){rainScene();n=verts.size();rainRoad();usesMirror=1;}
+ if(!n)n=verts.size();
+ cam.mirror.x=k==samples-1?-(k+1):(k+1);cam.control.w=quality;cam.mirror.z=width;cam.mirror.w=height;
+ if(verts.size()*sizeof(Vertex)>mesh.length)mesh=[gpu newBufferWithLength:(verts.size()+100000)*sizeof(Vertex) options:MTLResourceStorageModeShared];
+ memcpy(mesh.contents,verts.data(),verts.size()*sizeof(Vertex));
+ auto b=[Qe commandBuffer];drawSun(b,cam,n);if(usesMirror)pass(b,cam,n,1);pass(b,cam,verts.size(),0);finish(b,cam);
+ [b commit];[b waitUntilCompleted];if(b.error)stop(b.error.localizedDescription);
+ if(k==samples-1)[pixels getBytes:result bytesPerRow:width*8 fromRegion:MTLRegionMake2D(0,0,width,height) mipmapLevel:0];
+ }}
+ return verts.size()/3;}
+

@@ -1,0 +1,265 @@
+"""Original sessions. Each song has a different pulse, key, instrumental lead and kit articulation."""
+from voices import *
+from common import save,sha
+from scipy.ndimage import maximum_filter1d,uniform_filter1d
+from functools import lru_cache
+import sys
+for rec in json.loads((K/'sources.json').read_text())+json.loads((K/'guitar.json').read_text()):
+ assert sha(K/rec['file'])==rec['sha256'],rec['file']
+songs={'Runway':(120,16),'Cutout':(2880/26,18),'Night':(96,16),'Select':(2880/22,16)}
+def plate(x,t,wet,seed):
+ r=np.random.default_rng(seed);u=times(t*1.22)
+ y=x.copy()
+ for i in range(2):
+  h=hp(lp(white(r,len(u)),8450),345)*np.exp(-u*6.91/t)*(1-np.exp(-76*u))*edge(u)
+  h/=np.sqrt(np.sum(h*h));h=np.pad(h,(int((.011+.002*i)*S),0))
+  y[:,i]+=sg.oaconvolve(x[:,i]*.58+x[:,1-i]*.42,h)[:len(x)]*wet
+ return y
+def norm(y):return loud(y,32)
+def ep(k,d,col):
+ t=times(d+.38);f=hz(k);p=t*f*TAU
+ y=np.zeros((len(t),2),'f')
+ for i,sgn in enumerate([-1.,1.]):
+  q=p*(1.+.00054*sgn)
+  y[:,i]=np.sin(q+(.65+col*.8)*np.sin(2.003*q)*np.exp(-5.6*t))+.185*np.sin(3.007*q+.9+sgn*.16)*np.exp(-3.1*t)+.23*np.sin(q*4.993)*np.exp(-18*t)
+ y*=((1-np.exp(-500*t))*np.exp(-1.92*t)*np.exp(-np.maximum(t-d,0)/.084)*edge(t))[:,None]
+ return norm(hp(tube(y,.84),92))
+def lead(k,d,c=0):
+ t=times(d+.19,S*2);p=phases(hz(k)*(1+(.026 if c==0 else -.09)*np.exp(-105*t)+.003*np.sin(31*t)),2*S)
+ y=np.zeros((len(t),2),'f')
+ for det,pan in [(-.008,-.72),(.003,.72),(0.,0),(.009,.45)]:
+  ph=p*(1.+det)+.43+det*3
+  a=clean(ph)-.65*clean(ph-.439)+.25*clean(ph*2+.06)
+  y+=stereo(a.astype('f'),pan)
+ y+=stereo(np.sin(6.28318*p).astype('f'))*1.41
+ y=dispersive(tube(y,.76),800+(4250 if c==0 else 2750)*(1.-np.exp(-470*t))*np.exp(-t*10.6)+100*np.sin(25*t),1.21,S*2,4)
+ return norm(hp(dec(y*envelope(t,d,.00185,.037,.63,.068)[:,None]),172))
+def skank(k,d):
+ t=times(d+.32);f=hz(k)
+ y=np.stack([np.sin(TAU*(t*f*(1+j*.00097)+.12*np.exp(-t*55)*np.sin(TAU*t*f*3.5)))+.58*np.sin(TAU*t*f*2.001)+.22*np.sin(TAU*t*f*4.014+.04*j) for j in [-1,1]],axis=1)
+ return norm(hp(y*envelope(t,d,.001,.036,.45,.018)[:,None],195))
+def low(k,d,c):
+ t=times(d+.11);p=phases(hz(k)*(1.+.09*np.exp(-64*t)+c*.088*np.exp(-34*t)),S)
+ v=np.sin(TAU*p+.77*np.exp(-13*t)*np.sin(TAU*p*2))
+ b=np.sin(TAU*p*2+.41*np.sin(TAU*p*3))*.35+.115*np.sin(TAU*p*3.012+.28)+.06*np.sin(TAU*p*4)
+ w=tube(v*.86+b*np.exp(-t*3.5),1.12)
+ return stereo(norm(hp(w*envelope(t,d,.0021,.018,.79,.048),29)))
+def mash():
+ t=times(.27);r=np.random.default_rng(8291)
+ x=hp(lp(white(r,len(t)),8800),910)
+ return stereo(norm(x*(np.exp(-t/.041)*.54+sum(np.exp(-((t-q)/.0025)**2) for q in [.002,.008,.013,.021])*.84)*edge(t)))
+def kick():
+ t=times(.43)
+ phase=TAU*(48*t+.94*(1-np.exp(-t*38))+.48*(1-np.exp(-t*162)))
+ y=(1.-np.exp(-1930*t))*np.exp(-t*9)*np.sin(phase)*edge(t)
+ o=stereo(y);overlap(o,hp(kitpiece('k',0),170),0,.39)
+ return norm(tube(o,1.47))
+@lru_cache(maxsize=900)
+def note(name,k,d,j):
+ r=np.random.default_rng(450+j)
+ if name=='Br':return brass(r,k,d,.89,-.72 if j==0 else -.16,-1.2 if j==2 else 0,.34)
+ if name=='Lead':return lead(k,d,j)
+ if name=='EP':return ep(k,d,.45)
+ if name=='Pad':return wash(r,k,d,.75)
+ if name=='Org':return skank(k,d)
+ if name in ['Gt','Palm']:return stereo(strat(r,k,d,.86,name=='Palm'))
+ if name=='Funk':return funk(r,k,d,.79,-1.55 if j==2 else 0,-2.7 if j==3 else 0,d<.1)
+ if name=='Sub':return low(k,d,j)
+ if name=='Clav':return stereo(chop(r,k,d,.9,True))
+ if name=='K':return kick()
+ if name=='Clap':return mash()
+ return kitpiece(name,j)
+gains=dict(K=.313,k=.275,s=.211,rim=.14,ghost=.104,shake=.049,cr=.06,ride=.054,h=.053,o=.062,a=.066,th=.17,tl=.19,p=.046,Clap=.131,Sub=.189,Funk=.188,Br=.114,Pad=.041,EP=.061,Lead=.132,Clav=.076,Gt=.073,Palm=.048,Org=.059)
+def add(name,pos,k=0,d=0,v=1,j=None,p=None,lead=0):
+ t=bar*unit*16+pos*unit
+ if j==None:j=(int(pos)+bar+int(pos/3))%4 if name[0].islower() else 0
+ if name not in ('K','k','Br','Lead'):
+  t+=(swing*(int(pos)%2)+rng.uniform(-.0018,.0018)) if pos else 0
+  if name in ['s','Clap']:t+=.006 if name=='s' else .012
+  if name in ['Funk','Sub'] and pos>0:t-=.0028
+  if name in ['shake']:t-=.006
+ dur=round(unit*d,4);t=max(0,t+lead)
+ if p is None:p={'h':-.23,'a':-.19,'o':-.23,'shake':.39,'ride':.35,'rim':-.32,'tl':.33,'th':-.23}.get(name,0.)
+ lane='kit' if name in ['K','k','s','ghost','th','tl','Clap','rim'] else 'tops' if name in ['h','a','o','p','cr','ride','shake'] else 'bass' if name in ['Sub','Funk'] else 'theme' if name in ['Br','Lead'] else 'color' if name in ['EP','Pad','Org'] else 'strings'
+ tune=k
+ x=note(name,tune,dur,j)
+ if song=='Select' and name in ['s','k','rim','o','h','ghost']:x=sg.resample_poly(x,9,10,axis=0)
+ if song=='Night' and name in ['s','rim','k']:x=sg.resample_poly(x,8,7,axis=0)
+ overlap(bus[lane],stereo(x,p),t,gains[name]*v)
+ events.append(dict(bar=bar+1,step=pos,t=round(t,6),part=lane,sound=name,note=k,length=dur,velocity=round(v,3),variation=j))
+ if name in ['K','k']:
+  a=round(t*S);w=times(.289)
+  env=at(w,0,.88,.008,.36,.052,.48,.15,.94,.272,1)
+  pump[a:a+len(w)]=np.minimum(pump[a:a+len(w)],env)
+def drums(name,hits,g=1):
+ for h in hits:
+  i,v=h if isinstance(h,tuple) else (h,1)
+  add(name,i,v=g*v)
+def line(name,score,g=1,p=0):
+ for row in score:
+  i,k,d,*etc=row;v,j=(etc+[1,0])[:2] if not etc else ((etc+[0])[:2])
+  add(name,i,k,d,g*v,j,p)
+def strum(name,pos,keys,d,v,pan=0):
+ for i,k in enumerate(keys):add(name,pos,k,d,v,0,pan+(i%2-.5)*.161,i*.0051)
+def drumfill(v=1):
+ drums('th',[(12,.84),(13,.6)],v);drums('tl',[(14,.93),(15,.75)],v)
+def train(n=16,g=.84):
+ drums('shake',[(p,.84 if p%4==2 else .54 if p%2 else .27) for p in range(n)],g)
+def drive(b):
+ # E-minor. The heel, whip-pan and final eye line are part of the arrangement.
+ rare=b in (4,5);out=b>=10;h=b%4
+ m=([28,28,24,26][h] if b<4 else [24,26,28,28,24,26,28,31,33,35,28,28][b-4])
+ chords={28:[55,59,62,66],24:[52,55,59,62],26:[54,57,60,64],31:[54,59,62,69],33:[55,60,64,71],35:[57,63,66,72]}[m]
+ if b==15:
+  drums('K',[0]);drums('cr',[0]);strum('EP',0,chords,4,1.12);add('Funk',0,28,2);add('Br',0,64,1.65,v=.83,j=2);return
+ if not rare:
+  drums('K',[0,(4,.88),(8,.978),(12,.903)] if b not in [3,9] else [0,4,8,(10,.69)])
+  drums('Clap',[4,12] if b!=9 else [4],.93);drums('s',[4,12] if b!=9 else [4],.698)
+  drums('h',[(i,.67 if not i%4 else .4) for i in range(0,16,2)],.91)
+  drums('a' if h in [1,3] else 'o',[2,6,10,14],.84 if b<10 else .57)
+  drums('ghost',[(3,.19),(7,.33),(11,.28),(15,.18)])
+  if h in (1,3) or b>=6:train(15)
+  if b in [0,6,10,14]:drums('cr',[0],1.25)
+  if b in (3,7,9,13):drumfill(.84 if b!=9 else .64)
+  pat=[(0,m,1.62,.89),(2,m+12,1.01,.97),(3.5,m+12,.39,.56),(6,m,1.56,1),(8,m,.93,.88),(9.75,m+12,1.17,.9),(11,m+7,.566,.67),(14,m+12,1.12,.83),(15.35,m+10,.53,.63)]
+  alt=[(0,m,2.53,.85),(3,m+12,.77,.91),(5.5,m+10,.77,.8),(7,m,2.23,1),(10,m+7,.81,.76),(11.5,m+10,.83,.89),(14,m,.845,.92),(15,m-1,.75,.68)]
+  line('Funk' if b not in (2,3,8,9) else 'Sub',[x for x in (pat if h%2==0 else alt) if (b not in [3,9] or x[0]<11)],1.1)
+  for i in ([2,5.5,10,13.5] if b%2==0 else [2,6,10,14]):
+   if b in (3,9) and i>10:continue
+   strum('Gt',i,chords[1:],.555,.94,-.38)
+   strum('Org',i+.046,chords,.98,.75,.44)
+  if h in (0,2):strum('Pad',0,chords,5,.72)
+ else:
+  drums('k',[0,6,10] if b==4 else [0,7],.93)
+  drums('rim',[4,12],.86);drums('Clap',[8],.83)
+  train(16,1.12);drums('h',[2,5,7,9,11,14],.65)
+  if b==5:
+   for i in range(8,16):add('s',i,v=.15+(i-8)*.075)
+   drums('tl',[14],.87)
+  line('Sub',[(0,m,5.4),(6,m+7,1.6,.89),(10,m+12,2.4,.9)])
+  strum('EP',0,chords,9,1.28);strum('Pad',0,chords,13,.83)
+  for i in [2,7,11,13]:strum('Palm',i,chords,.436,1.25,-.43)
+ # syncopated question and answering brass, separated by a reverse cymbal pickup
+ seq=[
+ [(0,71,1.83,1,0),(3,67,.68,.86,1),(4,69,1.39,.94,1),(7,64,2.21,1,1),(10,67,.83,.82,1),(12,66,1.75,.98,2)],
+ [(2,64,1.3,1,0),(5,67,.72,.81,1),(6,71,1.79,1,0),(10,74,.88,.81,0),(11,76,2.12,.92,2)],
+ [(0,71,2.22,.97,1),(3,67,.72,.79,1),(4,69,1.63,1,0),(7,64,2.09,1,1),(10,67,.85,.84,1),(12,62,1.94,1,2)],
+ [(0,66,2.22,.99,0),(3,69,.8,.84,1),(6,72,1.38,.93,1),(8,69,1.1,.88,1),(10,66,1.07,.92,2)]]
+ if not rare and not out:
+  theme=seq[h if b<4 else (b-6)%4]
+  if b==8:theme=[(0,76,1.6),(3,74,.61,.8),(4,71,1.4),(7,67,1.68),(10,71,.96),(12,76,1.89,.85,2)]
+  if b==9:theme=[(0,78,2.11),(3,76,.91,.84),(5,74,1.34,.89),(8,69,1.04,.8),(10,66,1.54,.92,2)]
+  line('Lead',theme,1.18 if b>=6 else 1.09)
+  line('Br',[(i,k-12 if k>=71 else k,d*.79,v,j) for i,k,d,*ex in theme for v,j in [(ex+[1,0])[:2] if not ex else (ex+[0])[:2]] if i in [0,4,7,12]],.95)
+ elif rare:
+  line('Clav',[(0,64 if b==4 else 66,1.76),(3,71,1),(5,72,1.5),(8,76,1.5),(11,79 if b==4 else 78,1.5),(14,76,.74)],1.15,.23)
+ elif b in (10,13,14):line('Br',seq[b%4][0:3],.84)
+
+def studio(b):
+ # Cutout: live muted guitar on upbeats, clavinet answer. A Dorian.
+ h=b%4
+ if b==17:
+  drums('k',[0]);drums('ride',[0]);strum('Gt',0,[55,60,64,71],3,1.04);line('Funk',[(0,33,3)]);line('Br',[(0,69,1.44,.81)]);return
+ m=[33,38,33,31,36,35,33,28,29,31,33,33,38,35,31,28,33][b]
+ k={33:[55,60,64,71],38:[54,60,64,69],31:[55,59,62,69],36:[55,59,62,64],35:[57,62,65,69],28:[56,62,65,71],29:[57,60,64,67]}[m]
+ drums('k',[[0,(3,.74),6,10,13],[0,6,8,11,(14,.6)],[0,3,7,10,14],[0,2,6,(9,.75),10]][h])
+ drums('s' if b not in (4,5,8,9) else 'rim',[4,12],.81)
+ drums('p',[0,4,8,12],.76);drums('h',[2,6,10,14],.93);drums('ghost',[(1,.17),(7,.39),(13,.24)],.88)
+ if h==3:drums('a',[14]);drums('tl',[(13,.48),(15,.72)])
+ if b in (0,6,12,16):drums('cr',[0],.91)
+ if b<4 or b>=10:train(16,.91)
+ if b in (4,5,6,7):drums('ride',[2,(5,.82),10,(13,.8)],.79)
+ for i in ([2,5.5,7,10,14] if h%2 else [1.5,3,6,9.5,11,14]):
+  strum('Palm' if i in (3,7,11) else 'Gt',i,k[1:],.366 if i in (3,7,11) else .853,1.26 if i%2==0 else .83,-.33)
+ if b not in (4,5):
+  for i in ([0,6,11] if h in (0,2) else [3,8,14]):strum('EP',i,k,1.34,.89,.26)
+ if h%2:line('Funk',[(0,m,2.61),(3,m+12,.86,.69),(6,m,1.93),(8,m+7,1.36,.91),(10,m+12,.89,.83),(13,m+7,.78,.78),(14,m,1.22,.92,3)])
+ else:line('Funk',[(0,m,1.41,1,2),(2,m+12,.92,.83),(4.5,m+7,1.2,.8),(6,m,2.77),(10,m+7,.83),(11,m+12,1,.61),(13.5,m,1.87,1,3)])
+ for j,t in enumerate([0,3,6,10,12,15] if b%2==0 else [1,4,7,10,14]):
+  add('Clav',t,k[(j+b)%4],.72,.76 if j%2 else 1.12,p=.39)
+ if b in [0,2,6,10,12,14,16]:line('Br',[(0,69,1.13),(2,72,.77,.77),(3.5,76,1.61,.96),(7,74,1.32,.87),(10,72,.82,.89),(12,69,1.1,.94,2)],.97)
+ if b in [1,7,13]:line('Br',[(1,66,1.45,.83),(4,69,2.3),(8,72,1.23,.9),(11,74,2,.88,2)],.94)
+ if b in [8,9,15]:strum('Pad',0,k,5,.88)
+def noir(b):
+ # Night: rim, halftime pickup, warm minor 9ths and delayed electric guitar answers.
+ seq=[(30,[52,56,57,61]),(38,[54,57,61,64]),(33,[56,59,61,64]),(32,[54,59,63,64]),
+      (35,[57,61,62,66]),(37,[56,59,62,65]),(30,[52,57,61,68]),(30,[57,61,64,68])]
+ m,k=seq[b%8]
+ drums('k',[[0,6,(7.5,.63),10,14],[0,3,(6,.69),9,11],[0,5.5,8,(10,.56),14.5],[0,2,7,10,13]][b%4],1.09)
+ drums('rim',[4,12],1.18);drums('s',[4,12],.55)
+ if b>=4 and b<12:drums('Clap',[4,12],.57)
+ drums('ghost',[(2,.19),(7,.43),(11,.15),(15,.31)])
+ drums('h',[(j,.74 if j%4==2 else .51) for j in range(0,16,2)],.93)
+ drums('p',[3,9,13],.61);drums('a',[6,14] if b%2 else [2,10,15],.67)
+ if b%4==3:drums('ride',[0,3,6],.82);drums('th',[(14,.44),(15,.62)])
+ if b in (0,8,12):drums('cr',[0],.89)
+ if b%2==1:train(16,.75)
+ line('Sub',[(0,m,3.25),(6,m+7,1.15,.84),(8,m,2.5,.84),(11.5,m+12,1.2,.84),(14,m+7,.99,.78)] if b%2==0 else [(0,m,1.7),(3,m+12,1.26,.73),(6,m+7,2.37),(9,m,4.45,.94),(14,m+12,1.24,.79)])
+ strum('EP',0,k,4.96,1.32,-.12);strum('EP',6,[*k[:-1],k[-1]+(2 if b%8 in [0,1,2] else 0)],1.52,.8,.15)
+ strum('EP',9.5 if b%2 else 11,k[1:],2.14,1.11,-.24)
+ strum('Pad',0,k,12.45,.59)
+ if b<8 or b>10:
+  for j,pos in enumerate(([2,3.5,7,10.5,14] if b%2 else [1.5,5,7.5,10,13.5])):
+   add('Gt',pos,k[[2,3,2,0,1][j]]+(12 if b<12 else 0),1.43 if j in (2,4) else 1.08,.88 if j in [0,3] else 1.16,p=.42)
+  for pos in [2,6,10,14]:add('Palm',pos,k[1],.76,1.0,p=-.45)
+ if b%4==0:line('Lead',[(0,68,2.51,.64),(3,69,1.25,.55),(5,73,3.4,.65),(11,71,2.09,.48),(14,69,1.11,.67)],.83)
+ if b%4==1:line('Lead',[(1,69,2.22,.68),(6,66,2.6,.6),(9,64,2.98,.53)],.88)
+def switch(b):
+ # Select: two-step kit, call and response between sub bass, glassy keys and brass.
+ h=b%4
+ m,k=[(31,[53,58,62,69]),(34,[57,60,62,65]),(39,[55,58,62,65]),(36,[55,58,63,67]),(31,[58,62,65,69]),(34,[53,57,62,67]),(36,[55,58,63,67]),(38,[54,60,63,69])][b%8]
+ drums('k',[[0,6.5,10],[0,3,7,10,(14,.72)],[0,5,8,11],[0,3,6,9.5]][h],1.04)
+ drums('s',[4,12],.79);drums('Clap',[4,12],.64);drums('rim',[(3,.41),(11,.49),(14,.33)])
+ drums('h',[1,(2,.76),4,(5,.51),7,9,10,(11,.42),13,14],.82);drums('a',[2,10],.89);drums('o',[6,14],.71)
+ if h==3:drumfill(.74);drums('ghost',[(7,.43),(9,.19)])
+ if b in (0,4,12):drums('cr',[0],1.12)
+ if b in (1,3,4,5,7,10,11,14,15):train(14,.89)
+ line('Sub',[(0,m,2.26),(3,m+12,1.14,.86),(6.5,m,1.94),(9.5,m+7,.92,.98),(11,m+12,2.16,.86),(14,m+7,1.11,.88)] if b%2==0 else [(0,m,2.35),(3,m+7,2.33,.78),(6,m+12,1.47),(8,m+7,.91,.89),(10,m,3.42,1,1),(15,m-1,.71,.71)],1.11)
+ for i in ([1.5,6,9,14] if b%2==0 else [2,5,10,13]):strum('Org',i,k,.97,.94,.22)
+ if b%4!=2:strum('Pad',0,k,3.7,.98,-.18)
+ for j,pos in enumerate([0,3,6,8,11,13,14]):add('Clav',pos,k[j%4]-(12 if j%2==0 else 0),.78,1,p=-.4)
+ if b%4==0:line('Br',[(0,67,1.65),(3,70,1.1,.94),(6,74,1.4,1),(10,77,1.45,.92),(13,74,1.31,.96)],1.04)
+ if b%4==1:line('Br',[(2,74,.922,.76),(4,70,1.56,.94),(7,67,2.6,1,2)],.99)
+ if b%4>1:
+  for j,pos in enumerate([0,3,6,7,10,12,14]):add('EP',pos,k[(3-j)%4]+12,1.67,.93,p=.5 if j%2 else -.45)
+
+
+def write(name):
+ global unit,bar,events,bus,rng,pump,song,swing
+ bpm,n=songs[name];unit=15/bpm;song=name
+ rng=np.random.default_rng(1139);events=[]
+ m=round((unit*16*n+1.8)*S);swing={'Runway':.005,'Cutout':.012,'Night':.021,'Select':.016}[name]
+ bus={q:np.zeros((m,2),'f') for q in ['kit','tops','bass','theme','color','strings']}
+ pump=np.ones(m,'f')
+ for bar in range(n):
+  globals()[{'Runway':'drive','Cutout':'studio','Night':'noir','Select':'switch'}[name]](bar)
+ out=Path('music')/name;out.mkdir(exist_ok=True)
+ # shared compression and small spaces. Only harmony breathes on house kick.
+ for key,y in bus.items():
+  if key=='kit':
+   y=plate(y,.444,.067,124);y=np.tanh(1.115*eq(y,360,-.83))
+  if key=='tops':y=plate(y,.69,.109,86)
+  if key=='bass':y=eq(eq(y,256,1.3),110,-.95)*(.71+.29*pump[:,None])
+  if key in ['theme','strings','color']:
+   y=eq(y,2340,-1.71)
+   if key=='theme':
+    for j in [2,1]:overlap(y,lp(hp(y[:,::-1].copy(),463),6500),unit*3*j,.131/j)
+    y=plate(y,1.31,.204,141)
+   if key=='strings':y=plate(y,.89,.168,34)
+   if key=='color':y=plate(y,1.59,.233,64)
+   y*=1.-(1.-pump[:,None])*(.65 if key=='color' else .24)
+  bus[key]=y.astype('f')
+ prem=sum(bus.values())
+ var=np.sqrt(np.maximum(1e-10,uniform_filter1d((prem*prem).mean(axis=1).astype('d'),2373,mode='nearest')))
+ reduction=np.clip(20*np.log10(var)+13.9,0.,8.)*.38
+ comp=sg.lfilter([1/900],[1,-1+1/900],reduction)
+ gain=db(-comp-3.1-20*np.log10(np.std(prem)) - 11.0)
+ peak=maximum_filter1d(abs(prem).max(axis=1)*gain,990)
+ lim=np.maximum(1,peak/.849);lim=uniform_filter1d(lim,710)
+ gain=(gain/lim).astype('f')[:,None]
+ for k,y in bus.items():sf.write(out/(k+'.wav'),y*gain,S,'PCM_24')
+ sf.write(out/'master.wav',prem*gain,S,'PCM_24')
+ save(out/'chart.json',dict(bpm=bpm,bars=n,events=events))
+ print(name,len(events),float(np.max(abs(prem*gain))),level(prem*gain),flush=True)
+if __name__=='__main__':
+ for arg in sys.argv[1:]:write(arg)

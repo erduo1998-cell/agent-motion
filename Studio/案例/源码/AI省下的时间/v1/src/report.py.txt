@@ -1,0 +1,48 @@
+"""Read the completed local reports, validate, and publish a version-specific production record."""
+from assemble import *
+def read(key):
+ return json.loads((ROOT/'review'/key).read_text())
+def make():
+ clip=read('交付规格.json');base=read('工程母带与分镜.json');cc=read('交付字幕像素.json')['summary'];flash=read('闪帧快检.json');a=read('声音同步.json')
+ native=read('本机播放.json');vse=read('工程检查.json');bank=read('音源回查.json')
+ assert clip['bytes']==FINAL.stat().st_size and native['asset']==flash['video']==FINAL.name
+ assert flash['frames']==base['frames']==vse['frames']==native['frames']==12780
+ assert native['playable'] and native['fps']==60 and native['w']==3840 and native['h']==2880
+ assert vse['reopened'] and vse['video']==30 and vse['sound']==7 and len(vse['active_audio'])==1
+ assert len(list((ROOT/'delivery').glob('*.mp4')))==1
+ assert cc['ok']
+ flashtext='未检出前后相似、中间一至四帧突变又恢复的情况。' if not flash['events'] else f'初筛标记 {len(flash["events"])} 处。见[逐处结论](短跳复核.md)。'
+ if flash['events']:assert (ROOT/'review/短跳复核.md').exists()
+ text=f"""# 第一版交付检查
+
+[今天下午干嘛去？](../delivery/{FINAL.name})　·　4K 60p　·　03:33
+
+本版只导出这条有声中英字幕片。下表记录文件检查与局部复核，未进行全片人工审看，待耳总终审。没有发布或外发。
+
+|项目|结果|
+|---|---|
+|[原始录音](原始文件对照.json)|指定 MP3 和项目副本逐字节一致。同次录音无损 WAV 与 MP3 都有 {base['source_samples']:,} 个 48 kHz 采样，相关系数 {base['source_correlation']:.7f}。|
+|[实声与分镜](工程母带与分镜.json)|{base['takes']} 段实读原速完整保留。七次停顿共 {base['inserted_pauses']:.1f} 秒。{base['parts']} 段画面覆盖 0–12,779 帧。|
+|[封装](交付规格.json)|3840 × 2880，方像素，4:3，BT.709，H.264，60 帧每秒。视频 12,780 帧，所有展示时间戳连续，音画同从 0 开始，同为 213 秒。文件 {clip['bytes']:,} 字节。|
+|[Mac 播放](本机播放.json)|AVFoundation 能读取本地成片。跨 {len(native['sampled_frame_indices'])} 个位置，逐帧解出 {sum(len(v) for v in native['sampled_frame_indices'])} 帧原生 4K 画面并核对时间戳。|
+|[整片闪帧快检](闪帧快检.json)|实际解码 {flash['frames']:,} 帧。{flashtext}该筛查对细小区域、首尾、持续时间较长的异常不敏感。|
+|[字幕轨](subtitle-track.json)|67 段旁白排 91 组中英字幕。字幕覆盖 {base['captioned_frames']:,} 帧，留空 {base['empty_frames']:,} 帧。旁白区间、动作停顿、四句角色对白与字幕覆盖逐帧核对。|
+|[成片字幕](交付字幕像素.json)|在压好的视频上对比 {cc['frames']} 个时点的画面下沿，{cc['captions']} 个有字、{cc['empty']} 个空窗或淡出。包含短句、片中片与角色交界。与同帧底片、下沿柔光和对应字幕的计算组合比较。|
+|[声音](声音同步.json)|AAC 48 kHz 立体声，时长 {a['samples']:,} 个采样。综合 {a['LUFS_I']:.1f} LUFS，真峰值 {a['true_peak_dbtp']:.1f} dBTP，响度范围 {a['LRA']:.1f} LU。{a['windows']} 个窗口与总混对齐，最大定位偏差 {a['max_offset']} 采样。|
+|[动作声](../foley/report/实测击点.tsv)|拟音工程 {base['sound_onsets']} 个可测瞬态，最大偏差 {base['max_peak_ms']:.3f} 毫秒。文件中保留各声音单独的计量基准。|
+|[选材](音源回查.json)|音乐 {bank['music_samples']} 份乐器样本、拟音 {bank['fx']} 份本地声音都有工程内副本并核对 SHA-256。许可与使用位置见 [音乐](../music/配乐说明.md) 和 [拟音](../foley/工程说明.md)。|
+|[工程](工程检查.json)|Blender {vse['version']} 已重新打开，30 段画面、独立字幕层、两段下沿柔光、7 条音轨。默认只播放总混。工程的 42 个标记便于返修。|
+
+[色彩标记复核](色彩标签.json)　补齐 BT.709 原色与传递特性时只改了标记。前后编码图像、AAC 音频和时间戳的校验值一致。闪帧和字幕检查使用同一批画面，最终封装另核系统解码、音轨和时码。
+
+## 重点位置
+
+- 01:18.500 从镜片进入海湾，01:27.350 把正在下雨的片名画面拉回投影幕。亮度变化在同一帧源画面上逐渐接管。01:33.720 收幕，屋里仍有雨声。
+- 01:37.257–01:44.111 两人问答不能整段关字幕。保留中间 19 帧的“他说”，其余人物自己的话不贴字。
+- 02:30.000 第一人先盖章。02:34.680 第二个手柄悬停。03:23.580 整点，03:24.550 电脑合盖，03:26.150 第二枚章落下。最后留出走远的脚步和碗筷余音。
+
+交付文件 SHA-256 为 `{clip['sha256']}`。
+"""
+ (ROOT/'review/交付检查.md').write_text(text)
+ print('Checked',FINAL,'|',clip['sha256'])
+if __name__=='__main__':make()

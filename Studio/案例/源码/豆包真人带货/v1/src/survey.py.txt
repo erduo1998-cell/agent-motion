@@ -1,0 +1,14 @@
+from probe import *
+def sheet(ts,name,box=(560,0,3024,1898),w=505,c=3):
+ imgs=[]
+ for t in ts:
+  img=Image.open('art/ui%s.png'%t).crop(box)
+  img=img.resize((w,round(img.height*w/img.width)))
+  imgs.append(img)
+ h=img.height+16
+ out=Image.new('RGB',(w*c,((len(imgs)-1)//c+1)*h))
+ for i,img in enumerate(imgs):
+  x=i%c*w;y=i//c*h;out.paste(img,(x,y));ImageDraw.Draw(out).text((x,y+h-15),str(ts[i]))
+ out.save('review/'+name+'.jpg',quality=95)
+sheet([255,759,817,854,905,932,1566,1619,1638,3129,3255,3506],'small')
+sheet([405.6,406,410,422,428 if P('art/ui428.png').exists() else 429,430,431,1170,2586,2910,3888,3946],'sm2')

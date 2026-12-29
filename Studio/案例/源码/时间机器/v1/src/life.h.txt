@@ -1,0 +1,193 @@
+// Locations shared between the first second, the classroom and the final shot.
+int oliveID,leafID,stackID,porcelainID,cupID,earID,sailID,folioID;
+void locationMeshes(){
+ oliveID=ballMesh(11,7,.82,.13);stackID=ballMesh(26,17,.40);
+ beginShape();grid(6,9,[](float x,float h){
+  float y=sin(h*PI),u=2*x-1;
+  return Vertex{w(v(u*y*(1.18-.42*h),.144*y+.22*u*u*y+.20*h*h,h),x),
+   w(norm(v(-.50*u,1,-.38+.26*h)),h)};
+ });leafID=endShape();
+ cupID=lathe({V2{.001,0},V2{.034,0},V2{.038,.004},V2{.042,.046},V2{.043,.083},V2{.045,.09},V2{.042,.094},V2{.039,.092},V2{.039,.089},V2{.037,.009},V2{0,.009}},58);
+ porcelainID=lathe({V2{.039,0},V2{.043,0},V2{.043,.009},V2{.061,.017},V2{.076,.035},V2{.086,.067},V2{.089,.085},V2{.092,.089},V2{.089,.092},V2{.085,.089},V2{.079,.055},V2{.064,.029},V2{.04,.018},V2{0,.018}},56);
+ shadeID=lathe({V2{.129,0},V2{.13,.008},V2{.114,.017},V2{.093,.082},V2{.068,.106},V2{.040,.115},V2{.01,.115},V2{.001,.11}},62);
+ beginShape();grid(16,24,[](float x,float h){
+  float a=.092*sinf(x*PI)*sinf(h*PI);
+  return Vertex{w(v(x-.5f,a,.5f-h),x),w(norm(v(-.25*cosf(PI*x),1,.29*cosf(PI*h))),h)};
+ });folioID=endShape();
+ beginShape();grid(18,26,[](float x,float h){
+  return Vertex{w(v((1-h)*x+.08*h,h,.12*sinf(x*PI)*(1-h)),x),w(norm(v(-.35*cosf(x*PI),.22,1)),h)};
+ });sailID=endShape();
+}
+void bookRow(M m,int key=0,int n=14,float d=.16){
+ for(int i=0;i<n;i++){
+  int seed=key*17+i; float h=.175+.084*rnd(seed+716);
+  M b=m*T(i*.048,h*.5,.018*rnd(seed+414));
+  Mat c=spine(choice(seed+1,8));
+  block(b,O,v(.046,h,d),c,.002);
+  block(b,v(0,h*.5,0),v(.041,.0008,d-.012),paper);
+  for(float a:{-.34f,-.26f,.33f})block(b,v(0,h*a,d*.501),v(.041,.004,.001),brass);
+  if(i%3)block(b,v(0,.023,d*.501),v(.024,.041,.001),cream*.81);
+ }
+}
+void pencil(M m,bool fountain=false){
+ cyl(m,Y*.081,.0053,.135,fountain?night:Mat(0x135447,.4),pinID);
+ if(fountain){
+  cyl(m,Y*.136,.0065,.057,black);
+  cyl(m,Y*.162,.0068,.004,brass);
+  cyl(m,Y*.023,.0054,.012,brass);
+  rod(m,v(0,.122,.0072),v(0,.161,.0072),.0017,brass);
+ }else{
+  label(m*Rz(PI*.5),L::PENCIL,v(.061,0,.0054),.039,bright);
+  cyl(m,Y*.146,.00556,.006,brass);cyl(m,Y*.153,.0058,.009,oxblood);
+ }
+ cyl(m*Rx(PI),-Y*.0073,.00525,.014,fountain?brass:paper,coneID);
+ cyl(m*Rx(PI),-Y*.0021,.00197,.0042,carbon,coneID);
+}
+void mug(M m,Mat body=cream,bool tea=true){
+ emit(cupID,m,body);ring(m,Y*.088,.043,.0016,oldBrass);ring(m,Y*.009,.038,.0016,night);
+ M h=m*T(.045,.05,0)*Rx(PI*.5)*S(1,1,1.24);ring(h,O,.024,.006,body);
+ if(tea)cyl(m,Y*.075,.040,.005,Mat(0x462314,.23,.03));
+}
+void pot(M m,float s,int seed=31,int number=18){
+ Mat ceramic(0xb46035,.59,.01,STONE);
+ cyl(m*Rx(PI),-Y*.057,.084,.109,ceramic,taperID);cyl(m,Y*.108,.089,.016,ceramic);
+ cyl(m,Y*.119,.073,.002,walnut*.31);
+ for(int j=0;j<number;j++){
+  M l=m*Ry(j*2.4+.038*sinf(s+j))*T(0,.115,.018)*Rx(-.21-.97*rnd(seed+j));
+  float b=.16+.14*rnd(189+seed+j);
+  emit(leafID,l*S(.031+.022*rnd(j+3),b,b),Mat(j%3==0?0x54844a:j%3==1?0x305239:0x345f4a,.61,0,LEAF));
+  rod(l,O,v(0,.022,.079),.0016,Mat(0x60853f),pinID);
+ }
+}
+void lampArm(M m,float drive){
+ cyl(m,Y*.014,.102,.028,teal);ring(m,Y*.023,.093,.002,brass);
+ cyl(m,Y*.047,.041,.057,teal);
+ V q[]={v(0,.05,0),v(-.104,.343,0),v(.145,.536,0)};
+ for(int i=0;i<3;i++){
+  if(i)for(int j:{-1,1})rod(m,q[i-1]+Z*.014*j,q[i]+Z*.014*j,.0066,brass);
+  M mm=m*T(q[i])*Rx(PI*.5);
+  cyl(mm,O,.021,.049,teal);cyl(mm,O,.009,.052,brass);
+ }
+ M h=m*T(q[2])*Rz(.36)*T(0,-.141,0);
+ cyl(h,Y*.121,.033,.055,teal);
+ for(int j=0;j<4;j++)ring(h,Y*(.111+.009*j),.033,.0013,brass);
+ emit(shadeID,h,teal);
+ ring(h,O,.127,.004,brass);cyl(h,O,.124,.001,lamp(0xffd593,drive*1.3));
+ ell(h,O,v(.046,.031,.046),lamp(0xffcd83,drive*3.37));
+}
+void cabinet(M m,float s){
+ block(m,v(0,1.34,-.168),v(1.74,2.7,.026),wood(0x372529));
+ for(int j:{-1,0,1})block(m,v(.84*j,1.31,0),v(.049,2.60,.34),wood(0x563526),.005);
+ for(int k=0;k<7;k++){
+  M b=m*T(0,.19+.389*k,0);
+  block(b,v(0,-.022,0),v(1.7,.044,.338),wood(0x7e5138),.008);
+  for(int j:{-1,1}){
+   M a=b*T(.425*j,0,0);
+   if(k<2){
+    block(a,v(0,.172,.023),v(.791,.342,.266),wood(0x56372a),.011);
+    block(a,v(0,.248,.172),v(.165,.019,.026),brass,.005);
+   }else if((k==4&&j>0)||(k==3&&j<0)){
+    pot(a*T(.17,0,.046)*S(.83),s,k+78);
+    for(int l=0;l<4;l++)bindBook(a*T(-.187,.037*l,0)*Ry((l%2?-.16:.012)),spine(k+l),.223,.195,.035);
+   }else bookRow(a*T(-.337,0,.044),k+j,14);
+  }
+ }
+}
+void workDesk(M m,float s,bool props=true){
+ block(m,v(0,.724,.674),v(1.822,.068,.80),wood(0x6f3b21),.017);
+ block(m,v(0,.707,.674),v(1.824,.008,.805),oldBrass,.003);
+ for(int j:{-1,1}){
+  for(int i:{-1,1})beam(m,v(j*.814,.0,.674+i*.34),v(j*.79,.7,.674+i*.31),.057,.066,walnut,.008);
+  block(m,v(.792*j,.638,.674),v(.048,.141,.694),walnut,.005);
+ }
+ block(m,v(0,.76,.617),v(.862,.004,.531),Mat(0x1a3035,.61,.04,LEATHER),.002);
+ if(props){
+  lampArm(m*T(-.73,.759,.676)*Ry(.31),1);
+  for(int j=0;j<4;j++)bindBook(m*T(.632,.759+.033*j,.747)*Ry(.26-.081*j),spine(7-j),.243,.302,.032,j==3?L::ART:-1);
+  mug(m*T(.526,.76,.441)*Ry(-.84),teal);
+  pencil(m*T(-.391,.77,.486)*Ry(-.52)*Rx(PI*.5),true);
+  sheet(m*T(-.347,.764,.662)*Ry(.069)*S(.78),1);
+ }
+}
+void floorBoards(M m,int color=0x543527,float width=12){
+ block(m,v(0,-.06,0),v(width,.12,width),Mat(color,.59,0,FLOOR));
+}
+void wallTrim(M m,float width=5.4,bool school=false,float h=3.5){
+ Mat paint=Mat(school?0xe2ce9e:0x254047,.71,0,STONE);
+ Mat deep=school?Mat(0x588379,.67,0,STONE):wood(0x4c322a);
+ block(m,v(0,h*.5,-.091),v(width,h,.17),paint);
+ block(m,v(0,.49,-.006),v(width,.98,.024),deep);
+ block(m,v(0,.985,.007),v(width,.038,.055),school?Mat(0x2c4949):walnut,.003);
+ block(m,v(0,.046,.012),v(width,.092,.059),school?Mat(0x37444b):oldBrass,.006);
+ if(!school){
+  for(int j=0;j<int(width/.45);j++)block(m,v(-width*.5+.19+j*.45,.51,.012),v(.016,.83,.027),walnut);
+  block(m,v(0,1.16,.004),v(width,.011,.024),oldBrass);
+ }
+}
+void wallClock(M m,float minute){
+ M a=m*Rx(PI*.5);
+ cyl(a,O,.225,.064,night);ring(a,Y*.036,.218,.008,brass);
+ cyl(a,Y*.033,.206,.008,ivory);label(m,L::RINGS,Z*.038,.387,ink);
+ label(m,L::CLOCK,v(0,.151,.039),.042,ink);
+ for(int i=0;i<3;i++){
+  float q=-minute*tau*(i==0?1:i==1?1.f/12:60);M k=m*Rz(q);
+  block(k,v(0,i==1?.047:.069,.041+.003*i),v(i==2?.003:.011,i==1?.133:.174,.002),i==2?oxblood:ink,.001);
+ }
+ cyl(a,Y*.052,.013,.013,brass);
+}
+void studyBehind(M m,float s){
+ floorBoards(m);
+ wallTrim(m*T(0,0,-1.83),7);
+ cabinet(m*T(-1.221,0,-1.63),s);
+ wallClock(m*T(.019,1.934,-1.81),.21+s/3600);
+ for(int j=0;j<2;j++){
+  M k=m*T(1.073+j*.534,1.62+.241*j,-1.79);
+  block(k,O,v(.422,.557,.046),walnut,.013);
+  block(k,v(0,0,.024),v(.387,.523,.005),paper);
+  block(k,v(0,0,.028),v(.345,.47,.004),teal);
+  cyl(k*T(.042,.079,.031)*Rx(PI*.5),O,.082,.004,oldBrass);
+  for(int i=0;i<8;i++)block(k,v(0,-.05-i*.013,.032),v(.28,.002,.002),brass);
+ }
+ pot(m*T(.66,0,-1.25)*S(3.45),s);
+}
+void window(M m,float w,float height,bool school=false,int count=3,bool blinds=false,float angle=0){
+ Mat frame=school?wood(0x884d28):wood(0x442925);
+ block(m,v(0,0,.008),v(w+.12,.079,.232),frame,.009);
+ block(m,v(0,height,0),v(w+.12,.071,.108),frame,.007);
+ for(int j=0;j<=count;j++){
+  M k=m*T((float(j)/count-.5)*w,0,0);
+  block(k,v(0,height*.5,0),v(j&&j<count?.048:.087,height,.117),frame,.004);
+  block(k,v(0,height*.5,.057),v(.013,height,.012),school?oak:oldBrass);
+ }
+ block(m,v(0,height*.74,0),v(w,.046,.097),frame,.004);
+ if(blinds)for(int i=0;i<14;i++){
+  M k=m*T(0,height*(1.-(i+.5)/14),.093)*Rx(angle);
+  block(k,O,v(w,.013,height*.062),wood(0x74442b),.003);
+ }
+}
+void sunset(float warmth=1,float power=1){
+ C.bgMode=1;C.sun=.86;
+ C.ambient=mix(rgb(0xbbbebc),rgb(0x9fbdcf),warmth)*.40;
+ C.rim=mix(rgb(0xffedd7),rgb(0xffb75f),warmth)*1.79;
+ C.rimDir=v(-.71,.39,-.91);
+ C.sky=mix(rgb(0x4890cb),rgb(0x3774a6),warmth)*.94;
+ C.below=mix(rgb(0xd4e9e6),rgb(0xffd39a),warmth)*1.02;
+ C.haze=mix(rgb(0xf8fcfc),rgb(0xffdfa3),warmth)*.49;
+ C.density=.037;C.beam=.004;C.texture=.29;C.vignette=.48;C.dust=.41;
+ key(v(-6,5.4,-3),v(0,.85,0),warmth>.6?0xffbe71:0xffebc5,3.98*power,56,6,2.35);
+}
+// A red foam face, black reverse and a strip of faded cream tape around the grip
+void bat(M m,int code=0){
+ Mat red=Mat(0xb81e15,.7,.01,MESH),dark=Mat(0x1d2224,.67,.01,MESH);
+ M q=m*T(0,.135,0)*Rx(PI*.5)*S(1,1,1.135);
+ cyl(q,O,.081,.011,oak);cyl(q,Y*.0067,.080,.0034,code?dark:red);
+ cyl(q,-Y*.0067,.080,.0034,code?red:dark);ring(q,O,.081,.0014,ivory);
+ block(m,v(0,.013,0),v(.031,.136,.025),oak,.009);
+ for(float side:{-1.f,1.f}){
+  block(m,v(0,.011,.0125*side),v(.013,.124,.0026),teal,.001);
+  block(m,v(0,.062,.011*side),v(.039,.019,.008),walnut,.003);
+ }
+ for(int j=0;j<4;j++)block(m*T(0,-.048+j*.009,0)*Rz(-.074),O,v(.034,.008,.029),paper,.003);
+ label(m,L::PADDLE,v(0,.087,.0092),.041,code?paper:Mat(0xe9b9a4));
+}
+const int numID[]={L::NUM1,L::NUM2,L::NUM3,L::NUM4,L::NUM5,L::NUM6,L::NUM7,L::NUM8,L::NUM9,L::NUM10,L::NUM11,L::NUM12,L::NUM13,L::NUM14,L::NUM15,L::NUM16,L::NUM17,L::NUM18,L::NUM19,L::NUM20,L::NUM21,L::NUM22,L::NUM23,L::NUM24};

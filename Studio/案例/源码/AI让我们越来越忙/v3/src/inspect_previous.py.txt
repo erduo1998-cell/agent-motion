@@ -1,0 +1,70 @@
+"""Read-only inspection of this film's old rendered edits. Does not remove files."""
+from pathlib import Path
+import json, subprocess as sp, sys, os
+from pack_v3 import dest,sha,name
+from colour import inspect,check
+root=Path.cwd().parent
+assert root.name==name and Path.cwd().name=='v3'
+def read(f):return json.loads(Path(f).read_text())
+def dump(f,d):Path(f).write_text(json.dumps(d,ensure_ascii=False,indent=2))
+def probe(f):
+ return json.loads(sp.check_output(['ffprobe','-v','error','-show_entries','format=duration,size:stream=index,codec_type,codec_name,width,height,nb_frames,avg_frame_rate','-of','json',str(f)]))
+def master(ok=True):
+ base=read('qa/封装比对.json')
+ assert check(inspect(dest)) and dest.stat().st_size==base['bytes'] and sha(dest)==base[str(dest)]
+ assert list(Path('delivery').glob('*.mp4'))==[dest]
+ assert read('qa/画面与口播比对.json')['pts_dts_duration_size_flags_and_data_identical']
+ assert read('qa/中英字幕·编码核验.json')['audio']['max_delay_samples']==0
+ assert read('qa/工程重开声音与字幕.json')['max_error_dbfs']<-112
+ assert read('qa/闪帧.txt')['review']==0 and 'All requested frames decoded' in Path('qa/系统解码.log').read_text()
+ cap=read('review/words/双版下沿.json')
+ assert cap['summary']['frames']==16200 and cap['issues']==[] and cap['files'][1]['path']==str(dest)
+ keep=[]
+ for v in ('v1','v2','v3'):
+  path=root/v
+  keep.extend([path/(name+'-'+v+'-4K60.blend'),path/'edit'/(name+'·混音.m4a'),path/'edit'/(name+'·底片.mp4'),path/'captions/轨道/中英字幕 Alpha.mov',path/'source/03-播客版-1.18倍速.wav'])
+  keep.extend([path/f for f in read(path/'edit/可编辑分轨.json')['layers']])
+ keep.extend([root/'v1/edit/读页/合字无声.mp4',root/'v2/edit/校对汇合/合字无声.mp4'])
+ for f in keep:assert f.is_file() and f.stat().st_size>0,f
+ return dict(new=str(dest.resolve().relative_to(root)),bytes=base['bytes'],sha256=base[str(dest)],preserved=len(keep))
+def scope():
+ done=master()
+ orig=read('qa/长视频清单.json')
+ movies=[q for q in orig if q['sound']]
+ controlled={'v1/delivery','v1/preview','v1/edit/试合留存','v1/edit/读页留存','v1/edit','v2/delivery','v1/preview/check01','v1/preview/check02'}
+ assert len(movies)==len(set(q['name'] for q in movies))==14
+ assert sum(q['name'].startswith('v2/') for q in movies)==1
+ for q in movies:
+  p=Path(q['name'])
+  assert str(p.parent) in controlled and p.suffix=='.mp4'
+  if p.parent.name.startswith('check'):assert p.name in ('初合.mp4','字幕初合.mp4')
+  else:assert p.name.startswith(name+'-'+p.parts[0]+'-')
+  f=root/p
+  assert f.resolve()==f and f.is_file() and f.stat().st_nlink==1 and not f.is_symlink()
+  assert f.stat().st_size==q['size'] and f.stat().st_ino!=dest.stat().st_ino
+  j=probe(f); v,a=j['streams'];d=int(q['duration'])
+  assert float(j['format']['duration'])==d and d in [264,270]
+  assert a['codec_type']=='audio' and v['codec_type']=='video' and int(v['nb_frames'])==60*d and v['avg_frame_rate']=='60/1'
+  assert str(v['width'])+'x'+str(v['height'])==q['v']
+  q.update(inode=f.stat().st_ino,mtime_ns=f.stat().st_mtime_ns)
+ done.update(count=len(movies),old=movies,logical_bytes=sum(q['size'] for q in movies))
+ print(done['count'],done['logical_bytes'],done['preserved'])
+ dump('qa/清理范围.json',done)
+def confirm():
+ x=read('qa/清理范围.json')
+ m=master()
+ assert m['sha256']==x['sha256'] and m['preserved']==x['preserved']
+ for q in x['old']:assert not os.path.lexists(root/q['name'])
+ full=[]
+ for f in sorted(root.rglob('*')):
+  if f.is_file() and f.suffix.lower() in ('.mp4','.mov','.m4v','.mkv','.avi','.webm','.mpg','.mxf','.mpeg','.ts','.flv'):
+   j=probe(f)
+   if float(j['format'].get('duration',0))>=245 and {'video','audio'}<={i['codec_type'] for i in j['streams']}:
+    full.append(str(f.relative_to(root)))
+ assert full==[m['new']],full
+ m.update(old_av_files_absent=x['count'],logical_bytes_removed=x['logical_bytes'],complete_av_movies=full)
+ print(m)
+ dump('qa/清理核对.json',m)
+if __name__=='__main__':
+ if '--confirm' in sys.argv:confirm()
+ else:scope()

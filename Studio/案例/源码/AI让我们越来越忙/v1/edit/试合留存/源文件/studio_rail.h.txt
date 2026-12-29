@@ -1,0 +1,22 @@
+// Timed physical positions. Each coordinate uses the harmonic mean of the
+// adjoining slopes so that a soft turn cannot overshoot its mark or hit a prop.
+struct Mark{float s;V pos;};
+inline V carry(const Mark *a,const Mark *b,const Mark *c){
+ V x=(b->pos-a->pos)/(b->s-a->s),y=(c->pos-b->pos)/(c->s-b->s),vel=O;
+ for(int j=0;j<3;j++)if(x[j]*y[j]>0){
+  float r=(2*(c->s-b->s)+(b->s-a->s))/(3*(c->s-a->s));
+  vel[j]=1.f/(r/x[j]+(1-r)/y[j]);
+ }
+ return vel;
+}
+inline V rail(float s,std::initializer_list<Mark> a){
+ auto begin=a.begin(),end=a.end()-1;
+ if(s<=begin->s)return begin->pos;
+ if(s>=end->s)return end->pos;
+ auto p=begin;while(p[1].s<s)p++;
+ float d=p[1].s-p[0].s;
+ V vel=(p[1].pos-p[0].pos)/d;
+ V tangent=p==begin?vel:carry(p-1,p,p+1);
+ V out=p+1==end?vel:carry(p,p+1,p+2);
+ return bez(p[0].pos,p[0].pos+tangent*d/3.f,p[1].pos-out*d/3.f,p[1].pos,step(p[0].s,p[1].s,s));
+}

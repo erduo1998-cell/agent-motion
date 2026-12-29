@@ -1,0 +1,302 @@
+Mat greenBoard(0x193e38,.916,.02,CHALK);
+Mat chalk(0xf7ebca,.91,0,CHALK,.17),chalkGold(0xffb471,.88,0,CHALK,.15);
+const int countLabels[]={L::CH100,L::CH99,L::CH91,L::CH88,L::CH74,L::CH67,L::CH56,L::CH45,L::CH39,L::CH23,L::CH16,L::CH8,L::CH7,L::CH6,L::CH5,L::CH4,L::CH3,L::CH2,L::CH1,L::CH0};
+void countBoard(M m,int j=0,float beam=0){
+ label(m,L::GAOKAO,v(0,.241,.011),.817,chalk);
+ float wid=j<11?(j?.359:.531):.189;
+ label(m,countLabels[j],v(-.086,-.028,.011),wid,chalkGold,.275);
+ label(m,L::TIAN,v(.292,-.079,.011),.136,chalk);
+ for(int side:{-1,1}){
+  pipe3(m,v(-.466,.35*side,.011),v(.136,.355*side,.011),v(.476,.359*side,.011),.0037,chalk,7);
+  pipe3(m,v(.471*side,-.357,.011),v(.466*side,.137,.011),v(.47*side,.348,.011),.0037,chalk,7);
+ }
+ pipe3(m,v(-.39,-.229,.011),v(.032,-.193,.011),v(.361,-.247,.011),.005,chalkGold,12);
+ if(beam>.002){
+  M e=m*T(0,0,.012)*Rz(.11);
+  block(e,v(0,-.023,0),v(.688,.289,.009),greenBoard,.004);
+ }
+}
+void board(M m,int count,bool math=true,bool tray=true){
+ // Center at 1.64. The corner number is in a separate plane from the lesson.
+ block(m,v(0,0,-.076),v(5.79,1.877,.135),wood(0x8c532a),.019);
+ block(m,O,v(5.62,1.727,.044),greenBoard,.007);
+ M b=m*T(0,0,.026);
+ for(int j:{-1,1}){
+  block(b,v(j*2.824,0,-.012),v(.016,1.746,.019),oldBrass);
+  block(b,v(0,.881*j,-.012),v(5.65,.015,.017),oldBrass);
+ }
+ if(tray){
+  block(b,v(0,-.926,.031),v(5.901,.066,.187),oak,.011);
+  block(b,v(0,-.895,.117),v(5.894,.031,.014),walnut,.004);
+  for(int k=0;k<9;k++)cyl(b*T(.43+.147*k,-.877,.065)*Ry(k*.313)*Rz(PI*.5),O,.013,.092,k%3?chalk:chalkGold);
+  block(b,v(-.48,-.856,.047),v(.244,.073,.096),ink,.012);block(b,v(-.48,-.802,.047),v(.255,.041,.113),oak,.008);
+ }
+ if(count>=0)countBoard(b*T(2.183,.428,0),count);
+ if(math){
+  label(b,L::EQ,v(-1.712,.547,.008),1.391,chalk);
+  label(b,L::EQ2,v(.026,.461,.008),1.234,chalk);
+  label(b,L::FUNC,v(-.043,-.034,.008),1.201,chalk);
+  label(b,L::WORKHARD,v(2.078,-.391,.008),.581,chalk*.69);
+  M axis=b*T(-1.704,-.274,.014);
+  for(int i=0;i<2;i++){
+   M a=axis*Rz(i*PI*.5);
+   rod(a,v(-.507,0,0),v(.559,0,0),.0045,chalk);
+   for(int j=-4;j<5;j++)block(a,v(.101*j,.017,0),v(.005,.034,.003),chalk);
+   for(int side:{-1,1})rod(a,v(.554,0,0),v(.492,side*.016,0),.005,chalk);
+  }
+  pipe3(axis,v(-.473,.422,.004),v(.015,-.907,.004),v(.499,.384,.004),.006, chalkGold,39);
+  M t=b*T(.99,.03,.012);
+  V p0=v(-.259,-.508,0),p1=v(.484,-.508,0),p2=v(.229,.269,0);
+  for(auto side:std::array<std::pair<V,V>,3>{{{p0,p1},{p1,p2},{p2,p0}}})rod(t,side.first,side.second,.006,chalk);
+  for(int j=0;j<16;j++)rod(t,v(.229,-.503+j*.048,0),v(.229,-.483+j*.048,0),.0035,chalkGold);
+  for(int i=0;i<7;i++){
+   int n=35+i;block(b,v(-.701+.042*i,-.376-i*.038,.009),v(.621+.73*rnd(n),.007,.001),chalk*.74);
+  }
+ }
+}
+void schoolChair(M m){
+ Mat frame=Mat(0x4b544d,.43,.59,METAL);
+ for(int side:{-1,1}){
+  V a=v(.186*side,.024,.169),b=v(.186*side,.018,-.177);
+  V c=v(.164*side,.448,.149),d=v(.164*side,.44,-.148);
+  rod(m,a,c,.018,frame);rod(m,b,d,.018,frame);
+  rod(m,c,d,.017,frame);
+  cyl(m,a,.021,.041,black);cyl(m,b,.021,.035,black);
+  rod(m,d,v(.164*side,.856,-.223),.016,frame);
+ }
+ block(m,v(0,.461,0),v(.417,.035,.39),oak,.01);
+ block(m*T(0,.786,-.203)*Rx(-.173),O,v(.456,.17,.044),wood(0xac6b33),.014);
+ for(int j:{-1,1})ball(m,v(.167*j,.787,-.178),.009,oldBrass,tinyID);
+}
+void schoolDesk(M m,int seed,bool crisp=false,int pile=1,bool pen=true){
+ Mat iron(0x425457,.47,.52,METAL);
+ for(int j:{-1,1}){
+  V a=v(j*.258,.021,.518),b=v(j*.258,.684,.518);
+  rod(m,a,b,.025,iron);rod(m,a-Z*.167,a+Z*.177,.019,iron);
+  for(int z:{-1,1})cyl(m,a+Z*(.174*z),.022,.041,black,pinID);
+  block(m,v(.262*j,.63,.542),v(.031,.188,.383),oak,.003);
+ }
+ rod(m,v(-.26,.383,.518),v(.26,.383,.518),.016,iron);
+ block(m,v(0,.727,.556),v(.699,.058,.502),wood(0xbc8550),.011);
+ block(m,v(0,.56,.616),v(.537,.023,.246),walnut,.005);
+ block(m,v(0,.641,.743),v(.522,.147,.015),wood(0x935531),.006);
+ block(m,v(0,.741,.557),v(.702,.007,.505),oldBrass,.003);
+ if(!pile)return;
+ int height=pile==1?2+choice(seed+818,4):8;
+ M top=m*T(0,.757,.528)*Ry(PI);
+ for(int j=0;j<height;j++){
+  int a=seed*611+j;
+  Mat cover=spine(choice(a+23,8));if(j==height-1)cover=spine(4);
+  M book=top*T(-.223+.012*rnd(a+3),j*.031,-.128+.012*rnd(a+4))*Ry((rnd(a)*2-1)*.184);
+  if(crisp||j==height-1)bindBook(book,cover,.183,.235,.03,j==height-1?L::WORKBOOK:-1);
+  else block(book,v(0,.015,0),v(.181,.03,.224),cover,.003);
+ }
+ if(crisp){
+  bookRow(m*T(-.223,.576,.637)*S(.45),seed,6);
+  if(pile>1)for(int j=0;j<3;j++)sheet(top*T(.174,.006+j*.003,-.082)*Ry(.075*j-.239)*S(.881),j+1);
+ }
+ M page=top*T(.043,.009,.017)*Ry(.024+.135*rnd(seed+19));
+ for(int j:{-1,1}){
+  M q=page*T(j*.071,.006,0)*Rz(j*.062);
+  block(q,O,v(.145,.011,.211),paper,.0024);
+  flat(q,j<0?L::LINES0:L::LINES1,v(0,.006,.017),.117,ink);
+  flat(q,j<0?L::EQ:L::FUNC,v(0,.006,-.077),.112,night);
+ }
+ if(pen)pencil(page*T(-.069,.018,.052)*Ry(1.916)*Rx(PI*.5));
+}
+void student(M m,float s,int who,float turn,float down,float smile,bool writing=false,bool sitting=true,bool pack=false,int seed=35){
+ Pose p;p.time=s;p.friendship=who;p.glasses=!who;p.child=1;p.backpack=pack;
+ p.sit=sitting;p.yaw=turn*.658;p.turn=turn*.363;p.gaze=turn;p.nod=.33*down-.128*(1-down);
+ p.lean=(.061+.16*down);p.smile=smile;p.uneasy=clamp(.38*down-.2*smile);p.roll=-.068*turn;
+ float penMove=.018*sinf(s*12.84)+.007*sinf(s*33.5);
+ M pin=Id;
+ if(sitting){
+  p.set(1,v(.103+.013*turn,.87,.341+sin(s*2)*.012));
+  if(writing){
+   M leaf=T(0,.757,.528)*Ry(PI)*T(.043,.009,.017)*Ry(.024+.135*rnd(seed+19))*T(.071,.006,0)*Rz(.062)*T(0,.00563,.028);
+   float q=s<165?drift(152.771,156.064,s):s<190?drift(172.718,175.051,s):drift(213.722,215.617,s);
+   V tip=traceInk(m*leaf,q,-1);
+   tip=pt(simd_inverse(m),tip);
+   pin=writingHand(p,m,tip+v(-.022,.062,-.042)*(1-down),turn);
+  }else p.set(0,v(-.176,.865,.374));
+ }
+ castMember(m,p);
+ if(writing&&sitting)writeLine(pin,who,false);
+}
+void classWindows(M m,float s,bool wide=true){
+ for(int i=0;i<(wide?3:1);i++){
+  M w=m*T((i-(wide?1:0))*3.263,0,0);
+  window(w*T(0,.846,0),2.974,1.957,true,3,false);
+  block(w,v(0,.414,-.01),v(3.266,.819,.131),Mat(0x578579,.59,0,STONE));
+  block(w,v(-1.533,1.851,-.01),v(.248,2.03,.154),paper);
+  block(w,v(0,3.22,-.01),v(3.26,.814,.138),paper);
+  block(w,v(0,.841,.072),v(3.02,.052,.24),oak,.007);
+  M trunk=w*T(-.761,-.24,-2.916)*S(1.553);
+  sapling(trunk,s,99+i);
+  for(int k:{-1,1}){
+   M a=w*T(k*1.427,2.826,.082);
+   for(int j=0;j<8;j++){
+    M f=a*T(-k*.047*j,0,.041*sinf(1.84*j))*Rz(k*.038*sinf(1.83*s+.32*j));
+    block(f,v(0,-.963,.021),v(.073,1.934,.021),Mat(0xebb86b,.9,0,FABRIC),.01);
+   }
+  }
+ }
+}
+void schoolLight(float s,float advance=.0,float bright=1){
+ sunset(.94,.88);
+ key(v(-5.741,4.617-1.276*advance,1.364-3.755*advance),v(.01,.834,0),0xffce83,3.87*bright,69,6.82,1.69);
+ C.rimDir=v(-.837,.411,-.718);C.rim=rgb(0xffbb66)*1.411;C.haze=rgb(0xe7ab64)*.251;
+ C.ambient=rgb(0xa3c4d9)*.357;C.density=.032;C.texture=.586;
+ C.dust=.574;C.glow=.141;C.vignette=.51;C.exposure=.929;C.beam=.021;C.lower=.481;
+}
+void homework(float s){
+ float pan=e5(156.189,156.732,s),near=drift(153.02,158.83,s);
+ float lift=e(155.967,156.591,s),peer=e5(156.123,157.332,s);
+ float tap1=pulse(156.21,156.48,.127,s),tap2=pulse(156.472,156.799,.148,s);
+ schoolLight(s,.37,.695);
+ C.bulb(0,v(.813,1.771,-1.106),0xffbb6b,1.822,1.167);
+ C.bulb(1,v(-.633,1.457,.769),0xffdea7,.967,.928);
+ floorBoards(Id,0x764329);classWindows(T(-2.536,0,-.064)*Ry(PI*.5),s);
+ doorUnit(T(1.392,0,-1.758),true,s,-1.73);wallTrim(T(-2.998,0,-1.785),4.399,true);
+ wallClock(T(-.16,1.937,-1.704),.74+s/3600);
+ for(int i=-3;i<=3;i++)block(Id,v(1.267+.419*i,1.77,-4.29),v(.307,1.967,.036),lamp(0xffcb73,1.59));
+ wallTrim(T(1.452,0,-4.36),6.331,true);
+ invitingFriend(s,true,T(1.31,0,-2.032),1.001*e(156.803,157.835,s),max(tap1,tap2));
+ M desk=Id;
+ schoolChair(desk);schoolDesk(desk,35,true,2,false);
+ student(desk,s,0,1.472*peer,1-lift,.062+.512*peer,true);
+ for(int j=-2;j<=1;j++)if(j){
+  M a=T(j*.851,0,0);schoolDesk(a,j);schoolChair(a);
+ }
+ M b=T(-.839,0,-1.01);schoolDesk(b,22);schoolChair(b);
+ // Homework first. A tiny focus pull follows the two knocks before the pan.
+ float up=out(153.188,155.68,s);
+ V eye=bez(v(-.133,1.104,.871),v(-.848,1.191,1.114),v(-.589,1.414,1.655),up);
+ V aim=mix(v(.013,.823,.559),v(.048,1.181,.173),up);
+ eye=mix(eye,v(-.313,1.576,1.411),pan)+v(.862,.038,-1.094)*peer;
+ aim=mix(aim,v(1.284,1.513,-1.846),pan);
+ camera(eye,aim,36.6-.391*up-6.11*pan,.023+.008*peer,0,.084*(1-up)-.019*pan);
+ focus(mix(mix(v(.107,.864,.559),v(.0,1.321,.213),e(153.48,155.69,s)),v(1.304,1.533,-1.796),e(155.82,156.327,s)));
+}
+void classroom(int k,float s){
+ bool gone=k==132;if(gone)k=32;bool arrive=k==27,empty=k==32;
+ float start=shots[k].start,u=drift(start,shots[k+1].start,s);
+ float dark=empty?e(183.31,190.391,s):0;
+ float lift=arrive?e5(167.237,169.41,s):0,retreat=empty?(.842*e5(182.712,187.27,s)+.158*e(186.329,190.4,s)):0;
+ int count=empty?min(19,int(19.963*e(182.998,187.16,s))):0;
+ schoolLight(s,.187+.82*dark,.81);
+ C.bulb(0,v(2.39,2.57,-2.181),0xffdda8,1.933-1.59*dark,1.354);
+ C.bulb(1,v(-3.683,1.976,-1.788),0xffc378,1.347,2.338);
+ C.rim=rgb(0xffc868)*(1.138+.414*dark);C.rimDir=v(-.954,.391,-.077);
+ C.density=.023+.017*dark;C.ambient*=1-.735*dark;C.dust=.717;C.texture=.333;C.day=.117+.82*dark;
+ C.exposure=.947-.183*dark;C.glow=.149;C.cone=.45;
+ if(empty){C.keyP=mix(C.keyP,v(-6.04,2.39,-1.943),dark);C.keyAt=v(.173,.883,-.136);C.key=mix(C.key,rgb(0xffb057)*4.927f,dark);C.rim*=1-.38*dark;C.density=.017+.025*dark;}
+ floorBoards(Id,0x723a1e,23);
+ block(Id,v(0,3.891,0),v(8.37,.123,8.52),Mat(0xcfb995,.9,0,STONE));
+ wallTrim(T(0,0,-3.683),8.84,true,4.22);board(T(0,1.667,-3.509),count);
+ wallClock(T(0,2.966,-3.524)*S(.947),.7821+.001*u+(empty?.742*e(183.2,187.27,s):0));
+ classWindows(T(-4.069,0,.061)*Ry(PI*.5),s);
+ wallTrim(T(4.072,0,.031)*Ry(-PI*.5),8.448,true,4.2);
+ for(int j=-1;j<=1;j++){
+  M desk=T(j*.711,0,-2.681)*Ry(PI);if(!j)schoolDesk(desk,175,true,1);
+  M light=T(0,3.296,2.495*j);
+  for(int i:{-1,1})rod(light,v(i*.73,0,0),v(i*.73,.81,0),.008,steel);
+  block(light,O,v(2.433,.072,.244),night,.008);block(light,v(0,-.041,.0),v(2.349,.026,.147),lamp(0xffd591,.089));
+ }
+ for(int j=0;j<5;j++)for(int i=0;i<8;i++){
+  if(arrive&&j>3)continue;
+  float x=(i/2-1.5)*1.898+(i%2?1:-1)*.491+(i<4?-.301f:.301f);
+  M q=T(x,0,-.788+j*1.176)*Ry(PI);
+  bool leaving=gone;
+  float away=empty?e(187.22+.031*i+.116*j,187.82+.12*j,s):0;
+  M ch=q*T(.037*away,0,-.144*away)*Ry((rnd(j*44+i)-.5)*.483*away);
+  schoolChair(ch);
+  schoolDesk(q,i+9*j,false,gone?int((j+i)%5==0):1);
+  if(!leaving&&j==0&&(i==4||i==5)&&empty){
+   student(q,s,i==4?.0:1.f,i==4?.28:-.27,.066,.21);
+  }
+ }
+ V corner=v(2.183,2.095,-3.476);
+ if(arrive){
+  // A low entry glides upwards over the seats before finding the top right corner.
+  M actor=T(0,0,.161)*Ry(PI);
+  Pose p;p.child=1;p.backpack=true;p.time=s+1.3;p.nod=.079-.397*e(167.34,168.578,s);p.yaw=-.478*e(167.648,168.621,s);
+  castMember(actor,p);
+  V eye=rail(s,{{167.096,v(-.496,1.297,3.531)},{168.047,v(.493,1.786,1.769)},{169.493,v(1.093,1.931,-.756)},{170.927,v(1.944,2.202,-1.414)},{172.978,v(2.452,2.187,-2.053)}});
+  V aim=mix(v(-.004,1.453,.085),corner,e(167.288,169.519,s));
+  camera(eye,aim,42.283-7.83*lift,.018-.011*lift,0,-.033*(1-lift)+.014*lift);
+  focus(mix(v(0,1.596,.113),corner,e(167.662,169.34,s)));
+ }else{
+  V eye=bez(v(2.371,2.119,-1.922),v(1.51,2.306,2.145),v(-1.49,2.311,5.141),retreat);
+  V aim=mix(corner,v(-.541,1.135,-.719),retreat);
+  camera(eye,aim,33.091+8.42*retreat,.014-.011*retreat,0,.017*retreat);
+ }
+}
+void seatMate(int k,float s){
+ bool match=k==36;
+ float a=drift(shots[k].start-.25,shots[k+1].start+.393,s);
+ schoolLight(s,.047,.67);C.day=.23;
+ C.bulb(0,v(-.46,1.78,.861),0xffbc70,.747,1.811);
+ C.bulb(1,v(1.436,2.217,-.671),0xffd485,.79,1.324);
+ floorBoards(Id,0x774334);wallTrim(T(0,0,-3.67),9,true);classWindows(T(-2.77,0,-.377)*Ry(PI*.5),s);
+ board(T(.096,1.688,-3.531),-1,false);
+ {label(T(0,1.788,-3.473),L::SENIOR,O,1.243,chalk);}
+ for(int j=1;j<=2;j++)for(int i=-2;i<=3;i++){
+  M m=T(i*.798-.011,0,-1.149*j);schoolChair(m);schoolDesk(m,j*6+i);
+ }
+ for(int i=-2;i<=2;i++){
+  M m=T(i*.984,0,0);schoolChair(m);schoolDesk(m,i+4,true,i==0&&match?2:1,false);
+ }
+ float turn=match?0:e(174.836,175.716,s);
+ float peer=match?.144:e(175.61,176.304,s);
+ float rise=match?e(215.166,216.586,s):turn;
+ student(Id,s,0,.842*turn+.181*rise,1-.994*rise,.058+.57*turn,true,true,false,4);
+ student(T(.984,0,0),s+.691,1,-.854*peer,.786-.567*peer,.297+.533*peer,true,true,false,5);
+ if(!match){
+  V from=bez(v(-.611,1.527,.982),v(.361,1.428,2.27),v(1.844,1.46,1.963),v(.851,1.487,1.573),a);
+  float p=e5(173.821,176.698,s);
+  V aim=mix(v(.036,1.303,.123),v(.648,1.237,.132),p)+v(-.213,.041,-.065)*e(176.65,178.15,s);
+  camera(from,aim,33.48,.029-.018*e(176.58,178.22,s),0,.037*(1-a)-.024*a);
+  focus(mix(v(0,1.334,.276),v(.982,1.331,.238),e(175.47,176.5,s)));
+ }else{
+  float pull=e5(216.213,221.128,s);
+  V from=bez(v(.544,1.295,1.36),v(-.113,1.687,.931),v(-.581,1.407,1.052),a);
+  from=mix(from,v(0,1.476,2.374),pull);
+  camera(from,mix(v(.017,1.266,.183),v(0,1.173,.186),pull),34,.019,0,.057*(1-pull));
+  focus(v(.003,1.319,.173));
+ }
+}
+void schoolGate(float s){
+ float u=drift(231.628,235.967,s);
+ floorBoards(Id,0x643b27,24);schoolLight(s,.89,.63);
+ C.keyP=v(-3.93,2.71,-3.91);C.rimDir=v(-.354,.156,-1);C.rim=rgb(0xffb149)*1.811;C.day=.53;
+ C.sun=1.27;C.bulb(0,v(-.783,1.66,.041),0xffb070,.58,1.367);
+ C.density=.033;C.glow=.196;C.ambient*=.736;
+ doorUnit(Id,true,s,-.49-1.26*out(231.873,232.879,s));
+ M door=T(-.071,0,-1.21);
+ for(int side:{-1,1}){
+  M wall=T(1.839*side,0,-2.719);
+  block(wall,v(0,1.67,0),v(.291,3.41,.413),paper);
+  sapling(wall*T(.457,0,-3.311)*S(1.971),s,side+64,1);
+ }
+ for(int j=-7;j<=7;j++)cyl(door,v(.554*j,.467,-1.81),.021,.944,teal);
+ block(door,v(0,.953,-1.81),v(8.798,.063,.065),teal,.007);
+ schoolDesk(T(-1.133,0,.752),1,true,1);schoolChair(T(-1.133,0,.752));
+ wallClock(T(1.309,1.81,.062),.349+.024*u);
+ for(int i=0;i<2;i++){
+  float side=i?1:-1;
+  Pose p;p.time=s+.393*i;p.child=1;p.friendship=i;p.backpack=true;
+  p.walk=.83;p.phase=.3+.6*i;
+  p.yaw=side*(.09+.739*e(232.76+1.02*i,233.461+1.02*i,s));
+  p.nod=.047-.183*e(232.59,233.45,s);p.roll=-side*.096;p.smile=.63;
+  M hero=T(-.148+.223*side,0,i?-1.473:.693)*Ry(PI+.203*side);
+  castMember(hero,p);
+ }
+ float arrive=e(231.78,233.458,s),go=e5(233.14,235.804,s);
+ V eye=bez(v(-.379,1.514,3.572),v(.641,1.433,3.087),v(.439,1.345,2.853),arrive);
+ eye=bez(eye,v(.751,1.537,1.738),v(.226,1.526,.584),go);
+ V aim=mix(v(-.124,1.298,.122),v(.201,1.382,-1.143),go);
+ camera(eye,aim,39.66+.984*go,.016,0,-.018+.031*arrive-.029*go);
+ focus(mix(v(-.296,1.359,.44),v(.201,1.422,-.873),e(232.806,234.65,s)));
+ C.wash=rgb(0xffb95f)*.32f*in(235.15,235.62,s);
+}

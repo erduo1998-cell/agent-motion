@@ -1,0 +1,17 @@
+"""在副本进程内试读一帧画面和一段声音，不存回工程。"""
+from pathlib import Path
+import bpy
+R=Path(__file__).resolve().parents[1]
+bpy.ops.wm.open_mainfile(filepath=str(R/'登月-v1-剪辑.blend'),load_ui=True,use_scripts=False)
+sc=bpy.context.scene
+sc.frame_set(1+round(75.9*30))
+sc.render.resolution_percentage=25
+try:sc.render.image_settings.media_type='IMAGE'
+except:pass
+sc.render.image_settings.file_format='PNG'
+sc.render.filepath=str(R/'review/editor-still.png')
+bpy.ops.render.render(write_still=True)
+import sys
+sys.path.insert(0,str(R/'src'))
+from test_tracks import print_audio
+print_audio(sc,'audio')

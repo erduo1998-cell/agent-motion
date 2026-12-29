@@ -1,0 +1,60 @@
+"""Generate one native RGBA tile per subtitle state and use it both for the clean alpha and burn-in."""
+from captionbook import *
+from concurrent.futures import ThreadPoolExecutor
+from PIL import Image
+import argparse, tempfile
+def paint():
+ (C/'fixed').mkdir(exist_ok=True)
+ layout=read(C/'画面区间.json')
+ render,measure=ra.load_type()
+ defaultscale=layout['scale_percent']/100
+ baseline=layout['english_baseline']
+ arr=states()
+ for a,b,q,style,offset in arr:
+  if not q:continue
+  scale=q.get('scale_percent',100*defaultscale)/100
+  upper,lower,exp=measure(q['zh'],q['en'])
+  top=baseline+(ra.BASELINES['zh']-ra.BASELINES['en']+upper[0]+offset)*scale
+  bot=baseline+(lower[0]+lower[1].height+offset)*scale
+  assert 12<=top<bot<=2148 and upper[2]<=lower[2] and (lower[1].width+32)*scale<=2880*.88
+ def export(item):
+  i,(a,b,q,style,offset)=item
+  if not q:return [a,b,None,None,None]
+  scale=q.get('scale_percent',100*defaultscale)/100
+  img=render(q,style,(2880,2160),0)
+  assert offset==0 and scale==.85 and baseline==2120
+  img=ra.place_frame(img,0,scale,baseline)
+  if style=='ink':
+   alpha=img.getchannel('A').resize((3840,2880),Image.Resampling.LANCZOS)
+   img=Image.new('RGBA',(3840,2880),(42,38,36,0))
+   img.putalpha(alpha)
+  else:img=img.resize((3840,2880),Image.Resampling.LANCZOS)
+  x0,y0,x1,y1=img.getbbox()
+  assert 0<x0<x1<3840 and 2592<y0<y1<2880
+  path=C/f'fixed/{i:04d}.png'
+  img.crop((x0,y0,x1,y1)).save(path,compress_level=2)
+  return [a,b,str(path.relative_to(R)),[x0,y0,x1,y1],q['n']]
+ with ThreadPoolExecutor(max_workers=4)as pool: idx=list(pool.map(export,enumerate(arr)))
+ save(C/'贴片表.json',idx)
+ print('共',len(arr),'个字幕画面，含',sum(f[2]!=None for f in idx),'个文字状态')
+def package():
+ # Use the approved Alpha writer. Populate the temporary sequence from the exact same lossless tiles.
+ folder=C/'Alpha';folder.mkdir(exist_ok=True)
+ from finish import CLEAN as src
+ width,fps,N=ra.picture_format(next(s for s in ra.streams(src) if s['codec_type']=='video'));assert width==(3840,2880) and fps==30 and N==7103
+ arr=states();tiles=read(C/'贴片表.json')
+ layout=read(C/'画面区间.json')
+ cues=read(C/'双语提示点.json')
+ with tempfile.TemporaryDirectory(prefix='.字幕渲染-',dir=folder) as d:
+  work=Path(d)
+  out=ra.encode(arr,None,width,fps,N,work,Path('/opt/homebrew/opt/ffmpeg'),layout['scale_percent']/100,layout['english_baseline'],tiles)
+  for q in cues:q['both']=q['zh']+'\n'+q['en']
+  for name,k in [('中文','zh'),('英文','en'),('中英','both')]:
+   ra.write_srt(folder/(name+'.srt'),cues,k,fps)
+  save(folder/'画面状态与测宽.json',dict(source=str(src.relative_to(R)),fps=int(fps),frames=N,layout=layout,states=arr,widths=read(C/'行宽与阅读时长.json')))
+  out.replace(folder/'中英字幕 Alpha.mov')
+ print('Alpha 及三种 SRT 已生成')
+if __name__=='__main__':
+ p=argparse.ArgumentParser();p.add_argument('--pack',action='store_true');args=p.parse_args()
+ if args.pack:package()
+ else:paint()

@@ -1,0 +1,58 @@
+"""Deterministic full pass with bounded proxy reads, no soundtrack or intermediate movie."""
+from .scene import *
+from time import perf_counter
+from collections import Counter
+from PIL import ImageChops
+
+def verify():
+ k=Kit()
+ p=Plates(k)
+ count=0
+ t0=perf_counter()
+ cost=[]; jump=[];still=0;longest=(0,None)
+ first,last=RANGES['proof']
+ assert (first,last)==(21748,24100)
+ prev=None
+ samples={21748,21821,21931,22089,22182,22256,22372,22472,22532,22685,22773,22892,23043,23129,23273,23371,23491,23517,23787,23982,24067,24099}
+ repeat={}
+ for f in range(first,last):
+  live=p(f)
+  now=perf_counter()
+  im=render(k,f,live)
+  cost.append((perf_counter()-now)*1e3)
+  assert im.size==k.size and im.mode=='RGB'
+  if f in samples:repeat[f]=np.asarray(im.resize((240,180),RES.BILINEAR))
+  frame=np.asarray(im.resize((160,120),RES.BILINEAR))
+  if prev is not None:
+   delta=cv2.absdiff(frame,prev)
+   dist=float(delta.mean())
+   if dist<.04:still+=1
+   else:still=0
+   if still>longest[0]:longest=still,f
+   jump.append((round(dist,2),f))
+  assert frame.std()>9,(f,'empty')
+  prev=frame;count+=1
+  if f in (21748,24099):
+   ref=k.bg(f/30)
+   if f==21748:
+    k.paper(ref,480,315,686,382)
+    k.text(ref,'构图步骤',480,239,26,INK,'medium','mm')
+    k.text(ref,'先框出标题区，再放主体',480,325,42,INK,'bold','mm')
+   else:k.folder(ref,480,310,332,1,'生图项目')
+   assert ImageChops.difference(im,ref).getbbox() is None
+  if (f-first)%500==499: print('passed through',f,flush=True)
+ p.close()
+ print('checked',count,'frames,',round(perf_counter()-t0,2),'seconds wall')
+ print('render mean/95p/max ms:',*[round(v,2) for v in (np.mean(cost),np.quantile(cost,.95),max(cost))])
+ print('largest luma/RGB cuts',sorted(jump,reverse=True)[:18])
+ print('longest low change span',longest)
+ for f,orig in reversed(list(repeat.items())):
+  test=render(k,f,p(f)).resize((240,180),RES.BILINEAR)
+  assert np.array_equal(orig,np.asarray(test)),('random access',f)
+ p.close()
+ print('random access stable',len(repeat),'and both endpoints match')
+ events=json.loads((Path(__file__).parent/'events.json').read_text())
+ assert all(first<=event['f']<event['end']<last and event['weight'] in (1,2,3) for event in events)
+ print('events',len(events))
+ print('boxes',CANDS,'disjoint',DISCRETE,'gap',round(100*(TITLE[0]-CANDS[WIN][2]),6))
+if __name__=='__main__':verify()

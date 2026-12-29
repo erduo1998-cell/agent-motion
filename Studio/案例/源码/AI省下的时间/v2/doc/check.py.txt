@@ -1,0 +1,99 @@
+"""《等雨停》母片逐帧解码，检查时码，另存预览和抽帧。"""
+from pathlib import Path
+import argparse,json,subprocess as sp,sys,csv,hashlib
+import numpy as np
+from PIL import Image
+from fractions import Fraction
+from statistics import median
+ROOT=Path(__file__).resolve().parent
+def probe(src):
+ data=json.loads(sp.check_output(['ffprobe','-v','error','-show_entries','stream=index,codec_type,codec_name,profile,width,height,pix_fmt,sample_aspect_ratio,field_order,color_range,color_space,color_transfer,color_primaries,r_frame_rate,duration,start_time,time_base,nb_frames:packet=pts,dts,duration,flags,size','-of','json',str(src)]))
+ assert len(data['streams'])==1
+ p=data['packets'];s=data['streams'][0]
+ for key,val in dict(codec_type='video',codec_name='prores',profile='Standard',width=3840,height=2880,pix_fmt='yuv422p10le',color_range='tv',color_space='bt709',color_transfer='bt709',color_primaries='bt709',r_frame_rate='60/1',nb_frames='780').items():
+  assert s[key]==val,(key,val,s[key])
+ assert abs(float(s['duration'])-13.0)<1e-8 and s.get('field_order') not in ('tt','bb','tb','bt')
+ assert len(p)==780
+ tb=Fraction(s['time_base'])
+ for i,packet in enumerate(p):
+  assert packet['dts']==packet['pts'] and packet['pts']*tb==Fraction(i,60)
+  assert packet['duration']*tb==Fraction(1,60)
+  assert 'K' in packet['flags'] and int(packet['size'])>10_000
+ return dict(stream=s,total_intra_frames=len(p),packet_durations=['1/60 s'],timestamps_verified=True)
+def sheet(stills,out,w,cols,rows):
+ h=w*3//4
+ table=Image.new('RGB',(cols*w,len(rows)*h))
+ for j,row in enumerate(rows):
+  for i,f in enumerate(row):
+   table.paste(stills[f].resize((w,h),Image.Resampling.LANCZOS),(i*w,j*h))
+ table.save(out,quality=96,subsampling=0)
+def check(src,folder):
+ folder.mkdir(exist_ok=True,parents=True)
+ res=probe(src)
+ print(json.dumps(res,ensure_ascii=False),flush=True)
+ film=folder/'city-1280x960-60.mp4'
+ vf='[0:v]scale=1280:960:flags=lanczos+accurate_rnd+full_chroma_int:in_color_matrix=bt709:out_color_matrix=bt709,split=2[low][show];[low]format=yuv420p[proof];[show]scale=1280:960:in_color_matrix=bt709:out_range=full,format=rgb24[frames]'
+ args=['ffmpeg','-v','error','-xerror','-y','-nostdin','-threads','5','-i',str(src),'-filter_complex_threads','4','-filter_complex',vf,
+       '-map','[proof]','-an','-threads','4','-c:v','libx264','-preset','fast','-crf','15','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart',str(film),
+       '-map','[frames]','-an','-pix_fmt','rgb24','-f','rawvideo','-']
+ proof=[[56,154,255],[323,393,432]]
+ cutlist=[[0,56,88,93],[96,99,100,102],[105,109,132,154],[182,190,195,198],[199,200,203,207],[210,216,224,245],[255,268,275,280],[283,286,290,295],[298,299,300,301],[305,310,315,324],[332,342,352,375]]
+ titlelist=[[393,400,405,415],[422,425,432,450],[512,700,756,779]]
+ seam=[[91,96,99,100,104,110],[189,194,199,200,206,214],[277,285,296,300,309,323]]
+ save={i for row in proof+cutlist+titlelist+seam for i in row}
+ width,height=1280,960
+ boxed,stats={},[]
+ prev=None
+ with sp.Popen(args,stdout=sp.PIPE) as p:
+  for f in range(780):
+   data=p.stdout.read(width*height*3)
+   assert len(data)==width*height*3,(f,len(data))
+   rgb=np.frombuffer(data,np.uint8).reshape(height,width,3)
+   if f in save:
+    img=Image.fromarray(rgb)
+    boxed[f]=img
+    img.save(folder/f'city-{f:04}.jpg',quality=97,subsampling=0)
+   tiny=np.asarray(Image.fromarray(rgb).resize((320,240),Image.Resampling.BOX),np.float32)
+   y=LOCAL_CONTACT([.2126,.7152,.0722],np.float32)
+   mae=float(np.mean(np.abs(tiny-prev))) if prev is not None else 0
+   stats.append([f,4143+f,round(float(y.mean()),4),round(float(y.std()),4),round(float(y[-36:].mean()),4),round(mae,5)])
+   assert y.mean()>2 and y.std()>2 and (mae>0 or f==0),stats[-1]
+   prev=tiny
+   if f%120==0: print('decoded',f,flush=True)
+  assert p.stdout.read(1)==b''
+  assert p.wait()==0
+ sheet(boxed,folder/'six-frames.jpg',608,3,proof)
+ sheet(boxed,folder/'cuts.jpg',384,4,cutlist)
+ sheet(boxed,folder/'title-motion.jpg',428,4,titlelist)
+ sheet(boxed,folder/'continuity.jpg',352,6,seam)
+ with (folder/'frames.csv').open('w') as f:
+  w=csv.writer(f);w.writerow(['frame','edit_frame','mean_luma','std_luma','bottom_15pct_mean_luma','mean_rgb_change']);w.writerows(stats)
+ res['frame_changes']={str(i):stats[i][-1] for i in [100,200,300,315,400,425,432,450,756,779]}
+ res['joins']={}
+ for f in (100,200,300):
+  region=[a[-1] for a in stats[f-4:f+5]]
+  res['joins'][f]={'before':region[3],'join':region[4],'after':region[5],'median_9':median(region),'minimum_9':min(region),'maximum_9':max(region),'mean_luma_step':round(stats[f][2]-stats[f-1][2],4)}
+ raw=sp.check_output(['ffmpeg','-v','error','-nostdin','-threads','2','-i',str(src),'-frames:v','1','-vf','scale=in_color_matrix=bt709:in_range=tv:out_range=full:flags=accurate_rnd+full_chroma_int,format=rgb24','-f','rawvideo','-pix_fmt','rgb24','-'])
+ expected=np.asarray(Image.open(ROOT/'first.png')).astype(np.int16)
+ actual=np.frombuffer(raw,np.uint8).reshape(expected.shape)
+ delta=np.abs(actual-expected)
+ res['first_png_check']={'mean_abs':float(delta.mean()),'max_channel_error':int(delta.max())}
+ assert delta.mean()<.001
+ res['decoded_frames']=len(stats)
+ res['min_change_between_adjacent_frames']=min(s[-1] for s in stats[1:])
+ res['motion_by_interval']={}
+ for a,b in [(0,100),(100,200),(200,300),(300,400),(400,450),(450,756),(756,780)]:
+  values=[s[-1] for s in stats[a+1:b]]
+  middle=stats[a+1:b]
+  res['motion_by_interval'][f'{a}..{b-1}']=dict(median_change=median(values),min_change=min(values),max_change=max(values),max_change_at_frame=values.index(max(values))+a+1,median_brightness=median(s[2] for s in middle),median_lower_15pct=median(s[4] for s in middle))
+ res['bytes']=src.stat().st_size
+ with src.open('rb') as f: res['sha256']=hashlib.file_digest(f,'sha256').hexdigest()
+ print(json.dumps(res,ensure_ascii=False,indent=2),flush=True)
+ (folder/'probe.json').write_text(json.dumps(res,ensure_ascii=False,indent=2)+'\n')
+if __name__=='__main__':
+ parser=argparse.ArgumentParser()
+ parser.add_argument('source',nargs='?',default='city.mov')
+ parser.add_argument('--review',default='review/master')
+ opts=parser.parse_args()
+ check(ROOT/opts.source,ROOT/opts.review)
+

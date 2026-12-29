@@ -1,5 +1,16 @@
 {
-  "version": 1,
+  "version": 2,
+  "default": "studio",
+  "studio": {
+    "directory": "Studio",
+    "archive": "downloads/studio.zip",
+    "guide": "Studio/首次使用.md",
+    "setup": [
+      "启动.py",
+      "--install"
+    ],
+    "skills": []
+  },
   "workflows": [
     {
       "id": "talk-motion",

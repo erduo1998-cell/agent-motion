@@ -1,0 +1,64 @@
+"""Produce a cross-department frame index. Re-run after timing, subtitle, or foley changes."""
+from director.stage import *
+from director.audit import digest
+import collections
+# Incoming/outgoing transition frames are included here, even if the figure is almost covered.
+PLATES=[
+ [64,189],[519,746],[1470,1603],[1896,2038],[2212,2492],[2713,2896],[3137,3308],[3501,3588],
+ [3966,4123],[4679,4796],[5212,5517],[6235,6351],[6675,6770],[7029,7191],
+ [7357,7440],[8105,8225],[10403,10564],
+ [10962,11264],[12114,12730],
+ [13098,13273],[13773,13966],[14378,14530],[14680,14800],[15365,15507],
+ [16206,16560],[16891,16984],[17438,17689],[18282,18366],[18821,18946],
+ [19572,19731],[20161,20340],
+ [21864,22020],[23516,23982],
+ [24197,24567],[24625,24810]]
+def tc(f):
+ return '%02d:%02d:%02d:%02d'%(f//108000,f//1800%60,f//30%60,f%30)
+def produce():
+ srt=json.load(open('subs/cues.json'))
+ cues=TL['cues']
+ partmap={i:part for part,(a,b) in RANGES.items() for i in range(a,b)}
+ segmap={i:j for j in SEGS for i in range(j['start'],j['end'])}
+ on={i for a,b in PLATES for i in range(a,b)}
+ patch=json.load(open('edit/v13/patch.json'))['all_patch_intervals_samples']
+ changes={i:label for label,(a,b) in zip(('142_air','152_air','207_recued','250_air'),patch) for i in range(a//1600,(b+1599)//1600)}
+ assert not on.intersection(changes)
+ assert all(source(i)!=None for i in on)
+ beatmap={int(r['frame']):r['beat'] for r in csv.DictReader(open('music/TL01/beats.csv',encoding='utf-8-sig'))}
+ fx=collections.defaultdict(list)
+ for r in csv.DictReader(open('foley/events.tsv',encoding='utf-8-sig'),delimiter='\t'):
+  # Keep the original event group as a lookup key in the FX ledger. The
+  # observed title landing was corrected independently of the group id.
+  f=int(r['f'])
+  if f==5839 and r['part']=='obstacles':
+   f=json.load(open('foley/revision-f5826.json'))['frame_after']
+  fx[f].append(r['action'])
+ actual=collections.defaultdict(list)
+ for r in csv.DictReader(open('foley/cuts.tsv',encoding='utf-8-sig'),delimiter='\t'):
+  t=int(r['anchor_sample'])
+  assert 0<=t<N*1600 and t==float(r['frame'])*1600
+  actual[t//1600].append(f"{r['action']}@{t}")
+ def index(seq):return {i:j for j,r in enumerate(seq,1) for i in range(r['start'],r['end'])}
+ sub_idx=index(srt);cue_idx=index(cues)
+ assert len(partmap)==N==len(segmap)
+ assert {i for i in sub_idx if segmap[i]['kind']=='gap'}==set()
+ with open('director/TL01-帧索引.tsv','w',encoding='utf-8-sig') as f:
+  w=csv.writer(f,delimiter='\t')
+  w.writerow('成片帧 时码 首采样 画面包 段号 主讲或间奏 原口播对应画面帧 出镜含转场 源字幕编号 字幕组 拍位 修音 动作 拟音与环境锚点及采样'.split())
+  for i in range(N):
+   w.writerow([i,tc(i),i*1600,partmap[i],segmap[i]['id'],segmap[i]['kind'],source(i),int(i in on),cue_idx.get(i,''),sub_idx.get(i,''),beatmap.get(i,''),changes.get(i,''),' / '.join(fx[i]),' / '.join(actual[i])])
+ with open('director/TL01-总表.tsv','w',encoding='utf-8-sig') as f:
+  w=csv.writer(f,delimiter='\t')
+  w.writerow('序号 画面包 源入秒 源出秒 成片入时码 成片出时码 入帧 出帧 句号起 句号止 实读或间奏目的 首拍 动作与音效 画面记录'.split())
+  for s in SEGS:
+   a,b=s['start'],s['end'];p=partmap[a]
+   label=s.get('action') or ''.join([c['text']+' ' for c in cues[s['first_cue']-1:s['last_cue']]])
+   w.writerow([s['id'],p,s['src_start'],s['src_end'],tc(a),tc(b),a,b,s.get('first_cue',''),s.get('last_cue',''),label,next((i for i in range(a,b) if i in beatmap),''),' / '.join([f'{i} '+x for i in range(a,b) for x in fx.get(i,[])]),'shots/'+p+'/notes.md'])
+ with open('director/TL01-真人.json','w') as f: json.dump({'fps':30,'includes_transitions':True,'input_intervals':PLATES,'on_count':len(on),'total':N,'patches_48k':patch},f,indent=2)
+ print(len(on),len(PLATES),min(b-a for a,b in PLATES),len(sub_idx))
+ files=['edit/timeline.json','edit/v13/voice.wav','subs/cues.json','subs/alpha/track.json','music/TL01/music.wav','foley/air.wav','foley/fx.wav','mix/master.wav','director/TL01-帧索引.tsv','director/TL01-总表.tsv']
+ files+=['foley/cuts.tsv','foley/events.tsv','foley/revision-f5826.json','mix/master.json','mix/master_revision_02.json','director/TL01-真人.json','music/TL01/beats.csv','subs/zh-en.srt']
+ with open('director/QC/master_inputs.sha','w') as f:
+  for p in files:f.write(digest(p)+'  '+p+'\n')
+if __name__=='__main__':produce()

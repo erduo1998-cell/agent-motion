@@ -1,0 +1,9 @@
+from pathlib import Path
+from PIL import Image, ImageDraw
+out=Image.new('RGB',(1440,1440),'#343434');d=ImageDraw.Draw(out)
+for i,p in enumerate(sorted(Path('media/wx').glob('*.png'))):
+ im=Image.open(p);im.thumbnail((693,102))
+ x,y=720*(i%2),129*(i//2)
+ d.text((x+10,y+4),p.stem,fill='#fcab68')
+ out.paste(im,(x+6,y+21))
+out.save('review/微信入镜范围.jpg',quality=96)

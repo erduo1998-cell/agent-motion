@@ -1,0 +1,71 @@
+"""把检查播放位置的控件放在画外，暂停时保留整幅字幕。"""
+from pathlib import Path
+f=Path('tools/放映模板.html');s=f.read_text()
+s=s.replace('100svh - 192px','100svh - 267px').replace('inset:0 0 46px','inset:0 0 85px')
+s=s.replace('padding:26px 0 20px','padding:22px 0 16px')
+s=s.replace('</style>','''#bar{display:grid;grid-template-columns:32px minmax(0,1fr) 33px 31px 31px;align-items:center;gap:12px;margin-top:12px}
+#bar button{display:grid;place-items:center;background:none;padding:0;width:31px;height:31px;border-radius:50%}
+#bar button svg{width:19px;height:19px;color:var(--main)}
+#bar button:hover{background:var(--green)}
+#bar button:hover svg,#bar #pp svg{color:var(--sun)}
+#seek{appearance:none;-webkit-appearance:none;display:block;width:100%;height:4px;border-radius:12px;border:none;outline-offset:8px;background:linear-gradient(to right,var(--sun) 0%,var(--sun) var(--fill,0%),#355043 var(--fill,0%),#355043 100%);margin:0;cursor:pointer}
+#seek::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;border:none;background:#fff0d2;border-radius:50%;width:13px;height:13px}
+#seek::-moz-range-thumb{width:13px;height:13px;border:none;border-radius:50%;background:#fff0d2}
+#bar time{font-size:11px;color:#a4b9ad}
+#screen{cursor:pointer}
+#bar[hidden],#bar [hidden]{display:none}
+#foot{padding-top:7px}
+#bar button:focus-visible{outline-offset:2px}
+@media(max-width:605px){#bar{gap:8px}#bar button{width:30px}#bar{margin-top:10px}#playintro{bottom:10%}}
+</style>''')
+s=s.replace('<div id="foot">','''<div id="bar" hidden>
+    <button aria-label="播放" id="pp" title="播放 / 暂停"><svg viewBox="0 0 24 24" fill="currentColor"><path id="ppicon" d="M5 2L22 12L5 22Z"/></svg></button>
+    <input type="range" min="0" max="20819" value="0" step="1" id="seek" aria-label="播放位置">
+    <time>05:47</time>
+    <button aria-label="静音" id="sound" title="静音 / 恢复声音"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9H7L12 4V20L7 15H3Z"/><path id="waves" d="M16 8Q19 12 16 16 M19 4Q25 12 19 20"/></svg></button>
+    <button aria-label="全屏" id="full" title="全屏"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4H9M15 4H21V9M3 15V20H9M15 20H21V15"/></svg></button>
+   </div>
+   <div id="foot">''')
+s=s.replace(' const n=Math.min(last,Math.floor(screenEl.currentTime*F+.012))',''' const n=Math.min(last,Math.max(0,Math.floor(screenEl.currentTime*F+.012)))
+ const code=pad(Math.floor(n/3600))+":"+pad(Math.floor(n/60)%60)+":"+pad(n%60)
+ $("seek").value=n;$("seek").style.setProperty("--fill",(100*n/last).toFixed(4)+"%")
+ $("seek").setAttribute("aria-valuetext",code)''')
+s=s.replace('marks.forEach(el=>{el.onclick=()=>go(+el.dataset.fr/F,true)})','''marks.forEach(el=>{el.onclick=()=>{
+ go(+el.dataset.fr/F,true)
+ if(innerWidth<961)$("film").scrollIntoView({block:"center",behavior:"instant"})
+}})''')
+s=s.replace('||e.target===screenEl)return','||e.target===screenEl&&screenEl.controls||e.target===$("seek"))return')
+s=s.replace('paint()\n</script>','''const reflect=()=>{
+ const isOff=screenEl.paused
+ $("pp").setAttribute("aria-label",isOff?"播放":"暂停")
+ $("ppicon").setAttribute("d",isOff?"M5 2L22 12L5 22Z":"M5 3H10V21H5ZM14 3H19V21H14Z")
+}
+screenEl.addEventListener("play",reflect);screenEl.addEventListener("pause",reflect)
+screenEl.addEventListener("volumechange",()=>{
+ const m=screenEl.muted||screenEl.volume===0
+ $("sound").setAttribute("aria-label",m?"恢复声音":"静音")
+ $("waves").setAttribute("d",m?"M16 9L22 15M22 9L16 15":"M16 8Q19 12 16 16 M19 4Q25 12 19 20")
+})
+$("pp").onclick=()=>screenEl.paused?start():screenEl.pause()
+screenEl.onclick=()=>{if(!screenEl.controls)$("pp").click()}
+$("seek").addEventListener("input",()=>go((+$("seek").value+.05)/60))
+$("sound").onclick=()=>{if(screenEl.volume===0)screenEl.volume=1;screenEl.muted=!screenEl.muted}
+$("full").onclick=async()=>{
+ try{
+  screenEl.controls=true
+  if(screenEl.requestFullscreen)await screenEl.requestFullscreen()
+  else if(screenEl.webkitEnterFullscreen)screenEl.webkitEnterFullscreen()
+  else if(screenEl.webkitRequestFullscreen)screenEl.webkitRequestFullscreen()
+  else screenEl.controls=false
+ }catch(e){screenEl.controls=false}
+}
+for(const evt of ["fullscreenchange","webkitfullscreenchange","webkitendfullscreen"]){
+ document.addEventListener(evt,()=>{if(!document.fullscreenElement&&!document.webkitFullscreenElement)screenEl.controls=false})
+}
+screenEl.addEventListener("webkitendfullscreen",()=>screenEl.controls=false)
+screenEl.controls=false
+$("bar").hidden=false
+paint()
+</script>''')
+f.write_text(s)
+

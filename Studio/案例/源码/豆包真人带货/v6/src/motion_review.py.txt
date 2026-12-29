@@ -1,0 +1,29 @@
+from v6 import *
+import cv2 as cv,numpy as np
+cv.setNumThreads(2)
+def main():
+ raw=sp.check_output(['ffmpeg','-v','error','-xerror','-threads','6','-i',MASTER,'-frames:v','532','-vf','scale=384:288:flags=area:in_color_matrix=bt709,format=bgr24','-fps_mode','passthrough','-an','-f','rawvideo','-'])
+ z=np.frombuffer(raw,np.uint8).reshape(-1,288,384,3)
+ assert len(z)==532
+ rows=load('edit/开场镜头.json')
+ d=abs(np.diff(cv.cvtColor(z.reshape(-1,384,3),cv.COLOR_BGR2GRAY).reshape(-1,288,384).astype('f'),axis=0)).mean((1,2))
+ def contact(nums,name,w,col):
+  h=w*3//4;t=18
+  a=np.zeros((((len(nums)+col-1)//col)*(h+t),col*(w+3),3),np.uint8)+16
+  for j,k in enumerate(nums):
+   x=j%col*(w+3);y=j//col*(h+t)
+   a[y:y+h,x:x+w]=cv.resize(z[k],(w,h),interpolation=cv.INTER_AREA)
+   cv.putText(a,'%03d    %.3f s'%(k,k/F),(x+5,y+h+13),cv.FONT_HERSHEY_SIMPLEX,.4,(207,224,246),1,cv.LINE_AA)
+  cv.imwrite(str(PD/name),a,[cv.IMWRITE_JPEG_QUALITY,95])
+ contact([t for b in [48,144,192,228,288,300,432,480] for t in [b-3,b-1,b,b+2]],'匹配剪辑接点.jpg',240,4)
+ contact([t for s in rows for t in [s['start'],(s['start']+s['end'])//2,s['end']-1]],'实帧分镜.jpg',248,6)
+ contact([0,25,38,49,69,80,107,123,141,146,159,181,191,194,208,227,234,246,262,270,280,291,302,322,339,363,385,404,414,428,435,466,479,485,493,525],'开场预览.jpg',170,6)
+ table=[]
+ for row in rows:
+  a,b=row['start'],row['end']
+  cuts=d[a:b-1]
+  k=int(np.argmax(cuts))+a+1
+  table.append(dict(shot=row['id'],action=row['action'],from_frame=a,to_frame_exclusive=b,frames=b-a,seam=float(d[a-1]) if a else None,single_largest_change_at=k,largest_change=float(d[k-1])))
+ save(PD/'镜头内检查.json',table)
+ print([(q['shot'],q['single_largest_change_at'],round(q['largest_change'],2))for q in table])
+if __name__=='__main__':main()

@@ -1,0 +1,314 @@
+// Rounded vinyl figures. All actors use the same 2.25-head grammar.
+// The observer wears a honey-coloured headset. The viewer has a split sprout of hair.
+int headID,adultHair,partHair,friendHair,limbID,pantsID,loaferID,bodiceID,nailID,bagID,hostHair;
+float signedPow(float a,float q){return copysignf(powf(fabsf(a),q),a);}
+Vertex sculptHead(float u,float h,int mode){
+ float a=tau*u,ca=cosf(a),sa=sinf(a),b=PI*(h-.5f);
+ bool cap=mode>=0;
+ if(cap){
+  float front=e(-.23,.88,ca),wiggle=.03*cosf(5*a)+.034*cosf(8*a);
+  float lowest=mix(-.74f,.33f,front)+wiggle;
+  if(mode==0)lowest+=front*(.08*sa-.157*expf(-sq((sa+.33f)/.239f)));
+  if(mode==1)lowest+=front*(.195-.12*expf(-sq((sa-.44f)/.18f)));
+  if(mode==2)lowest+=front*(-.038*cosf(11*a)-.024);
+  if(mode==3)lowest+=front*.082;
+  lowest-=.285*expf(-sq((ca-.44f)/.124f));
+  b=mix(lowest,PI*.5f,h);
+ }
+ V n=v(sa*cosf(b),sinf(b),ca*cosf(b));
+ V p=v(signedPow(n.x,.921f),signedPow(n.y,.881f),signedPow(n.z,.914f));
+ p.x*=1-.036*p.y-.049*e(-.4,-1,p.y);
+ if(cap){
+  float puff=1.033f+.012f*cosf(11*a+.7*b)*cosf(b)+.013f*e(.16,.02,h);
+  puff-=.099*e(.036,.0,h);
+  p.x*=puff;p.z*=puff;
+  p.y=1.068*p.y+.021;p.z-=.009;
+ }
+ V nn=norm(v(signedPow(n.x,1.079f),signedPow(n.y,1.119f),signedPow(n.z,1.086f)));
+ return Vertex{w(p,u),w(nn,1-h)};
+}
+int hairForm(int mode){
+ beginShape();grid(116,36,[=](float u,float h){return sculptHead(u,h,mode);});
+ return endShape();
+}
+void actorMeshes(){
+ beginShape();grid(96,56,[](float u,float h){return sculptHead(u,h,-1);});headID=endShape();
+ adultHair=hairForm(0);partHair=hairForm(1);friendHair=hairForm(2);hostHair=hairForm(3);
+ limbID=ballMesh(36,26,.81,.04);pantsID=ballMesh(32,21,.74,-.042);
+ loaferID=ballMesh(42,23,.69,.06);bodiceID=ballMesh(48,29,.69,-.144);
+ bagID=ballMesh(35,24,.47);
+}
+void softly(M m,V a,V b,float rx,float rz,Mat c,int mid=-1,float add=.025,V front=Z){
+ M b1=m*pointY(a,b,front);
+ ell(b1,O,v(rx,(length(b-a)+add)*.5,rz),c,mid<0?clothID:mid);
+}
+float lid(float time,float seed){
+ float q=frac((time+seed)/4.15f)*4.15f;
+ return max(.022f,1-e(.01,.092,q)*(1-e(.102,.228,q))-.94f*e(2.81,2.89,q)*(1-e(2.91,3.02,q)));
+}
+struct Pose{
+ float time=0,age=0,child=0,friendship=0,sit=0,yaw=0,nod=0,roll=0,lean=0,sway=0,turn=0,smile=.16,uneasy=0;
+ float open=-1,gaze=0,eyeY=0,walk=0,phase=0,lift=0;
+ float talk=-1;float restY=0,restWeight=0,forearmRoom=0;
+ int look=0;bool observer=false,backpack=false,far=false,glasses=true;
+ V guides[2]={O,O};
+ V stepGoal[2]={O,O}; float steered=0; float footTwist[2]={0,0};
+ V arm[2]={v(0,0,0),v(0,0,0)},goal[2]={v(0,0,0),v(0,0,0)};
+ bool reach[2]={false,false};int carry[2]={0,0}; // 2: shaped fingers are drawn with the prop
+ void set(int i,V p,V pole=v(0,0,0)){reach[i]=true;goal[i]=p;arm[i]=pole;}
+};
+Mat floss(0xf7e9cf,.54),eyewhite(0xfff1dc,.35),ebony(0x1c151c,.38,.1);
+
+Mat toySkin(bool copper=false){return Mat(copper?0xf6ac72:0xffc292,.57,.008,SKIN);}
+void headphones(M m,float s){
+ Mat honey(0xf5a82c,.33,.27,ENAMEL),pad(0x19212b,.64,0,LEATHER);
+ if(s<0){
+  for(int j=0;j<2;j++){
+   V last=O;
+   for(int n=0;n<=32;n++){
+    float a=PI*n/32;
+    V p=v(.432*cos(a),.469*sin(a)-.014,-.034+.042*j);
+    if(n)rod(m,last,p,j?.013:.034,j?brass:pad,rodID);
+    if(n&&n<32)ball(m,p,j?.013:.034,j?brass:pad,smallID);
+    last=p;
+   }
+  }
+ }
+ M ear=m*T(.408*s,-.048,.002)*Ry(s*PI*.5f)*Rx(PI*.5);
+ ell(ear,O,v(.149,.067,.152),pad,softID);
+ cyl(ear,Y*.044,.145,.066,honey);
+ ring(ear,Y*.071,.134,.008,bright);
+ cyl(ear,Y*.079,.107,.009,night);
+ cyl(ear,Y*.083,.088,.008,honey);
+ label(ear*Rx(-PI*.5),L::EAR,Z*.0874,.105,night);
+ block(ear,v(0,.012,-.138),v(.068,.06,.071),brass,.013);
+ for(int n=-2;n<=2;n++)ball(ear,v(.021*n,.082,.115-.002*sq(n)),.0048,carbon,tinyID);
+}
+void face(M m,Pose P){
+ const bool ear=P.observer,bud=P.friendship>.5,young=P.child>.5;
+ float t=P.time,age=P.age,op=P.open<0?lid(t,bud?.46f:.24f):P.open;
+ Mat skin=toySkin(bud),blush(bud?0xe27145:0xfa8867,.67,0,SKIN);
+ Mat hair(mix(rgb(bud?0x9a4123:ear?0x241b28:0x202239),rgb(bud?0xbf8364:0x728196),age*.92f),.45,.025,HAIR);
+ Mat inkEye(0x1c1420,.25,.1),mouth(0x702e27,.58),shade(0x482123,.47);
+ Mat lens(0x241e25,.32,.36),glint(0xffefce,.28,0,PLAIN,1.17);
+ V size=v(.39,.353,.34);
+ ell(m,O,size,skin,headID);
+ ell(m,O,size,hair,ear?hostHair:bud?friendHair:adultHair);
+ // Low ears, warm inner colour and simplified side locks.
+ for(float s:{-1.f,1.f}){
+  if(ear)headphones(m,s);
+  else {
+   M h=m*T(.379*s,-.072,.014)*Ry(.31*s);
+   ell(h,O,v(.067,.08,.066),skin);
+   ell(h,v(.009*s,.002,.055),v(.035,.046,.014),blush);
+  }
+  ell(m*T(.346*s,.055,.135)*Rz(.21*s)*Ry(.51*s),O,v(.053,.114,.052),hair);
+ }
+ // Solid swept locks, a different silhouette for each role.
+ float swing=.08*sinf(3.6*t+P.roll*3)+.13*P.nod;
+ if(ear){
+  ell(m*T(-.116,.243,.187)*Rz(.31)*Rx(.14),O,v(.245,.113,.117),hair);
+  ell(m*T(.174,.249,.189)*Rz(-.63),O,v(.185,.099,.106),hair*1.08);
+  ell(m*T(-.035,.322,.15)*Rz(.29),O,v(.193,.092,.094),hair*1.29);
+  ell(m*T(.019,.37,.144)*Rz(.65+swing),O,v(.121,.049,.052),hair);
+ }else if(bud){
+  for(int j=-2;j<=2;j++){
+   M curl=m*Ry(j*.356)*T(.014,.193+.025*cosf(j*3),.239)*Rz(-.58+.23*j);
+   ell(curl,O,v(.12,.124,.086),hair*(j%2?1.07:.94));
+  }
+  for(int j=-1;j<=1;j++)ell(m*T(.141*j,.32-.028*abs(j),.127)*Rz(.368-.32*j),O,v(.141,.086,.125),hair*(1+.11*j));
+  ell(m*T(-.123,.377,.016)*Rz(-.83+swing),O,v(.112,.047,.057),hair);
+ }else{
+  float h=age*.055;
+  ell(m*T(-.11,.223+h,.216-.031*age)*Rz(.455)*Ry(-.17),O,v(.22,.096,.116),hair*1.1);
+  ell(m*T(-.045,.267+h,.218-.056*age)*Rz(.43)*Ry(-.11),O,v(.212,.087,.097),hair);
+  ell(m*T(.223,.206+h,.18-.035*age)*Rz(-.537),O,v(.147,.078,.101),hair*.97);
+  M crest=m*T(.078,.367,.055)*Rz(-.28+swing);
+  ell(crest*Rz(.59),v(.036,.014,0),v(.114,.052,.06),hair);
+  ell(crest*Rz(1.43),v(.037,.014,0),v(.102,.048,.052),hair*1.21);
+  if(age>.016)for(float s:{-1.f,1.f})ell(m*T(s*.323,.09,.162)*Rz(s*.26)*Ry(s*.8),O,v(.063,.125,.057)*e(.01,.368,age),Mat(mix(hair.c,rgb(0xebe6d7),age*.72f),.43,.04,HAIR));
+ }
+ // Oversize gloss in a dark oval. Catchlight is attached to the head, not the lens.
+ for(float s:{-1.f,1.f}){
+  float ox=s*.151f+.022f*P.gaze,oy=-.061f+P.eyeY*.022f;
+  float oz=.34*powf(max(.01f,1-powf(abs(ox)/.391f,2.17f)-powf(abs(oy)/.353f,2.27f)),.457f);
+  M eye=m*T(ox,oy,oz)*Ry(.309*s)*Rx(.119);
+  if(op>.091){
+   ell(eye,O,v(.039,.059*op,.016),inkEye);
+   ell(eye,v(-.011,.019*op,.014),v(.0107,.011*op,.004),glint);
+   if(!P.far)ell(eye,v(.013,-.021*op,.013),v(.0048,.005*op,.003),cream.hot(.35));
+  }else pipe3(eye,v(-.037,.001,.002),v(0,.018,.008),v(.037,.001,.002),.0066,inkEye,6);
+  M brow=m*T(.155*s,.047+(ear?.058:0)+.026*P.uneasy+.009*P.smile,.318)*Ry(s*.34)*Rz(s*(-.42*P.uneasy+.062));
+  ell(brow,O,v(.049,.012,.009),hair*.69);
+  M cheek=m*T(.224*s,-.132,.2665)*Ry(s*.50)*Rx(.283);
+  ell(cheek,O,v(.065,.029,.012),blush);
+  if(bud&&!P.far)for(int j=0;j<3;j++)ball(cheek,v(.022*(j-1),.008*(j%2),.012),.0044,shade,tinyID);
+  if(ear){
+   M f=m*T(.15*s,-.057,.346)*Ry(s*.168)*Rx(.069);
+   ring(f*Rx(PI*.5),O,.118,.012,lens,haloID);
+   ball(f,X*(s*.118),.016,bright,smallID);
+   rod(f,X*(s*.12),v(.225*s,.011,-.222),.009,lens);
+  }
+ }
+ if(ear)pipe3(m,v(-.037,-.045,.364),v(0,-.023,.373),v(.037,-.045,.364),.009,lens,8);
+ float smile=clamp(P.smile,-1,1),r=.036+.022*max(0.f,smile);
+ M lip=m*T(0,-.159,.315)*Rx(.368);
+ if(P.talk>.093){
+  float a=P.talk;
+  ell(lip,O,v(.029+.018*a,.004+.026*a,.008),mouth);
+  if(a>.344)ell(lip,v(0,.013*a,.005),v(.024*a+.007,.004*a,.004),floss);
+ }else if(smile>.62){
+  ell(lip,O,v(.047,.017+.019*(smile-.62),.008),mouth);
+  ell(lip,v(0,.009,.005),v(.033,.005,.004),floss);
+ }else{
+  pipe3(lip,v(-r,.013*smile,0),v(.002,-.009-.045*smile,.008),v(r,.013*smile,0),.0067,mouth,10);
+  for(int j:{-1,1})ball(lip,v(j*r,.013*smile,0),.0067,mouth,tinyID);
+ }
+}
+struct Actor {M head,torso,hand[2];V feet[2],eye,shoulder[2];};
+void handSimple(M m,Mat skin,bool fist,float curl=0){
+ ell(m,v(0,0,.034),v(.076,.065,fist?.077:.088),skin,faceID);
+ ell(m*T(.057,.026,.032)*Ry(.43),O,v(.033,.035,.05),skin);
+ if(!fist)for(int j=0;j<3;j++)ell(m,v(.034*(j-1),-.012,.089-.006*abs(j-1)),v(.029,.04,.039),skin);
+}
+void seam(M m,V a,V b,float h,Mat c){rod(m,a,b,h,c,pinID);}
+V joint(V p,V q,V bend,float upper,float lower){
+ V d=q-p;float len=length(d);d=norm(d);float u=clamp((len*len+sq(upper)-sq(lower))/(2*max(len,.001f)),0.f,min(len,upper));
+ V dir=norm(bend-d*dot(bend,d));
+ return p+d*u+dir*sqrtf(max(0.f,sq(upper)-sq(u)));
+}
+Actor castMember(M m,Pose P){
+ float t=P.time,ph=P.phase,sit=clamp(P.sit),age=P.age;
+ bool bud=P.friendship>.5,school=P.child>.5,ear=P.observer;
+ Actor A{};
+ float breath=.0085*sinf(3.18*t+bud*3),weight=clamp(P.walk);
+ float sway=P.sway+.021*weight*cosf(ph-.39);
+ V hip=v(0,mix(.594f+P.lift,.503f,sit)+breath*.4,0);
+ M pivot=T(hip)*Ry(P.turn+.025*weight*sinf(ph))*Rz(sway)*Rx(P.lean);
+ M body=m*pivot;A.torso=body;
+ Mat skin=toySkin(bud);
+ Mat base=cloth(school?0xffecd4:ear?0xe39127:bud?0xb44827:0x1c8689);
+ Mat dark=cloth(school?(bud?0xba4a2a:0x1a5181):ear?0x502935:bud?0x603431:0x11434c);
+ Mat brightRib=school?floss:cloth(ear?0xf8e3aa:bud?0xfed170:0xefdfb4);
+ if(age>.0&&!ear){base.c=mix(base.c,rgb(0x72989b),age);dark.c=mix(dark.c,rgb(0x32404f),age);}
+ Mat pant=cloth(school?(bud?0x3f3647:0x1d3454):ear?0x393046:0x29384b);
+ // Short jacket with piping, ribs, contrast hood, zipper and an enamel pin.
+ ell(body,v(0,.036,0),v(.214,.138,.162),pant,bodiceID);
+ ell(body,v(0,.217+breath,0),v(.247,.245,.184),base,bodiceID);
+ ell(body,v(0,.032,0),v(.239,.052,.185),dark,softID);
+ ell(body,v(0,.037,0),v(.24,.009,.186),brightRib,softID);
+ ell(body,v(0,.418,-.087),v(.318,.115,.207),dark,softID);
+ ell(body,v(0,.405,-.067),v(.277,.088,.23),school?dark:base,softID);
+ pipe3(body,v(.0,.048,.181),v(0,.244,.218),v(0,.412,.16),.009,dark,9);
+ block(body,v(.0,.304,.195),v(.024,.047,.019),brass,.008);
+ if(school){
+  for(float s:{-1.f,1.f})pipe3(body,v(.022*s,.319,.184),v(.162*s,.356,.174),v(.236*s,.381,.048),.029,dark,9);
+ }else{
+  for(float s:{-1.f,1.f}){
+   M string=body*T(s*.09,.373,.169)*Rz(s*.127+.12*sin(t*4));
+   rod(string,O,Y*(-.119+s*.02),.007,floss);
+   cyl(string,Y*(-.119+s*.02),.010,.027,bright);
+  }
+ }
+ M badge=body*T(.135,.209,.17)*Ry(.325)*Rx(PI*.5);
+ cyl(badge,O,.045,.013,brass);cyl(badge,Y*.009,.036,.008,dark);
+ if(ear)label(badge*Rx(-PI*.5),L::EAR,Z*.0134,.047,floss);
+ else for(int j=0;j<4;j++)beam(badge*Ry(j*PI*.5),Y*.014,v(0,.014,.029),.011,.004,cream,.001,Y);
+ if(P.backpack){
+  M bag=body*T(0,.18,-.225)*Rx(.027);
+  Mat pack=Mat(bud?0xc76424:0x215762,.6,0,LEATHER);
+  ell(bag,O,v(.244,.255,.143),pack,bagID);
+  ell(bag,v(0,-.063,-.139),v(.187,.126,.055),pack*.67,bagID);
+  block(bag,v(0,.102,-.141),v(.127,.051,.009),oak,.004);
+  block(bag,v(0,-.017,-.193),v(.322,.013,.009),brass,.002);
+  for(float s:{-1.f,1.f}){
+   pipe3(body,v(s*.183,.046,.12),v(s*.229,.62,.272),v(s*.198,.412,-.163),.032,pack,10);
+   block(body,v(s*.205,.263,.161),v(.071,.042,.028),oldBrass,.008);
+  }
+ }
+ // A still silhouette, or a chosen planted step. Travel comes from sets and cuts.
+ for(int j=0;j<2;j++){
+  float side=j?1:-1;
+  V thigh=hip+X*.124f*side;
+  V ankle=mix(v(side*.135,.14,.012+side*.055*weight),v(side*.139,.218,.297+.021*side),sit);
+  V knee=mix(mix(thigh,ankle,.53f)+v(.004*side,0,.033),v(side*.143,.515,.318),sit);
+  if(P.steered>0){
+   // Walk cycle solved from the world-space, individually planted feet.
+   ankle=mix(ankle,P.stepGoal[j],P.steered);
+   knee=joint(thigh,ankle,v(.41*side,0,1),.249,.242);
+  }
+  A.feet[j]=pt(m,ankle);
+  softly(m,thigh,knee,.119,.12,pant,pantsID,.185);
+  softly(m,knee,ankle,.108,.112,pant,pantsID,.14);
+  ball(m,knee,.113,pant,smallID);
+  if(school)seam(m,knee+X*(.11*side),ankle+X*(.098*side),.012,floss);
+  M shoe=m*T(ankle)*Ry(.121*side+P.footTwist[j])*Rx(-.1*sit);
+  if(P.observer){
+   witness(j?"SHOE_R":"SHOE_L",shoe,.256);
+   witness(j?"KNEE_R":"KNEE_L",m*T(knee),.226);
+  }
+  ell(shoe,v(0,-.032,.047),v(.123,.11,.181),dark,loaferID);
+  ell(shoe,v(0,-.108,.047),v(.128,.033,.188),floss,loaferID);
+  ell(shoe,v(0,-.051,.17),v(.115,.069,.074),cream,loaferID);
+  for(int n=0;n<2;n++)rod(shoe,v(-.068,.068-.014*n,.047+.044*n),v(.068,.068-.014*n,.048+.044*n),.009,floss);
+  block(shoe,v(0,-.027,-.131),v(.065,.059,.019),base,.009);
+ }
+ A.head=body*T(0,.835+breath,.026-.055*sit)*Ry(P.yaw)*Rx(P.nod*.84-P.lean*.42+.014*sinf(t*2))*Rz(P.roll+.014*sinf(t*1.78));
+ A.head=A.head*S(1.073,1.07,1.065);
+ for(int j=0;j<2;j++){
+  float side=j?1:-1;
+  V shoulder=pt(pivot,v(.206*side,.343+breath,0));A.shoulder[j]=pt(m,shoulder);
+  V wrist=mix(hip+v(.299*side,.013+breath,.111-.044*side*weight),hip+v(.203*side,.313,.352),sit);
+  if(P.reach[j])wrist=P.goal[j];
+  if(sit>.2&&wrist.z>.282&&P.carry[j]!=2)wrist.y=max(wrist.y,.867f);
+  V bend=length(P.arm[j])>.002?P.arm[j]:v(side*.69,-.84,-.53);
+  float arml=max(.203f,length(wrist-shoulder)*.501f);
+  V elbow=joint(shoulder,wrist,bend,arml*1.05,arml);
+  if(length(P.guides[j])>.001)elbow=P.guides[j];
+  if(sit>.05&&wrist.z>.208){
+   float table=e(.052,.666,sit)*e(.208,.279,wrist.z);
+   elbow=mix(elbow,v(.336*side,.853,.146),.626f*table*(1-P.forearmRoom));
+   elbow.y=mix(elbow.y,max(elbow.y,.857f),table);
+  }
+  M upper=m*pointY(elbow,shoulder),low=m*pointY(wrist,elbow);
+  float ll=length(wrist-elbow);
+  softly(m,elbow,shoulder,.108,.111,base,limbID,.204);
+  ball(m,elbow,.106,base);
+  // End the sleeve underneath its ribbing, leaving room for the palm.
+  bool shaped=P.carry[j]==2;
+  V sleeveStart=wrist+norm(elbow-wrist)*(shaped?.046f:.019f);
+  if(P.observer){
+   inspectPart(j?"sleeve_R":"sleeve_L",A.head,v(.39,.353,.34),4);
+   inspectPart(j?"sleeve_glasses_R":"sleeve_glasses_L",A.head*T(0,-.057,.343),v(.272,.129,.046));
+  }
+  softly(m,sleeveStart,elbow,.1,.103,base,limbID,shaped?.087:.111);
+  cyl(upper,O,.112,school?.061:.018,school?dark:base);
+  float cuff=-ll*.5+(shaped?.027f:.019f);
+  cyl(low,Y*cuff,.102,.071,dark);
+  cyl(low,Y*(cuff+.014),.103,.015,brightRib);
+  V dir=norm(wrist-elbow);
+  if(P.carry[j])dir=norm(dir+Z*.48);
+  if(P.sit>.05)dir=norm(dir+v(0,-.21,.64)*e(.05,.9,P.sit));
+  M hand=m*look(wrist,wrist-dir,abs(dot(dir,Y))<.8?Y:Z)*Rz(-side*.31);
+  inspectPart(nullptr);
+  if(P.observer){
+   inspectPart(j?"palm_head_R":"palm_head_L",A.head,v(.39,.353,.34),4);
+   inspectPart(j?"palm_glasses_R":"palm_glasses_L",A.head*T(0,-.057,.343),v(.272,.129,.046));
+  }
+  A.hand[j]=hand;if(P.carry[j]!=2)handSimple(hand,skin,P.carry[j]);
+  inspectPart(nullptr);
+ }
+ if(P.restWeight>0){
+  // Place the actual lower cheek on the cover. Keep the tiny breath in the shoulders.
+  M faceWorld=A.head*S(.39,.353,.34);
+  const auto& h=shapes[headID];float low=10;
+  for(unsigned i=0;i<h.count;i+=1)low=min(low,pt(faceWorld,vertices[indices[h.offset+i]].p.xyz).y);
+  A.head.columns[3].y+=(P.restY-low)*(low<P.restY?1.f:P.restWeight);
+ }
+ if(P.observer){
+  witness("HEAD",A.head,.78);
+  witness("PALM_L",A.hand[0],.152);
+  witness("PALM_R",A.hand[1],.152);
+ }
+ face(A.head,P);A.eye=pt(A.head,v(0,-.061,.321));return A;
+}

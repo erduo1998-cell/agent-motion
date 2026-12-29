@@ -1,0 +1,23 @@
+from pathlib import Path
+import subprocess as sp,numpy as np,json
+src=Path("media/private/新创作录屏.mov")
+stamp=np.array([float(q["best_effort_timestamp_time"]) for q in json.loads(sp.check_output(["ffprobe","-v","error","-show_frames","-select_streams","v:0","-show_entries","frame=best_effort_timestamp_time","-of","json",src]))["frames"]])
+g=sp.check_output(["ffmpeg","-v","error","-threads","6","-i",src,"-vf","scale=500:304:flags=area,format=gray","-fps_mode","passthrough","-an","-f","rawvideo","-"])
+a=np.frombuffer(g,np.uint8).reshape(-1,304,500)
+assert len(a)==len(stamp)
+print('frames',a.shape,'start',stamp[:4],'end',stamp[-4:])
+np.save('media/private/stamps.npy',stamp)
+np.save('media/private/ui-luma.npy',a)
+for part,x,y,w,h in [('page',113,13,367,265),('create',23,67,85,12),('title',251,49,94,44),('gallery',131,171,323,59)]:
+ q=a[:,y:y+h,x:x+w]
+ d=abs(np.diff(q.astype('f'),axis=0)).mean((1,2))
+ ids=np.argsort(d)[-14:]+1
+ print(part,[(int(k),round(float(stamp[k]),3),round(float(d[k-1]),2)) for k in sorted(ids)])
+f=np.frombuffer(sp.check_output(['ffmpeg','-v','error','-i',src,'-frames:v','1','-an','-pix_fmt','gray','-f','rawvideo','-']),np.uint8).reshape(1824,2994)
+for i in [0,1]:
+ nz=np.nonzero((f>6).sum(i)>9)[0]
+ print('xy',nz[0],nz[-1],nz[-1]-nz[0]+1)
+print('left at x=670',[(i,round(float(f[155:580,i].mean()),1)) for i in range(666,678)])
+print('top segment',[(i,round(float(f[i,132:663].mean()),1)) for i in range(73,81)])
+print('side',[(i,round(float(f[158:840,i].mean()),1)) for i in range(108,117)])
+

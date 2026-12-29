@@ -1,0 +1,26 @@
+from common import *
+def wave(i):return load('media/ambient/%02d.wav'%i)
+def analyze(n):
+ x=wave(n).mean(1)
+ hop=144
+ ft,t,z=signal.stft(x,S,nperseg=1728,noverlap=1728-hop)
+ spec=abs(z)**.52
+ y=[]
+ for k,(a,b) in enumerate([(22,136),(140,1350),(1450,12800)]):
+  d=spec[(ft>=a)&(ft<=b)]
+  v=ndimage.gaussian_filter1d(np.mean(np.maximum(d[:,4:]-d[:,:-4],0),axis=0),1.65)
+  y.append(v/np.percentile(v,99.8))
+ y=np.stack(y).T
+ q=ndimage.gaussian_filter1d(np.maximum(y.max(axis=1),y.mean(axis=1)*1.44),1.7)
+ pk=signal.find_peaks(q,distance=22,prominence=.11,height=.22)[0]
+ data=[]
+ for j in pk:
+  u=(j+2)*hop/S
+  low,mid,high=y[max(0,j-5):j+5].max(0)
+  data.append([round(u,3),round(float(low*100)),round(float(mid*100)),round(float(high*100))])
+ print(n,'onsets (dominant attack K=low, M=mid, C=high)')
+ print(' '.join(str(u)+('K' if l>52 and m<100 else 'C' if h>44 else 'M' if m>26 else '·')for u,l,m,h in data))
+ save('review/audio/transients_%d.json'%n,data)
+if __name__=='__main__':
+ for k in [2,5,1,0,3,4,6]:analyze(k)
+

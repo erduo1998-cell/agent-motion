@@ -1,0 +1,216 @@
+"""Join approved lossless RGB stage packages strictly by frame, then burn the TL01 track.
+
+Run via /opt/homebrew/bin/python3 -B assemble/assemble.py trial|master
+No changes to source media, stage, subtitle, mix or timeline files.
+"""
+import ast
+from bisect import bisect_right
+import hashlib
+import json
+from pathlib import Path
+import subprocess as sp
+import sys
+import time
+
+sys.dont_write_bytecode = True
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+sys.path.insert(0, str(ROOT))
+from subs import overlay
+import numpy as np
+from PIL import Image, ImageChops
+
+STAGE = ROOT / 'stage/native'
+TL = ROOT / 'edit/timeline.json'
+STAGE_SCRIPT = ROOT / 'director/stage.py'
+DELIVERY = ROOT / '交付/通用智能体项目制-整期01-中英字幕-720p.mp4'
+W, H, FPS, SR, SPF, N = 960, 720, 30, 48000, 1600, 25218
+BYTES = W*H*3
+FF = ['ffmpeg', '-hide_banner', '-nostdin', '-xerror']
+T = json.loads(TL.read_text(encoding='utf-8'))
+SEGS = T['segments']
+STARTS = [s['start'] for s in SEGS]
+RANGES = ast.literal_eval(next(line.split('=',1)[1] for line in STAGE_SCRIPT.read_text().splitlines()
+                               if line.startswith('RANGES=')))
+CHECKS = [0, 65, 66, 70, 71, 90, 148, 188, 189, 12861, 24480, 24500, 25072, 25073, N-1]
+TRIAL = [12600,12620,12647,12729,12730,12731,12760,12789,12790,12791,12792,12793,12820,12861,12959]
+
+# Fixed across all frames. Fade only background highlights; subtitles are composited later.
+LOWER = dict(start_y=535, full_y=612, dark=60, bright=155, reduction=.32)
+def ramp(value,low,high):
+    x=max(0,min(1,(value-low)/(high-low)))
+    return round(255*x*x*(3-2*x))
+
+Y0 = LOWER['start_y']
+FLOOR_WEIGHT=Image.new('L',(1,H-Y0))
+FLOOR_WEIGHT.putdata([ramp(y,Y0,LOWER['full_y']) for y in range(Y0,H)])
+FLOOR_WEIGHT=FLOOR_WEIGHT.resize((W,H-Y0),Image.Resampling.NEAREST)
+LIGHT_LUT=[ramp(v,LOWER['dark'],LOWER['bright']) for v in range(256)]
+ATTENUATE=[round(v*(1-LOWER['reduction'])) for v in range(256)]*3
+REC709=(.2126,.7152,.0722,0.)
+
+def floor(im):
+    region=im.crop((0,Y0,W,H))
+    strength=ImageChops.multiply(region.convert('L',REC709).point(LIGHT_LUT),FLOOR_WEIGHT)
+    im.paste(region.point(ATTENUATE),(0,Y0),strength)
+    return im
+
+def require(ok, msg):
+    if not ok:
+        raise ValueError(msg)
+
+def sha(p):
+    with p.open('rb') as fp:
+        return hashlib.file_digest(fp, 'sha256').hexdigest()
+
+def save(p, obj):
+    p.write_text(json.dumps(obj, indent=2,ensure_ascii=False)+'\n', encoding='utf-8')
+
+def probe(path):
+    return json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_format','-of','json',str(path)]))
+
+def cfg(mode):
+    require(mode in ('trial','master'), 'Select trial or master')
+    a,b,wav = (12600,12960,'rough.wav') if mode=='trial' else (0,N,'master.wav')
+    run = HERE/mode
+    run.mkdir(exist_ok=True)
+    return a,b,ROOT/'mix'/wav,run,run/'candidate.mp4'
+
+def location(f):
+    s = SEGS[bisect_right(STARTS, f)-1]
+    return min(T['source_video_frames']-1, round((s['continuous_start']+f-s['start'])*T['rate'])) if s['kind']=='voice' else None
+
+def check_stage(a,b):
+    require((T['version'],T['fps'],T['sample_rate'],T['samples_per_frame'],T['total_frames'])==
+            ('TL01',FPS,SR,SPF,N), 'Expected TL01')
+    for parts in (list(RANGES.values()),[(s['start'],s['end']) for s in SEGS]):
+        require(all(end>start and start==(0 if i==0 else parts[i-1][1]) for i,(start,end) in enumerate(parts))
+                and parts[-1][1]==N, 'Broken continuity')
+    files = []
+    for name,(lo,hi) in RANGES.items():
+        if a>=hi or b<=lo:
+            continue
+        mkv, record = STAGE/(name+'.mkv'), STAGE/(name+'.json')
+        info = json.loads(record.read_text(encoding='utf-8'))
+        require((info['part'],info['a'],info['b'],info['n'],info['scale'])==(name,lo,hi,hi-lo,1),
+                'Bad native metadata in '+name)
+        require(info['files']['edit/timeline.json']==sha(TL), 'TL01 digest mismatch in '+name)
+        v, = probe(mkv)['streams']
+        require((v['codec_name'],v['pix_fmt'],v['width'],v['height'],v['avg_frame_rate'])==
+                ('h264','gbrp',W,H,'30/1'), 'Unexpected stage format in '+name)
+        hashes = {f:h for f,s,h in info['frame_hashes']}
+        require(lo in hashes and hi-1 in hashes and all(lo<=f<hi and location(f)==s for f,s,h in info['frame_hashes']),
+                'Source index mismatch in '+name)
+        files.append(dict(name=name,a=max(a,lo),b=min(b,hi),lo=lo,hi=hi,hashes=hashes,mkv_bytes=mkv.stat().st_size,
+                          record_sha256=sha(record)))
+    return files
+
+def track_state():
+    root,entries,_ = overlay._index(1)
+    d = hashlib.sha256((root/'track.json').read_bytes())
+    for i,r in enumerate(entries):
+        d.update((root/r['file']).read_bytes())
+        x,y,X,Y = r['bbox']
+        require(0<=x<X<=W and 0<=y<Y<=H and 0<=r['start']<r['end']<=N and
+                (not i or entries[i-1]['end']<=r['start']), 'Cue overlap or clipping at '+str(r['index']))
+    seq=[overlay.at_frame(f) for f in range(N)]
+    for s in SEGS:
+        require(any(seq[s['start']:s['end']])==(s['kind']=='voice'), 'Track boundary at '+str(s['start']))
+    return dict(digest=d.hexdigest(), apply_sha256=sha(ROOT/'subs/overlay.py'), cues=len(entries),
+                subtitle_frames=sum(r is not None for r in seq), nonvoice_frames_with_subtitles=0)
+
+def samples(mode,a,b,parts):
+    joins={p['a'] for p in parts[1:]}
+    frames = set(TRIAL if mode=='trial' else CHECKS) | {f+delta for f in joins for delta in [-2,-1,0,1,2,18]}
+    return sorted(f for f in frames if a<=f<b)
+
+def read_frames(cmd,n):
+    with sp.Popen(cmd,stdout=sp.PIPE,bufsize=BYTES*2) as dec:
+        try:
+            for i in range(n):
+                frame=dec.stdout.read(BYTES)
+                require(len(frame)==BYTES, f'Missing frame {i}/{n} ({len(frame)} B)')
+                yield frame
+            require(dec.stdout.read(1)==b'',f'Decoder produced > {n} frames')
+            require(dec.wait()==0,'Video decode failed')
+        finally:
+            if dec.poll() is None: dec.kill()
+
+def native(part):
+    path = STAGE/(part['name']+'.mkv')
+    cmd = FF+['-v','error','-threads','4','-filter_threads','2','-i',str(path),'-map','0:v:0']
+    if (part['a'],part['b'])!=(part['lo'],part['hi']):
+        cmd.extend(['-vf',f"trim=start_frame={part['a']-part['lo']}:end_frame={part['b']-part['lo']}"])
+    return read_frames(cmd+['-fps_mode','passthrough','-pix_fmt','rgb24','-f','rawvideo','pipe:1'],part['b']-part['a'])
+
+def fingerprint(rgb):
+    # Central sample of each 20x20 tile, used to detect sequence slips in decoded delivery.
+    return np.frombuffer(rgb,np.uint8).reshape(H,W,3)[10::20,10::20]
+
+def command(a,b,wav,out):
+    return FF+['-v','info','-y','-filter_threads','3','-f','rawvideo','-pixel_format','rgb24',
+        '-video_size',f'{W}x{H}','-framerate','30','-i','pipe:0','-i',str(wav),
+        '-map','0:v:0','-map','1:a:0','-map_metadata','-1','-map_chapters','-1',
+        '-vf','scale=960:720:in_range=pc:out_range=tv:out_color_matrix=bt709:flags=lanczos+accurate_rnd+full_chroma_inp,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709,setsar=1',
+        '-c:v','libx264','-preset','medium','-crf','15','-threads:v','8','-profile:v','high','-level:v','3.1',
+        '-maxrate','15M','-bufsize','16M','-g','60','-fps_mode','passthrough','-tag:v','avc1',
+        '-pix_fmt','yuv420p','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv',
+        '-video_track_timescale','30000','-af',f'atrim=start_sample={a*SPF}:end_sample={b*SPF},asetpts=PTS-STARTPTS',
+        '-c:a','aac','-profile:a','aac_low','-ac','2','-ar',str(SR),'-b:a','320k','-movflags','+faststart',str(out)]
+
+def render(mode):
+    a,b,wav,run,out=cfg(mode)
+    require(not (mode=='master' and DELIVERY.exists()),'Preserve existing delivery')
+    w,=probe(wav)['streams']
+    require((w['sample_rate'],w['channels'],w['duration_ts'],w['time_base'])==('48000',2,N*SPF,'1/48000'),
+            'WAV duration, sample rate, or channels inconsistent with TL01')
+    parts=check_stage(a,b)
+    track=track_state()
+    refs=samples(mode,a,b,parts)
+    cmd=command(a,b,wav,out)
+    report=dict(mode=mode,range=[a,b],fps=FPS,audio=str(wav.relative_to(ROOT)),audio_sha256=sha(wav),
+                timeline_sha256=sha(TL),track=track,floor=LOWER,reference_frames=refs,command=cmd,packages=[])
+    pixels=np.empty((b-a,36,48,3),np.uint8)
+    start=time.monotonic()
+    total=burned=0
+    captions=set()
+    with (run/'encode.log').open('w') as log, sp.Popen(cmd, stdin=sp.PIPE,stderr=log) as encoder:
+        try:
+            for p in parts:
+                checks=[]
+                for f,rgb in enumerate(native(p),p['a']):
+                    require(f==a+total,'Index discontinuity')
+                    if f in p['hashes']:
+                        require(hashlib.sha256(rgb).hexdigest()==p['hashes'][f], f"Native RGB drift at {p['name']} {f}")
+                        checks.append(f)
+                    r=overlay.at_frame(f)
+                    im=floor(Image.frombytes('RGB',(W,H),rgb))
+                    if r is not None:
+                        im = overlay.apply(im,f)
+                        burned+=1
+                        captions.add(r['index'])
+                    rgb=im.tobytes()
+                    if f in refs:
+                        Image.frombytes('RGB',(W,H),rgb).save(run/f'pre-{f:05d}.png',compress_level=1)
+                    pixels[total]=fingerprint(rgb)
+                    encoder.stdin.write(rgb)
+                    total+=1
+                require(checks==sorted(f for f in p['hashes'] if p['a']<=f<p['b']),'Missing index proof')
+                item={k:v for k,v in p.items() if k!='hashes'}
+                item['verified_rgb_sha256_frames']=checks
+                report['packages'].append(item)
+                print(p['name'],total,'frames,',len(checks),'checked anchors,',round(time.monotonic()-start,1),'s',flush=True)
+            encoder.stdin.close()
+            require(encoder.wait()==0,'Inspect '+str(run/'encode.log'))
+        finally:
+            if encoder.poll() is None: encoder.kill()
+    require(total==b-a and (mode=='trial' or (burned,len(captions))==(track['subtitle_frames'],track['cues'])),'Incomplete render')
+    require(sha(wav)==report['audio_sha256'] and track_state()==track and parts==check_stage(a,b),'Dependencies changed during render')
+    np.save(run/'rgb.npy',pixels)
+    report.update(rendered=total,frames_with_text=burned,distinct_subtitles=len(captions),mp4_sha256=sha(out),
+                  mp4_bytes=out.stat().st_size,elapsed_seconds=round(time.monotonic()-start,3))
+    save(run/'assembly.json',report)
+    print(out, total, burned, len(captions), report['mp4_sha256'])
+
+if __name__=='__main__':
+    render(sys.argv[1])

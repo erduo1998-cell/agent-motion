@@ -1,0 +1,31 @@
+#!/bin/zsh
+# A compact, full-length 60fps playback copy generated only from the final, verified subtitle master.
+set -euo pipefail
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+cd "${0:a:h:h}"
+master='delivery/AI让我们越来越忙-v1-4K60-中英字幕.mp4'
+archive='edit/试合留存/AI让我们越来越忙-v1-4K60-中英字幕.mp4'
+out='preview/AI让我们越来越忙-v1-审片.mp4'
+pending='preview/审片合成中.mp4'
+[[ -s "$archive" && -s "$master" && ! -e "$out" && ! -e "$pending" ]]
+ffmpeg -nostdin -v error -xerror -n -stats_period 4 -progress qa/审片版进度.txt -threads 6 -filter_threads 3 -i "$master" \
+ -map 0:v:0 -an -vf 'crop=3840:2560:0:0,scale=192:128:flags=area,format=gray' -fps_mode passthrough -pix_fmt gray -c:v rawvideo -threads:v 1 -f rawvideo 'qa/中英字幕-正文灰度.y8' \
+ -map 0:v:0 -map 0:a:0 -map_metadata -1 -vf 'scale=1440:1080:in_color_matrix=bt709:out_color_matrix=bt709:flags=lanczos,format=yuv420p,setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709' \
+ -fps_mode passthrough -c:v libx264 -profile:v high -level:v 4.2 -threads 6 -preset veryfast -crf 17.8 -maxrate 11500k -bufsize 23M -pix_fmt yuv420p -g 120 -color_primaries bt709 -colorspace bt709 -color_trc bt709 -video_track_timescale 60000 -movie_timescale 240000 -movflags +faststart+write_colr -c:a copy -metadata:s:a:0 language=zho -metadata title='AI 让我们越来越忙 · 审片' "$pending"
+python3 src/motion_verify.py pair
+python3 - <<'PY'
+from pathlib import Path
+import json,subprocess as sp
+f='preview/审片合成中.mp4'
+s='delivery/AI让我们越来越忙-v1-4K60-中英字幕.mp4'
+def checksum(path):
+ return sp.check_output(['ffmpeg','-v','error','-i',path,'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-'],text=True).strip()
+v,a=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',f]))['streams']
+assert (v['width'],v['height'],v['r_frame_rate'],v['nb_frames'])==(1440,1080,'60/1','15840')
+assert v['color_space']==v['color_primaries']==v['color_transfer']=='bt709'
+assert float(a['duration'])==float(v['duration'])==264 and float(a['start_time'])==float(v['start_time'])==0
+assert checksum(s)==checksum(f)
+print('Same audio, frames, duration, colour and time origin.')
+PY
+mv -n "$pending" "$out"
+ls -lh "$out"

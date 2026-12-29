@@ -1,0 +1,72 @@
+// Probe geometry just in front of and intersecting the film camera.
+// Match local vertex positions in stage.metal, including rounded boxes and toruses.
+#include "engine.h"
+#include "scenes.h"
+struct Bounds{V maxRad=O;};
+vector<Bounds> bounds;
+V vertexAt(unsigned index,const Draw& obj,V dim){
+ Vertex a=vertices[index];V p=a.p.xyz;
+ if(obj.shape.x==1)p+=(a.n.xyz-v(copysignf(1,p.x),copysignf(1,p.y),copysignf(1,p.z)))*obj.shape.y/dim;
+ if(obj.shape.x==2)p+=a.n.xyz*obj.shape.y;
+ return p;
+}
+float nearDist(V a,V b,V c,float tx,float ty,float depth){
+ V poly[16],scratch[16];poly[0]=a;poly[1]=b;poly[2]=c;int n=3;
+ for(V normal:{v(0,0,-1),v(-1,0,-tx),v(1,0,-tx),v(0,1,-ty),v(0,-1,-ty)}){
+  int m=0;
+  for(int i=0;i<n;i++){
+   V l=poly[i],r=poly[(i+1)%n];
+   float dl=dot(l,normal),dr=dot(r,normal);
+   if(dl>=0)scratch[m++]=l;
+   if((dl<0)!=(dr<0))scratch[m++]=mix(l,r,dl/(dl-dr));
+  }
+  if(!m)return 999;
+  n=m;for(int i=0;i<m;i++)poly[i]=scratch[i];
+ }
+ float dist=999;
+ for(int i=0;i<n;i++)dist=min(dist,-poly[i].z);
+ return dist;
+}
+void test(int k,bool control){
+ float tx=tanf(C.lens*deg*.5f)*4/3,ty=tx*.75;
+ float reach=C.near*2.2f;float radius=reach*sqrtf(1+tx*tx+ty*ty);
+ M cam=simd_inverse(look(C.eye,C.target,Y,C.roll));
+ for(int id=0;id<int(shapes.size());id++){
+  const Shape& sh=shapes[id];if(sh.instances.empty())continue;
+  for(auto& obj:sh.instances){
+   V dims=v(obj.x.w,obj.y.w,obj.z.w),ext=bounds[id].maxRad;
+   if(obj.shape.x==2)ext+=ONE*obj.shape.y;
+   if(length(C.eye-pt(obj.model))>radius+dot(ext,dims))continue;
+   M inv=simd_inverse(obj.model);
+   V q=simd_abs(pt(inv,C.eye))-ext;
+   if(q.x>radius*length(v(inv.columns[0].x,inv.columns[1].x,inv.columns[2].x))||
+      q.y>radius*length(v(inv.columns[0].y,inv.columns[1].y,inv.columns[2].y))||
+      q.z>radius*length(v(inv.columns[0].z,inv.columns[1].z,inv.columns[2].z)))continue;
+   M m=cam*obj.model;float nearest=999;
+   for(unsigned i=sh.offset;i<sh.offset+sh.count;i+=3){
+    V a=pt(m,vertexAt(indices[i],obj,dims)),b=pt(m,vertexAt(indices[i+1],obj,dims)),c=pt(m,vertexAt(indices[i+2],obj,dims));
+    if(min(min(-a.z,-b.z),-c.z)>reach||max(max(-a.z,-b.z),-c.z)<0)continue;
+    nearest=min(nearest,nearDist(a,b,c,tx,ty,reach));
+   }
+   if(nearest<=reach)printf("%s\t%d\t%d\t%d\t%d\t%.5f\t%.5f\t%.4f\n",control?"old8527":"current",frameIndex,k,id,int(obj.surf.z),nearest,C.near,nearest/C.near);
+  }
+ }
+}
+int main(){
+ initGeo();initAssets();bounds.resize(shapes.size());
+ for(int id=0;id<int(shapes.size());id++){
+  auto& shape=shapes[id];
+  for(unsigned j=shape.offset;j<shape.offset+shape.count;j++)
+   bounds[id].maxRad=simd_max(bounds[id].maxRad,simd_abs(vertices[indices[j]].p.xyz));
+ }
+ printf("pass\tframe\tscene\tmesh\tmaterial\tdepth\tnear\tratio\n");
+ for(int f=0;f<19039;f++){
+  frameIndex=f;t=storyTime(f);auto q=sequence(t);
+  for(int j=0;j<(q.from==q.to?1:2);j++){
+   int k=j?q.to:q.from;C=Config();for(auto& r:shapes)r.instances.clear();prepareScene(k,t);test(k,false);
+   if(f==8527){
+    C.eye=v(6.66266,1.40919,-.23187);C.target=v(6.07527,1.33181,-1.36515);test(k,true);
+   }
+  }
+ }
+}

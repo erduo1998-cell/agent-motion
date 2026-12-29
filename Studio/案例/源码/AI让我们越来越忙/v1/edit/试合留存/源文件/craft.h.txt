@@ -1,0 +1,13 @@
+#pragma once
+#include "craft_flight.h"
+#include "craft_bench.h"
+#include "craft_rush.h"
+#include "craft_ticket.h"
+#include "craft_pause.h"
+#include "craft_meter.h"
+#include "craft_set.h"
+#include "craft_studio.h"
+namespace Craft{
+void init(){Air::init();Air::cloudsInit();Meter::build();Stage::build();StudioSet::build();}
+void draw(float s){if(frameIndex<2502)rush(frameIndex);else if(frameIndex<3428)Slip::scene(frameIndex);else if(frameIndex<4276)Pause::inspect(frameIndex);else if(frameIndex<4702)Meter::setup(frameIndex);else if(frameIndex<4822)Air::flight(frameIndex-4702);else if(frameIndex<5222)Stage::balance(frameIndex);else StudioSet::scene(frameIndex);}
+}

@@ -38,7 +38,7 @@ def load_session():
     import onnxruntime as ort
     model = model_path()
     if not model.is_file() or sha256(model) != MODEL_SHA256:
-        raise RuntimeError('RVM model missing or checksum mismatch. Run npm run onboard first.')
+        raise RuntimeError('RVM model missing or checksum mismatch. Run npm run onboard:talk first.')
     options = ort.SessionOptions()
     options.intra_op_num_threads = min(4, os.cpu_count() or 1)
     session = ort.InferenceSession(str(model), sess_options=options, providers=['CPUExecutionProvider'])
@@ -202,7 +202,7 @@ def run(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Create synchronized person/alpha video layers with local CPU RVM. Run npm run onboard first.')
+    parser = argparse.ArgumentParser(description='Create synchronized person/alpha video layers with local CPU RVM. Run npm run onboard:talk first.')
     parser.add_argument('--input')
     parser.add_argument('--output')
     parser.add_argument('--seconds', type=float, help='Process the first N seconds for a trial')

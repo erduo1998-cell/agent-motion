@@ -1,0 +1,33 @@
+"""只在导入时运行。原录屏、抖音 UI 和音轨不复制到工程。坐标均为原始分辨率。"""
+from pathlib import Path
+import sys,subprocess as sp,hashlib,json,os
+os.chdir(Path(__file__).resolve().parents[1])
+rec,snow=map(Path,sys.argv[1:3])
+out=Path('media/wx')
+out.mkdir(exist_ok=True,parents=True)
+def sha(p):return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+# 只取实际气泡，避开标题、左右头像、时间、引用和输入区域
+cells={
+ 'ask':(4,564,540,1350,126),'app':(4,564,1004,648,86),
+ 'say':(41,2342,686,548,86),'swap':(60,2564,400,326,86),'generate':(60,2704,514,186,86),
+ 'blender':(60,564,628,1070,86),'make':(64,2760,800,130,86),'twice':(64,2704,1028,186,86),
+ 'far':(69,564,462,416,86),'everyone':(69,564,576,354,86),
+ 'impact':(69,1648,1000,1242,86),'dunno':(69,564,1114,360,86),
+ 'a':(73,576,590,290,506),'help':(73,564,1124,334,86),'wrong':(73,564,1238,298,86),
+ 'want':(83,2620,684,270,86),'epic':(91,1532,504,1358,446),'ref':(91,1536,1060,1354,126),
+ 'better':(106,564,1220,214,86),'message':(106,564,1106,484,86),'b':(106,576,788,506,290)
+}
+def take(src,sec,box,dst):
+ x,y,w,h=box
+ sp.run(['ffmpeg','-v','error','-y','-ss',str(sec),'-i',str(src),'-map','0:v:0','-vf',f'crop={w}:{h}:{x}:{y}:exact=1,format=rgb24','-an','-sn','-dn','-map_metadata','-1','-frames:v','1',str(dst)],check=True)
+doc={'录屏SHA256':sha(rec),'抖音SHA256':sha(snow),'allowlist':{}}
+for name,(sec,*box) in cells.items():
+ x,y,w,h=box
+ assert x>=564 and x+w<=2890 and y>=130 and y+h<1410
+ dst=out/(name+'.png')
+ take(rec,sec,box,dst)
+ doc['allowlist'][name]={'second':sec,'x_y_w_h':box,'sum':sha(dst)}
+take(snow,0,(0,832,1104,710),Path('media/snow.png'))
+doc['雪景']={'x_y_w_h':[0,832,1104,710],'sum':sha('media/snow.png'),'策略':'仅保留雪景内框，连画面右上叠加的头像、各式互动按钮一起切除。手机上下遮蔽层由无源像素生成。'}
+doc['说明']='微信采用原帧气泡白名单，未加入源音轨。画外区域不进入时间线，滚动、放大和指示层只读取独立安全 PNG。'
+Path('edit/脱敏范围.json').write_text(json.dumps(doc,ensure_ascii=False,indent=2))

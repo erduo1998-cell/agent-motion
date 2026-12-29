@@ -1,0 +1,41 @@
+import cv2, json
+import numpy as np
+from PIL import Image
+from subs.overlay import apply
+from pathlib import Path
+out=Path('reviews/build')
+cv2.setNumThreads(1)
+selected={}
+def group(name,frames,cols,w):
+ frames=list(frames)
+ h=3*w//4;canvas=np.zeros(((h+17)*((len(frames)+cols-1)//cols),cols*w,3),np.uint8)
+ for i,f in enumerate(frames):selected.setdefault(f,[]).append((canvas,i%cols*w,i//cols*(h+17),w,h))
+ groups[name]=canvas
+groups={}
+for k,(a,b) in enumerate([(10960,11560),(11560,12160),(12160,12791)]):
+ group('seq'+str(k),range(a,b,15),6,272)
+for n,a,b,d in [('chapter',10960,10981,2),('workflow',11546,11594,4),('camera',11765,11825,5),('archive',11925,11994,6),('back',12092,12136,4),('finger',12710,12734,2),('labels',12735,12794,5)]:
+ group(n,range(a,min(b,12791),d),4,320)
+group('s207',[11879,11888,11896,11904,11915,11928],2,620)
+group('words',[11547,11569,11589,11608,11633,11657,11685,11700,11716,11738,11843,12063],3,500)
+group('edge',[12781,12790,12791,12795,12802,12809],3,420)
+group('events',[z['f'] for z in json.load(open('shots/build/events.json'))],5,304)
+prev=None
+diff=[]
+for file,first,last in [('build',10960,12791),('paths',12791,12810)]:
+ cap=cv2.VideoCapture(f'stage/native/{file}.mkv')
+ for f in range(first,last):
+  ok,frame=cap.read()
+  assert ok,(file,f)
+  if prev is not None:diff.append((round(cv2.absdiff(prev,frame).mean(),3),f))
+  prev=frame
+  if f in selected:
+   pil=Image.fromarray(frame[:,:,::-1])
+   over=np.asarray(apply(pil,f))[:,:,::-1]
+   for can,x,y,w,h in selected[f]:
+    can[y:y+h,x:x+w]=cv2.resize(over,(w,h),interpolation=cv2.INTER_AREA)
+    cv2.putText(can,str(f),(x+6,y+h+14),cv2.FONT_HERSHEY_SIMPLEX,.5,(246,245,215),1,cv2.LINE_AA)
+ if file=='build':print(file,cap.get(cv2.CAP_PROP_FRAME_COUNT),cap.read()[0])
+ cap.release()
+for name,g in groups.items():cv2.imwrite(str(out/(name+'.jpg')),g,[cv2.IMWRITE_JPEG_QUALITY,91])
+print('Frame changes',sorted(diff,reverse=True)[:40],'frozen',[(d,f) for d,f in diff if d<.001][:10])

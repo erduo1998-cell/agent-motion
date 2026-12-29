@@ -1,0 +1,45 @@
+"""Run as /opt/homebrew/bin/python3 -m art.proof from episode root."""
+from pathlib import Path
+import subprocess
+import os
+from time import perf_counter
+from PIL import Image
+from .kit import Kit,INK,WHITE,ICE,GOLD,LILAC,MINT
+base=Path(__file__).resolve().parent
+titles=[('通用智能体项目制',96),('为什么',128),('怎么搭',144),('怎么改',120),('PDSA',454)]
+def proof():
+    k=Kit()
+    fps=30
+    file=base/'title-motion.tmp.mp4'
+    cmd=['ffmpeg','-loglevel','error','-hide_banner','-y','-f','rawvideo','-s','960x720','-pix_fmt','rgb24','-r','30','-i','-','-an','-vcodec','libx264','-pix_fmt','yuv420p','-threads','3','-preset','veryfast','-crf','15','-movflags','faststart',str(file)]
+    encoder=subprocess.Popen(cmd,stdin=subprocess.PIPE)
+    sheet=Image.new('RGB',(960,720))
+    strip=Image.new('RGB',(1440,900))
+    atlas=Image.new('RGB',(960,720))
+    n=0
+    for j,(name,frames) in enumerate(titles):
+        checkpoints=[round((frames-1)*q) for q in (.04,.105,.20,.35,.575,.71,.785,.855,.98)]
+        start=perf_counter()
+        for i in range(frames):
+            im=k.bg(n/fps)
+            k.title(im,name,i/fps,frames/fps)
+            if i==frames//2 and j<4:
+                im.save(base/(name+'.png'))
+                sheet.paste(im.resize((480,360)),(j%2*480,j//2*360))
+            if j==4 and i in (39,139,364,frames-1):
+                m=(39,139,364,frames-1).index(i)
+                atlas.paste(im.resize((480,360)),(m%2*480,m//2*360))
+                if i==frames-1:im.save(base/'PDSA.png')
+            if i in checkpoints:
+                strip.paste(im.resize((160,120)),(checkpoints.index(i)*160,j*120))
+            encoder.stdin.write(im.tobytes())
+            n+=1
+        print(name,frames,round(perf_counter()-start,2),flush=True)
+    strip.crop((0,0,1440,600)).save(base/'motion-samples.png')
+    sheet.save(base/'chaps.png')
+    atlas.save(base/'pdsa-samples.png')
+    encoder.stdin.close()
+    assert encoder.wait()==0
+    os.replace(file,base/'title-motion.mp4')
+    print('frames',n,flush=True)
+if __name__=='__main__':proof()

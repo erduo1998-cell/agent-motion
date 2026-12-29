@@ -1,0 +1,20 @@
+"""Smaller file for phone review, directly from the same picture, time map, subtitle file and AAC."""
+from pathlib import Path
+import sys,subprocess as sp,json,hashlib
+from conform import probe,A,V,T
+from tag709 import check
+from fractions import Fraction
+import os
+tmp=Path('cache/mobile-encode.mp4')
+final=Path('review/时间机器-独立长镜-R1-轻量审片.mp4')
+if not final.exists():
+ sp.run(['ffmpeg','-v','warning','-nostdin','-nostats','-progress','review/轻量.log','-threads','3','-i',V,'-threads','3','-i',T,'-i',A,'-filter_complex_threads','4','-filter_complex','[0:v][1:v]overlay=0:0:format=yuv420:alpha=straight:eof_action=pass,scale=648:864:flags=lanczos+accurate_rnd:out_color_matrix=bt709,setsar=1,setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709[v]','-map','[v]','-map','2:a:0','-c:a','copy','-c:v','libx264','-threads:v','6','-pix_fmt','yuv420p','-profile:v','high','-level:v','4.1','-preset','slow','-tune','film','-crf','18','-maxrate','4800k','-bufsize','8200k','-g','120','-color_primaries:v','bt709','-color_trc:v','bt709','-colorspace:v','bt709','-color_range:v','tv','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0','-movie_timescale','240000','-video_track_timescale','60000','-metadata:s:a:0','language=zho','-movflags','+faststart+write_colr',tmp],check=True)
+ assert check(tmp)
+ tmp.rename(final)
+v,a=probe(final)
+assert v['avg_frame_rate']=='60/1' and int(v['nb_frames'])==18085 and a['duration_ts']==14468000 and v['width']==648 and v['height']==864 and v['duration_ts']*Fraction(v['time_base'])==Fraction(18085,60)
+ahash=sp.check_output(['ffmpeg','-v','error','-i',str(final),'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-']).decode().strip()
+assert ahash==json.load(open('review/编码交付.json'))['aac']
+result=dict(file=str(final),frames=int(v['nb_frames']),size=final.stat().st_size,audio=ahash,sha256=hashlib.sha256(final.read_bytes()).hexdigest(),bt709=check(final))
+Path('review/轻量核对.json').write_text(json.dumps(result,ensure_ascii=False,indent=1))
+print(result)

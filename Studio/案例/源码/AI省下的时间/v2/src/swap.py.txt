@@ -1,0 +1,74 @@
+"""One set of weights all the way from their hands to the balance.
+Three views share an entrance pupil. Reproject the real model-space pivots through both camera rigs,
+then move each object on a continuous trajectory in the common view. The weights never fade out.
+"""
+from stage import *
+import choices,beat
+from cinematography import photometry
+def capture(p,crop=0):
+ # express the local transform in metres on a 4 x 3 gate, negative camera Z
+ d=p.cam
+ V=S(p.P[0,0]/2.,p.P[1,1]*.375,1.)
+ V[0,2]=-crop*.25
+ return lambda m: V@d@m
+def project(p,id,split=False):
+ k=1 if id==1 else -1
+ m=capture(p,k if split else 0)(p.medals[id])
+ return S(4./(-m[2,3]))@m
+def touch(p,s):
+ from director import bridge
+ f=60*s
+ p.studying=True;p.medals={}
+ at=2518
+ handed=2494
+ landed=2546
+ u=sm(f,handed,landed)
+ k=ramp(f,handed,landed)
+ s0=(at-(at-handed)*(1.-k)**((landed-handed)/(at-handed)))/60
+ s1=(at+(landed-at)*k**((landed-handed)/(landed-at)))/60
+ t0=beat.clock(s0);t1=beat.clock(s1)
+ A=np.zeros_like(p.pixels);n=p.w//4;poses=[]
+ p.film_time=s0
+ for i in [0,1]:
+  p.begin(t0);choices.ponder(p,t0,i)
+  A[:,2*i*n:2*(i+1)*n]=p.flush()[:,n:3*n]
+  poses.append(project(p,i,True))
+ width=max(1,p.w//950)
+ A[:,n*2-2*width:n*2+2*width]=[51,27,21,255];A[:,n*2-width:n*2+width]=[198,147,77,255]
+ p.film_time=s1
+ p.begin(t1);choices.scale_scene(p,t1)
+ B=p.flush().copy()
+ after=[project(p,i) for i in (0,1)]
+ p.studying=False
+ bg=bridge(p,A,B,sm(k,.16,.88),7,.951,1,(.5,.46),(.5,.412)).copy()
+ # Keep a few frames of the camera actually looking at the source to match the exact highlights.
+ p.film_time=s;p.begin(beat.clock(s))
+ tex=p.texture('travelling mattes',bg,update=True,mip=False)
+ p.camera((0,0,0),(0,0,-4),degrees(2.*atan(.375)),4.,.0)
+ p.panel(T(0,0,-8.),8.,6.,tex,kind=17)
+ p.lighting(center=(0,0,-4.),width=5.019,key=(-.67,.74,.87),rim=(.81,.49,-.71),keyC=(.764,.584,.46),rimC=(1.684,1.52,1.23),upper=(.243,.30,.38),lower=(.18,.089,.067),lamp=(.28,.68,-2.81,.19),gain=.882,soft=(.12,.061),floor=.374,ao=1.16,vignette=.494,haze=(.0,.0,.0,.0),bloom=.02,grain=.0,sat=1.,edge=1.24)
+ for i in range(2):
+  shift=(i*2-1)
+  k0=sm(f,handed+3*i,landed-4+3*i)
+  amp=sin(k0*pi)
+  m=mix(poses[i],after[i],k0)
+  m[1,3]+=.292*amp
+  m[0,3]+=-.046*amp*shift
+  m[2,3]+=.443*amp
+  m=m@RY(-shift*36.5*amp)@RZ(shift*10.7*amp)@S(1.+.19*amp)
+  choices.token(p,m,i,mix(t0,t1,k0))
+ p.g[27,1]=.0
+ del p.film_time
+ out=p.flush().copy()
+ p.film_time=s
+ if f<handed+5.1 or f>landed-6.:
+  # Fade in the travelling lighting over the existing object at its picked-up transform.
+  p.begin(beat.clock(s))
+  if f<handed+6:
+   clean=choices.duet(p,beat.clock(s),choices.ponder)
+  else:
+   choices.scale_scene(p,beat.clock(s));clean=p.flush()
+  import cv2
+  weight=sm(f,handed,handed+5)*(1.-sm(f,landed-6,landed))
+  return cv2.addWeighted(clean,1.-weight,out,weight,0.)
+ return out

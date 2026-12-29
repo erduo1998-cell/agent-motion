@@ -1,0 +1,8 @@
+#!/bin/zsh
+set -euo pipefail
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+cd "${0:a:h:h}"
+tag=$1; w=$2; columns=$3; cw=$4; shift 4
+mkdir -p "review/combined/$tag"
+build/film "$w" 2 "review/combined/$tag" "$@"
+python3 src/contact.py "review/combined/$tag.jpg" "$columns" "$cw" "review/combined/$tag"/f*.jpg

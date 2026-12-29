@@ -1,0 +1,74 @@
+#pragma once
+#include "part1.hpp"
+#include "salon.hpp"
+#include "storm.hpp"
+#include "orchard.hpp"
+#include "choice.hpp"
+#include "memory.hpp"
+#include "today.hpp"
+struct Plan{int a,b;Q trans,center;float fade;};
+struct Shift{float t,h;int k;float x=.5,y=.5;};
+static Shift cuts[]={
+ {3.12,.41,1,.5,.491},
+ {9.456,.44,4},
+ {23.983,.485,6},
+ {28.50,.40,3},
+ {35.12,.34,1,.498,.492},
+ {42.34,.426,5},
+ {51.23,.395,3},
+ {64.67,.44,6},
+ {78.15,.51,4},
+ {91.68,.47,1},
+ {105.43,.685,3},
+ {121.784,.761,0},
+ {147.214,.44,7},
+ {155.266,.313,6},
+ {157.692,.341,3,.493,.51},
+ {161.878,.182,0},
+ {184.24,.407,6},
+ {207.858,.431,5},
+ {214.458,.467,1,.486,.527},
+ {224.332,.464,3},
+ {232.65,.461,1},
+ {240.289,.354,7},
+ {256.42,.415,6},
+ {269.169,.46,4},
+ {286.103,.464,3},
+ {291.23,.591,1},
+};
+Plan plan(float t){
+ float fade=sm(-.126,.285,t)*sm(301.337,300.14,t);
+ int i=0;
+ for(auto c:cuts){
+  if(t<c.t-c.h)break;
+  if(t<c.t+c.h){
+   float f=lin(c.t-c.h,c.t+c.h,t);
+   float e=sm(0,1,f);
+   float r=-.045f+1.037f*powf(f,2.37f);
+   return {i,i+1,Q{e,float(c.k),r,.008f+.058f*f*f},Q{c.x,c.y,0,0},fade};
+  }
+  i++;
+ }
+ return {i,-1,{0,0,0,0},{},fade};
+}
+void stage(Stage&s,int id){
+ switch(id){
+ case 0:opening(s);break;
+ case 1:flying(s);break;
+ case 2:salon(s);break; case 3:afterwork(s);break;
+ case 4:darkwaves(s);break;case 5:mechanism(s);break;case 6:skip(s);break;
+ case 7:paradise(s);break;case 8:kite(s);break;
+ case 9:movingWorld(s);break;case 10:theChoice(s);break;
+ case 11:trophy(s);break;case 12:reel(s);break;
+ case 13:schoolGate(s);break;case 14:breakfast(s);break;case 15:ping(s);break;
+ case 16:classroom(s);break;
+ case 17:crossing(s);break;
+ case 18:again(s);break;case 19:fourWaits(s);break;
+ case 20:wayBack(s);break;case 21:refuse(s);break;
+ case 22:stepByStep(s);break;
+ case 23:myStudio(s);break;
+ case 24:living(s);break;
+ case 25:takeMeBack(s);break;case 26:today(s);break;
+ default:std::abort();
+ }
+}

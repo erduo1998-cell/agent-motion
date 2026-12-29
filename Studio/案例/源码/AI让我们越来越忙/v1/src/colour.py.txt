@@ -1,0 +1,37 @@
+"""Standardize BT.709 signaling without re-rendering. Retain original and compare every coded slice + AAC packet."""
+from pathlib import Path
+import subprocess as sp, json,sys,os
+def inspect(path):
+ return json.loads(sp.check_output(['ffprobe','-v','error','-show_entries','stream=codec_name,color_space,color_transfer,color_primaries,color_range,width,height,nb_frames,avg_frame_rate,start_time,duration','-of','json',str(path)]))['streams']
+def coded(path,stream):
+ args=['ffmpeg','-nostdin','-v','error','-xerror','-i',str(path),'-map',f'0:{stream}:0','-c','copy']
+ if stream=='v':args+=['-bsf:v','filter_units=pass_types=1|5']
+ return sp.check_output(args+['-f','hash','-hash','sha256','-'],text=True).strip()
+def check(info):
+ v,a=info
+ assert v['codec_name']=='h264' and v['width']==3840 and v['height']==2880 and v['nb_frames']=='15840' and v['avg_frame_rate']=='60/1'
+ assert v['color_space']=='bt709' and v['color_range']=='tv' and a['codec_name']=='aac'
+ assert float(a['start_time'])==float(v['start_time'])==0 and float(a['duration'])==float(v['duration'])==264
+ return v.get('color_transfer')==v.get('color_primaries')=='bt709'
+def signal(path):
+ p=Path(path)
+ assert p.is_file() and p.parent.name=='delivery'
+ before=inspect(p)
+ if check(before):
+  print(p,'already tagged BT.709');return
+ dst=Path('edit')/(p.stem+'·709复核中.mp4')
+ original=Path('edit')/(p.stem+'·原始封装.mp4')
+ assert not dst.exists() and not original.exists()
+ sp.run(['ffmpeg','-hide_banner','-nostdin','-xerror','-v','error','-n','-i',str(p),'-map','0','-c','copy','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-movie_timescale','240000','-video_track_timescale','60000','-movflags','+faststart+write_colr',str(dst)],check=True)
+ after=inspect(dst)
+ assert check(after)
+ hashes=[dict(video_slices=coded(f,'v'),audio=coded(f,'a')) for f in [p,dst]]
+ assert hashes[0]==hashes[1],hashes
+ # Keep the completed first mux under edit, then publish the verified local file atomically.
+ os.link(p,original)
+ os.replace(dst,p)
+ data=dict(movie=path,original=str(original),before=before,after=after,payload_digests=hashes[0],same_bitstream_slices_and_audio=True)
+ Path('qa/'+p.stem.split('-')[-1]+'·色彩.json').write_text(json.dumps(data,ensure_ascii=False,indent=2))
+ print(p,after,hashes[0])
+if __name__=='__main__':
+ for p in sys.argv[1:]:signal(p)

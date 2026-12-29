@@ -1,0 +1,61 @@
+"""Cut from local originals. Lock the old monochrome title transition to its original timebase."""
+from v6 import *
+from frames import frame_at,fast_source
+from story import edit,focus
+import cv2 as cv,numpy as np
+cv.setNumThreads(6)
+dest=D/'opening.mp4'
+shots=edit()
+def take(shot):
+ images={}
+ for view in shot['views']:
+  r=view['roll'];start=view['first'];last=view['last']
+  h,w=(1280,720) if r==6 else (3840,2160)
+  f='media/rolls/%02d.mp4'%r
+  cmd=['ffmpeg','-nostdin','-loglevel','error','-xerror','-threads','5','-i',f,'-an','-frames:v',str(last-start+1),'-filter_threads','3','-vf',f'select=between(n\\,{start}\\,{last}),scale=in_color_matrix=bt601:out_range=full:flags=bicubic+accurate_rnd,format=bgr24','-fps_mode','passthrough','-threads','1','-f','rawvideo','pipe:1']
+  d=sp.Popen(cmd,stdout=sp.PIPE)
+  for i in range(start,last+1):
+   img=np.frombuffer(d.stdout.read(h*w*3),np.uint8).reshape(h,w,3)
+   pic=cv.resize(img,(108,192),interpolation=cv.INTER_AREA)
+   ref=cv.resize(fast_source(r,i),(108,192),interpolation=cv.INTER_AREA)
+   err=cv.absdiff(pic,ref).mean()
+   assert err<3.85,(r,i,err)
+   images[r,i]=img
+  assert d.stdout.read()==b'' and not d.wait()
+ return images
+def feed(p):
+ begin=time.monotonic();n=0
+ # The camera records 24 fps. Preserve the exact real exposure cadence and render on a 48 fps clock.
+ for shot in shots[:-1]:
+  images=take(shot);prev=None
+  for k in range(shot['start'],shot['end']):
+   states=[focus(shot,k,m)for m in shot['views']]
+   if prev!=states:
+    pic=frame_at(shots,k,W,lambda r,i:images[r,i],cv.INTER_CUBIC)
+    prev=states
+   assert p.write(pic.data)==W*H*3
+   n+=1
+  images.clear()
+  print(n,shot['action'],round(time.monotonic()-begin,2),flush=True)
+ assert n==432
+def encode():
+ assert not MASTER.exists()
+ save('edit/开场镜头.json',shots)
+ if dest.exists():
+  check_part(dest,0,474);print('cached checked',dest);return
+ with tempfile.TemporaryDirectory(dir=D) as td:
+  v=Path(td)/'opening.mp4'
+  flag=['-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0','-video_track_timescale','48000','-movie_timescale','48000','-movflags','+faststart+write_colr']
+  g='[0:v]scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd,format=yuv420p,setsar=1,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709[open];[1:v]trim=end_frame=42,setpts=PTS-STARTPTS,setsar=1[mono];[open][mono]concat=n=2:v=1:a=0,settb=1/48000,setpts=N*1000[out]'
+  cmd=['ffmpeg','-v','error','-nostdin','-n','-f','rawvideo','-framerate',str(F),'-pixel_format','bgr24','-video_size',f'{W}x{H}','-i','pipe:0','-threads','3','-ss','9','-t','0.875','-i',CC,'-an','-map_metadata','-1','-filter_complex_threads','4','-filter_complex',g,'-map','[out]','-r','48','-fps_mode','cfr','-c:v','libx264','-preset','veryfast','-crf','13.5','-profile:v','high','-threads','10','-g','96','-maxrate','118M','-bufsize','200M','-pix_fmt','yuv420p',*flag,str(v)]
+  w=sp.Popen(cmd,stdin=sp.PIPE)
+  try:feed(w.stdin)
+  finally:w.stdin.close();rc=w.wait()
+  assert not rc
+  if extra(v)!=extra(CC):
+   new=Path(td)/'new.mp4'
+   sp.run(['ffmpeg','-loglevel','error','-nostdin','-n','-i',v,'-map','0:v','-c:v','copy',*flag,new],check=True)
+   v=new
+  check_part(v,0,474);v.replace(dest)
+  print(dest,dest.stat().st_size,flush=True)
+if __name__=='__main__':encode()

@@ -1,0 +1,85 @@
+"""Open with Blender 5.2.1's Video Editing application template. No external plug-ins."""
+import bpy, sys, math, re, json, pathlib, os
+from pathlib import Path
+p=Path.cwd().resolve()
+dest=p/'时间机器-v1.blend'
+s=bpy.context.scene
+s.name="时间机器 · 60p"
+s.render.resolution_x=3840;s.render.resolution_y=2880
+s.render.resolution_percentage=100
+s.render.pixel_aspect_x=1;s.render.pixel_aspect_y=1
+s.render.fps=60;s.render.fps_base=1
+s.frame_start=1;s.frame_end=18715
+s.render.use_sequencer=True
+s.view_settings.view_transform='Standard'
+s.view_settings.look='None'
+s.view_settings.exposure=0
+s.view_settings.gamma=1
+s.sequencer_colorspace_settings.name='sRGB'
+s.sync_mode='AUDIO_SYNC'
+s.use_audio=True
+s.use_audio_scrub=False
+s.render.film_transparent=False
+s.render.filepath='//review/VSE-'
+ed=s.sequence_editor_create()
+if len(ed.strips):raise RuntimeError('sequence not empty')
+clean=ed.strips.new_movie("01  无字幕动画底片",str(p/'edit/时间机器·底片.mp4'),1,1)
+sub=ed.strips.new_movie("02  旁白字幕   /   中英 A",str(p/'captions/轨道/中英字幕 Alpha.mov'),2,1)
+clean.blend_type='REPLACE';sub.blend_type='ALPHA_OVER'
+for obj in [clean,sub]:
+ print('movie',obj.name,obj.frame_duration,obj.frame_final_end,obj.fps,obj.elements[0].orig_width,obj.elements[0].orig_height,flush=True)
+ assert obj.frame_duration==18715 and obj.frame_start==1 and obj.frame_final_end==18716
+ assert obj.elements[0].orig_width==3840 and obj.elements[0].orig_height==2880
+ if hasattr(obj,'use_proxy'):obj.use_proxy=False
+ obj.select=False
+ if hasattr(obj,'alpha_mode'):obj.alpha_mode='STRAIGHT'
+ obj.color_tag='COLOR_05' if obj==clean else 'COLOR_03'
+audio=sorted((p/'mix/分轨').glob('*.wav'))
+assert len(audio)==12
+seqs=[clean,sub]
+for n,f in enumerate(audio):
+ i=n+3
+ note=ed.strips.new_sound(f'{i:02d}  '+f.stem.split('-',1)[1],str(f),i,1)
+ print('audio',note.name,note.frame_duration,note.frame_final_end,flush=True)
+ assert note.frame_duration==18715
+ note.volume=1.0
+ note.show_waveform=True
+ note.color_tag='COLOR_01' if n==0 else ('COLOR_04' if n<=6 else 'COLOR_06')
+ note.select=False
+ seqs.append(note)
+print('channels',len(ed.channels))
+for i,v in enumerate(seqs):
+ if len(ed.channels)>i+1:ed.channels[i+1].name=v.name
+ed.active_strip=sub
+sub.select=True
+s.audio_volume=1.
+ids=re.findall(r'^\s*\{([0-9.]+),.*?"([^"]+)"\}',(p/'src/sequence.h').read_text(),re.M)
+assert len(ids)==50
+for i,(start,name) in enumerate(ids):
+ s.timeline_markers.new(f'{i+1:02d}  {name}',frame=round(float(start)*60)+1)
+s.timeline_markers.new('空教室',frame=1+round(187.61*60))
+for notice in ['plan/导演表.md','plan/气口.tsv','plan/动作与声音.tsv','plan/字幕对位.tsv']:
+ txt=bpy.data.texts.new(Path(notice).name)
+ txt.write((p/notice).read_text())
+notes=bpy.data.texts.new('先读我.md')
+notes.write("""时间机器 · 第一版   /   3840 × 2880    60 帧   /   48 kHz
+第一帧在 1，标记按成片秒数乘 60 加 1。按 Home 适配时间线。
+01 为一次渲染的无声动画，镜头由同目录 src 中的 C++ 与 Metal 文件生成。
+02 为全尺寸透明字幕，静音这条就能导出无字幕版。字幕内容和位置在 captions 目录。
+03 为耳总的旁白，04 至 09 为乐队和提问动机，10 至 14 为动作、机械、空气、环境和空间回声。
+分轨均为后推子文件，音量 1.0，已对位。不要再叠加 mix/总混.wav。
+修改镜头需要重算相应动画。工程使用相对路径，移动时保留同一目录。
+""")
+for area in bpy.context.screen.areas:
+ if area.type!='SEQUENCE_EDITOR':continue
+ space=area.spaces.active
+ print('editor',area.type,space.view_type)
+ # Keep native resolution and the template view. No proxy files are required.
+# Paths below are interpreted relative to the destination .blend file.
+for m in [clean,sub]:m.filepath='//'+str(Path(m.filepath).relative_to(p))
+for a in bpy.data.sounds:a.filepath='//'+str(Path(a.filepath).relative_to(p))
+s.frame_set(1)
+s.frame_end=18715
+if dest.exists():raise RuntimeError('Version already saved, create a new version for edits.')
+bpy.ops.wm.save_as_mainfile(filepath=str(dest),compress=True,relative_remap=False)
+print('SAVED',dest,len(ed.strips),len(s.timeline_markers))

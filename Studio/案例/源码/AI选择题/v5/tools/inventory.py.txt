@@ -1,0 +1,52 @@
+"""只检查人工列举的旧片路径，不对编号镜头、剪辑项目、字轨、音轨、来件做删除操作。"""
+import os,sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src5'))
+from cut import *
+import hashlib
+from assemble import sha,probe
+def old_movies():
+    paths=[]
+    root=P.parent
+    for folder,version,listen in [
+        ('v1/delivery',1,False),('v1-精剪/delivery',1,False),('v2/delivery',2,False),
+        ('v2/build/backup/早期快门',2,False),('v3/delivery',3,True),('v3/build/校片前/delivery',3,False),('v4/delivery',4,True)]:
+        tag='AI选择题-v%d-'%version
+        paths.extend(root/folder/(tag+name+'.mp4') for name in ('4K60-中英字幕','4K60-无字幕','轻量审看'))
+        if listen:paths.append(root/folder/'审听'/(tag+'去口播听声画.mp4'))
+    for folder,names in {
+        'v1/review':['冷开场','开场到揭题-有声无字幕试接'],
+        'v2/review':['开场-有字与总混','开场重剪-猫鱼和退回键','提示词与五格试镜-节拍版','新版开头-35秒半','第三条-雪山白猫-动作与声音','第三条-雪山白猫-无旁白4K','雪山动作测试'],
+        'v3/build/校片前/review':['开场到三问删后-有字与总混'],
+        'v3/review':['开场到三问删后-有字与总混','提问到选片-弦乐试剪','第三条-雪山白猫-无旁白4K','雪山到五张试镜-声画试接'],
+        'v4/review':['AI选择题-v4-开场试听','第四版-开场-定版混音','第四版-试镜到喷嚏-连续试听']
+    }.items():
+        paths.extend(root/folder/(p+'.mp4') for p in names)
+    assert len(paths)==len(set(paths))==40
+    return paths
+def test_sole():
+    assert P.name=='v5' and P.parent.name=='AI选择题'
+    items=list(d for d in (P/'delivery').rglob('*') if d.is_file() and d.name!='.DS_Store')
+    assert items==[DELIVER] and DELIVER.resolve()==DELIVER
+    a,b=probe(DELIVER)['streams']
+    assert (a['width'],a['height'],a['avg_frame_rate'],a['nb_frames'],a['duration_ts'],b['duration_ts'])==(3840,2880,'60/1',str(N),N*1000,N*800)
+    assert json.load(open('review/闪帧快检.json'))['frames']==N
+    assert json.load(open('review/编码画面核对.json'))['frames']==N
+    assert json.load(open('review/中英文口播.json'))['pairs']==139
+    assert len(json.load(open('review/对白与弓点.json'))['sync'])==44
+    return dict(file=str(DELIVER.relative_to(P)),size=DELIVER.stat().st_size,sha256=sha(DELIVER))
+def inventory():
+    final=test_sole();entries=[]
+    for f in old_movies():
+        assert f.is_file() and not f.is_symlink() and f.resolve()==f
+        assert f.suffix=='.mp4' and not f.is_relative_to(P) and f.is_relative_to(P.parent)
+        assert not os.path.samefile(f,DELIVER)
+        st=f.stat()
+        v=probe(f,'stream=codec_name,width,height,nb_frames,duration',['-select_streams','v:0'])['streams'][0]
+        entries.append(dict(path=str(f.relative_to(P.parent)),size=st.st_size,dev=st.st_dev,inode=st.st_ino,
+                    mtime=st.st_mtime_ns,links=st.st_nlink,video=v))
+    info=dict(keep=final,outputs=entries,bytes=sum(s['size'] for s in entries),files=len(entries))
+    save('review/旧导出清单.json',info)
+    print(info['files'],info['bytes'],len(set(s['inode'] for s in entries)),set(s['links'] for s in entries),final)
+    return info
+if __name__=='__main__':inventory()

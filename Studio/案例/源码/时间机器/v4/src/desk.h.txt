@@ -1,0 +1,160 @@
+// Heavy wood, a loose pencil and a light ball respond on different cycles.
+constexpr int subjects[]={L::AI,L::IND,L::DIRECTION,L::MONEY};
+void waitSign(const Fall& u){
+ float f=u.f,leave=e5(lastSigh-12,lastSigh+31,f),toward=out(13467,13502,f);
+ float extinguish=1-e(lastSigh-15,lastSigh-2,f);
+ float tilt=0,click=0,drive=0,settled=e(waits[3]-14,waits[3]+11,f);
+ int ix=u.now;
+ for(int i=0;i<4;i++){
+  float t=f-waits[i];
+  tilt+=t<0?-.9*e(-8,0,t):1.03*(1-out(0,7,t));
+  click+=arch(t,-6,11);
+  drive+=e(-12,2,t);
+ }
+ M tile=T(.77+.061*leave,1.428-.02*drive-.563*leave+.031*settled,.126-.282*leave)*Ry(-.151+.066*drive-.39*leave)*Rx(-.288+.061*drive-1.367*leave)*Rz(-.022+.024*u.accel+.061*u.shake-.159*leave)*S(.868+.068*toward-.297*leave-.053*settled);
+ // A hinged display with a steel carrier anchored to the desk.
+ V pivot=pt(tile,v(.00,0,-.024)),joint=v(.841,.748,-.352);
+ cyl(Id,v(.841,.364,-.352),.038,.756,night);
+ ball(Id,joint,.057,oldBrass);
+ beam(Id,joint,pivot,.051,.054,oldBrass,.008);
+ ball(Id,pivot,.069,night);
+ block(tile,O,v(.629,.897,.082),brass,.034);
+ block(tile,v(0,.001,.029),v(.61,.868,.047),night,.023);
+ block(tile,v(0,.106,.057),v(.576,.568,.019),carbon,.016);
+ for(int side:{-1,1}){
+  for(int j:{-1,1})screw(tile*T(.274*side,.404*j,.059)*Rx(PI*.5),O,.678*side,1.53);
+  for(int j=0;j<4;j++)block(tile,v(.241*side,.223-.077*j,.069),v(.022,.006,.008),brass.hot(.217));
+ }
+ if(ix>=0||click>.001f){
+  M h=tile*T(0,.119,.069)*Rx(.023*tilt);
+  label(h,L::WAIT,O,.413*extinguish,Mat(0xffda89,.43,.16,ENAMEL,.557+.582*click));
+ }
+ M rot=tile*T(0,-.232,.096)*Rx(1.396*tilt);
+ block(rot,O,v(.544,.219,.024),black,.013);
+ if(ix>=0)label(rot,subjects[ix],v(0,0,.014),(ix?.301:.182)*extinguish,lamp(0xffebb9,.489));
+ for(int i=0;i<4;i++){
+  block(tile,v((i-1.5)*.105,-.39,.061),v(.089,.015,.011),lamp(0xffb24c,(ix>=i?1.374:.052)*(1-.924*leave)),.003);
+ }
+}
+void waitTable(const Fall& u,float s){
+ const float f=u.f;
+ block(Id,v(0,.724,1.04),v(2.263,.068,1.532),wood(0x814127),.016);
+ block(Id,v(0,.706,1.04),v(2.264,.007,1.536),oldBrass,.002);
+ for(int j:{-1,1})for(int i:{-1,1})beam(Id,v(j*1.021,0,1.035+i*.65),v(j*.99,.705,1.035+i*.621),.06,.063,walnut,.008);
+ block(Id,v(0,.760,.752),v(1.63,.004,.926),Mat(0x193135,.674,.03,LEATHER),.002);
+ for(int j=0;j<2;j++){
+  float w=1.56-.017*j,h=.882-.017*j;
+  for(int sign:{-1,1}){
+   block(Id,v(w*.5*sign,.7624,.752),v(.0014,.0005,h),brass);
+   block(Id,v(0,.7624,.752+h*.5*sign),v(w,.0005,.0013),brass);
+  }
+ }
+ float d=f-waits[3],q=f-lastSigh;
+ M lampH=T(-.849,.759,.737)*Ry(.218)*Rz(.021*u.accel+.037*u.shake);
+ lampArm(lampH,.924+.185*u.recoil);
+ // Only the books on the right drop. The sketchbook stays shut, untouched, in front of him.
+ M diary=T(-.055,.7635,.538);
+ bindBook(diary,Mat(0x7f3324,.68,.01,LEATHER),.398,.469,.047);
+ flat(diary,L::ART,v(0,.04847,.096),.163,brass.hot(.47));
+ for(int j:{-1,1})block(diary,v(0,.0482,.099+.04*j),v(.167,.0007,.002),brass);
+ block(diary,v(-.119,.031,.239),v(.03,.003,.066),oxblood);
+ block(diary,v(.113,.0235,.237),v(.017,.05,.003),brass,.001);
+ witness("sketchbook",diary*T(0,.04815,0));
+ for(int i=0;i<4;i++){
+  float t=f-waits[i];
+  if(t< -17)continue;
+  float descent=1-sq(step(-17,0,t));
+  float mag=.015+.005*i;
+  float b=hop(t,8+2*i)*mag;
+  float y=.7636+.0483*i+1.773*descent+b;
+  float fallBack=0;
+  for(int j=i+1;j<4;j++)fallBack+=.0032*(i+1)*hop(f-waits[j],7+j);
+  y+=fallBack+.0047*(i+1)*hop(q,9);
+  M g=T(.62+.022*sinf(i*1.714)+.025*descent,y,.689+.024*cosf(i*2.56))*Ry(.143-.074*i+.434*descent)*Rz(.056*descent+.046*b/.039);
+  witness("waitStack",g*T(0,.023475,0)*S(.287,.04745,.271));
+  bindBook(g,spine(4+i),.287,.271,.0459,subjects[i]);
+  block(g,v(0,.023,.135),v(.274,.043,.006),spine(4+i),.002);
+  label(g,subjects[i],v(.003,.024,.1386),i?.061:.037,floss.hot(.081));
+  for(int j:{-1,1})block(g,v(j*.113,.023,.139),v(.007,.037,.001),brass);
+ }
+ // The cup skips once and the liquid ripples. It settles ahead of the pencil.
+ float cupH=.0051*u.bump+.013*hop(d,9)+.0076*hop(q,8);
+ M cup=T(-.57-.021*e(0,12,d),.7621+cupH,.889+.017*e(0,12,q))*Ry(2.817)*Rz(-cupH*2.44)*S(1.594);
+ mug(cup,cream,false);
+ cyl(cup*Rz(.047*u.accel+.093*u.shake),Y*.071,.037,.004,Mat(0x40221c,.249,.031));
+ for(int j=0;j<2;j++)ring(cup,Y*.0734,.012+.011*j,max(.00024f,.00147f*(u.bump+float(hop(q,18)))),Mat(0xa56237,.282,.13),wireID);
+ // The pencil rolls over a seam; keep its centre exactly one radius above the blotter.
+ float skim=e(0,34,d),roll=e(1,57,q);
+ float pencilY=.7734+.013*u.bump+.051*hop(d,13,.479)+.027*hop(q,10,.54);
+ V nib=v(-.42+.073*skim+.043*roll,pencilY,.832+.135*skim+.076*roll);
+ M pen=T(nib)*Ry(-.221+.446*skim+.162*roll)*Rz(-PI*.5)*Ry(-.31-.119*u.steps-11.94*skim-6.152*roll)*S(1.923);
+ pencil(pen,false);witness("loosePencil",pen,pencilY);
+ // From under the stack a ball rolls into his gaze, a trace of the school day.
+ float pass=1-sq(1-step(0,98,d)),glide=step(0,102,q);
+ float by=.8+.007*u.bump+.112*hop(d,18,.565)+.062*hop(q,14,.624);
+ // Roll into the top edge of the eraser, then roll back a centimetre.
+ V b=v(.572-.218*pass,by,.934+.064*pass);
+ if(q>0){
+  V axis=norm(vec(pen,Y)),end=pt(pen,Y*.1575f);
+  float back=.0114*(1-sq(1-step(102,141,q)));
+  V limit=end+axis*(back+sqrtf(max(0.f,sq(.0378)-sq(.8f-end.y-.0058f*1.923f))));
+  limit.y=by;
+  b=mix(b,limit,glide*(1.49f-.49f*glide));
+ }
+ ball(Id,b,.0378,ivory.hot(.119));
+ witness("memoryBall",T(b),by);
+ for(int j=0;j<10;j++){
+  float phase=(.93+.005*j)*.348;
+  M l=T(-.88-.017*sinf(j),.759+j*.004+.0011*(j+1)*hop(d,13+j*.6),1.223)*Ry(.216+.015*j);
+  block(l,O,v(.32,.0039,.388),paper);
+  if(j==9)flat(l,L::LINES1,v(0,.0021,0),.246,ink);
+ }
+ for(int i=0;i<2;i++){
+  float st=f-(i?lastSigh:waits[3]);
+  if(st<0||st>36)continue;
+  for(int j=0;j<59;j++){
+   float a=step(rnd(j+91)*3,20+15*rnd(j+151),st);
+   float h=4*a*(1-a);
+   if(h<.0001)continue;
+   V p=v((i?-.018:.29)+(.262+.477*a)*(rnd(j*3+71)*2-1),.767+h*(.039+.124*rnd(17*j))*(i?.641:1),.866+.257*rnd(18+j));
+   ell(T(p)*Rz(st*.14+j*5.21),O,v(.002,.0031*h,.0024),lamp(0xf4c085,.364),tinyID);
+  }
+ }
+}
+void spentFigure(const Fall& u,float s){
+ float f=u.f,d=f-lastSigh;
+ float stop=u.after,heavy=u.spent,step=u.done;
+ Pose p;p.sit=1;p.time=s;
+ p.age=.149*step+.292*heavy+.072*stop;
+ p.lean=.025+.027*step+.094*heavy+.431*stop+.024*u.bump;
+ p.nod=-.104+.092*step+u.heads+.218*heavy-.297*stop+.043*u.shake;
+ p.roll=-.02+.008*step+.135*heavy+.241*stop+.024*u.shake;
+ p.yaw=.182-.22*heavy+.262*stop+.065*sinf(s*2.14)*(1-stop);
+ p.smile=.17-.126*step-.137*heavy+.103*u.read;
+ p.uneasy=.091+.166*step+.174*heavy-.303*stop;
+ p.gaze=.48-.37*heavy-.455*u.read; p.eyeY=.284-.168*step+.302*u.read;
+ p.open=(1-.097*step-.165*heavy-.388*stop+.367*e(25,67,d))*(1-.879*e(-11,-2,d)*(1-e(26,59,d)));
+ for(int i=0;i<4;i++)p.open*=1-(.93+.014*i)*e(-2,2,f-waits[i])*(1-e(3,12+i*3,f-waits[i]));
+ p.forearmRoom=1;
+ p.restY=.81165+.019*hop(d,10,.391);
+ p.restWeight=stop;
+ for(int hand:{0,1}){
+  float side=hand?1:-1;
+  float sag=.41*step/4+.24*heavy+.35*stop;
+  p.guides[hand]=v(side*(.337+.132*sag),.88+.007*u.bump,.194+.063*sag);
+  p.set(hand,v(side*(.283+.165*sag),.879+.041*u.bump+.017*hop(d,11),.515+.211*sag));
+ }
+ M actor=T(-.055,0,-.099);
+ chair(actor,teal);
+ Actor man=castMember(actor,p);
+ for(auto &hand:man.hand)witness("waitHand",hand);
+ witness("fallenFace",man.head,stop);
+}
+void waiting(float s){
+ Fall u(frameIndex);
+ fallLighting(u,s);
+ waitTable(u,s);
+ spentFigure(u,s);
+ waitSign(u);
+ deskCam(u);
+}

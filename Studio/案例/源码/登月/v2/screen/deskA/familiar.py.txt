@@ -1,0 +1,18 @@
+from probe import *
+import cv2,numpy as np,re,math
+def read(k,t):
+ cmd=['ffmpeg','-v','info','-nostdin','-threads','2','-copyts','-ss',str(t),'-i',src[k-1]['path'],'-map','0:v:0','-an','-vf','showinfo,scale=in_color_matrix=bt709:out_range=full,format=rgb24','-frames:v','1','-fps_mode','passthrough','-f','rawvideo','-']
+ r=subprocess.run(cmd,capture_output=True,check=True)
+ pts=int(re.search(r'n:\s*0 pts:\s*(\d+) pts_time:',r.stderr.decode())[1])
+ im=np.frombuffer(r.stdout,np.uint8).reshape((1898,3024,3))
+ return pts,im[...,::-1].copy()
+def preview(im,k,t):
+ src=im.copy()
+ for x,y,w,h in [(0,0,3024,84),(0,440,560,1458),(2528,675,496,1223)]:
+  a=src[y:y+h,x:x+w]
+  a[:]=cv2.GaussianBlur(a,(0,0),16)
+ return cv2.resize(src,(908,570),interpolation=cv2.INTER_AREA)
+if __name__=='__main__':
+ for k,t in [(1,38),(1,77),(1,236),(1,303),(1,328),(1,337),(1,356),(1,383),(1,489),(2,39)]:
+  pts,im=read(k,t)
+  cv2.imwrite(f'review/{k}_{t}.jpg',preview(im,k,t),[cv2.IMWRITE_JPEG_QUALITY,93])

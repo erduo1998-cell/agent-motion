@@ -1,0 +1,188 @@
+// Precision clockwork for the temporal jump. Angles in radians; lengths in metres.
+int keyCapID,bezelID,screwID,glassID,knurlID,irisID,mikeID,knobID,mugID,shadeID,bowlID;
+int sleeveID,trouserID,hairCapID,noseID,shoeID,crownID;
+void propsMeshes(){
+ keyCapID=lathe({V2{0,-.009},V2{.044,-.009},V2{.047,-.008},V2{.048,-.006},V2{.048,.004},V2{.0478,.005},V2{.047,.0062},V2{.045,.007},V2{.041,.0075},V2{.03,.0077},V2{.017,.00785},V2{0,.008}},128);
+ bezelID=lathe({V2{.05,.0},V2{.08,0},V2{.08,.002},V2{.078,.004},V2{.076,.0041},V2{.075,.006},V2{.061,.009},V2{.06,.0092},V2{.059,.0105},V2{.059,.0115},V2{.057,.012},V2{.054,.012},V2{.053,.0114},V2{.052,.009},V2{.051,.004},V2{.05,0}},140);
+ screwID=lathe({V2{0,-.001},V2{.0045,-.001},V2{.0043,.0002},V2{.0035,.0008},V2{0,.001}},22);
+ knobID=lathe({V2{0,0},V2{.84,0},V2{1,.11},V2{1,.78},V2{.93,.94},V2{.83,1},V2{.04,1},V2{0,1}},46);
+}
+void screw(M m,V p,float a,float sc=1){
+ M b=m*T(p)*Ry(a)*S(sc);emit(screwID,b,oldBrass);
+ block(b,v(0,.001,0),v(.0064,.00036,.001),carbon,.0001);
+}
+void spinWheel(M m,float angle,float drive,int detail=1){
+ M b=m*Ry(angle);cyl(b,O,.052,.018,brass,cylID);
+ cyl(b,Y*.009,.046,.004,night,cylID);ring(b,Y*.012,.044,.0012,bright);
+ ring(b,Y*.012,.029,.00052,oldBrass);
+ for(int j=0;j<6;j++){
+  M k=b*Ry(j*tau/6);
+  block(k,v(0,.012,.023),v(.007,.004,.034),brass,.001);
+  cyl(k,v(0,.012,.035),.004,.004,oldBrass);
+ }
+ cyl(b,Y*.013,.013,.011,bright);cyl(b,Y*.018,.009,.006,black);
+ screw(b,Y*.021,.53f);
+ if(detail)for(int i=0;i<48;i++)block(b*Ry(i*tau/48),Z*.0525,v(.0032,.013,.0034),oldBrass*(i%2?.9:1.06));
+ for(int j=0;j<24;j++)block(m*Ry(j*tau/24),v(0,.011,.048),v(.0025,.001,.0034),lamp(0xffb64a,(j/24.f<=drive)?2.15f:.0f));
+}
+float capY(float down=0){return .11f+.023f-.013f*down;}
+void chronos(M m,float drive,float press,float read,float clock,float title=1,bool back=false,bool detail=true){
+ // Base, opaline key and split reading rail. Local origin is the table contact.
+ for(float a:{-1.f,1.f})for(float b:{-1.f,1.f})cyl(m,v(.151*a,.008,.082*b),.018,.017,black);
+ block(m,v(0,.025,0),v(.397,.029,.259),oldBrass,.012);
+ block(m,v(0,.064,0),v(.387,.079,.251),night,.022);
+ block(m,v(0,.091,0),v(.393,.010,.253),brass,.0048);
+ block(m,v(0,.099,0),v(.389,.021,.249),teal,.009);
+ block(m,v(0,.106,0),v(.377,.008,.239),night,.0035);
+ // Proud cast name on the forward edge
+ block(m,v(0,.061,.1258),v(.24,.046,.0045),brass,.0022);
+ block(m,v(0,.061,.12795),v(.235,.041,.001),black,.0004);
+ label(m,L::SERIAL,v(0,.061,.12865),.108,brass.hot(.076));
+ for(float a:{-1.f,1.f}){
+  block(m,v(.091*a,.061,.129),v(.033,.00084,.00075),brass);
+  screw(m*T(.109*a,.061,.129)*Rx(PI/2),O,.35*a,.6);
+  for(int i=0;i<4;i++)block(m,v(a*(.137+i*.008),.0605,.1255),v(.003,.032,.002),carbon,.00097);
+  for(float b:{-1.f,1.f})screw(m,v(a*.173,.11,.101*b),.95f+a*b*.76,.85);
+  if(detail){
+   M side=m*T(.191*a,.064,.013)*Rz(-a*PI*.5);
+   cyl(side,O,.033,.008,steel,cylID);
+   spinWheel(side*S(.606),clock*a,drive);
+  }
+ }
+ // Dial
+ M d=m*T(0,.11,.029);
+ cyl(d,O,.082,.0023,steel,cylID);
+ emit(bezelID,d,brass);
+ ring(d,Y*.0046,.0765,.00087,bright,haloID);
+ ring(d,Y*.0093,.061,.00079,oldBrass,haloID);
+ cyl(d,Y*.003,.052,.006,carbon,cylID);
+ ring(d,Y*.008,.0508,.00129,lamp(back?0x85e2fa:0xff7324,.15+2.5*drive),haloID);
+ for(int i=0;i<(detail?90:30);i++){
+  int k=detail?i:i*3;
+  M o=d*Ry(k*tau/90-clock*.115f)*Rx(-.135);
+  float mark= k%5==0?.007:.0038;
+  block(o,v(0,-.0018,.070),v(k%5==0?.0015:.00078,.00049,mark),k%5==0?bright.hot(.38):carbon);
+ }
+ M k=d*T(0,.015-.013*press,0);emit(keyCapID,k,Mat(0xffebc9,.28,.04,ENAMEL,.085));
+ ring(k,Y*.00754,.0413,.00049,oldBrass,haloID);
+ ring(k,Y*.0075,.039,.00019,brass,haloID);
+ Mat mark=Mat(0x633114,.41,.42,METAL,.01);
+ flat(k,back?L::RETURN:L::POWER,v(0,.00816,.016),.040,mark);
+ M arrow=k*T(0,.00827,-.007)*Ry(back?PI:0);
+ for(int i=-1;i<2;i++){
+  for(int s:{-1,1}){
+   beam(arrow,v(.005*i,.0001,-.006*s),v(.005*i+.004,.0001,0),.00175,.00038,mark,.00016,Y);
+  }
+ }
+ // Side indicator strips and weighted toggle knobs
+ for(float a:{-1.f,1.f}){
+  M h=m*T(.135*a,.111,.007);
+  block(h,T(0,0,0).columns[3].xyz,v(.061,.0028,.185),teal,.001);
+  for(float b:{-1.f,1.f})block(h,v(b*.029,.0018,0),v(.0007,.00052,.178),brass);
+  for(int j=0;j<9;j++){
+   M x=h*T(0,.002,-.073+.009*j);
+   float on=drive*10-j;
+   block(x,O,v(.043,.0018,.0051),black,.0008);
+   block(x,v(0,.001,0),v(.035,.001,.0027),lamp(back?0x7edfea:0xfda24b,.018+2.55*clamp(on)*(1+.11*sin(clock*1.6+j))));
+  }
+  flat(h,a<0?L::VOL:L::BATTERY,v(0,.0021,.014),.034,vanilla);
+  M b=h*T(0,.004,.052)*Ry(clock*.185f*a);
+  cyl(b,O,.0218,.004,oldBrass);emit(knobID,b*S(.016,.014,.016),black);
+  ring(b,Y*.0125,.0154,.00086,brass);
+  cyl(b,Y*.014,.0137,.001,brass);
+  block(b,v(0,.01473,-.0101),v(.002,.0006,.008),carbon);
+  if(detail)for(int j=0;j<28;j++)block(b*Ry(j*tau/28),v(0,.006,.016),v(.001,.0075,.0009),steel);
+  for(int j=0;j<3;j++)cyl(h,v((j-1)*.012,.0019,.081),.0026,.0018,lamp(0xff9833,drive*2));
+ }
+ // Spring-loaded mechanical display. Tall numerals remain crisp at medium distance.
+ M rail=m*T(0,.108,-.089);
+ for(float a:{-1.f,1.f}){
+  block(rail,v(.126*a,.04,0),v(.024,.086,.049),brass,.009);
+  M r=rail*T(.138*a,.071,0)*Rz(-PI*.5*a);
+  cyl(r,Y*.003,.021,.01,oldBrass);
+  ring(r,Y*.008,.016,.0014,bright);
+  screw(r,Y*.009,clock*.83f,2);
+ }
+ M p=rail*T(0,.071,0)*Rx(-.235+.018*sin(clock));
+ block(p,O,v(.243,.139,.05),brass,.018);
+ block(p,v(0,0,.009),v(.24,.134,.039),night,.015);
+ block(p,v(0,.009,.0282),v(.219,.094,.006),oldBrass,.003);
+ block(p,v(0,.009,.0302),v(.214,.089,.006),Mat(0x0b1419,.38,.24,GLAZE),.0028);
+ for(int a:{-1,1}){
+  block(p,v(.028*a,.009,.0334),v(.0528,.083,.0019),Mat(0x17212a,.5,.12),.0009);
+  for(int b:{-1,1})screw(p*T(.109*a,.055*b,.029)*Rx(PI*.5),O,.6f*(a+b),.49);
+ }
+ float flick=abs(sinf(read*PI));float s1=read>12.5?1:0;
+ Mat digits=lamp(back?0x93e3f1:0xffbd62,.3+1.32*drive);
+ label(p,back?L::MINUS:L::PLUS,v(-.081,.009,.03495),.032,digits);
+ label(p,s1?L::FIFTEEN:L::TEN,v(0,.009,.03495),.095,digits,.070-.013*flick);
+ label(p,L::YEAR,v(.082,.006,.03495),.029,digits);
+ block(p,v(0,.009,.03507),v(.109,.0013,.00017),carbon);
+ for(int a:{-1,1})for(int b:{-1,1})block(p,v(.029*a+.022*b,.009,.03545),v(.0027,.005,.0014),brass,.00059);
+ label(p,back?L::AGAIN:L::TITLE,v(0,-.048,.0296),back?.084:.091,bright.hot(.47));
+ for(int i:{-1,1})block(p,v(.073*i,-.048,.0298),v(.039,.0007,.0006),brass);
+ for(int h=0;h<12;h++)block(p,v(-.0825+.015*h,.0696,-.002),v(.010,.0017,.018),black,.0008);
+}
+Mat epidermis(0xda926d,.59,.01,SKIN),knuckle(0xd08360,.63,0,SKIN);
+void digit(M m,V a,V b,V c,V d,float r,Mat skin,bool nail=true){
+ for(int j=0;j<3;j++){
+  V p=(j==0?a:(j==1?b:c)),q=(j==0?b:(j==1?c:d));
+  M bone=m*pointY(p,q,Y);
+  float rr=r*(1-.068f*j);
+  ell(bone,O,v(rr,.5*length(p-q)+.39*r,rr*.93),skin,clothID);
+  ball(m,p,rr*.98,skin,smallID);
+ }
+ ball(m,d,.826f*r,skin);
+ if(nail){
+  M tip=m*pointY(c,d,Y);
+  ell(tip,v(0,.003,.725*r),v(.619*r,r*.78,.145*r),Mat(skin.c*1.18f+v(.009,.056,.043),.38,0,SKIN),softID);
+ }
+}
+void pointer(M m,float bend,float age=0){
+ Mat skin=epidermis*(1-.15*age);
+ // Origin at fingertip contact. The extended finger is in front of the curled three.
+ V f=v(0,.0105,0),d=v(.0005,.029,-.002),c=v(.002,.050,.009),b=v(.003,.065,.045),a=v(-.01,.072,.09);
+ M base=m*Ry(-.48)*Rx(.02+bend*.24);
+ digit(base,b,c,d,f,.0115,skin);
+ ell(base*T(a)*Rx(.04),O,v(.047,.026,.062),skin,softID);
+ for(int j=0;j<3;j++){
+  float x=-.0155-.016*j;
+  digit(base,v(x,.066,.052+.006*j),v(x,.046,.039+.006*j),v(x,.034,.058+.006*j),v(x,.053,.067+.009*j),.0102-j*.0008,skin,false);
+ }
+ digit(base,v(.021,.066,.112),v(.038,.048,.088),v(.039,.038,.073),v(.028,.036,.057),.013,skin);
+ ell(base,v(.022,.058,.091),v(.021,.017,.033),skin);
+ rod(base,v(-.011,.079,.117),v(-.014,.095,.24),.032,skin);
+ M sleeve=base*T(-.011,.084,.154)*Rx(PI*.5-.14);
+ cyl(sleeve,v(0,.041,0),.045,.114,cloth(0x133140));
+ cyl(sleeve,v(0,-.012,0),.043,.033,Mat(0x284449,.77,0,KNIT));
+ ring(sleeve,v(0,-.024,0),.042,.001,oldBrass);
+}
+void dialScene(float sec){
+ float pa=e(99.95,100.1,sec)*(1-e(100.45,100.72,sec));
+ bool rev=sec>295;float drive=1.f;float h=.024f+.003*sinf(sec*2.1);
+ M m=Id;
+ float l=drift(0,6,sec);
+ camera(v(.271f-.36f*l,.276f+.109f*l,.295f+.125f*l),v(0,.117,0),34,.024);
+ if(sec>2.55&&sec<9.12){
+  float u=out(2.55,3.97,sec);
+  camera(mix(v(.022,.229,.11),v(-.186,.355,.435),u)+v(.039*(sec-4),0,.012*sin(sec)),v(0,.119,-.006),35,.014);
+ }
+ if(sec>=9.12){
+  camera(v(-.155+.019*cos(sec),.29+.037*sin(sec*.68),.457),v(0,.116,-.005),35,.017);
+ }
+ stage(v(.01,.076,0),.243,.63);C.near=.004;C.width=.39;
+ C.ambient=rgb(0x88afbf)*.26f; C.beam=.009;C.density=.014;C.rim=rgb(0xffcc96)*1.55f;C.rimDir=v(.94,.42,-1);C.sky=rgb(0x0e151f);C.dust=.11;
+ C.bulb(0,v(-.155,.31,.05),0xffaf58,.7,.19);
+ C.bulb(1,v(.17,.15,.24),0x8bcaff,1.65,.24);
+ key(v(-.37,.78,.37),v(0,.1,0),0xffdfaa,1.82,27,.37,3.8);
+ block(m,v(0,-.024,0),v(3,.044,2.4),Mat(0x513626,.46,0,OAK),.017);
+ block(m,v(0,-.0015,0),v(.595,.003,.375),Mat(0x253238,.61,0,LEATHER),.0014);
+ drive=sec<10?(.76+.22*e(2.6,3.94,sec)-.43*e(6.11,7.76,sec)):sec>240&&sec<250?.78-.74*e(246.8,248.7,sec):.84;
+ float read=sec>34&&sec<44?10+5*e(39.81,40.61,sec):15;
+ chronos(m,drive,pa,read,sec*.37+out(.6,2.55,sec)*4.1,1,rev);
+ if((sec>=5.31&&sec<10)||(sec>99&&sec<=101.36)||(sec>241&&sec<249.5)){
+  float off=sec<10?(1-e(5.6,7.31,sec)):(sec>200?1-pulse(241.12,248.47,1.68,sec):0);
+  float delta=sec>99&&sec<101.36?.036*(1-e(99.44,100.087,sec)):h;
+  pointer(T(.005+.091*off,capY(pa)+delta+.15*off-.003,.035+.042*off)*Ry(1.48)*Rz(-.10),.035);
+ }
+}

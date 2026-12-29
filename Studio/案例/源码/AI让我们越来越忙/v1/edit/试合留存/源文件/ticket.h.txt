@@ -1,0 +1,19 @@
+#pragma once
+// The narrow end tears off along the dark perforations. +Z faces the camera.
+void scoreTicket(M m,float width){
+ if(width<.0001)return;
+ M h=m*S(width);
+ Mat pulp(0xffe4ad,.86,.01,PAPER,.23,4),coral(0xc32920,.7,.0,PAPER,.18),rule(0x892b1b,.67,.1,PAPER,.16);
+ block(h,O,v(1,.64,.024),pulp,.011);
+ for(float j:{-1.f,1.f}) {
+  block(h,v(-.073,.262*j,.0129),v(.758,.012,.002),coral);
+  block(h,v(-.073,.235*j,.0129),v(.758,.004,.002),rule);
+  block(h,v(-.445*j-.006,0,.013),v(.006,.532,.002),rule);
+ }
+ label(h,L::SCORE80,v(-.128,.005,.014),.492,coral);
+ label(h,L::SCOREPT,v(.218,-.055,.014),.145,rule);
+ for(int j=0;j<=10;j++)block(h,v(.34,(j-5)*.057,.013),v(.007,.024,.002),rule);
+ for(int j=0;j<14;j++)block(h,v(.392,(j-7)*.034,.013),v(.052,.006+.012*rnd(j),.002),rule);
+ for(float j:{-1.f,1.f})for(int k=-3;k<=3;k++)
+  block(h,v(-.397+.026*j, .056*k,.013),v(.006,.021,.002),coral);
+}

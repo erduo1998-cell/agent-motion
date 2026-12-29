@@ -1,0 +1,182 @@
+"""Shared timing vocabulary. Apart from the two full-speed inserts, the process is shown silently."""
+from pen import *
+from objects_ import *
+from lunar import land
+def beat(p,t):
+ if p.fr>=4417:
+  hero(p,21.98+max(0,(p.fr-4417.45)/30))
+  return
+ if t<142.44:land(p,t);return
+ retreat=ease(t,142.44,143.67)
+ scan=ease(t,143.61,144.78)
+ zoom=ease(t,146.22,147.25)
+ p.dark(phase=.36*t,la=.22,ra=.21)
+ # The lunar lander rolls out of centre. The actual launch takes its place in one move.
+ W=2133.333-1038*retreat+1038*zoom;H=.5625*W
+ y=600-177*retreat+177*zoom
+ dist=W+53+150*zoom
+ if zoom<.98:
+  for j in (-1,0):
+   dev=j-scan
+   if abs(dev)>1.8:continue
+   x=800+dev*dist-95*(1-retreat)
+   if not j:tx=p.film(min(12.0,2.89+p.fr/30-135.67),channel='lander')
+   else:tx=p.load('art/thumb-00.png')
+   with p.group(x,y,z=-122*abs(dev),ry=-12*dev,rz=-1.7*dev):
+    screen(p,tx,0,0,W,H,r=32*retreat,light=0,shadow=False)
+ if retreat>.15:
+  for j in (2,1):
+   dev=j-scan
+   if abs(dev)>1.73:continue
+   x=800+dev*dist
+   if j==1:
+    # From a moment just before the sample, roll to its sync point.
+    source=21.44+max(0.,p.fr/30-(147.24-.54))
+    tx=p.film(source)
+   else:tx=p.load('art/thumb-04.png')
+   with p.group(x,y,z=-122*abs(dev),ry=-12*dev,rz=-1.7*dev):
+    if j==1 and scan>0:p.edge(0,0,W+13,H+13,36,23,scan*.34*(1-zoom),.6*t,.46,9.,.7,soft=31)
+    p.img(tx,0,0,W,H,32*(1-zoom))
+    if j==1:p.box(0,0,W,H,'#FFFFFF',32,.36*scan*(1-zoom),stroke=2.)
+ show=sm(t,143.31,144.32)
+ # Sound is the foreground object again. The cursor comes to rest at the head.
+ if show:
+  q=rise(t,144.11,146.07,2.14)
+  with p.group(800,943+388*(1-show)+597*zoom,rx=42*(1-show)-9*zoom,ry=10*(1-show),a=show*(1-zoom)):
+   for i in range(51):
+    f=i/50
+    p.box(-573+1146*f,-119,2.5,15 if i%5==0 else 7,'#9FBAF3',1,.67)
+   bars(p,0,0,1150,120,107,21.98,24.28,progress=1-q,c=hue,off='#B0D5FF',wide=.6)
+   x=mix(575,-575,q)
+   p.glow(x,0,184,396,'#6D88FF',.36)
+   p.box(x,0,5,292,'#54CEFF',3,to='#2D54FF')
+   p.circle(x,-139,23,'#B4EAFF')
+   p.txt('口播节奏',0,136,63,'#EAF0FA','pm',sm(t,144.14,144.74),res=148)
+
+def analysisTime(t):
+ # First pull back to immediately before the figures unfold. The explanatory section is silent.
+ return inter(t,149.54,24.28,149.63,24.28,150.20,22.405,150.49,22.63,151.04,23.12,
+              152.21,23.31,153.32,23.65,154.89,24.96,155.98,25.13)
+def secondLook(p,t):
+ v=ease(t,149.54,150.36)
+ follow=ease(t,152.03,153.18)
+ transfer=ease(t,155.10,156.23)
+ st=analysisTime(p.fr/30)
+ p.dark(phase=.36*t,la=.26,ra=.22)
+ W=2133.3333-(2133.3333-1324)*v
+ B=1920-1273*v+849*follow
+ cx=960+306*v-285*follow
+ cy=540+142*v-186*follow
+ X0,Y0=cx-B/2,cy-.28125*B
+ with p.group(800,600-158*v-889*transfer,rx=-9*transfer,ry=13*transfer,rz=3.2*transfer,s=1-.26*transfer,a=1-transfer):
+  if v:p.edge(0,0,W+12,W*.5625+12,v*58,12,.42*v,.29*t,.45,8,.36,soft=16)
+  p.img(p.film(st),0,0,W,W*.5625,54*v,crop=(X0,Y0,B,B*.5625))
+  p.box(0,0,W,W*.5625,'#FFFFFF',54*v,.31*v,stroke=1.7)
+  # Four tiny ticks hit the silhouettes of the actual film after they have appeared.
+  if 150.66<t<152.43:
+   for i,x in enumerate((1181,1234,1287,1342)):
+    s=150.83+i*.099;q=pop(t,s,s+.33,.66)
+    if q>0:
+     xx=(x-cx)*W/B;yy=(609-cy)*W/B-28*q
+     alpha=q*(1-sm(t,151.93,152.26))
+     p.glow(xx,yy,80,80,'#1A4BFF',alpha*.43)
+     p.circle(xx,yy,15,'#FFFFFF',alpha)
+  bracket=swell(t,153.02,153.58,154.74,155.21)
+  if bracket:
+   # Thin witness line alongside the liftoff, fixed to the launch pad.
+   u=sm(st,23.65,24.96)
+   x=(638-cx)*W/B
+   a=(793-cy)*W/B;b=(714-96*u-cy)*W/B
+   with p.group(a=bracket):
+    p.line(x,a,x,b,3,'#FDFDF9')
+    p.line(x-18,a,x+18,a,3,'#FDFDF9')
+    p.line(x-11,b+12,x,b,4,'#FDFDF9');p.line(x,b,x+11,b+12,4,'#FDFDF9')
+ show=sm(t,149.71,150.21)
+ if show:
+  with p.group(800,951+562*(1-show)+409*transfer,rx=19*(1-show),a=show*(1-transfer)):
+   v1=swell(t,150.11,150.46,152.31,152.84)
+   v2=sm(t,152.50,153.02)
+   # The phrasing stays fixed while the film tracks the subject.
+   for i,(w,x,amount,col) in enumerate([('新一批',-447,0.,BLUE),('宇航员',-79,v1,'#397AFF'),('踏上征程',340,v2,'#F25F38')]):
+    amp=1+amount*.08
+    if amount:p.box(x,-23,(len(w)*85+62)*amp,140,col,31,amount,to=tint(col,'#5C0BC1' if i==1 else '#B72414',.22),ang=58,rim=2.2)
+    p.txt(w,x,-25,82*amp,tint('#B2BCD5','#FFFFFF',max(v1,v2) if i else 0.),'pm',res=220)
+   sprog=lin(st,22.24,24.96)
+   bars(p,0,120,1240,75,113,22.24,24.96,progress=sprog,c=lambda u:tint('#45BEFF','#FF7D57',sm(u,.47,.57)),off='#546481')
+   x=-620+1240*sprog
+   p.glow(x,120,110,205,'#729BFF',.37)
+   p.box(x,120,3.3,144,'#F9FAFC',2)
+def wordEvidence(p,t):
+ # These three actions are separate, unmodified screen captures, enlarged for reading.
+ enter=ease(t,155.30,156.16)
+ leave=ease(t,158.31,159.45)
+ if t>=156.23:p.dark(phase=.36*t,la=.26,ra=.22)
+ if not enter:return
+ with p.group(800,509+(1-enter)*756-1194*leave,rx=15*(1-enter)-5*leave,ry=18*(1-enter)+10*leave,rz=-4*(1-enter),s=.92+.08*enter,a=enter*(1-leave)):
+  for j,(title,moment) in enumerate([('voice',155.30),('crew_cue',155.88),('offset',156.48)]):
+   a=rise(t,moment,moment+.83)
+   if a<=.001:continue
+   delta=j-1
+   y=190*delta+141*(1-a)
+   p.img(p.ui(title),98,y,1218,mode=9,c=1.34,a=a)
+  k=sm(t,157.0,157.87)
+  if k:
+   p.box(-528+431*k,254,862*k,4,'#4899FF',2,a=k,to='#9A79FF',ang=0)
+  p.img(p.proc('camera'),89,425+124*(1-k),1196,124,mode=9,c=1.15,crop=(0,294,546,57),a=k*.73,feather=(.05,.40))
+  bars(p,0,-366,990,81,107,22.24,24.96,progress=sm(t,155.91,157.94),c=hue,off='#3C506C')
+def scoreMark(p,t):
+ # Times in the film's board.json, as opposed to global edit times.
+ enter=ease(t,158.49,159.48)
+ if not enter:return
+ p.back('#F8FBFF','#E4EFFB','#B9CCFA','#F6DCCB',.53,.53,phase=.4*t,a=enter)
+ first=pop(t,159.42,160.23,.65);last=pop(t,160.53,161.38,.66)
+ lock=ease(t,161.59,162.69)
+ pre=ease(t,162.81,164.27)
+ out=ease(t,163.83,165.10)
+ with p.group(800,607+923*(1-enter)-75*out,rx=-14*(1-enter),ry=-12*(1-enter),rz=4*(1-enter),a=enter*(1-sm(out,.13,.85))):
+  # Printed rocket and its shadow are separate so that lifting away reads clearly.
+  hh=693+37*pre
+  xx=-446+119*out
+  cutout(p,'slsRocket',xx,453,hh,swivel=-9+7*lock,roll=2.5*(1-enter),lift=224*pre,tone=1)
+  p.glow(xx,460,422,66,'#254898',.13)
+  x=202
+  p.txt('火箭升空',x,-352,107,INK,'pm',enter,res=264)
+  a=first;b=last
+  W=804
+  gap=W*.489
+  h1=-75;h2=156
+  for j,(txt,label,q,c) in enumerate([('00:23.650','开始',a,'#1762F6'),('00:24.960','结束',b,'#EC522C')]):
+   if q<=0:continue
+   sign=2*j-1
+   xpos=x+gap*sign
+   with p.group(xpos,-195+35*(1-q),a=q):
+    p.txt(label,0,0,60,c,'pm',res=164)
+    p.txt(txt,0,93,42,INK,'mono',res=143)
+    p.box(0,284,3,218,c,1.5,.75)
+    p.circle(0,393,17,c)
+  # The orange and blue bar engages with the timing marks on the measured waveform.
+  pd=sm(t,159.72,161.07)
+  if pd:
+   xx2=x-gap+gap*pd
+   with p.group(xx2,73+93*(1-lock),rx=21*(1-lock),ry=-8*(1-lock),a=pd):
+    p.box(0,0,2*gap*pd,27,'#3A76FF',14,to='#FF7B4B',ang=0)
+    p.circle(-gap*pd,0,34,'#1761EB');p.circle(gap*pd,0,34,'#EF5C35')
+  bars(p,x,313+75*(1-lock),2*gap,132,72,23.65,24.96,progress=pre,c=lambda q:tint(BLUE,RED,q),off=tint('#B7C7E3','#94B5EE',lock),a=sm(t,160.03,161.34))
+  if lock:
+   X=x-gap+2*gap*pre
+   p.glow(X,211,142,504,'#457CFF',.23*lock)
+   p.box(X,214,5,381,BLUE,2.5,lock,to=RED)
+   p.circle(X,27,22,BLUE,lock)
+ if t>=163.83:
+  st=24.74+max(0.,p.fr/30-163.97)
+  q=ease(t,163.83,165.12)
+  w=1712*q+421.333
+  with p.group(800+(1-q)*186,600+862*(1-q),rx=-16*(1-q),ry=-11*(1-q),rz=3*(1-q),a=sm(q,0,.31)):
+   screen(p,p.film(st),0,0,w,r=78*(1-q),light=(1-q)*.43,shadow=q<.92)
+def timing(p,t):
+ if t<156.23:secondLook(p,t)
+ if t>=155.30 and t<159.51:wordEvidence(p,t)
+ if t>=158.49 and t<165.15:scoreMark(p,t)
+ if t>=165.15:
+  st=24.74+max(0.,p.fr/30-163.97)
+  hero(p,st,ox=-183*sm(t,165.25,168.74))

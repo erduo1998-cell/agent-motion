@@ -1,0 +1,103 @@
+"""Make sparse, independent RGBA subtitles for the native 3840 x 2880 export only."""
+from pathlib import Path
+import sys, os, json, importlib.util, hashlib
+from PIL import Image, ImageFilter
+import numpy as np
+R=Path(__file__).resolve().parents[1]
+os.chdir(R)
+sys.path.insert(0,str(R/'src/subtool'))
+import render_alpha as ra
+from 原版.typography_final import COLORS,BASELINES
+
+W,H=3840,2880
+F,N=48,14160
+folder=Path('edit/4K中英字幕')
+catalog=folder/'图层表.json'
+def load(p):return json.loads(Path(p).read_text())
+def save(p,x):Path(p).write_text(json.dumps(x,ensure_ascii=False,indent=2)+'\n')
+def digest(p):
+ with Path(p).open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def module(name,p):
+ spec=importlib.util.spec_from_file_location(name,p)
+ m=importlib.util.module_from_spec(spec)
+ spec.loader.exec_module(m)
+ return m
+def build():
+ folder.mkdir(parents=True,exist_ok=True)
+ layout=load('edit/layout.json')
+ assert layout['fps']==F and layout['total_frames']==N
+ cues,inks=ra.read_input(Path('edit/cues.json'),layout,N)
+ states=ra.timeline(cues,inks,N)
+ approved=load('edit/alpha/画面状态与测宽.json')
+ assert len(cues)==120
+ speak=np.zeros(N,np.uint8);visible=speak.copy()
+ for a,b in layout['narration_ranges']:speak[a:b]=1
+ for cue in cues:visible[cue['start']:cue['end']]+=1
+ assert (visible==speak).all() and speak.sum()==11081
+ # Work on a 2x type grid, with the same fonts, optical tracking and ink treatment.
+ t=module('dense4K',ra.LETTERING)
+ for k,em in {'zh':87,'en':62,'mixed':93}.items():
+  font,idx,_=t.FONTS[k];t.FONTS[k]=(font,idx,em*2)
+ typo=module('layout4K',ra.HERE/'原版/typography_final.py')
+ typo.TRACKING={name:x*2 for name,x in typo.TRACKING.items()}
+ typo.MAX_WIDTH=5400
+ _,hi=typo.make_typesetter(t)
+ _,std=ra.load_type()
+ scale=layout['scale_percent']/100
+ ratio=H/2160
+ ey=layout['english_baseline']
+ records=[];art={};margin=[];comparisons=[]
+ def tile(c,style):
+  key=(c['start'],style)
+  if key in art:return art[key]
+  k=cues.index(c)+1
+  ref=std(c['zh'],c['en'])
+  dense=hi(c['zh'],c['en'])
+  assert approved['design_widths'][k-1][0]==k
+  stripe=Image.new('RGBA',(W,340))
+  lines=[]
+  # Match each design row by the actual ink bounds, not by the blank edge of the font.
+  for lang,(top,old,wd),(_,mask,mw) in zip(['zh','en'],ref[:2],dense[:2]):
+   oldbb=old.point(lambda z: 255 if z>=128 else 0).getbbox()
+   bb=mask.point(lambda z: 255 if z>=128 else 0).getbbox()
+   assert oldbb[2]-oldbb[0]==wd
+   sx=scale*ratio*wd/(bb[2]-bb[0])
+   sy=scale*ratio*(oldbb[3]-oldbb[1])/(bb[3]-bb[1])
+   w=round(mask.width*sx);h=round(mask.height*sy)
+   assert .55<sx<.70 and .52<sy<.74,(lang,c,sx,sy)
+   arr=mask.resize((w,h),Image.Resampling.LANCZOS)
+   y=round((ey+(BASELINES[lang]-BASELINES['en']+top+oldbb[1])*scale)*ratio-bb[1]*sy)-(H-stripe.height)
+   x=round(W*.5+c.get('x_offset',0)*ratio-.5*w)
+   assert x>30 and y>24 and x+w<W-30 and y+h<stripe.height-20
+   if style=='white':
+    m=Image.new('L',(w+40,h+40));m.paste(arr,(20,25))
+    m=m.filter(ImageFilter.GaussianBlur(3*scale*ratio))
+    shadow=Image.new('RGBA',m.size)
+    shadow.putalpha(m.point(lambda z:round(z*.30)))
+    stripe.alpha_composite(shadow,(x-20,y-20))
+   paint=Image.new('RGBA',(w,h),(*COLORS[style],0));paint.putalpha(arr)
+   stripe.alpha_composite(paint,(x,y))
+   core=arr.point(lambda z:255 if z>=128 else 0).getbbox()
+   lines.append([x+core[0],y+core[1]+H-stripe.height,x+core[2],y+core[3]+H-stripe.height])
+  zh,en=lines
+  assert zh[3]+5<en[1] and zh[2]-zh[0]<=en[2]-en[0]+1,(k,lines)
+  assert abs((zh[0]+zh[2])/2-W/2)<6 and abs((en[0]+en[2])/2-W/2)<6
+  margin.append([zh[1],en[1]-zh[3],H-en[3]])
+  left,top,right,bottom=stripe.getbbox()
+  x=left-4; y=top-4
+  plate=stripe.crop((x,y,right+4,bottom+4))
+  p=folder/(f'{k:03d}-{style}.png')
+  plate.save(p,compress_level=3)
+  art[key]=dict(id=k,style=style,position=[x,y+H-stripe.height],shape=list(plate.size),lines=lines,file=str(p),sha256=digest(p))
+  return art[key]
+ for a,b,c,style,shift in states:
+  assert shift==0
+  p=tile(c,style) if c else {}
+  records.append(dict(start=a,end=b,**p))
+ assert records[0]['start']==0 and records[-1]['end']==N and all(x['end']==y['start'] for x,y in zip(records,records[1:]))
+ assert len({r['id'] for r in records if r.get('id')})==len(cues)
+ info=dict(width=W,height=H,frames=N,fps=F,alpha='RGBA',cue_count=len(cues),raster_tiles=len(art),frame_count_visible=int(speak.sum()),frame_count_clear=N-int(speak.sum()),min_line_gap=int(min(m[1] for m in margin)),min_bottom=int(min(m[2] for m in margin)),baseline_english=round(ey*ratio),sha_cues=digest('edit/cues.json'),sha_layout=digest('edit/layout.json'))
+ print(info,flush=True)
+ save(catalog,dict(**info,states=records))
+if __name__=='__main__':build()
+

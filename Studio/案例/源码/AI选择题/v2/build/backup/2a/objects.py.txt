@@ -1,0 +1,125 @@
+"""立体渲染。几何共享索引、透视和深度，模型按角色动作独立控制。"""
+from design import *
+def norm(x):
+ return x/np.maximum(1e-8,np.linalg.norm(x,axis=-1,keepdims=True))
+def xyz(x,y,z):
+ return np.stack(np.broadcast_arrays(x,y,z),axis=-1).astype('f')
+def four(x,y,z,w):
+ return np.stack(np.broadcast_arrays(x,y,z,w),axis=-1).astype('f')
+def plane(nu,nv):
+ return np.meshgrid(np.linspace(0,1,nu+1,dtype='f'),np.linspace(0,1,nv+1,dtype='f'))
+@lru_cache(120)
+def tris(w,h):
+ k=np.arange(w*h,dtype='u4').reshape(h,w)[:-1,:-1].ravel()
+ return (np.array([0,1,w,1,w,w+1],dtype='u4')+k[:,None]).ravel()
+def grid(p,uv=None,n=None,sign=1):
+ h,w,_=p.shape
+ if n is None:n=norm(np.cross(np.gradient(p,axis=1),np.gradient(p,axis=0)))*sign
+ if uv is None:
+  u,v=plane(w-1,h-1);uv=four(u,v,0,0)
+ pts=np.zeros((h,w,12),dtype='f')
+ pts[:,:,:3]=p;pts[:,:,3]=1;pts[:,:,4:7]=n;pts[:,:,8:]=uv
+ return pts.reshape(-1,12),tris(w,h)
+def combine(group):
+ n=0;vs=[];ids=[]
+ for p,i in group:vs.append(p);ids.append(i+n);n+=len(p)
+ return np.concatenate(vs),np.concatenate(ids)
+def ball(n=48,d=30,k=1.,skew=0.):
+ u,v=plane(n,d);a=(u-.5)*tau;b=(v-.5)*pi
+ sig=lambda x:np.sign(x)*np.abs(x)**k
+ h=sig(np.sin(b));b=sig(np.cos(b))
+ p=xyz((1+skew*h)*sig(np.sin(a))*b,h,sig(np.cos(a))*b)
+ return grid(p,n=p if k==1 and not skew else None)
+def rounded(r=.22,faces=(1,1,1),n=15):
+ qs=[]
+ for a in range(3):
+  for side in (-1,1):
+   u,v=plane(n,n);u=2*u-1;v=2*v-1;ss=(a+1)%3;tt=(a+2)%3
+   p=np.zeros((*u.shape,3),'f')
+   p[:,:,a]=side;p[:,:,ss]=u;p[:,:,tt]=v
+   p*=faces
+   clipped=np.clip(p,-np.array(faces)+r,np.array(faces)-r)
+   nm=norm(p-clipped)
+   vs=clipped+r*nm
+   qs.append(grid(vs,four(u,v,a,side),nm))
+ return combine(qs)
+def torus(r=.19,n=60,d=14,start=0,end=1):
+ u,v=plane(n,d);a=tau*(u*(end-start)+start);b=tau*v
+ n=xyz(np.cos(a)*np.cos(b),np.sin(a)*np.cos(b),np.sin(b))
+ p=xyz(np.cos(a),np.sin(a),0)+n*r
+ return grid(p,n=n)
+def lathe(prof,n=52):
+ r,y=np.array(prof,'f').T
+ u,v=plane(n,len(r)-1);a=tau*u
+ return grid(xyz(np.sin(a)*r[:,None],y[:,None],np.cos(a)*r[:,None]))
+def pipe(coords,radius,nu=12,texture=None):
+ p=np.array(coords,'f');direction=norm(np.gradient(p,axis=0))
+ ref=np.array([0,0,1],'f')
+ if abs(direction@ref).max()>.97:ref=np.array([1,0,0],'f')
+ s1=norm(np.cross(direction,ref));s2=np.cross(direction,s1)
+ u,v=plane(nu,len(coords)-1);sn,cs=np.sin(u*tau),np.cos(u*tau)
+ ns=s1[:,None,:]*sn[:,:,None]+s2[:,None,:]*cs[:,:,None]
+ rad=np.broadcast_to(np.array(radius,'f'),(len(p),))
+ return grid(p[:,None,:]+rad[:,None,None]*ns,texture,ns)
+def curve3(points,n=32):
+ a,b,c,d=np.array(points,'f');t=np.linspace(0,1,n)[:,None]
+ return a*(1-t)**3+3*b*t*(1-t)**2+3*c*t*t*(1-t)+d*t**3
+def meshframe(g=1):
+ return mat(s=g)
+class World:
+ def __init__(self,pen):
+  self.p=pen;self.g=g=pen.g
+  g.initModel.argtypes=[C.c_char_p];g.submitModel.argtypes=[C.c_int,C.c_int,C.c_void_p,C.c_int,C.c_void_p]
+  g.scene3.argtypes=[C.c_int,C.c_int,C.c_void_p,C.c_void_p,C.c_void_p]
+  self.entries={};self.data=np.zeros((6200,64),'f');self.buff=np.zeros(32,'f');self.ids=np.zeros(4,'i')
+  source='\n'.join(Path('stage/'+f+'.metal').read_text() for f in ['pipeline','geometry','materials','finish'])
+  if g.initModel(source.encode())!=1:raise RuntimeError('model compile failed')
+  self.n=0
+ def start(self,f=2700,ao=.0,blur=0,bias=0,amb=.32,key=(-.6,-.6,.5),direct=(1.,.92,.81),sky=(.48,.7,.85),edge=(.65,.8,1.),extra=ZERO,extra2=ZERO,images=()):
+  self.n=0;self.m=mat();self.alpha=1.
+  self.buff[:]=(self.p.w,self.p.h,f,self.p.t,*key,amb,*direct,ao,*sky,blur,*edge,bias,*extra,*extra2,0,0,0,0)
+  self.ids[:]=0
+  for i,img in enumerate(images):self.ids[i]=(img if isinstance(img,Surface) else self.p.load(str(img))).id
+  return self
+ @contextmanager
+ def group(self,x=0,y=0,z=0,rx=0,ry=0,rz=0,s=1,sx=1,sy=1,sz=1,anchor=None,a=1,extra=None):
+  m=self.m;al=self.alpha
+  self.alpha*=a;self.m=m@mat(x,y,z,rx,ry,rz,s,sx,sy,sz)
+  if extra is not None:self.m=self.m@extra
+  if anchor is not None:self.m=self.m@mat(*(-v for v in anchor))
+  try:yield self
+  finally:self.m=m;self.alpha=al
+ def asset(self,key,creator,dynamic=False):
+  if key not in self.entries or dynamic:
+   v,i=creator();n=self.entries.get(key,len(self.entries))
+   self.entries[key]=n
+   v=np.ascontiguousarray(v,'f');i=np.ascontiguousarray(i,'u4')
+   assert np.isfinite(v).all() and v.shape[1]==12 and i.max()<len(v)
+   self.g.submitModel(n,len(v),v.ctypes.data,len(i),i.ctypes.data)
+  return self.entries[key]
+ def shape(self,name,fn,kind=0,c='#EBEBEB',x=0,y=0,z=0,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0,s=1,p=ZERO,b=ZERO,a=1,ghost=False,dynamic=False,extra=None):
+  if self.alpha*a<.0004 or min(abs(s),abs(sx),abs(sy),abs(sz))<1e-6:return
+  n=self.asset(name,fn,dynamic)
+  M=self.m@mat(x,y,z,rx,ry,rz,s,sx,sy,sz)
+  if extra is not None:M=M@extra
+  row=self.data[self.n];self.n+=1
+  row[0:4]=n,kind,ghost,min(1,self.alpha*a)
+  row[4:20]=M.T.ravel();row[20:36]=np.linalg.inv(M).ravel()
+  row[36:40]=color(c);row[40:44]=p;row[44:48]=b
+ def orb(self,x,y,z,rx_,ry_,rz_,c,kind=0,k=1.,skew=0.,n=44,**kw):
+  self.shape(('sphere',k,skew,n),lambda:ball(n,max(10,n*2//3),k,skew),kind,c,x,y,z,rx_,ry_,rz_,**kw)
+ def box(self,x,y,z,w,h,d,r,c,kind=0,**kw):
+  face=(w*.5,h*.5,d*.5);r=min(min(face)*.99,max(.01,r))
+  self.shape(('box',face,r),lambda:rounded(r,face),kind,c,x,y,z,**kw)
+ def rod(self,name,pts,r,c,kind=0,n=12,**kw):
+  self.shape(name,lambda:pipe(pts,r,n),kind,c,**kw)
+ def end(self,slot='main'):
+  p=self.p;key=('scene3',slot)
+  if key not in p.surfs:p.surfs[key]=Surface(len(p.surfs),p.w,p.h)
+  assert self.n>0 and np.isfinite(self.data[:self.n]).all()
+  self.g.scene3(p.surfs[key].id,self.n,self.data.ctypes.data,self.buff.ctypes.data,self.ids.ctypes.data)
+  return p.surfs[key]
+def world(p,**kw):
+ if not hasattr(p,'world'):p.world=World(p)
+ return p.world.start(**kw)
+

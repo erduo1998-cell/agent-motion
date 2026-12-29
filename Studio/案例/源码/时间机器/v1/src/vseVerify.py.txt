@@ -1,0 +1,41 @@
+import bpy, sys, math, re,json
+from pathlib import Path
+from collections import Counter
+p=Path(bpy.data.filepath).parent
+s=bpy.context.scene
+assert s.render.fps==60 and s.render.fps_base==1 and s.frame_start==1 and s.frame_end==18715
+assert s.render.resolution_x==3840 and s.render.resolution_y==2880 and s.render.resolution_percentage==100
+st=sorted(s.sequence_editor.strips,key=lambda st:st.channel)
+assert Counter(item.type for item in st)=={'MOVIE':2,'SOUND':12}
+rec=[]
+for item in st:
+ fn=item.filepath if item.type=='MOVIE' else item.sound.filepath
+ f=Path(bpy.path.abspath(fn))
+ row=dict(track=item.channel,type=item.type,name=item.name,start=int(item.frame_final_start),end_exclusive=int(item.frame_final_end),file=fn,reads_local=f.is_file(),muted=item.mute,mode=item.blend_type if item.type=='MOVIE' else item.volume)
+ print(row,flush=True)
+ assert fn.startswith('//') and f.is_file() and f.resolve().is_relative_to(p) and row['start']==1 and row['end_exclusive']==18716 and not item.mute
+ rec.append(row)
+assert st[1].blend_type=='ALPHA_OVER' and st[0].blend_type=='REPLACE' and all(o.volume==1 for o in st[2:])
+assert len(s.timeline_markers)==51
+print('channel names',[(i,chan.name) for i,chan in enumerate(s.sequence_editor.channels) if i<16])
+# A real decode after reopening, no edits saved.
+s.render.resolution_percentage=25
+for settings in (s.render,s.render.image_settings):
+ for prop in settings.bl_rna.properties:
+  if prop.type=='ENUM' and ('media' in prop.identifier or 'format' in prop.identifier):
+   keys=prop.enum_items.keys()
+   print(prop.identifier,keys)
+   if 'IMAGE' in keys and 'VIDEO' in keys or 'IMAGE' in keys and 'MOVIE' in keys:setattr(settings,prop.identifier,'IMAGE')
+s.render.image_settings.file_format='PNG'
+s.render.image_settings.color_mode='RGB'
+s.render.use_file_extension=True
+s.frame_set(679)
+for onOff in (True,False):
+ st[1].mute=not onOff
+ s.render.filepath=str(p/('qa/重开合字.png' if onOff else 'qa/重开底片.png'))
+ bpy.ops.render.render(write_still=True)
+ assert Path(s.render.filepath).is_file()
+st[1].mute=False
+meta=dict(name=s.name,version=bpy.app.version_string,frames=s.frame_end-s.frame_start+1,fps=s.render.fps,markers=len(s.timeline_markers),tracks=rec)
+(p/'qa/工程重开.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2))
+print('reopened with files verified; two test frames exported',flush=True)

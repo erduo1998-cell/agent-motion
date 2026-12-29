@@ -1,0 +1,79 @@
+import cv2 as cv,numpy as np,json,csv,sys,os,itertools
+from pathlib import Path
+R=Path("reviews/final")
+V="交付/通用智能体项目制-整期01-中英字幕-720p.mp4"
+tl=json.load(open('edit/timeline.json')); n=tl['total_frames']
+faces=json.load(open('director/TL01-真人.json'))
+rows=list(csv.DictReader(open('director/TL01-帧索引.tsv',encoding='utf-8-sig'),delimiter='\t'))
+subs=json.load(open('subs/cues.json')); gaps=[g for g in tl['segments'] if g['kind']=='gap']
+fids=[(i['start']+i['end'])//2 for i in subs]
+gids=[[g['start']+round((g['end']-g['start']-1)*k/4) for k in range(5)] for g in gaps]
+gallery={'cues':fids,'gaps':sum(gids,[]),'people':sum(([a+round((b-a-1)*k/4) for k in range(5)] for a,b in faces['input_intervals']),[])}
+for i,j in enumerate([0,1,2]):pass
+acts=[i for i,x in enumerate(rows) if x['动作']]
+gallery['acts']=acts
+gallery['panels']=sorted({max(0,min(n-1,i+off)) for i in [0,64,66,71,83,95,189,10962,15508,15838,16984,17150,21620,22228,22950,23420,24571,24625,25074,25180,25217] for off in [-3,0,3,8,15,28]})
+needed=set(sum(gallery.values(),[])); frames={}
+cv.setNumThreads(1)
+capture=cv.VideoCapture(V); orig=cv.VideoCapture('director/raw720.mp4')
+points=np.zeros((n,12),float)
+submask=np.zeros(n,np.uint16)
+for k,s in enumerate(subs,1):submask[s['start']:s['end']]=k
+ref_pts=np.full(n,-1)
+for seg in tl['segments']:
+ if seg['kind']=='voice':
+  for f in range(seg['start'],seg['end']):
+   ref_pts[f]=min(25274, round((seg['continuous_start']+f-seg['start'])*1.18))
+   assert ref_pts[f]==int(rows[f]['原口播对应画面帧']), (f,ref_pts[f],rows[f])
+print('sources aligned')
+sidx=-1
+sourceface={}
+prev=None
+for f in range(n):
+ ok,im=capture.read();assert ok,f
+ reduced=cv.resize(im,(240,180),interpolation=cv.INTER_AREA)
+ gray=cv.cvtColor(reduced,cv.COLOR_BGR2GRAY)
+ if prev is None:prev=gray
+ delta=cv.absdiff(gray,prev)
+ prev=gray
+ fg=cv.cvtColor(im[602:690],cv.COLOR_BGR2GRAY)
+ upper=np.count_nonzero(fg[5:40]>220)
+ lower=np.count_nonzero(fg[48:80]>220)
+ points[f,:7]=gray.mean(),gray.std(),delta.mean(),delta[:145].mean(),upper,lower,submask[f]
+ if f in needed:frames[f]=cv.resize(im,(344,258),interpolation=cv.INTER_AREA)
+ if rows[f]['出镜含转场']=='1':
+  ref=int(ref_pts[f])
+  assert ref>=0
+  while sidx<ref+2:
+   sidx+=1;ok=orig.grab();assert ok,(f,sidx)
+   if sidx>=ref-2:
+    _,refim=orig.retrieve()
+    sourceface[sidx]=cv.cvtColor(refim[134:406:2,300:648:2],cv.COLOR_BGR2GRAY)
+    sourceface.pop(sidx-5,None)
+  crop=cv.cvtColor(im[134:406:2,300:648:2],cv.COLOR_BGR2GRAY)
+  dist=[cv.mean(cv.absdiff(crop,sourceface[ref+k]))[0] if ref+k in sourceface else np.nan for k in range(-2,3)]
+  points[f,7:]=dist
+ if not f%3000:print(f,flush=True)
+print('extra?',capture.read()[0])
+for name,ids in gallery.items():
+ cols=5 if name in ('gaps','people') else 4
+ nr=7 if cols==5 else 6
+ for pos in range(0,len(ids),cols*nr):
+  sq=ids[pos:pos+cols*nr]
+  rows_n=(len(sq)+cols-1)//cols
+  img=np.zeros((rows_n*278,cols*344,3),np.uint8)
+  for k,f in enumerate(sq):
+   yi=k//cols*278;xi=k%cols*344
+   img[yi:yi+258,xi:xi+344]=frames[f]
+   cv.putText(img,f'{f}   {f//1800:02}:{f//30%60:02}.{f%30:02}',(xi+4,yi+274),cv.FONT_HERSHEY_SIMPLEX,.44,(245,245,245),1,cv.LINE_AA)
+  cv.imwrite(str(R/f'{name}{pos//(cols*nr):02}.jpg'),img,[cv.IMWRITE_JPEG_QUALITY,89])
+np.savetxt(R/'frame-metrics.csv',points,fmt='%.4f',delimiter=',',header='mean_y,std_y,delta,upper_delta,zhwhite,enwhite,sub_id,dist-2,dist-1,dist0,dist1,dist2')
+print('flat',np.where(points[:,1]<4)[0])
+for idx in (2,3):
+ f=np.where(points[:,idx]<0.012)[0]
+ print('freeze',[(x[0],x[-1],len(x)) for x in np.split(f,np.where(np.diff(f)>1)[0]+1) if len(x)>=12])
+ print('big cuts',sorted(np.argsort(points[:,idx])[-35:]))
+print('sub warnings',[(k+1,int(points[f,4]),int(points[f,5])) for k,f in enumerate(fids) if points[f,4]<40 or points[f,5]<25])
+for a,b in faces['input_intervals']:
+ d=points[a:b,7:]
+ print(a,b,'exact-min',np.count_nonzero(np.nanargmin(d,axis=1)==2),'of',b-a, 'err',np.round(np.percentile(d[:,2],[0,25,50,75,90]),2),'min-index',np.bincount(np.nanargmin(d,axis=1),minlength=5))

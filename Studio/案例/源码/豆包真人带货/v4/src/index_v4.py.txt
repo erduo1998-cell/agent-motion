@@ -1,0 +1,23 @@
+from cc4k import *
+from pathlib import Path
+meta=load('review/4K/规格核验.json')
+assert meta['sha256']==load('review/4K/返修选段.json')['source']==digest(Path('delivery')/meta['name'])
+a=load('../v3/edit/alpha/画面状态与测宽.json')
+c=load('edit/cues.json');lay=load('edit/layout.json')
+_,typeset=ra.load_type()
+widths=[];scale=lay['scale_percent']/100
+for i,item in enumerate(c,1):
+ zh,en,_=typeset(item['zh'],item['en'])
+ assert (max(zh[1].width,en[1].width)+32)*scale<=2880*.88
+ widths.append([i,round(zh[2]*scale),round(en[2]*scale)])
+assert widths[:8]==a['design_widths'][:8]
+a.update(source='edit/镜头表.json',design_widths=widths,states=ra.timeline(c,lay['ink_ranges'],N))
+save('edit/alpha/画面状态与测宽.json',a)
+orig=load('edit/原件索引.json')
+for x in [orig['wav']]+orig['video']:
+ if 'sha256' in x:assert digest(x['used'])==x['sha256'],x['used']
+ assert Path(x['used']).exists()
+print('sources and cue index OK')
+def checksumfiles(folder,ext):
+ return {str(f):dict(sha256=digest(f),bytes=f.stat().st_size)for f in Path(folder).rglob('*') if f.is_file() and f.suffix in ext}
+save('review/4K/文件清单.json',dict(delivery=checksumfiles('delivery',['.mp4','.srt']),tracks=checksumfiles('mix',['.wav']),patches=checksumfiles('edit/patches',['.mp4'])))

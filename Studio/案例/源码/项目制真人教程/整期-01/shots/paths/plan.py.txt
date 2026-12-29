@@ -1,0 +1,163 @@
+"""A hand-drafted reading room. Same site and door through plan and fold-up."""
+from .draft import *
+
+def blueprint(k,f):
+ im=k.bg(f/30)
+ pull=win(f,14969,15013,15196,15235)
+ tilt=u(f,15207,15291)
+ intro=out(phase(f,14794,14834))
+ site=u(f,14807,14843)
+ draw=u(f,14826,14885)
+ align=u(f,14872,14923)
+ settle=u(f,15318,15342)
+ cx=480-220*pull
+ cy=318+39*tilt+16*settle
+ ang=mix(.169,.518,tilt)
+ elev=mix(.83,.424,tilt)
+ scale=(1-.454*pull)*(.88+.12*intro+.08*tilt)
+ def p(x,y,z=0):
+  return (cx+(x*cos(ang)-y*sin(ang))*scale,cy+((x*sin(ang)+y*cos(ang))*elev-z*sqrt(1-elev**2))*scale)
+ def P(ps):return [p(*v) for v in ps]
+ def R(x0,y0,x1,y1,z):
+  return [p(x0,y0,z),p(x1,y0,z),p(x1,y1,z),p(x0,y1,z)]
+ def L(ps,c=SKY,w=1,a=1,t=1):pen.line(P(ps),c,w,a,t)
+ def F(ps,c,a=1):pen.face(P(ps),c,a)
+ def rect(x0,y0,x1,y1,z,c,a=1):pen.face(R(x0,y0,x1,y1,z),c,a)
+ def trim(x0,y0,x1,y1,z,c,a=1,w=1,t=1):
+  b=R(x0,y0,x1,y1,z)
+  pen.line(b+b[:1],c,w,a,t)
+ def cube(x0,y0,x1,y1,z,h,colors,a=1):
+  F([(x0,y1,z),(x1,y1,z),(x1,y1,z+h),(x0,y1,z+h)],colors[0],a)
+  F([(x1,y0,z),(x1,y1,z),(x1,y1,z+h),(x1,y0,z+h)],colors[1],a)
+  rect(x0,y0,x1,y1,z+h,colors[2],a)
+ def circle(x,y,r,z=0):return P([(xx,yy,z) for xx,yy in ellipse(x,y,r,r,n=32)])
+ def tree(x,y,r,delay):
+  a=u(f,14835+delay,14863+delay)
+  if not a:return
+  ring=circle(x,y,r*a)
+  pen.line(ring,MINT,1,.56*a*(1-.63*tilt))
+  pen.line(circle(x,y,r*.67*a),MINT,1,.22*a)
+  if tilt>.005:
+   z=tilt*1.6*r
+   base=p(x,y,.5);top=p(x,y,z)
+   pen.line([base,top],PEACH,2,a*tilt)
+   pen.dot(*top,r*.72*scale*tilt,(60,125,133),a*.85)
+   pen.dot(top[0]+3*tilt,top[1]-5*tilt,r*.52*scale*tilt,(127,197,179),a*.78)
+   pen.line(ellipse(*top,r*.72*scale*tilt,r*.72*scale*tilt),MINT,1,.8*tilt)
+ k.glow(im,cx,cy,338*scale,ICE,.115*intro)
+ pen=Pen(k,im)
+ # Faint finite construction grid. A white baseline, site, walk and a
+ # unique break in the front wall remain registered through the camera move.
+ for j in range(-13,14):
+  L([(j*25,-184),(j*25,194)],ICE,1,.105*site*(1-.64*tilt),site)
+ for j in range(-8,9):
+  L([(-338,j*25),(338,j*25)],ICE,1,.098*site*(1-.64*tilt),site)
+ rect(-278,-158,278,158,0,(36,60,98),.58*site)
+ trim(-278,-158,278,158,0,ICE,.67*site,1.4,site)
+ trim(-260,-140,260,141,0,ICE,.23*site,1.0,site)
+ for xx in (-244,8,238):
+  L([(xx,-181),(xx,-138)],ICE,1,.55*site)
+ for xx in (-246,247):
+  L([(xx,135),(xx,181)],ICE,1,.55*site)
+ for pt in [(-228,-75,22,2),(-197,-124,14,6),(-240,-119,17,8),(197,-113,16,5),(231,-111,22,1),(238,-69,13,5),(222,-29,18,11)]:
+  tree(*pt)
+ rect(-42,94,29,157,1,(83,117,155),align*.78)
+ for j in range(7):L([(-42,105+j*8,2),(29,105+j*8,2)],ICE,1,.66*align)
+ steel=((113,130,169),(81,99,145),(203,218,244))
+ h=10*tilt
+ cube(-174,-94,174,94,0,h,((142,168,209),(83,110,162),cmix((35,60,109),PEACH,tilt)),draw*.94)
+ trim(-174,-94,174,94,h,WHITE,draw,1.6,draw)
+ # Structural bay axes, visible prior to erection only.
+ for x in (-155,-100,-45,15,75,153):
+  pen.dash(p(x,-131),p(x,125),14,ICE,1,.48*draw*(1-tilt))
+ walk=win(f,14876,14898,14970,14989)
+ if walk:
+  L([(-8,199,h),(-8,65,h),(-35,65,h)],GOLD,2.6,walk,walk)
+  pen.dot(*p(-8,87,h),5*walk,GLOW,walk)
+ # Back and end walls fold up around their structural sill. Roof and
+ # mullions are separate geometry, so lines continue to match the floor.
+ back=u(f,15233,15272)
+ right=u(f,15246,15281)
+ glassup=u(f,15261,15296)
+ roof=u(f,15278,15318)
+ light=u(f,15288,15334)
+ def wall(a,b,dir,theta,color,alpha=1):
+  dz=105*sin(theta*pi/2);dx=105*cos(theta*pi/2)*dir[0];dy=105*cos(theta*pi/2)*dir[1]
+  pts=[(*a,h),(*b,h),(b[0]+dx,b[1]+dy,h+dz),(a[0]+dx,a[1]+dy,h+dz)]
+  F(pts,color,alpha);L(pts+[pts[0]],SKY,1.35,alpha)
+ if back<1:
+  L([(-155,77,h),(-155,-76,h),(155,-76,h),(155,77,h)],SKY,3,draw*(1-back),draw)
+ if back:
+  wall((-155,-76),(155,-76),(0,1),back,(43,66,110),back)
+  wall((-155,-76),(-155,77),(1,0),right,(76,98,141),right)
+  for j in range(9):
+   x=-136+33*j;z=92*back+h;y=-76+82*cos(back*pi/2)
+   L([(x,-76,h),(x,y,z)],SKY,1,.32*back)
+ # Interior – reference stacks, open reading tables and entry vestibule.
+ cubecols=((91,124,167),(58,87,145),cmix((120,147,196),GLOW,tilt))
+ for n in range(3):
+  x=-147+n*51
+  cube(x,-67,x+32,-52,h,52*right,cubecols,align)
+  for j in range(3):
+   L([(x,-52,h+(10+j*15)*right),(x+32,-52,h+(10+j*15)*right)],PEACH,1,right)
+ for x in (-113,-44,59,115):
+  cube(x-13,-17,x+13,28,h,17*glassup,cubecols,.95*align)
+  trim(x-13,-17,x+13,28,h+17*glassup,ICE,align,1)
+  for j in range(2):
+   for offset in (-22,22):
+    pen.face(circle(x+offset,-6+23*j,5,h+9*glassup),cmix(ICE,PEACH,light),align*.94)
+ L([(-155,77,h),(-35,77,h)],GOLD,2.1,draw,draw)
+ L([(18,77,h),(155,77,h)],GOLD,2.1,draw,draw)
+ if right:
+  wall((155,-76),(155,77),(-1,0),right,(160,192,228),.48*right)
+  for y in range(-74,78,25):L([(155,y,h),(155-105*cos(right*pi/2),y,h+105*sin(right*pi/2))],WHITE,2,.96*right)
+ if glassup:
+  for a,b in [(-155,-35),(18,155)]:
+   wall((a,77),(b,77),(0,-1),glassup,cmix((71,132,175),(252,195,118),light),glassup*.43)
+   for j in range(6):
+    x=mix(a,b,j/5)
+    L([(x,77,h),(x,77-105*cos(glassup*pi/2),h+105*sin(glassup*pi/2))],GLOW,1.8,glassup)
+  cube(-37,66,-32,83,h,94*glassup,steel,glassup)
+  cube(16,66,21,83,h,94*glassup,steel,glassup)
+  cube(-37,61,21,96,h+94*glassup,5,steel,glassup)
+ if roof:
+  # Perimeter canopy and a recessed linear roof light. The canopy registers
+  # on the same columns as the plan and lands at musical marker 15318.
+  z=h+105+74*(1-roof)
+  cube(-179,-94,179,97,z,8,((164,178,208),(119,141,182),(224,232,248)),roof)
+  trim(-179,-94,179,97,z+8,WHITE,roof)
+  for j in range(13):L([(-164+j*27,-91,z+8.5),(-164+j*27,93,z+8.5)],DENIM,1,roof*.25)
+  cube(-108,-34,106,18,z+8,8,steel,roof)
+  rect(-103,-29,101,13,z+16.3,(98,158,185),roof)
+  for j in range(7):L([(-101+j*33,-29,z+16.7),(-101+j*33,13,z+16.7)],WHITE,1,.82*roof)
+ for pt in [(210,108,22,0),(247,113,13,6),(-205,117,18,2),(-234,86,19,9),(-245,126,14,5)]:tree(*pt)
+ pen.flush()
+ if light:
+  for x in (-96,67):k.glow(im,*p(x,78,47),94,GOLD,.25*light)
+ header_a=win(f,14792,14816,14970,14988)
+ label(k,im,'建筑规划  ·  示意',alpha=header_a+u(f,15204,15222))
+ caption=win(f,14805,14827,14967,14991)
+ k.text(im,'社区阅览室',480,99,35,WHITE,'bold','mm',caption)
+ if walk:k.text(im,'入口',*p(-6,234),22,GOLD,'bold','mm',walk)
+ if pull>.04:
+  a=win(f,14989,15006,15186,15204)
+  label(k,im,'Codex  ·  协作示意',alpha=a)
+  k.text(im,'社区阅览室',220,462,25,ICE,'bold','mm',a)
+  x=501
+  k.text(im,'请帮我找',x,184,30,GOLD,'bold','lm',a)
+  for j,(txt,lo,hi) in enumerate([('阅览室规划资料和课程',15004,15042),('附原文链接和发布日期',15058,15093)]):
+   if f<lo:continue
+   txt=txt[:round(len(txt)*phase(f,lo,hi))]
+   if txt:k.text(im,txt,x,252+58*j,31,WHITE,'medium','lm',a)
+  a2=win(f,15101,15122,15190,15204)
+  k.rect(im,(x,364,x+329,365.3),0,MUTED,.5*a2)
+  k.text(im,'我核对原文、日期和适用范围',x,414,25,ICE,'medium','lm',a2)
+  k.text(im,'确认后，再拆步骤',x,462,25,ICE,'medium','lm',a2)
+ if f>15211:
+  # The plan and the model are presented as illustrative planning stages.
+  for i,t in enumerate(('场地','布局','模型')):
+   x=333+147*i;y=108
+   gain=[1-u(f,15238,15255),win(f,15238,15255,15279,15297),u(f,15279,15297)][i]
+   k.text(im,t,x,y,27,cmix(MUTED,GOLD,gain),'bold','mm',u(f,15211,15231))
+   if i!=2:k.rect(im,(x+46,y-.6,x+102,y+.6),0,MUTED,.32*u(f,15213,15239))
+ return im

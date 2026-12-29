@@ -1,0 +1,391 @@
+"""三个“高级”。同一只猫、同一双眼的位置。首尾都从打字和小测试已在用的时间轴下插。"""
+from gag import *
+import first,pulse
+from minnow import goldie
+import retime
+
+FLAX='#F9C263';SATIN='#FDEBCE';JET2='#141322';JACKET='#12243B';POND='#0D374B'
+def axis(w,x,y,z,major,thick,c=FLAX,k=40,**kw):
+    w.shape(('jeweller',thick),lambda:torus(thick,96,20),k,c,x,y,z,major,major,major,**kw)
+def arc3(w,coords,r,c,k=40,tag='trim',n=10):
+    w.rod((tag,tuple(tuple(v) for v in coords)),curve3(coords),r,c,k,n)
+def kitty_pose(w,t,look,rot,blink,tilt,add,pose):
+    # 复用开场猫鱼角色的头，包括耳朵抽动、鼻息和眼球反光。
+    with w.group(-63,9,0):
+        kitty(w,t,look,rot,blink,tilt)
+    with w.group(0,0,0,rx=4*cos(t*3),ry=rot,rz=tilt-2.3*sin(t*7.8)):
+        add(w,pose)
+def glimmer(p,x,y,k,span,turn=0,ink='#FFECB9'):
+    if k<.01:return
+    c=span
+    p.glow(x,y,c*1.45,c*1.45,ink,.32*k)
+    p.glow(x,y,c*.48,c*.48,'#FFFFFF',.68*k)
+    p.glow(x,y,c*3.7,c*.062,ink,.61*k,rz=turn)
+    for i in range(2):
+        p.glow(x,y,c*k*(1.12+.4*i),c*.075*k,'#FFFFFF',.89*k,rz=turn+90*i)
+    p.circle(x,y,c*.091*k,'#FFFFFF',k,soft=c*.016)
+def project(w,x,y,z):
+    c=LOCAL_CONTACT([x,y,z,1])
+    return (c[:2]-[800,600])/(1-c[2]/w.buff[2])+[800,600]
+def wall(p,f,royal=False):
+    a=f-988 if royal else f-934
+    v=a/54
+    p.box(800,600,1600,1200,1.,mode=65,params=(v,v,int(royal),0),bleed=0)
+    drift=(1.-v)*(48 if royal else -86)
+    for side in (-1,1):
+        x=800+side*621+drift
+        if not royal:
+            # 两排钨丝灯，镜头轻移时与后方褶皱形成视差。
+            p.box(x+63*side,554,108,1494,'#240C1B',0,.84,rz=10*side,soft=7)
+            for edge in [-1,1]:
+                p.box(x+63*side+53*edge,554,8,1534,'#FFB664',3,.7,rz=10*side,soft=3)
+            for i in range(-4,5):
+                by=564+i*148+42*v
+                bx=x+63*side-(by-554)*.1763*side
+                g=.7+.19*sin(3*v-i*1.6)
+                p.circle(bx,by,79,'#EE9133',g*.86,soft=7)
+                p.glow(bx,by,213,208,'#FEAE40',.63*g)
+                p.circle(bx,by,57,'#FFF0BD',.81,soft=6)
+                p.circle(bx-5,by-3,28,'#FFFFF0',.88,soft=6)
+        else:
+            for s in (0,1):
+                bx=x+104*s*side
+                p.box(bx,532,37+11*s,1510,'#0A0F29',13,.52,soft=3)
+                p.box(bx-11,532,5,1510,'#FFC96C',1,.85,soft=2)
+                p.box(bx+7,532,4,1510,'#FFCE92',1,.55,soft=2)
+            for i in range(7):
+                by=i*210-30
+                p.box(x+51*side,by,54,54,'#F8B24A',11,.72,rz=45,stroke=3,soft=1.4)
+                p.circle(x+51*side,by,16,'#F7DC94',.81,soft=2)
+    for i in range(34 if not royal else 61):
+        sx=sin(i*279);cy=cos(i*36.2)
+        x=800+sx*(508+285*abs(cy))+.325*drift
+        y=(i*8761.44+224-136*v*(1+.3*sx)+151*sin(i*3.4))%1390-95
+        d=7.+23*(.5+.5*sin(i*94.7))**3
+        a1=.38+.26*sin(i*1.63+v*6)
+        p.glow(x,y,d*3.6,d*3.6,'#FFB047',.18*a1)
+        p.circle(x,y,d,'#FFD364',.67*a1,soft=2)
+        if royal and i%6==0:glimmer(p,x,y,a1*1.33,41,29*v)
+    p.glow(699+drift,498,1107,1178,'#FFB458' if not royal else '#59B2BE',.182)
+    dust(p,193,.9,65,800,570,1610,1200,23,-95,'#FFDF95')
+def suit(w,f):
+    w.orb(0,81,0,52,57,34,JACKET,2,n=56)
+    w.orb(0,55,18,25,35,21,SATIN,43,n=36)
+    for i in range(3):w.orb(0,62+10*i,39.-i*i*1.12,1.95,1.95,1.93,JET,1,n=19)
+    for s in [-1,1]:
+        with w.group(sx=s):
+            w.orb(39,79,2,20,43,26,'#172337',43,rz=-16)
+            # 翻领
+            w.orb(22,65,28,8.1,36,9.2,'#162036',1,k=.64,rz=34)
+            w.orb(26,51,26,11,18,8.8,'#19344B',1,k=.54,rz=4)
+            arc3(w,[(31,40,34),(32,53,38),(10,77,39),(1,98,29)],.78,'#E9AB55')
+            w.orb(13,40,27,8,16.8,9,SATIN,2,k=.68,rz=41)
+    with w.group(0,47+1.3*sin(f/8),41,rz=4*sin(f/9)):
+        for s in (-1,1):
+            with w.group(0,0,0,sx=s):
+                w.orb(11,0,-1,8.2,8.8,5,'#AC1520',0,k=.55,ry=16,rz=-6)
+                w.orb(12,-1,3.,8.15,1.52,.99,'#D72326',2,ry=13,rz=-9)
+                w.orb(9,3,3.1,5.55,1.65,1.22,'#C8181B',2,ry=9,rz=18)
+        w.box(0,0,5,11,11,8,3.2,'#CC2422',2)
+def shades(w,f):
+    drop=lin(f,935,952)
+    y=-3.55-76*(1-drop**2.16)-3.45*bump(f,957,2.14)+1.17*bump(f,953,1.65)
+    u=sm(f,957,983)
+    with w.group(0,y,49.61,rz=(1-drop)*19-2.06*bump(f,953,4.),rx=4.-21*(1.-drop)):
+        for s in (-1,1):
+            with w.group(s*20,0,1,ry=s*9):
+                # 镜片、双层包金边、铆钉和耳钩
+                w.orb(0,0,0,17.54,16.93,2.52,'#082129',41,n=56,p=(4*u-1.84-.39*s,0,0,0))
+                with w.group(sy=.974):
+                    axis(w,0,0,0,17.79,.091,'#221923',0)
+                    axis(w,0,0,1.26,17.67,.041,'#FFDA76')
+                    axis(w,0,0,.56,18.99,.031,'#A87038')
+                w.box(18.21*s,-2.,0,6,4.6,3,.8,'#251329',0)
+                w.orb(19.42*s,-2,2.,1.22,1.22,1.07,'#FFF8BB',40,n=18)
+                if s==1:w.p.flare1=project(w,12,-12,2.62)
+                else:w.p.flare2=project(w,-12,-12,2.62)
+            with w.group(sx=s):
+                arc3(w,[(39,-2,-2),(50,-1,-8),(52,-14,-39),(45,-7,-62)],1.63,'#432137',3)
+        arc3(w,[(-4,-5,2),(-2,-8,3),(1,-8,3),(4,-5,2)],1.26,FLAX)
+        arc3(w,[(-9,-14,2),(-4,-15,4),(4,-15,4),(9,-14,2)],.875,'#D39947')
+def star(p,f):
+    t=p.t;a=f-934
+    wall(p,f,False)
+    w=world(p,f=3160,ao=.592,amb=.53,key=(-.71,-.63,.616),direct=(1.27,.92,.763),sky=(.613,.685,.88),edge=(1.,.681,.46),images=(CAT,SET,SET,SET))
+    x=796+47*(1-sm(f,934,951))-13*sm(f,962,989)
+    bump1=bump(f,953,2.31)
+    y=553+19*bump1-48*(1-sm(f,934,953))+11*sin(.084*a)
+    z=8.22+.77*ease(f,963,989)+1.63*(1-rise(f,934,953))
+    yaw=inter(f,934,14,952,1.44,962,2.93,981,-11,987,-9)
+    with w.group(x,y,0,s=z,rx=2.1,ry=4*sm(f,957,983),rz=-2.4+5.*sm(f,949,964)):
+        suit(w,f)
+        with w.group(0,1.8*bump1,0,rx=6*sin(.099*a)+7*bump1):
+            kitty_pose(w,t,(1.08-2.04*sm(f,937,947),.18-1.21*sm(f,938,948)),yaw,bl(f,951,d=2.31),3.1-8*sm(f,958,982),shades,f)
+    p.img(w.end('lead'),800,600,1600,1200)
+    glimmer(p,*p.flare2,bump(f,965.8,3.43),109,-20)
+    glimmer(p,*p.flare1,bump(f,970,2.98),151,-7.1)
+    p.glow(1338,169,743,621,'#FFE3B0',.46*bump(f,970,2.98))
+    p.glow(233,991,615,611,'#FF943B',.123)
+    p.glow(265,164,528,581,'#FFB662',.26)
+def audition(p,f):
+    if p.real_frame<934:
+        p.t=f/60
+        p.v=pulse.played(p.t,4)
+        typeit(p,p.v)
+    elif p.real_frame<988:
+        star(p,f)
+    elif p.real_frame<1042:
+        royal(p,f)
+    else:
+        orbit(p,f)
+    fl=bump(f,933.62,2.46)*.949+bump(f,987.57,2.07)*.77+bump(f,1041.57,2.26)*.757
+    if fl>.001:
+        p.glow(390 if f<1000 else 876,279,1634,1251,'#FFFFED',fl)
+        flat(p,'#FFEDC6',fl*.81)
+
+def coronet():
+    # 金片的内外壁、翻折包边均为真几何。七尖中正对镜头的一枚最高。
+    u,v=plane(210,14)
+    a=tau*u
+    spikes=(.5+.5*np.cos(7*a))**2.84
+    h=12.7+spikes*(9.5+6.6*(.5+.5*np.cos(a))**11)
+    y=-h*v
+    r=22.25+3.94*v*v+3.2*spikes*v**3
+    def piece(offset):
+        return grid(xyz((r+offset)*np.sin(a),y,(r+offset)*np.cos(a)))
+    def edge():
+        u1,v1=plane(210,1)
+        r1=r[-1]+.26-1.93*v1
+        return grid(xyz(r1*np.sin(a[-1]),y[-1],r1*np.cos(a[-1])))
+    return combine((piece(0),piece(-1.4),edge()))
+def imperial(w,f):
+    u=lin(f,989,1006)
+    h=-35.24-68*(1-u**1.86)-5.1*bump(f,1012,3.1)+1.61*bump(f,1007,2.15)
+    with w.group(0,h,-1,ry=9*sin(.136*(f-990)),rx=-4+15*(1-u),rz=-6+24*(1.-u)+3.25*bump(f,1010,3.3)):
+        w.orb(0,-10,0,21.84,11.77,21.66,'#7B1223',43)
+        w.shape('coronet',coronet,40,'#FFBD3A')
+        for y,rad,g,c in [(0,23.4,.099,'#C57928'),(-.54,23.77,.039,'#FFDB71'),(-9.63,24.38,.057,'#FFC552')]:
+            axis(w,0,y,0,rad,g,c,rx=90)
+        for i in range(7):
+            a=i*360/7
+            peak=12.7+9.5+6.6*(.5+.5*cos(radians(a)))**11
+            with w.group(ry=a):
+                w.orb(0,-peak,29.88,2.69,2.63,2.58,'#FFDE71',40,n=22)
+                w.orb(0,-peak-.31,31.35,1.26,1.26,1.32,'#FFEEB1',4,n=19)
+                with w.group(y=-11,z=25.59,rx=-12):
+                    w.box(0,0,0,10.36,10.34,3.14,1.38,'#FFE891',40,rz=45)
+                    w.box(0,0,1.9,8.22,8.22,2.42,1.41,'#833318',38,rz=45)
+                    w.orb(0,0,3.1,4.3,5.52,3.,'#D20F25' if not i else '#084189',44,k=.57,n=20,rz=2)
+                    w.orb(-1.38,-1.96,5.86,1.21,1.11,.52,'#FFF8DD',4,n=16)
+                    if not i:w.p.tiara=project(w,1.7,-2.,6)
+                if not i:w.p.peak=project(w,0,-peak,30)
+                with w.group(ry=180/7):
+                    w.orb(0,-4.8,24.19,2.6,2.6,2.01,'#FFECB6',1,n=18)
+                    for s in (-1,1):w.orb(4.41*s,-5,23.7,.82,.89,.89,'#FFE47E',40,n=16)
+def ermine(w,f):
+    # 红绒披肩上的貂皮，配有深蓝珐琅扣和细链。
+    w.orb(0,91,0,64,62,35,'#890921',43,k=.81,skew=.37)
+    w.orb(0,76,19,27.7,45,17,'#470A2A',43)
+    for s in (-1,1):
+        with w.group(sx=s):
+            w.orb(39,86,3,22,46,30,'#B61327',43,skew=.18,rz=-28)
+            w.orb(19,46,26,34.6,12.9,11.83,'#FFF4D9',43,rz=-26)
+            for i in range(8):
+                a=i*.15+.163;x=45.8*sin(a);y=22+36*cos(a)
+                w.orb(x,y,31,9.14+1.66*cos(4.1*i),11.3,9.36,'#FCF3D8',43,n=26)
+                if i%2:
+                    w.orb(x+4,y+1,39.82,1.56,3.42,1.31,'#302633',2,rz=-19,n=14)
+            arc3(w,[(2,59,32),(28,65,34),(46,51,31),(53,39,24)],1.38,'#F3A423')
+            arc3(w,[(0,62,37),(12,88,38),(22,69,40),(35,61,31)],.81,'#FAAE33',tag='chain')
+            arc3(w,[(12,63,35),(17,77,40),(21,99,38),(24,126,29)],.87,'#FAAB48')
+            w.orb(40,101,25,18,29,14,'#A62A23',43,skew=-.33,rz=-34)
+    with w.group(0,61.8+.95*sin(f/7),44):
+        axis(w,0,0,0,10,.217,'#FFB332')
+        w.orb(0,0,0,9,10,6,'#038C9D',44,n=26)
+        w.orb(-2,-4,5.,2.1,1.5,.88,'#FDFFFB',4,n=15)
+        w.orb(0,14,0,3.52,4.7,3,'#FFCE5E',40)
+def royal(p,f):
+    wall(p,f,True)
+    t=p.t
+    w=world(p,f=3120,ao=.694,amb=.542,key=(-.76,-.686,.81),direct=(1.16,.936,.661),sky=(.57,.69,.975),edge=(.33,.98,1.08),images=(CAT,SET,SET,SET))
+    nod=bump(f,1008,3.31)
+    yaw=inter(f,988,-13.87,1004,-1.2,1015,1.2,1042,11.6)
+    z=7.2+1.6*(1-rise(f,988,1005,2.3))+.86*ease(f,1013,1044)
+    with w.group(800-26*(1-sm(f,988,1006)),618+47*nod-41*(1-sm(f,988,1006))+24*sm(f,1010,1042),0,s=z,ry=.26*yaw,rz=1.-1.6*nod):
+        ermine(w,f)
+        with w.group(0,0,2,rx=3.58+9*nod-7.5*sm(f,1011,1028)):
+            kitty_pose(w,t,(1.05*sin(.1*f),-.91+.82*sm(f,1009,1027)),yaw,bl(f,1006.9,d=3.07),.5+3.*sm(f,1014,1042),imperial,f)
+    p.img(w.end('lead'),800,600,1600,1200)
+    glimmer(p,*p.peak,bump(f,1016,3.24),117,13)
+    glimmer(p,*p.tiara,bump(f,1024,3.86),168,-9)
+    p.glow(189,238,787,503,'#ECB35F',.14)
+    p.glow(1321,1072,692,635,'#50BBC1',.093)
+    dust(p,93,.68,51,800,605,1600,1240,-80,-63,'#FFFFCD')
+
+STEEL='#293547';SPACE='#F9EACA';SEL='#F67420';SAND='#DBCB9E'
+def glove(w):
+    w.orb(0,0,0,9.6,10.6,9.2,SPACE,43,k=.71,n=33)
+    for j in range(3):
+        w.orb(-5.34+j*5.24,7.22-abs(j-1)*1.17,3.,3.51,4.35,4.21,SATIN,43,n=19)
+    w.orb(8,-2.38,4,4.21,6.21,4.71,SATIN,43,rz=40,n=22)
+    w.orb(0,-.03,8.,6.17,5.11,1.7,'#B3714B',2,n=23)
+def shell_arm(w,s,theta,elbow,wide):
+    with w.group(27*s,53,-3,sx=s,rz=-theta*s):
+        w.orb(0,9.42,0,12.6,17.44,13.1,SPACE,43,k=.87)
+        for i in range(3):
+            axis(w,0,14.+3.11*i,0,11.47-.42*i,.11,'#C9B897',0,rx=90)
+        with w.group(y=23,rx=wide,rz=-elbow):
+            w.orb(0,7.14,0,10.15,14.,11.02,SEL,43,k=.76,n=29)
+            for i in range(2):
+                axis(w,0,12.+i*4.83,0,10.57,.22,STEEL if not i else SPACE,1,rx=90)
+            with w.group(0,25,0,rx=14,rz=13):
+                glove(w)
+def orbit_suit(w,f):
+    t=(f-1042)/60
+    w.box(0,67,-32,88,97,31,11,'#DBC8AE',43)
+    for s in [-1,1]:
+        w.box(42*s,63,-26,18.5,73,27,7.9,SPACE,1)
+        w.box(42*s,63,-26,19.1,31,27.4,7.9,SEL,0)
+        with w.group(sx=s):
+            arc3(w,[(15,90,20),(49,116,12),(53,91,-21),(38,57,-21)],3.44,STEEL,0)
+            arc3(w,[(19,94,19),(53,118,15),(58,85,-21),(42,69,-24)],1.59,FLAX,38)
+    w.orb(0,72,0,33.65,43,27,SPACE,43,k=.77,n=48)
+    w.orb(0,70,6,32.5,35,23.71,SEL,43,k=.83,n=42)
+    axis(w,0,43.,0,34.18,.18,STEEL,1,rx=90)
+    axis(w,0,48.,0,31.9,.09,SAND,38,rx=90)
+    # 胸前双旋钮调压器，帽子下方露出的橘色开关与开场打字机相同。
+    w.box(0,73,29,39.6,25,8,4.27,'#EBD7BB',38)
+    w.box(0,73,33,36.,21.,4.7,2.13,STEEL,1)
+    with w.group(0,73,36):
+        w.box(-6,-.26,0,17.8,13.19,3,1.38,'#092534',1)
+        for j in range(5):
+            w.box(-12+j*3.,.6,1.75,1.7,3.2+5.23*(.5+.5*sin(6*t+j*3.07)),1.08,.27,'#94EBE6',4)
+        for i in range(2):
+            for j in range(2):
+                w.orb(6.82+5*j,-3.24+i*6.57,1.73,1.81,1.88,1.8,'#FF6226' if i else SATIN,1,n=17)
+    for s in [-1,1]:
+        with w.group(16.2*s,94,-2,rx=10+12*s+14*sin(t*4.1-s*.85),rz=-s*(13+11*sin(t*3.77+s*1.2))):
+            w.orb(0,10,0,15.55,23,15.69,SPACE,43,k=.72,skew=-.19,n=30)
+            for i in range(4):
+                axis(w,0,12.+i*3.96,0,15.11-i*.88,.123,'#BEB497' if i%3 else SEL,1,rx=90)
+            w.box(0,30,5,26,19,37,8.1,'#FDDEA7',43)
+            w.box(0,38,5,27,6.8,38,3.21,STEEL,0)
+            for j in range(4):w.box(0,41.2,j*7-5,23,2.,2.,.76,'#8A674B',2)
+    shell_arm(w,-1,77-21*cos(4*t),-33+7*cos(3*t),17)
+    shell_arm(w,1,104+18*sin(3*t),30+21*cos(8*t),21)
+def helmet(w,f):
+    t=(f-1042)/60
+    # 透明面罩的后壳、气密圈、压件和舱灯各自遮挡。背面深色，前方盖玻璃。
+    w.orb(0,0,-15,68.,67.,14.,SPACE,43,n=84)
+    w.orb(0,0,-11.,64.56,64.35,14.66,'#0A172A',0,n=75)
+    for i in (-1,1):
+        with w.group(sx=i):
+            w.box(65,0,-6,21,46,32,10,STEEL,2)
+            w.box(70,2,0,17.3,37,28,7.42,SPACE,43)
+            w.box(75,1,1.5,12,27,24,5.14,SEL,1)
+            w.box(76,3,13.6,4.8,14.7,2.6,1.,'#FFF5BB',4)
+    with w.group(0,0,-2,rz=12):
+        for rad,dep,r,c,k in [(68.,-2,.074,SPACE,43),(67.,4,.071,'#D3BA8B',38),(63.41,8.,.049,STEEL,1),(62.,10.,.039,FLAX,40),(59.96,11.,.018,SAND,38)]:
+            axis(w,0,0,dep,rad,r,c,k)
+        for i in range(32):
+            with w.group(rz=i*360/32):
+                w.orb(0,-67,8.7,.89,.89,1.17,'#927D76' if i%4 else '#EAECD8',38,n=12)
+                if not i%4:w.box(0,-62,12,6.,1.6,.88,.39,'#FFF7C5',4)
+        w.p.visor=project(w,-45,-41,15)
+def stars(p,f,z,travel):
+    t=(f-1042)/60
+    p.box(800,600,1600,1200,1.,mode=66,params=(t,travel,sm(f,1072,1111),t),bleed=0)
+    for j in range(234):
+        dx=(j*384.91+sin(j*4.33)*14.77)%1999-1000
+        dy=(j*593.12+sin(j*5.62)*24.21)%1593-840.
+        k1=.81+.19*cos(j*11.7)
+        l=.68+.32*sin(t*(2.88+k1)+j*97.19)
+        y=535+dy*(1.11-travel*.265)-24*t
+        x=810+dx*(1.11-travel*.27)+38*cos(j*100.)+62*t
+        if y<0 or y>1200 or x<0 or x>1600:continue
+        qx=(x/1200-2/3+.49)
+        qy=(y/1200-.5)-(1.86-.545*sm(f,1072,1111))
+        if hypot(qx,qy)<1.31-.18*travel:continue
+        c='#D4E4FE' if j%3 else '#FFDA8F'
+        d=1.33+5.9*k1**9
+        p.circle(x,y,d,c,.91*l,soft=.29)
+        if j%6==0:p.glow(x,y,d*5,d*4,c,.302*l)
+        if j%19==0:glimmer(p,x,y,l*.92,19+12*k1,13,c)
+    p.glow(366,751-221*travel,623,558,'#008ACC',.122)
+    if travel:
+        x=235;y=600+1200*((1.86-.545*sm(f,1072,1111))-(1.297-.18*travel))
+        p.glow(x,y,341,277,'#FFFFCE',.48*travel)
+        p.glow(x,y,960,12,'#CDEEFF',.66*travel)
+        glimmer(p,x,y,.91*travel,76,-13,'#FFFFEF')
+def blank(w,f):
+    pass
+def orbit(p,f):
+    if f>=1164:
+        p.v=pulse.played((f-216)/60,4);p.t=(f-216)/60
+        room(p,1)
+        iris_label(p,f)
+        return
+    tm=(f-1042)/60
+    # 第一重镜头跟住猫眼，第二重拉远才看见悬空的两条腿。
+    riseup=sm(f,1042,1071)
+    z=sm(f,1071,1102)
+    travel=ease(f,1076,1105)
+    gear=ease(f,1118,1138)
+    stars(p,f,z,travel)
+    t=p.t
+    pos=sm(f,1045,1103)
+    cf=lin(f,1045,1108)
+    x=795+46*sin(tm*2.91)+97*travel-54*gear
+    y=551-89*travel+47*sin(tm*3.51)-23*gear
+    zoom=7.72-.69*riseup-2.9*travel-.25*gear
+    yaw=inter(f,1042,9,1056,-9,1073,-5,1090,7,1106,12,1123,3,1146,-9)
+    tilt=inter(f,1042,4,1063,-8,1077,-6,1096,18,1112,11,1147,-13)
+    x=mix(x,800,gear);y=mix(y,542,gear);tilt=mix(tilt,-2.,gear);yaw=mix(yaw,1.,gear)
+    w=world(p,f=3490,ao=.53,amb=.486,key=(-.785,-.413,.632),direct=(1.03,.966,.912),sky=(.545,.754,1.16),edge=(.432,.776,1.42),images=(CAT,SET,SET,SET))
+    with w.group(x,y,0,ry=yaw*.69,rx=1.37+2.36*sin(2.59*tm),rz=tilt,s=zoom):
+        orbit_suit(w,f)
+        helmet(w,f)
+        with w.group(0,1.19+2.3*sin(tm*7),19.5,s=.861,rx=5.12*sin(7*tm)):
+            kitty_pose(w,t,(2.91*(pos-.5),1.56-2.61*pos),yaw*.88,bl(f,1051.42,1105,d=2.66),-3.57*sin(tm*5.),blank,f)
+        w.orb(0,0,5,63.,63.,70.,'#9EFCFF',42,n=102,ghost=True)
+    p.img(w.end('lead'),800,600,1600,1200)
+    glimmer(p,*p.visor,.81*bump(f,1055,4.6),132,-11,'#D9F7FF')
+    # 同一条小鱼从左下游向眼前，转身后视线向右上方追过去。
+    if f>1046:
+        u=lin(f,1047,1100)
+        v=lin(f,1096,1141)
+        fx=inter(f,1047,-238,1074,521,1082,864,1098,1247,1114,1330,1138,1090,1152,788)
+        fy=inter(f,1047,842,1060,882,1079,801,1097,408,1117,214,1132,218,1147,340)
+        fz=235+404*sin(pi*u)-216*travel
+        fs=276-66.*u+59*sin(pi*u)-42*v
+        turn=inter(f,1047,-8.,1078,-9.,1096,17.,1107,85.,1115,154.,1131,184.)
+        tilt2=inter(f,1047,10.,1074,-5,1090,-36.,1108,-12,1118,4,1134,-18.)
+        w=world(p,f=3280,ao=.492,amb=.67,key=(-.63,-.82,.523),direct=(1.19,1.01,.82),sky=(.81,.81,1.04),edge=(.8,.71,1.11),images=(CAT,SET,SET,SET))
+        goldie(w,t,fx,fy,fz,fs,tilt2,turn,6*sin(f*.115),1.,1.097)
+        p.img(w.end('flyer'),800,600,1600,1200)
+        p.glow(fx,fy,fs,fs*.6,'#F3A82A',.128)
+    if f>1119:
+        # 最后一个强音把星球收进焦距环，下一句接相同圆心的小测试章。
+        g=sm(f,1119,1135);u=sm(f,1135,1164)
+        cy=600-62*g
+        radius=1042-770*g-276*u
+        p.box(800,600,1600,1200,tint('#193845','#FBF2D9',1.),0,1,mode=67,to='#DED6BB',bleed=0,params=(800,cy,radius,sin(pi*u)))
+        if radius>8:
+            thin=sm(f,1127,1134)*(1-sm(f,1157,1163))
+            p.circle(800,cy,2*radius+5,MOSS,thin,stroke=3.1)
+        iris_label(p,f,cy,max(558,2*radius+14))
+
+
+def iris_label(p,f,cy=538,dia=558):
+    alpha=sm(f,1128,1136)
+    if alpha<.0001:return
+    p.circle(800,cy,dia,MOSS,alpha,stroke=2)
+    p.arc(800,cy,dia+16,13,MOSS,0,1,alpha*.69,ticks=60,weight=.074)
+    if f>=1160:
+        lab=sm(f,1160,1187)
+        yy=538+39*(1-pop(f,1160,1187))
+        with p.group(800,yy,a=lab,s=.78+.22*pop(f,1160,1194)):
+            tx(p,'小测试',0,0,135,CHAR,'sbk',track=.025)
+            p.line(-152,116,149,116,4,CHAR)
+            first.pin(p,154,116,21)
+

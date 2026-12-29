@@ -1,0 +1,5 @@
+#!/bin/zsh
+set -euo pipefail
+mkdir -p delivery/预览
+ffmpeg -v error -nostdin -n -stats_period 8 -progress qa/预览进度.txt -hwaccel videotoolbox -i "delivery/时间机器-v1-中英字幕.mp4" -map 0:v:0 -map 0:a:0 -vf 'scale=1440:1080:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt709:in_range=tv:out_range=tv,setsar=1,format=yuv420p' -c:v h264_videotoolbox -profile:v high -b:v 7100k -g 90 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a copy -movie_timescale 240000 -video_track_timescale 60000 -movflags +faststart 'delivery/预览/时间机器-v1-看片.mp4'
+ffprobe -v error -show_entries stream=codec_name,codec_tag_string,r_frame_rate,channels,sample_rate,start_time,width,height,pix_fmt,nb_frames,duration_ts,duration -of csv 'delivery/预览/时间机器-v1-看片.mp4'

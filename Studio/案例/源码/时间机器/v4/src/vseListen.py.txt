@@ -1,0 +1,31 @@
+import bpy,sys,os
+from pathlib import Path
+s=bpy.context.scene
+print('export defaults',s.render.ffmpeg.audio_codec,s.render.ffmpeg.format,s.render.ffmpeg.codec,s.render.ffmpeg.audio_mixrate,s.render.ffmpeg.audio_channels,flush=True)
+print('initial',s.frame_start,s.frame_end,s.use_preview_range,s.frame_preview_start,s.frame_preview_end,s.frame_current,s.frame_step,s.render.fps,flush=True)
+print('properties',[att for att in dir(s) if 'time' in att or 'range' in att or 'frame' in att])
+p=Path(bpy.data.filepath).parent
+s.frame_start=round(224.5*60)+1
+s.frame_end=s.frame_start+659
+s.render.ffmpeg.audio_mixrate=48000
+s.render.ffmpeg.audio_channels='STEREO'
+s.frame_set(s.frame_start)
+bpy.context.view_layer.update()
+print('after set',s.frame_start,s.frame_end,s.use_preview_range,s.frame_preview_start,s.frame_preview_end,s.frame_current,s.frame_step,s.render.fps,flush=True)
+output=p/'qa'/('工程声音-临时-'+str(os.getpid())+'.wav')
+assert not output.exists()
+print(bpy.ops.sound.mixdown(filepath=str(output),container='WAV',codec='PCM',format='F32',split_channels=False,accuracy=1024))
+# Blender runs the operator on a worker thread. Do not exit while the WAV is still being finalized.
+import time
+limit=time.monotonic()+15
+while time.monotonic()<limit:
+ if output.is_file() and output.stat().st_size>=660*800*8:
+  with output.open("rb") as stream:
+   riff=stream.read(8)
+  if int.from_bytes(riff[4:8],"little")==output.stat().st_size-8:break
+ time.sleep(.02)
+else:raise RuntimeError('mixdown incomplete')
+print('size',output.stat().st_size)
+assert output.stat().st_size>=660*800*8
+output.replace(p/'qa/工程声音.wav')
+print('actual stem test finished',flush=True)

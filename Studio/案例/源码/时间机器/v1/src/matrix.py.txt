@@ -1,0 +1,26 @@
+from base import *
+def quick(p):
+ x,sr=sf.read(p,dtype='float32',always_2d=True)
+ assert sr==SR and len(x)==N
+ return x if x.shape[1]==2 else np.repeat(x,2,axis=1)
+def history(a,b,c):
+ for j in range(0,312,6):
+  sample=slice(j*SR,(j+6)*SR)
+  line=[f'{j:3}']
+  for x in [a,b,c]:
+   y=x[sample];f=(len(y)//2400)*2400
+   w=np.mean(y[:f].reshape((-1,4800))**2,axis=1)
+   line.append('%3d /%3d'%(max(-90,round(power(y))),max(-90,round(10*np.log10(w.max()+1e-12)))))
+  print(*line)
+if __name__=='__main__':
+ a=quick('mix/01-旁白.wav');b=quick('audio/配乐原混.wav');c=sum(quick(p) for p in sorted(Path('audio/fx').glob('*.wav')))
+ print('sec voice/rms50max music/rms50max fx/rms50max')
+ history(a,b,c)
+ save('audio/实录初听.wav',c*db(4))
+ save('audio/全轨初听.wav',a*.73+b*.96+c*.98)
+ print('crowded seconds')
+ def lvl(x):
+  d=len(x)//(SR//2)*(SR//2)
+  return np.maximum(-87,10*np.log10(1e-11+np.mean(x[:d].reshape(-1,SR)**2,axis=1)))
+ v,m,f=map(lvl,[a,b,c])
+ print([(float(j/2),round(v[j]),round(m[j]),round(f[j])) for j in np.argsort(v-lvl(b+c)+np.where(v< -24.,100,0))[:20]])

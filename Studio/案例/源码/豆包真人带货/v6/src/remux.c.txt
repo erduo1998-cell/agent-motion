@@ -1,0 +1,108 @@
+// V6 native opening and AAC head replacing V5, with no time offset.
+// Read-only sources. The caller supplies a new file in a private temporary directory.
+#include <libavformat/avformat.h>
+#include <libavutil/error.h>
+#include <libavutil/dict.h>
+#include <stdio.h>
+#include <inttypes.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <unistd.h>
+#define NEED(x) do { if(!(x)){fprintf(stderr,"check failed on line %d: %s\n",__LINE__,#x);return 2;} } while(0)
+#define PASS(x) do { int rc=(x);if(rc<0){char buf[AV_ERROR_MAX_STRING_SIZE];av_strerror(rc,buf,sizeof(buf));fprintf(stderr,"line %d: %s: %s\n",__LINE__,#x,buf);return 3;}} while(0)
+typedef struct { int lo,hi; char path[1024]; } Segment;
+static int open_file(AVFormatContext **ctx,const char *path) {
+ int ret=avformat_open_input(ctx,path,NULL,NULL);
+ return ret<0?ret:avformat_find_stream_info(*ctx,NULL);
+}
+static int same(AVStream *base,AVStream *rep) {
+ AVCodecParameters *a=base->codecpar,*b=rep->codecpar;
+ return a->codec_id==b->codec_id && a->extradata_size==b->extradata_size &&
+  a->extradata_size>0 && !memcmp(a->extradata,b->extradata,a->extradata_size) &&
+  base->time_base.num==rep->time_base.num && base->time_base.den==rep->time_base.den;
+}
+int main(int argc,char **argv){
+ NEED(argc==6);
+ NEED(access(argv[5],F_OK)!=0 && errno==ENOENT);
+ FILE *fp=fopen(argv[3],"r"); NEED(fp);
+ int nv=0,na=0,v=0,a=0,vi=0,ai=0,replacedv=0,replaceda=0;
+ Segment vs[96],as[96];
+ NEED(fscanf(fp,"%d %d",&nv,&na)==2 && nv>0 && nv<96 && na>0 && na<96);
+ for(int i=0;i<nv;i++)NEED(fscanf(fp,"%d %d %1023s",&vs[i].lo,&vs[i].hi,vs[i].path)==3);
+ for(int i=0;i<na;i++)NEED(fscanf(fp,"%d %d",&as[i].lo,&as[i].hi)==2);
+ fclose(fp);
+ AVFormatContext *original=NULL,*out=NULL,*audio=NULL,*video=NULL;
+ PASS(open_file(&original,argv[1]));
+ PASS(open_file(&audio,argv[2]));
+ NEED(original->nb_streams==2 && audio->nb_streams==1);
+ NEED(original->streams[0]->codecpar->codec_id==AV_CODEC_ID_H264);
+ NEED(same(original->streams[1],audio->streams[0]));
+ PASS(avformat_alloc_output_context2(&out,NULL,"mp4",argv[5]));
+ for(int i=0;i<2;i++) {
+  AVStream *src=original->streams[i],*dst=avformat_new_stream(out,NULL);
+  NEED(dst);
+  PASS(avcodec_parameters_copy(dst->codecpar,src->codecpar));
+  dst->time_base=src->time_base;
+  dst->avg_frame_rate=src->avg_frame_rate;
+  dst->sample_aspect_ratio=src->sample_aspect_ratio;
+  dst->disposition=src->disposition;
+  av_dict_copy(&dst->metadata,src->metadata,0);
+ }
+ av_dict_set(&out->metadata,"title",argv[4],0);
+ out->avoid_negative_ts=AVFMT_AVOID_NEG_TS_DISABLED;
+ PASS(avio_open(&out->pb,argv[5],AVIO_FLAG_WRITE));
+ AVDictionary *opt=NULL;
+ av_dict_set(&opt,"movflags","+faststart+write_colr",0);
+ av_dict_set(&opt,"video_track_timescale","48000",0);
+ av_dict_set(&opt,"movie_timescale","48000",0);
+ PASS(avformat_write_header(out,&opt)); NEED(!av_dict_count(opt));
+ AVPacket *p=av_packet_alloc(),*r=av_packet_alloc();
+ NEED(p && r);
+ int ret;
+ while((ret=av_read_frame(original,p))>=0) {
+  int idx=p->stream_index;
+  NEED(idx==0 || idx==1);
+  if(idx==0) {
+   NEED(p->dts==(v-2)*1000LL && p->duration==1000);
+   if(vi<nv && v>=vs[vi].lo && v<vs[vi].hi){
+    if(v==vs[vi].lo){
+     NEED(p->flags & AV_PKT_FLAG_KEY);
+     PASS(open_file(&video,vs[vi].path));
+     NEED(video->nb_streams==1 && same(original->streams[0],video->streams[0]));
+    }
+    PASS(av_read_frame(video,r));
+    int64_t offset=vs[vi].lo*1000LL;
+    NEED(r->dts+offset==p->dts && r->duration==1000);
+    NEED(r->pts>=0 && r->pts<(vs[vi].hi-vs[vi].lo)*1000LL);
+    if(v==vs[vi].lo)NEED((r->flags & AV_PKT_FLAG_KEY) && r->pts==0);
+    av_packet_unref(p);av_packet_move_ref(p,r);
+    p->pts+=offset; p->dts+=offset;p->stream_index=0;replacedv++;
+    if(v+1==vs[vi].hi) {
+     NEED(av_read_frame(video,r)==AVERROR_EOF);
+     avformat_close_input(&video);vi++;
+    }
+   }
+   v++;
+  } else {
+   PASS(av_read_frame(audio,r));
+   NEED(p->dts==r->dts && p->pts==r->pts && p->duration==r->duration);
+   if(ai<na && a>=as[ai].lo && a<as[ai].hi){
+    if((a!=0 && a==as[ai].lo) || a==as[ai].hi-1)NEED(r->size==p->size && !memcmp(r->data,p->data,p->size));
+    av_packet_unref(p);av_packet_move_ref(p,r);p->stream_index=1;replaceda++;
+    if(a+1==as[ai].hi)ai++;
+   } else av_packet_unref(r);
+   a++;
+  }
+  p->pos=-1;
+  PASS(av_interleaved_write_frame(out,p));
+ }
+ NEED(ret==AVERROR_EOF && av_read_frame(audio,r)==AVERROR_EOF);
+ NEED(vi==nv && ai==na && v==13392 && a==13080);
+ PASS(av_write_trailer(out));
+ av_packet_free(&p);av_packet_free(&r);av_dict_free(&opt);
+ avformat_close_input(&original);avformat_close_input(&audio);
+ PASS(avio_closep(&out->pb));avformat_free_context(out);
+ printf("frames %d, rendered %d, audio packets %d, replaced %d\n",v,replacedv,a,replaceda);
+ return 0;
+}

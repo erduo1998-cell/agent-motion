@@ -1,0 +1,59 @@
+"""Verify the brand-only revision against the delivered picture, tracks and prior export."""
+from common import Path,R,read,save,sha,np
+from finish import MP4,CLEAN,MASTER,SRT,N,probe
+pair=read('review/双版检查.json')
+assert N==7103==pair['frames']==pair['pixels']['decoded_pairs']
+assert pair['audio_identical'] and pair['pixels']['upper_peak_outliers_22']==0
+assert pair['subtitles']['no_light_outline'] and pair['subtitles']['offsets']==[0]
+editions={}
+for name,path in [('captioned',MP4),('clean',CLEAN)]:
+ v,a=probe(path)['streams']
+ assert (v['width'],v['height'],v['avg_frame_rate'],int(v['nb_frames']),v['display_aspect_ratio'])==(3840,2880,'30/1',N,'4:3')
+ assert (int(a['sample_rate']),a['channels'])==(48000,2)
+ assert not pair[name]['has_subtitle_stream'] and pair[name]['pts_contiguous'] and pair[name]['size']==path.stat().st_size
+ editions[name]=dict(movie=str(path.relative_to(R)),sha256=pair[name+'_sha256'],frames=N,bytes=path.stat().st_size,seconds=float(v['duration']))
+evidence={}
+for version in ['v4','v5','v5-无字']:
+ p='review/头像扫描-'+version
+ scan=read(p+'.json')
+ meas=np.loadtxt(p+'.csv',delimiter=',')
+ assert scan['frames']==N and np.array_equal(meas[:,0],np.arange(N))
+ assert scan['width']==480 and len(scan['range_px'])==10
+ assert Path(scan['source']).is_file()
+ if version!='v4':assert Path(scan['source']).resolve()==(MP4 if version=='v5' else CLEAN)
+ evidence[version]={'file':scan['source'],'frames':N}
+ for label,col in [('icon',1),('work',7)]:
+  m=scan['labels'][label]
+  indices=np.flatnonzero(meas[:,col]>.69)
+  assert indices.tolist()==[i for a,b in m['ranges'] for i in range(a,b)] and len(indices)==m['found']
+  assert m['maximum']==meas[:,col].max()
+  evidence[version][label]={key:m[key]for key in ('found','maximum','ranges','peak_frame')}
+assert evidence['v4']['icon']['ranges']==[[912,1044],[6654,6937]]
+assert evidence['v4']['work']['ranges']==[[2239,2283]]
+hits=sum(evidence[v][key]['found'] for v in ('v5','v5-无字')for key in ('icon','work'))
+assert hits==0
+delta={}
+for title in ['镜头表','上字镜头表']:
+ q=read('edit/'+title+'.json')['parts']
+ old=read('../v4/edit/'+title+'.json')['parts']
+ assert len(old)==len(q)==23
+ assert all(x[k]==y[k] for x,y in zip(q,old) for k in ('index','name','first_frame','end_frame','frames'))
+ changed=[x['index']for x,y in zip(q,old) if x['sha256']!=y['sha256']]
+ assert changed==[2,5,21,22]
+ delta[title]=dict(replaced=changed,unchanged=len(q)-len(changed),boundaries_identical=True)
+assert all(i['subtitle_delta']==0 for i in read('review/调整范围.json'))
+text=read('review/text.json')
+assert text['count']==108 and text['sha256']==sha(SRT)
+for s in SRT.parent.glob('*.srt'):
+ assert sha(s)==sha(Path('../v4/delivery/字幕')/s.name.replace('-v5-','-v4-'))
+mix=read('review/对照上版母带.json')
+assert mix['all_streams_identical'] and mix['master_identical'] and mix['original_aac']==pair['audio_packet_sha256']
+assert mix['revision']==sha(MASTER)
+flash=read('review/闪帧.json')
+assert flash['video']==MP4.name and flash['frames']==N and flash['review']==0
+samples=read('review/抽帧区间.json')
+assert samples['source']==MP4.name and samples['other']==CLEAN.name
+report=dict(frames=N,new_matches=hits,check='以应用图形、工作模式原始头像作两组模板。每帧缩至 480 × 360，比对 10 种尺度并核颜色差，匹配分数大于 0.69 计入。帧号从零开始，区间含起不含止。',scope='核对两类已知人物图形。极小图形、强变形或遮挡可能漏检。另核原始素材取区、动画图层、导出关键帧与跨镜头接点。',evidence=evidence,delta=delta,outputs=editions,spot_checks=samples,edits=['产品设计字与纸艺书重新排版','实录保留原有四个字、开关和光标，背景与放大层同源','福利改用四字标题，更新到收尾镜头'],studio_approval='待耳总终审')
+save('review/去头像复核.json',report)
+save('review/交付检查.json',dict(video=dict(decoded_frames=N,width=3840,height=2880,fps=30,aspect='4:3',seconds=N/30),sound=read('review/sound.json'),text=text,file=str(MP4.relative_to(R)),bytes=MP4.stat().st_size,sha256=pair['captioned_sha256'],clean=editions['clean'],flash=flash,avatar_check=report,pair=pair,identical_audio=mix))
+print('frames per version',N,'new matches',hits,'changed shots',changed,'subtitle pairs',text['count'],'flash flags',flash['review'])

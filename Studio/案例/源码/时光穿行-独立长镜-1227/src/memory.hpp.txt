@@ -1,0 +1,221 @@
+#pragma once
+#include "choice.hpp"
+inline void book(M m,float w,float h,float t,float start=115.12,int num=15,bool flowers=false){
+ M a=m*S(w/2.f,1,h/2.57f);
+ for(float j:{-1.f,1.f}){
+  M q=a*T(j,0,0)*RZ(j*3.41f);
+  box(q,V{2.079,.116,2.732},Brush(0x791d23,4));
+  box(q*T(0,.114,0),V{1.978,.124,2.598},paper);
+  for(int i=0;i<6;i++)box(q*T(0,.058+i*.021,0),V{2.004,.006,2.601},Brush(0xb38c66));
+ }
+ rod(a*RX(90),.132f,2.86,bronze);
+ for(int i=0;i<num;i++){
+  float r=sm(start+i*.238f,start+1.133f+i*.238f,t);
+  float theta=pi*(.024f+.928f*r);
+  float k=sin(theta);
+  float y=.196+(num-i)*.0024f*(1-r)+.003f*i*r;
+  auto p=[=](float u,float v){
+   float x=u*1.97f;
+   float arc=theta+.61f*sinf(r*pi)*(.93f-u)-.051f*wsin(u*6.28f);
+   return V{.015f+x*cosf(arc),.034f+y+x*sinf(arc)+.053f*sinf(u*4.121f)+.074f*k*u*sinf(v*5+t*4),2.552f*(.5f-v)};
+  };
+  G&g=art.dyn();g.grid(27,9,p);
+  g.add(a,Brush(0xf7e1bc,0,.08,.052));
+  if(r>.01&&r<.99){
+   for(float v:{.045f,.94f})curve(a,18,.00267f,bronze,[&](float x){return p(x,v)+.003f*Y;});
+  }
+ }
+}
+inline void birdcage(M m,float t,float radius,float h,float open=0){
+ draw(art.ring,m*S(radius,.49,radius),gold);
+ draw(art.slim,m*T(0,.068,0)*S(radius),gold);
+ draw(art.slim,m*T(0,h,0)*S(radius),gold);
+ for(int i=0;i<16;i++){
+  float ang=i*22.5f;
+  M arm=m*RY(ang)*T(0,0,radius)*RX(open*72);
+  rod(arm*T(0,h*.5f,0),.015,h,gold);
+  cubic(arm,V{0,h,0},V{0,h+radius*.568f,0},V{0,h+radius,-radius*.298f},V{0,h+radius,-radius},.017,gilt,13);
+ }
+ bead(m*T(0,h+radius,0),.116,gilt);
+ dotring(m*T(0,h+radius+.216,0),.147,gold,2);
+}
+inline void easel(M m,float t,bool blank=false){
+ for(int j:{-1,1})join(m,V{j*.721f,0,0},V{0,2.491,-.281},.046,wood);
+ join(m,V{0,0,-1.284},V{0,2.461,-.251},.043,wood);
+ M p=m*T(0,1.476,-.083)*RX(-8);
+ box(p,V{1.875,1.432,.101},gold);box(p*T(0,0,.061),V{1.743,1.311,.034},blank?ivory:Brush(0x215173,8,.096));
+ if(!blank){
+  dial(p*T(.297,.233,.097),.261,.017,light);
+  for(int i=0;i<3;i++){
+   G&g=art.dyn();
+   g.grid(54,3,[=](float u,float k){
+    return V{(u-.5f)*1.73f,-.642f+k*(.582f-i*.17f+.041f*sinf(12*u+2*i)+.032f*cosf(14*u+i)),.122f+i*.021f};
+   });g.add(p,i%2?jade:Brush(i==0?0xe99d5b:0x0a2d41,8,.113));
+  }
+  smallCloud(p*T(-.348,.223,.131),.16,t,33,8,0xffe2b0);
+ }
+ box(p*T(0,-.757,0),V{2.053,.067,.247},wood);
+}
+inline void trophy(Stage&s){
+ float t=s.time;
+ V e=path(t,{{104.57,V{.597,1.253,11.211}},{106.55,V{-.461,1.71,7.951}},{108.63,V{-1.841,2.29,6.66}},{110.46,V{-.27,3.133,6.717}},{112.763,V{.951,2.284,5.522}},{114.19,V{1.681,1.739,4.838}},{115.299,V{.243,2.048,2.693}},{116.722,V{-1.398,3.242,1.733}},{118.477,V{.019,4.11,.735}},{120.675,V{.714,4.172,.132}},{122.491,V{1.061,2.631,.062}}});
+ V at=path(t,{{104.5,V{.24,1.928,3.48}},{106.13,V{-.31,1.963,3.28}},{108.6,V{-.61,1.893,3.395}},{110.93,V{0,2.193,3.07}},{112.51,V{.055,1.93,3.21}},{113.833,V{.41,1.764,2.671}},{115.447,V{0,1.583,-.56}},{117.289,V{-.03,1.799,-1.676}},{119.831,V{.331,1.381,-.673}},{122.31,V{1.069,1.328,-.491}}});
+ float stand=sm(115.8,118.94,t);
+ s.camera(e,at,56+6*sm(113.41,116.19,t),3*sinf(t*.94)-17*stand+39*sm(118.1,122.416,t),length(e-at),.36,normalize(ler(Y,-Z,stand)));
+ s.air(0x0a253a,0x724551,0x685951,.039,-.08,.77);
+ float cooler=sm(113.3,117.6,t);
+ s.sunlight(V{.772,1,.21},V{0,0,2},9,ler(V{1.056,.812,.59},V{.63,.747,.833},cooler),V{.462,.484,.546});
+ s.u.post={.237,.71,1,0};
+ garden(s,t,T(0,0,-.51),Brush(0x174b52,14,0,.174,1.36));
+ for(int k=0;k<12;k++){
+  float travel=sm(105.281,107.846,t)*90.f+sm(109.564,112.029,t)*90.f+sm(113.45,115.496,t)*55.f;
+  M p=RY(k*30+travel)*T(0,0,7.499);
+  if(k%3){
+   if(k<5||pt(p).z>5.975f)continue;
+   flower(p*T(0,0,-.72),t+k,3.133,.579,.261,k%2?red:ivory);
+  }
+ }
+ float a=91*sm(106.199,108.648,t)+90*sm(110.164,112.57,t)+56*sm(112.917,115.46,t);
+ for(int j=0;j<4;j++){
+  M p=RY(-j*90+a)*T(0,0,3.481)*RY(-21+7*sinf(t+j));
+  spindle(p,.641,1.02,Brush(0x78202b,12,.064,.11,3));
+  drum(p*T(0,1.029,0),1.16,.147,bronze);drum(p*T(0,1.112,0),1.096,.076,Brush(0x0d4546,4,.21));
+  p=p*T(0,1.153,0);
+  if(j==0){
+   birdcage(p,t,.863,1.11,sm(105.928,107.09,t));
+   peach(p*T(0,.659+.129f*sinf(t*2),0)*RY(20*t)*RZ(15),.518);
+   motes(s,pt(p)+Y*.683f,V{.875,1.313,.878},73,.67);
+  }
+  if(j==1)bottled(p*RY(14*t)*S(.567),t,1);
+  if(j==2)easel(p*RY(8)*S(.757),t);
+  if(j==3)paperboat(p*T(0,.32,0)*S(.641));
+  if(pt(p).z>-.451)s.lamp(pt(p)+V{-.613,1.621,.88},2.586,0xffbf73,1.13);
+ }
+ M lectern=T(0,0,-1.174);
+ clothTable(lectern,2.38,1.02,t,Brush(0x0c2f42,7,.028,.11,2));
+ book(lectern*T(0,1.139,0),1.84,2.62,t,114.534);
+ quill(lectern*T(-1.676,1.152,-1.201),t);
+ s.lamp(V{-.623,3.61,-1.24},3.84,0x88bbed,.64);
+ // the very last surface has a door-shaped patch of light
+ M stamp=lectern*T(.998,1.532,.083)*RX(-90)*S(.049f+.927f*sm(119.091,121.809,t));
+ if(t>119.01){
+  dotring(stamp,.546f,bronze,1);
+  draw(art.spark,stamp*RZ(t*11)*S(.185),Brush(0x996633,2,.169));
+ }
+}
+inline void swing(M park,float t,float a){
+ for(int k:{-1,1}){
+  for(int j:{-1,1})join(park,V{k*1.63f,0,j*.716f},V{k*1.41f,2.946,0},.041,red);
+  bead(park*T(k*1.414,2.973,0),.091,gilt);
+ }
+ box(park*T(0,2.961,0),V{3.117,.078,.103},red);
+ for(int k:{-1,1}){
+  M m=park*T(k*.71f,2.911,0)*RX(a*(k<0?1.f:.516f)*sinf(2.14f*t+k*1.04f));
+  for(int i:{-1,1}){
+   dotring(m*T(i*.348,0,0)*RY(90),.051,gold);
+   rod(m*T(.348*i,-1.132,0),.0136f,2.192,bronze);
+  }
+  box(m*T(0,-2.227,0),V{.876,.106,.412},k<0?red:jade);
+ }
+}
+inline void boardHorse(M m,float t){
+ M a=m*RZ(13*sinf(t*3));
+ for(int k:{-1,1}){
+  M sides=a*T(0,1.638,.361*k);
+  rail(sides,1.621f,.051,red,pi*.706f,pi*.588f,32);
+  for(int i:{-1,1})join(a,V{i*.381f,.168f,k*.345f},V{i*.272f,.746f,k*.186f},.066,wood,art.taper);
+ }
+ egg(a*T(0,.813,0),V{.784,.309,.317},ivory);
+ egg(a*T(-.558,1.1,0)*RZ(18),V{.286,.555,.236},ivory);
+ egg(a*T(-.88,1.49,0)*RZ(13),V{.431,.228,.221},ivory);
+ for(int k:{-1,1}){
+  draw(art.cone,a*T(-.631,1.771,k*.089)*RZ(25)*S(.11,.321,.09),ivory);
+  bead(a*T(-.807,1.54,k*.218),.041,ink);
+ }
+ for(int i=0;i<5;i++)egg(a*T(-.537+i*.066,1.558-i*.109,0)*RZ(36),V{.262,.103,.159},red);
+ box(a*T(0,1.076,0),V{.642,.155,.646},red);rod(a*T(-.731,1.36,0)*RX(90),.044,.88,bronze);
+ cubic(a,V{.57,.97,0},V{1.42,1.211,0},V{.817,.59,0},V{1.26,.442,0},.076,gold);
+}
+inline void reel(Stage&s){
+ float t=s.time;
+ V eye=path(t,{{120.842,V{-.384,8.44,1.426}},{122.455,V{-.262,5.793,3.684}},{124.52,V{-1.398,1.974,4.471}},{126.692,V{1.12,1.784,.425}},{128.91,V{.381,1.324,-3.37}},{130.669,V{-.462,2.187,-8.61}},{132.441,V{-.718,3.278,-16.001}},{134.276,V{.883,2.449,-28.48}},{136.032,V{.177,2.117,-31.89}},{137.687,V{-.26,1.56,-34.886}},{139.47,V{-.771,2.4,-38.971}},{141.35,V{.518,3.247,-44.419}},{143.073,V{1.016,3.993,-48.171}},{145.189,V{-.62,1.527,-52.831}},{147.991,V{.05,2.21,-61.41}}});
+ V at=path(t,{{120.86,V{0,1.036,0}},{123.3,V{-.618,1.382,-.573}},{124.873,V{.83,1.339,-.716}},{126.924,V{-.617,1.346,-5.026}},{128.691,V{-.667,1.416,-6.4}},{130.995,V{.911,1.847,-12.81}},{133.71,V{.021,2.53,-28.3}},{135.16,V{.467,1.715,-32.21}},{136.816,V{.291,1.34,-37.521}},{138.9,V{-.93,1.641,-41.413}},{141.21,V{.502,2.76,-47.05}},{143.26,V{-.521,2.219,-51.909}},{145.667,V{.19,2.021,-55.991}},{147.858,V{.32,2.492,-68.781}}});
+ float vz=sm(121.14,123.997,t);
+ if(at.z>eye.z-.71f)at.z=eye.z-.71f;
+ s.camera(eye,at,52+14*io(129.124,132.6,133.95,136.477,t),25*(1-vz)+7*sinf((t-123)*1.089)-56*io(130.51,133.99,134.022,136.93,t),length(eye-at),.294,normalize(ler(-Z,Y,vz)));
+ s.air(0x15284b,0xcf8672,0x545071,.036,.12,1.411);
+ s.sunlight(V{-.369,1,.51},V{0,0,eye.z-4.2f},13,V{1.075,.861,.674},V{.501,.556,.683});
+ s.u.post={.237,.712,1.029,0};
+ // The book becomes the floor of a small theatre
+ if(t<130.412){
+  book(T(0,-.279,-1.37),3.51,6.21,t,110,0);
+  book(T(0,-.251,-8.17),3.41,6.63,t,114,0);
+  float open=sm(122.01,123.631,t);
+  swing(T(.417,.09,-1.06)*RY(-11)*RX(-88*(1-open))*S(1.025),t,36*open);
+  boardHorse(T(1.46,.12,-4.915)*RY(-14)*S(.782),t);
+  for(int i=0;i<28;i++){
+   M p=T((i%2?1:-1)*(1.716+1.221*rnd(i*5+7)),.01,1.897-i*.424);
+   flower(p*RY(i*12),t+2*i,.581f+.66f*rnd(344+i),.171,.091,(i%2==0)?Brush(0xebb448):red,0);
+  }
+  for(int i=0;i<10;i++){
+   M p=T(-.672,.082,-3.427-i*.572);
+   if(i%3==0||i==7){for(float x:{-.29f,.29f}){box(p*T(x,0,0),V{.533,.03,.512},i%2?red:jade);draw(art.spark,p*T(x,.022,0)*RX(-90)*S(.114),gilt);}}
+   else box(p,V{.571,.029,.522},i%2?gold:wool2);
+  }
+  for(int i=0;i<7;i++){
+   M p=T(-2.17f+.273f*i,.101f,-9.46f+.45f*rn(i))*RY(i*39)*S(.36f+.144f*rnd(512+i));
+   box(p*T(0,.49,0),V{.83,.96,.88},i%2?Brush(0xcc852c,7):jade);
+   draw(art.pyramid,p*T(0,1.32,0)*RY(45)*S(.812,.761,.846),red);
+  }
+  s.lamp(V{-.74,2.1,-.734},3.641,0xffc471,1.166);
+ }
+ for(int i=0;i<18;i++){
+  float z=-9.348f-1.46f*i;
+  if(z>eye.z+1.f)continue;
+  float roll=24*sinf(i*.44f)+t*3.813f-488.f;
+  M m=T(0,2.34,z)*RZ(roll);
+  float w=3.688+.372*cosf(i);
+  for(float j:{-1.f,1.f}){
+   box(m*T(j*w*.5f,0,0),V{.34,5.37,.217},i%3?Brush(0x9d432c,4):wool2);
+   box(m*T(0,j*2.57,0),V{w-.324f,.228,.216},i%3?Brush(0x8e2b27,4):wool2);
+   box(m*T(j*(w*.5f-.142f),0,.121),V{.049,5.326,.051},gilt);
+   box(m*T(0,j*2.443,.122),V{w-.271f,.05,.045},gilt);
+   for(int k=-3;k<=3;k++)bead(m*T(j*w*.5f,k*.694,.127),.061,i%3?gilt:light);
+  }
+ }
+ for(int i=0;i<76;i++){
+  float z=-6-rnd(426+i)*41.6f;float j=i%2==0?1:-1;
+  V a=V{j*(2.01f+1.74f*rnd(i))+sinf(t+i)*.34f,rn(234+i)*2.94f+1.8f,z+.927f*sinf(t*.953f+i)};
+  if(a.z>eye.z+1.043)continue;
+  M p=T(a)*RY((i*77)+t*14)*RZ(18*sinf(t+i)+.53f*i);
+  stray(p,t+i,.841+.593*rnd(i+16),i%6?ivory:veil,i%5?0:6);
+ }
+ if(t>131.77){
+  // A single folded day separates from a line of identical sheets
+  float lead=2.67f+.617f*sinf(t*1.288f);
+  V p=pt(s.u.cam,V{.484f*sinf((t-135.14)*1.179f)-1.78f*sm(145.77,147.46,t),.328f*cosf((t-136)*1.437f)+.079f+.837f*sm(145.97,147.49,t),-lead});
+  float size=.063+.461*sm(132.017,136.163,t)+.212f*sm(140.123,142.456,t);
+  dart(s.face(p)*RZ(-11+22*sinf(t*1.667))*RY(14*cosf(t*1.34))*RX(21+9*sinf(t*.938f))*S(size*.93f));
+  for(int j:{-1,1})pathStars(s,p+V{j*.4f,0,.15},p+V{j*.65f,-.16,.62},p+V{j*1.814f,.35,.986},p+V{j*4.474f,1.4,2.847},1,t,.031,93);
+  for(int k=0;k<7;k++){
+   float z=-36.473f-4.673f*k;
+   if(eye.z+.51f<z)continue;
+   M a=T(0,-.06,z);
+   for(int j:{-1,1}){
+    M b=a*T(2.714*j,0,0)*RY(-28*j)*S(.804);
+    if(k==0||k==1) {seat(b,wool2);swan(b*T(0,0,-1.032),t,3.1);}
+    else if(k==2){boardHorse(b,t);tassel(b*T(0,5,0),2.8,gilt);}
+    else if(k==3){arbor(b,t,4.29,12+j,true,8);}
+    else if(k==4){swing(b,t,24);}
+    else {arbor(b,t,5.817,k*16+j,false,10);}
+   }
+   if(k>3)arch(a,4.614,5.02,.489,.538,Brush(0x923d29,4));
+   if(k<4)draw(art.slim,a*RX(90)*S(4.72),gilt);
+  }
+  box(T(0,-.272,-50),V{6.58,.342,36},Brush(0xe5c397,0,.141,.06));
+  cloudbank(t,49,-1.2,-38.7,15,true,1.03,287,0xffcf98);
+  skyline(T(0,-1,-69),t,35,21,9,188,1);
+ }
+ motes(s,V{0,1.23,-26},V{6,6,37},1805,.96);
+ cluster(s,V{0,5.3,-34},18,37,.58,1532);
+}

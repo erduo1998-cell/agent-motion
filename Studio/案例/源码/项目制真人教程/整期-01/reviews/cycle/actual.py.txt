@@ -1,0 +1,44 @@
+from director.stage import *
+from subs.overlay import apply
+k=Kit()
+out=ROOT/'reviews/cycle'
+seen={}
+allc=sorted(set([16206,16210,16259,16261,16263,16265,16267,16272,16285,16349,16359,16363,16366,16368,16370,16372,16375,16378,16381,16560,16648,16653,16657,16661,16665,16670,16675,16681,16713,16727,16757,16778,16984,17015,17090,17147,17150,17156,17221,17229,17293,17302,17365,17374,17402,17412,17428,17437,17438,17748,17798,17855,17888,17935,17973,18157,18213,18280,18281,18282,18409,18442,18468,18491,18510,18536,18548,18558,18586,18638,18655,18692,18751,18784,18808,18820,18821,18945,18946,18965,18982,18998,19082,19155,19221,19253,19285,19306,19313,19335,19346,19348]+[i["f"] for i in json.load(open(ROOT/'shots/cycle/events.json'))]))
+def take(name,start,end,targets):
+ c=cv2.VideoCapture(str(ROOT/f'stage/native/{name}.mkv'))
+ a,b=RANGES[name]
+ if start>a:c.set(cv2.CAP_PROP_POS_FRAMES,start-a)
+ i=start
+ before=None;ds=[];ms=[]
+ while i<end:
+  ok,im=c.read()
+  if not ok:break
+  if i in targets:seen[i]=apply(lower(Image.fromarray(cv2.cvtColor(im,cv2.COLOR_BGR2RGB)),.8),i)
+  if name=='cycle':
+   s=cv2.resize(im,(192,144),interpolation=cv2.INTER_AREA)
+   if before is not None:ds.append((round(float(cv2.absdiff(s,before).mean()),2),i))
+   ms.append((round(float(s.mean()),2),i))
+   before=s
+  i+=1
+ print(name,start,i,sorted(ds,reverse=True)[:24],sorted(ms)[:2],sorted(ms)[-2:]); c.release()
+take('paths',16203,16206,{16203,16205})
+take('cycle',16206,19349,set(allc))
+take('diagnose',19349,19355,{19349,19350,19354})
+def proof(fs,tag,w=320,cols=4,crop=None):
+ h=int(w*.75) if not crop else int(w*(crop[3]-crop[1])/(crop[2]-crop[0]))
+ sheet=Image.new('RGB',(w*cols,(h+18)*math.ceil(len(fs)/cols)))
+ draw=ImageDraw.Draw(sheet)
+ for j,f in enumerate(fs):
+  if f not in seen:continue
+  x=j%cols*w;y=j//cols*(h+18)
+  im=seen[f] if not crop else seen[f].crop(crop)
+  sheet.paste(im.resize((w,h),Image.Resampling.LANCZOS),(x,y))
+  draw.text((x+4,y+h+2),str(f),fill='white')
+ sheet.save(out/f'{tag}.jpg',quality=95)
+proof([16203,16205,16206,16210,19346,19348,19349,19354],'junction')
+proof([16259,16261,16263,16265,16267,16272,16285,16349,16359,16363,16366,16368,16370,16372,16375,16378],'folder',241,4,(78,94,319,368))
+proof([16648,16653,16657,16661,16665,16670,16675,16681],'paper',486,2,(84,44,886,140))
+ef=[x['f'] for x in json.load(open(ROOT/'shots/cycle/events.json'))]
+proof(ef,'events',216,6)
+if 19348 in seen and 19349 in seen:
+ print('junction MAD',np.abs(np.array(seen[19348]).astype('float32')-np.array(seen[19349])).mean())

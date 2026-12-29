@@ -1,0 +1,45 @@
+from pathlib import Path
+p=Path('tools/放映模板.html')
+s=p.read_text()
+s=s.replace('</style>','''body.theater{overflow:hidden}
+body.theater #desk>section{position:fixed;z-index:20;inset:0;background:#010404;display:flex;box-sizing:border-box;padding:10px 14px 12px;flex-direction:column;align-items:center;justify-content:center}
+body.theater #film{width:min(calc(100vw - 28px),calc((100svh - 68px) * 1.3333333));border-radius:0;box-shadow:none;flex:none}
+body.theater #bar{width:min(1260px,96vw);margin-top:8px}
+body.theater #foot{display:none}
+</style>''')
+s=s.replace('if(e.metaKey||e.ctrlKey||e.altKey||e.target===screenEl&&screenEl.controls||e.target===$("seek"))return','''if(e.key==="Escape"&&document.body.classList.contains("theater")){leaveView();return}
+ if(e.metaKey||e.ctrlKey||e.altKey||e.target===screenEl&&screenEl.controls||e.target===$("seek")&&e.key.startsWith("Arrow"))return''')
+a=s.index('$("full").onclick=async')
+b=s.index('\nscreenEl.controls=false\n$("bar").hidden',a)
+s=s[:a]+'''function setView(goBig){
+ document.body.classList.toggle("theater",goBig)
+ const label=goBig?"退出全屏":"全屏"
+ $("full").setAttribute("aria-label",label)
+ $("full").title=label
+ $("full").querySelector("path").setAttribute("d",goBig?"M3 9H9V3M15 3V9H21M3 15H9V21M15 21V15H21":"M3 9V4H9M15 4H21V9M3 15V20H9M15 20H21V15")
+}
+function leaveView(){
+ setView(false)
+ if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{})
+ else if(document.webkitFullscreenElement&&document.webkitExitFullscreen)document.webkitExitFullscreen()
+}
+$("full").onclick=async()=>{
+ if(document.body.classList.contains("theater")){leaveView();return}
+ setView(true)
+ const root=document.documentElement
+ try{
+  if(document.fullscreenEnabled&&root.requestFullscreen)await root.requestFullscreen()
+  else if(document.webkitFullscreenEnabled&&root.webkitRequestFullscreen)root.webkitRequestFullscreen()
+ }catch(e){/* Full-window mode keeps controls outside the picture even without native fullscreen. */}
+}
+for(const evt of ["fullscreenchange","webkitfullscreenchange"]){
+ document.addEventListener(evt,()=>{if(!document.fullscreenElement&&!document.webkitFullscreenElement)setView(false)})
+}''' + s[b:]
+p.write_text(s)
+q=Path('tools/pagecheck.cjs')
+a=q.read_text().replace("  await page.waitForFunction(()=>Boolean(document.fullscreenElement),null,{timeout:2800})\n  await page.evaluate(()=>document.exitFullscreen())","""  await page.waitForFunction(()=>document.body.classList.contains('theater'),null,{timeout:4000})
+  const expanded=await page.evaluate(()=>({native:!!document.fullscreenElement,height:document.querySelector('#film').clientHeight,windowHeight:innerHeight,bar:document.querySelector('#bar').getBoundingClientRect().bottom}))
+  assert.ok(expanded.height>expanded.windowHeight*.84&&expanded.bar<=expanded.windowHeight)
+  await page.locator('#full').click()
+  await page.waitForFunction(()=>!document.body.classList.contains('theater'))""").replace("mobile:flow,nonlocal_requests","mobile:flow,expanded,nonlocal_requests")
+q.write_text(a)

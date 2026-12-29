@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+clang++ -O3 -fobjc-arc -std=c++17 -dynamiclib -framework Metal -framework Foundation src/bridge.mm -o src/bridge.dylib

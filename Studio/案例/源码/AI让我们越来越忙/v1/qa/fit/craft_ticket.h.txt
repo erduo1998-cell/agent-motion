@@ -1,0 +1,135 @@
+#pragma once
+namespace Craft {
+namespace Slip {
+const float W=.508,extra=.382;
+struct Marks {M card,wing,question;};
+Marks slip(float f){
+ const float up=e(2533,2569,f)+.016*shock((f-2569)/60,34,8);
+ const float lift=elastic(f,2773,2815.f,.027f);
+ const float high=e(2844,2911,f);
+ const float focus=e(2959,3018,f)*(1-e(3113,3197,f));
+ const float late=e(3139,3227,f);
+ V c=spot+Y*(.026+W*.32*(2*up-1));
+ c+=lift*v(-.185,.197,-.038)+high*v(.171,-.115,.014)+focus*v(.166,-.045,-.033)+late*v(-.366,.085,.051);
+ c+=lift*v(.01*cos(.075*f),.01*sin(.097*f),.004*sin(.116*f));
+ M card=T(c)*Rz(lift*(.086-.129*high+.026*sinf(.109*f)+.059*focus))*Ry(-.09*lift-.203*high+.216*late)*Rx(-.13*lift+.148*high-.093*late+.061*focus);
+ const float spring=elastic(f,2881,2923,.006f)*(1-e5(3150,3199,f));
+ const float scan=elastic(f,3283,3341,.012f);
+ M hinge=card*T(.5*W+extra*scan,0,-.014)*Ry((1-spring)*PI);
+ M wing=hinge*T(.5*extra,0,0);
+ M back=wing*Ry(PI);
+ if(up>.001){
+   scoreTicket(card,W);
+   // This second leaf really turns over. The uncertain reverse slides out of a sleeve.
+   const Mat blue=paint(0x0a5756,.226), soft=paint(0xffe8b6,.486);
+   const Mat shadow=paint(0x193643,.09),orange=paint(0xf5a350,.534);
+   block(wing,O,v(extra,W*.638,.009),blue,.004);
+   block(back,Z*.0046,v(extra,W*.635,.001),shadow,.0004);
+   for(int i=0;i<2;i++){
+     M m=i?back:wing;
+     Mat rule=i?orange:soft;
+     inlay(m,v(0,0,.0059),extra-.037,W*.528,.00081,rule,.0049);
+     for(int d:{-1,1})block(m,v(0,.121*d,.0059),v(extra-.037,.0015,.0008),rule);
+     for(int k=-4;k<=4;k++)
+       block(m,v(.155*(i?-1:1),.025*k,.0059),v(.003,.013,.001),rule);
+   }
+   label(wing,L::CR_TWENTY,v(-.043,.002,.0061),.201,soft);
+   label(wing,L::SCOREPT,v(.097,-.031,.0061),.063,soft);
+   label(back,L::CR_TWENTY,v(-.075,.0,.0063),.136,soft);
+   label(back,L::SCOREPT,v(.025,-.022,.0063),.049,soft);
+   label(back,L::CR_QUESTION,v(.101,.007,.0063),.101,orange);
+   coin(back,v(.1025,-.047,.0067),.0158,.0016,orange);
+   rim(back,v(.1025,-.047,.0078),.0137,.00093,rimGold);
+   stud(back,v(.1025,-.047,.0078),.0118,.31);
+   M tongue=card*T(.252,0,-.005);
+   for(int n=0;n<7;n++)cyl(tongue,v(0,-.106+n*.035,.0),.008,.029,n%2?brass:oldBrass,rodID);
+ }
+ return {card,wing,back};
+}
+Actor take(float f,M card){
+ Pose p;p.sit=1;p.observer=true;p.time=f/60;
+ float glee=elastic(f,2631,2678,.177f)*(1-e(2717,2785,f));
+ float grip=e(2707,2771,f);
+ float view=e(2784,2841,f)*(1-e(2988,3016,f));
+ float audience=e(2968,3012,f)*(1-e(3105,3160,f));
+ float nod=hop(f-3018,21,.238)+hop(f-3039,19,.183)+hop(f-3058,22,.132);
+ float wait=e(3086,3152,f);
+ float st=e(3207,3279,f),quest=e(3298,3341,f);
+ p.yaw=.463-.317*glee-.248*grip+.168*view-.282*audience+.092*quest-.165*e(3011,3040,f)*(1-e(3070,3120,f));
+ p.lean=-.042-.106*glee-.087*grip-.054*audience-.021*wait;
+ p.nod=.321-.267*glee-.146*grip-.094*view-.242*audience+.103*wait+nod*.716;
+ p.roll=-.031+.253*glee+.08*sin(.107*f)*glee-.134*view-.115*audience-.199*wait+.333*st;
+ p.gaze=.758-.625*glee-.141*grip-.976*audience-.343*wait+.714*st;
+ p.uneasy=.15-.273*glee-.292*audience+.359*wait+.181*st;
+ p.eyeY=-.44+.368*glee+.628*audience+.097*grip+.178*view;
+ p.smile=.082+.24*e(2579,2631,f)+.67*glee+.099*grip+.437*audience-.633*wait-.268*st;
+ p.open=flick(f,2573)*flick(f,2658)*flick(f,2759)*flick(f,2945)*flick(f,3065)*flick(f,3157)*flick(f,3240)*(1-.969*pulse(2674,2721,11,f));
+ p.forearmRoom=.84;
+ float jolt=e(2740,2763,f)*(1-e(2780,2815,f));
+ p.set(1,v(.588+.136*glee,1.018+.314*glee+.015*audience,.236+.118*glee));
+ p.carry[1]=1;p.guides[1]=v(.451+.185*glee,.958+.092*glee,.219);
+ p.guides[0]=v(-.414-.242*glee+.172*audience,.959+.048*glee+.154*grip+.014*jolt+.068*audience,.232+.238*grip-.088*audience);
+ V wristBase=v(-.469-.245*glee,1.036+.338*glee,.352+.105*glee);
+ V wrist=pt(card,v(-.327,-.085,-.108))-pt(earLoc);
+ // Thumb and pad approach the perforation on opposite sides from outside the leaf.
+ if(f<2754){
+   p.set(0,wristBase);p.carry[0]=1;
+ }else{
+   float g=e(2754,2776,f);
+   M pinch=card*T(-.386*(1-g), .144*(1-g)+.096*jolt-.032*audience,-.19*(1-e(2754,2767,f)));
+   p.set(0,pt(pinch,v(-.327,-.085,-.108))-pt(earLoc));p.carry[0]=2;
+   const Mat skin=toySkin();
+   ell(pinch,v(-.317,-.087,-.047),v(.057,.068,.081),skin,faceID);
+   for(int j=0;j<3;j++){
+     ell(pinch,v(-.234-.003*j,-.032-.043*j,-.038),v(.06,.031,.0317),skin);
+   }
+   ell(pinch*T(-.266,-.068,.035)*Rz(.56),O,v(.067,.038,.0289),skin);
+ }
+ return castMember(earLoc,p);
+}
+void scene(float f){
+ ground(f);contact(gate,0,f);
+ Marks p=slip(f);
+ Actor a=take(f,p.card);
+ V card=pt(p.card),sight=pt(p.question,v(.1025,-.047,.008));
+ if(f<2754){
+  V aim=tracking(f,{{2500,v(.418,.962,.581)},{2539,v(.423,1.071,.541)},{2584,v(.432,1.102,.538)},{2612,v(.389,1.12,.49)},{2671,v(.184,1.225,.197)},{2761,v(.189,1.196,.166)}});
+  V from=tracking(f,{{2501,v(.958,1.322,1.043)},{2544,v(.728,1.269,1.312)},{2590,v(.513,1.263,1.38)},{2627,v(.363,1.31,1.725)},{2685,v(.108,1.411,2.231)},{2768,v(-.317,1.396,1.955)}});
+  float wide=e(2590,2678,f);
+  camera(from,aim,38.7,.017,0,.079-.124*e(2521,2670,f));
+  focus(mix(spot+Y*(.058+.126*e(2535,2574,f)),a.eye,e(2618,2664,f)));
+  C.bulb(1,mix(v(.564,1.386,.878),v(.235,1.361,.694),wide),0xffda9f,1.194-.249*wide,.684);
+  C.bulb(0,v(-.513,1.663,-.33),0xffb658,3.976,.628);
+  C.beam=.057+.148*wide;C.glow=.127+.092*wide;
+ }else if(f<3005){
+  float leaf=e(2873,2931,f);
+  V aim=tracking(f,{{2754,v(.335,1.136,.519)},{2815,v(.23,1.303,.53)},{2864,v(.276,1.296,.509)},{2924,v(.31,1.247,.307)},{3015,v(.312,1.16,.277)}});
+  V eye=tracking(f,{{2754,v(-.379,1.416,1.365)},{2815,v(.059,1.547,1.367)},{2871,v(.018,1.456,1.622)},{2932,v(-.479,1.782,2.39)},{3009,v(-.426,1.693,2.437)}});
+  camera(eye,aim,38.6,.018-.012*leaf,0,.053-.123*e(2764,2969,f));
+  focus(card+X*(.181*leaf));
+  C.bulb(1,aim+v(.262,.189,.353),0xffdfb2,.875,.814);
+  C.beam=.059;C.glow=.14;
+ }else if(f<3199){
+  float u=drift(3005,3199,f);
+  V aim=tracking(f,{{3005,v(.019,1.35,.095)},{3073,v(.022,1.32,.108)},{3117,v(.029,1.31,.107)},{3174,v(.327,1.19,.469)},{3199,v(.202,1.193,.562)},{3257,v(.079,1.26,.54)}});
+  V from=tracking(f,{{3005,v(-.32,1.703,1.309)},{3073,v(-.084,1.69,1.283)},{3117,v(.18,1.665,1.386)},{3174,v(.554,1.557,1.907)},{3199,v(.37,1.526,1.488)},{3274,v(.193,1.394,1.35)}});
+  float returnToCard=e(3120,3199,f);
+  camera(from,aim,38+returnToCard,.013-.001*returnToCard,0,-.016-.008*u);
+  focus(mix(a.eye,card,e(3127,3172,f)));
+  C.bulb(1,mix(v(-.298+.308*u,1.435,.602),aim+v(.128,.228,.439),returnToCard),0xffdcac,.968+.132*returnToCard,.827);
+  C.bulb(0,v(-.523,1.756,-.232),0xffbf73,3.42*(1-returnToCard),.43);
+  C.beam=.121-.059*returnToCard;C.glow=.195-.068*returnToCard;
+ }else{
+  V aim=tracking(f,{{3174,v(.327,1.19,.469)},{3199,v(.202,1.193,.562)},{3257,v(.079,1.26,.54)},{3292,v(.158,1.248,.521)},{3342,v(.276,1.249,.567)},{3384,v(.387,1.253,.541)},{3428,v(.614,1.275,.571)}});
+  V eye=tracking(f,{{3174,v(.554,1.557,1.907)},{3199,v(.37,1.526,1.488)},{3274,v(.193,1.394,1.35)},{3343,v(.287,1.381,1.789)},{3387,v(.553,1.411,1.447)},{3428,v(.697,1.345,.811)}});
+  float snap=e5(3367,3429,f);
+  V target=mix(aim,sight,snap);
+  V lens=mix(eye,sight+vec(p.question,v(.001,.003,.053)),snap);
+  camera(lens,target,39,.012-.011*snap,0,-.024+.063*e(3261,3351,f)+.27*snap);
+  C.near=.006;focus(mix(card,sight,e(3296,3374,f)));
+  C.bulb(1,mix(aim+v(.128,.228,.439),sight+v(.044,.075,.086),snap),0xffdcac,1.1,.827);
+  C.beam=.062-.055*snap; C.bulb(0,sight+v(-.012,.034,.114),0xffecc7,1.72*snap,.19);C.glow=.127;
+ }
+}
+}
+}

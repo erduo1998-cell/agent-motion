@@ -1,0 +1,60 @@
+"""Native 4:3 overlays for the local V5 conform in old source timecode. Untouched GOPs come from V4."""
+import os
+os.environ['DOUBAO_LOCAL_ONLY']='1'
+from cc4k import W,H,N,F,load,save,digest,catalog,ra
+from show import Pen,render
+from pathlib import Path
+import subprocess as sp, json, time, shutil, sys, hashlib
+from PIL import Image
+from fractions import Fraction
+import cv2,numpy as np
+cv2.setNumThreads(1)
+CC=Path('../v4/delivery/豆包工作·活人感服装带货教程-v4-4K-中英字幕.mp4')
+MASTER=Path('delivery/豆包工作·活人感服装带货教程-v5-4K-中英字幕.mp4')
+PD=Path('review/4K')
+PD.mkdir(exist_ok=True)
+TMP=Path('edit/4K-编码中.mp4')
+SCENES=load('edit/镜头表.json')['parts']
+assert len(SCENES)==33 and sum(p['frames'] for p in SCENES)==N
+assert all(p['end_frame']==q['first_frame'] for p,q in zip(SCENES,SCENES[1:]))
+def audio_sha(f):
+ return sp.check_output(['ffmpeg','-v','error','-nostdin','-i',str(f),'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-']).decode().strip().split('=')[-1]
+def reference():
+ table=load(catalog)
+ assert (table['width'],table['height'],table['frames'],table['fps'])==(W,H,N,F)
+ assert table['sha_cues']==digest('edit/cues.json') and table['sha_layout']==digest('edit/layout.json')
+ assert digest(CC)==load('../v4/review/4K/规格核验.json')['sha256']
+ seq=[None]*N
+ for r in table['states']:
+  if 'file' not in r:continue
+  assert digest(r['file'])==r['sha256']
+  seq[r['start']:r['end']]=[r]*(r['end']-r['start'])
+ assert sum((x is not None) for x in seq)==table['frame_count_visible'] and not any(seq[288:1248]) and not any(seq[12566:13288])
+ return seq
+class Film(Pen):
+ def __init__(self):
+  self.rows=reference();super().__init__(W,H)
+ def flush(self,sub=0,count=1):
+  r=self.rows[self.tick]
+  if r:
+   x,y=r['position'];w,h=r['shape']
+   tag='subtitle-4k'
+   if self.active.get(tag)!=r['file']:
+    with Image.open(r['file']) as tile:self.load(tag,tile,mip=0)
+    self.active[tag]=r['file']
+   # Last layer, pixel-locked and independent of the camera and its motion samples.
+   self.matrix=np.eye(4,dtype=np.float32);self.alpha=1
+   k=1600/W
+   if 2925<=self.tick<=2928:
+    # Keep the same two lines legible as the circular UI wipe crosses them.
+    from studio import accent
+    radius=1120*accent(self.t,60.66,61.48)
+    for layer in (self.rows[2926],self.rows[2927]):
+     x,y=layer['position'];w,h=layer['shape'];cx=(x+w*.5)*k;cy=(y+h*.5)*k
+     tag='iris-'+layer['style']
+     if tag not in self.surfs:
+      with Image.open(layer['file']) as tile:self.load(tag,tile,mip=0)
+     opts={} if layer['style']=='ink' else dict(clip=(800-cx,539-cy,radius*2,radius*2),cr=radius)
+     self.img(self.surfs[tag],cx,cy,w*k,h*k,bleed=0,**opts)
+   else:self.img(self.surfs[tag],(x+w*.5)*k,(y+h*.5)*k,w*k,h*k,bleed=0)
+  return super().flush(sub,count)

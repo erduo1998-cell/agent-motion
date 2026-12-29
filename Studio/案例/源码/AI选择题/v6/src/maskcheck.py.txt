@@ -1,0 +1,56 @@
+"""实片亮度域核对运动遮罩和帧号。叠放中的部分底图被前景挡住，按有效画面另作检查。"""
+from sheets import *
+import numpy as np,cv2,sys,json
+cv2.setNumThreads(2)
+W,H=1280,960
+A,Z=4165,5032
+def pipe(fn,start,stop):
+ filt='scale=1280:960:flags=area,format=gray'
+ return sp.Popen(['ffmpeg','-nostdin','-v','error','-xerror','-ss',f'{start/60:.9f}','-threads','4','-i',str(fn),'-map','0:v','-filter_threads','2','-an','-frames:v',str(stop-start),'-vf',filt,'-fps_mode','passthrough','-f','rawvideo','-'],stdout=sp.PIPE)
+def read(p):
+ return np.frombuffer(p.stdout.read(W*H),dtype=np.uint8).reshape(H,W)
+def stats(a):return [round(float(t),5) for t in np.percentile(a,[0,25,50,90,99,100])]
+def geom(w,corners):
+ corners=np.asarray(corners,dtype='f')/3
+ edges=np.stack((corners[1]-corners[0],corners[3]-corners[0]))
+ return corners.mean(0)+(corners-corners.mean(0))*w
+def evaluate(second,name,start):
+ patches=json.loads((R/'edit/位置.json').read_text())
+ a=pipe(OLD,A,Z);b=pipe(second,start,start+Z-A)
+ outside=[];distance=[];bylabel={};worst=[];all0=[]
+ for f in range(A,Z):
+  org=read(a);out=read(b)
+  k=np.zeros((H,W),np.uint8)
+  diff=cv2.absdiff(org,out)
+  zones=patches[str(f)];assert len(zones)>0
+  for sub,count,ident,label,alpha,corners in zones:
+   hull=np.rint(geom(1.0,corners)).astype('i')
+   cv2.fillConvexPoly(k,hull,255)
+   if sub!=count//2 or alpha<.3:continue
+   h=np.rint(geom(.84,corners)).astype('i')
+   x,y,w,ht=cv2.boundingRect(h)
+   if x<2 or y<1 or x+w>=W-1 or y+ht>=H-1 or w<9 or ht<9:continue
+   tight=np.zeros((ht,w),np.uint8);cv2.fillConvexPoly(tight,h-[x,y],255)
+   valid=tight>0
+   def edge(z):
+    t=z[y-1:y+ht+1,x-1:x+w+1]
+    return cv2.magnitude(cv2.Sobel(t,cv2.CV_32F,1,0),cv2.Sobel(t,cv2.CV_32F,0,1))[1:-1,1:-1][valid].mean()
+   old=round(float(edge(org)),3);new=round(float(edge(out)),3)
+   if old>=15:
+    bylabel.setdefault(label,[]).append([f,round(new/old,3),old,new])
+  k=cv2.dilate(k,np.ones((7,7),np.uint8))
+  diff[k>0]=0
+  outside.append(float(diff.mean()));distance.append(float((diff>19).mean()))
+  worst.append((round(outside[-1],4),f,round(distance[-1],5)))
+  all0.append([f,len(zones),round(outside[-1],5),round(distance[-1],5)])
+ for ph in (a,b):
+  ph.stdout.close()
+  assert ph.wait()==0
+ ob={'frames':len(outside),'out_MAE':stats(outside),'area_beyond_19':stats(distance),'peak':sorted(worst,reverse=True)[:8],
+     'edge_after_over_before':{label:{'count':len(ar),'levels':stats([row[1] for row in ar]),'max':max(ar,key=lambda i:i[1])} for label,ar in bylabel.items()}}
+ print(json.dumps(ob,ensure_ascii=False))
+ (R/'review'/f'{name}.json').write_text(json.dumps(dict(summary=ob,edge=bylabel,checks=all0),ensure_ascii=False,separators=(',',':')))
+ assert len(outside)==Z-A
+if __name__=='__main__':
+ if 'final' in sys.argv: evaluate(TEMP,'压缩后运动遮罩',A)
+ else:evaluate(R/'build/refs.mkv','翻页与对话原层',0)

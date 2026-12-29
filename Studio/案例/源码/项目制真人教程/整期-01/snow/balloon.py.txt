@@ -1,0 +1,225 @@
+"""03. A burner-lit, ribbed envelope over a partially frozen alpine lake."""
+from paint import *
+from trees import curve,wooded_slope,tree
+from alpine import sky,ridge
+from village import home
+from lacquer import Studio,rounded,ring,move
+from finish import winter_grade
+from scene import export
+
+def aerostat():
+    # Render the curved gores parametrically; interior glow is strongest above the throat.
+    unit=2
+    w,h=600*unit,790*unit
+    rng=np.random.default_rng(66973)
+    x=np.arange(w,dtype=F)[None,:]/unit-300
+    y=np.arange(h,dtype=F)[:,None]/unit
+    # Circular upper section and smooth teardrop contraction.
+    xt=np.sqrt(np.maximum(1-(y-272)**2/240**2,.0001))*244
+    tail=curve([(273,244),(329,238),(389,214),(458,165),(514,113),(557,77),(584,53),(612,44)],y)
+    radius=np.where(y<273,xt,tail)
+    s=clamp(x/(2*radius)+.5)*2-1
+    phi=np.arcsin(s)
+    panels=19
+    phase=phi*panels/(2*math.pi)+.25
+    frac=phase%1.
+    rib=np.sin(math.pi*frac)**.52
+    fold=(1-rib)**.72
+    grain=fbm(w,h,21,rng,5,.69,169)
+    bkg=grad(y,[(28,'d13b18'),(40,'fa7a1f'),(109,'ffb13c'),(211,'f2982d'),(318,'e77114'),(408,'fa8721'),(526,'ffca3c'),(577,'fb7c25'),(617,'913327')])
+    hot=grad(y,[(24,'ea4c0c'),(36,'973418'),(133,'ef4818'),(214,'e33612'),(325,'b32819'),(463,'ea671d'),(513,'ffab39'),(571,'ca5322'),(611,'832119')])
+    straw=grad(y,[(20,'b8642f'),(51,'e6b461'),(123,'ffebaf'),(260,'ffdc76'),(337,'ffc65b'),(443,'ffdd83'),(507,'fffbb0'),(558,'ffe884'),(586,'dc881f')])
+    arc=y+26*(1-s*s)*np.cos((y-235)*.0042)
+    field=mix(bkg,hot,smooth((.5-np.cos(phase*math.pi+math.pi*.72))*1.7)[:,:,None]*.70)
+    panel=smooth((np.sin(phase*math.pi)-.02)*.82+.44)
+    field=mix(field,straw,panel[:,:,None]*.54)
+    edge=np.exp(-((arc-178)/5.4)**2)+np.exp(-((arc-352)/5.4)**2)
+    field=mix(field,a('fdd584'),clamp(edge)[:,:,None])
+    # Banded hand-dyed fabric at the equator.
+    zone=smooth((arc-185)/1.4)*smooth((344-arc)/1.4)
+    diamonds=1-smooth((2*np.abs(frac-.5)+np.abs(arc-264)/72-.99)*24)
+    ring2=1-smooth((2*np.abs(frac-.5)+np.abs(arc-264)/72-.76)*24)
+    braid=1-smooth((2*np.abs(frac-.5)+np.abs(arc-264)/72-.59)*24)
+    deco=mix(a('e85016'),a('ffaf32'),diamonds[:,:,None])
+    deco=mix(deco,a('b72c12'),ring2[:,:,None])
+    deco=mix(deco,a('ffca50'),braid[:,:,None])
+    field=mix(field,deco,zone[:,:,None]*.77)
+    # A broad skylight, warm lower flame and taut seams round out each panel.
+    normal=np.sqrt(np.maximum(0,1-s*s))
+    light=.69+.27*normal-.16*s-.17*fold
+    light+=.19*np.exp(-((s+.55)/.43)**2-((y-114)/126)**2)
+    field*=light[:,:,None]
+    arr=field+grain[:,:,None]*a('050403')
+    arr+=np.exp(-((x/149)**2+((y-492)/90)**2))[:,:,None]*a('e68326')
+    arr+=np.exp(-((s+.69)/.28)**2-((y-124)/93)**2)[:,:,None]*a('59381d')
+    arr+=np.exp(-((s+.91)/.078)**2)[:,:,None]*a('5b422c')
+    arr+=rng.normal(0,2.7,(h,w,1)).astype(F)
+    arr*=1-.14*np.maximum(np.exp(-((frac-.02)/.018)**2),np.exp(-((frac-.98)/.018)**2))[:,:,None]
+    for yy in [64,94,140,214,272,326,377,417,453,498,543,571]:
+        arr*=1-.16*np.exp(-((arc-yy)**2)/1.02)[:,:,None]
+    alpha=clamp((radius-np.abs(x)-3.6*fold)*2)*clamp(y-32)*clamp(607-y)
+    panel=img(np.dstack((arr,255*alpha)))
+    c=Studio(600,790,unit)
+    d=c.d
+    c.im.alpha_composite(panel)
+    for x0,y0,w0 in [(300,34,26),(300,603,47)]:
+        c.dot(x0,y0,w0,'5b2222',5)
+    # Black burner frame, taut stays and a woven wicker basket.
+    for x0 in [230,243,264,290,315,340,357,370]:
+        dx=(x0-300)*.59
+        c.stroke([(x0,563+11*(abs(x0-300)<31)),(300+dx,685)],'3a1a22',2.4)
+        c.stroke([(x0-.7,568),(299+dx,684)],'d28237',.81)
+    c.stroke([(253,605),(258,628),(342,628),(347,605)],'32192d',4)
+    c.stroke([(262,647),(338,647)],'573135',3.3)
+    c.shape('M 282 648 Q 288 637 285 620 L 296 630 Q 293 611 299 603 Q 306 613 306 629 Q 313 630 313 619 Q 319 640 315 649 Z','f9ac26')
+    c.dot(300,636,9,'ffec98',15)
+    for x0 in [274,305]:
+        c.shape(rounded(x0,644,19,15,2),'352434')
+        c.stroke([(x0,648),(x0+19,648)],'c9762a',2)
+    c.shape('M 252 680 L 348 680 L 338 739 Q 335 745 321 745 L 273 745 Q 263 745 261 738 Z','5c3130')
+    c.gradient('M 257 685 L 344 685 L 334 737 L 265 737 Z',[(255,'57271f'),(267,'ac5a2d'),(284,'d47b38'),(322,'884228'),(339,'2c1b25')])
+    for j in range(10):
+        c.stroke([(257+j*.94,688+j*5),(344-j*.94,688+j*5)],'4b281f',1.5)
+    for j in range(8):
+        dx=(j-3.5)*10.5
+        c.stroke([(300+dx,688),(300+dx*.87,738)],'42242b',2.2)
+    c.bevel([(252,682),(348,682)],12,['210f20','733824','e2914f'])
+    for x0 in [265,334]:
+        c.dot(x0,711,6,'744531',13)
+    c.glow(300,632,17,'ff6f15',.96)
+    out=c.finish(968,.20,1.9)
+    ar=np.array(out,F)
+    ar[:,:,:3]+=clamp((y-405)/164)[:,:,None]*a('120a16')
+    out=img(ar).resize((600,790),Image.Resampling.LANCZOS)
+    return out
+
+def mountain_lake():
+    lake=1004
+    r=random.Random(3748)
+    rng=np.random.default_rng(4832)
+    skyim=sky(952,1861,False)
+    x=np.arange(W,dtype=F)[None,:]
+    y=np.arange(H,dtype=F)[:,None]
+    ar=np.array(skyim,F)
+    ar=mix(ar,np.roll(ar,40,0),smooth((y-324)/120)[:,:,None]*.57)
+    ar*=a((1.03,.81,1.05))
+    ar+=np.exp(-((x-1449)/1965)**2-((y-784)/251)**2)[:,:,None]*a('24091f')
+    ar+=np.exp(-((x-2115)/416)**2-((y-876)/148)**2)[:,:,None]*a('a34c1f')
+    ar-=np.exp(-((x-2221)/856)**2-((y-573)/230)**2)[:,:,None]*a('251323')
+    p=[(0,.333,.29,.67,1),(.045,.40,.33,.68,1),(.15,.456,.33,.65,.95),(.191,.43,.41,.75,1),(.24,.478,.28,.55,1),(.278,.47,.28,.72,1),(.321,.46,.35,.8,1),(.404,.342,.39,.85,1),(.42,.326,.42,1.22,1),(.441,.308,.38,1.14,.87),(.475,.344,.38,1.28,.93),(.49,.384,.3,.83,1),(.532,.42,.34,.81,1),(.568,.45,.40,.93,1),(.604,.494,.32,.91,.92),(.723,.523,.3,.68,1),(.774,.515,.4,.81,1),(.829,.473,.36,.71,1),(.88,.456,.4,.64,1),(.923,.521,.35,.61,1),(1,.363,.39,.93,1)]
+    peaks=ridge(p,seed=9346,depth=1260,base=1207,grit=.83,air=.093,light=.67)
+    pi=np.array(peaks,F)
+    pi[:,:,:3]*=a((.97,.81,.99))
+    pi[:,:,:3]+=np.exp(-((x-2010)/580)**2-((y-884)/210)**2)[:,:,None]*a('6e2733')
+    base=over(img(ar),img(pi))
+    distant=wooded_slope([(0,665),(316,849),(590,905),(985,919),(1542,948),(1977,976),(2285,910),(2494,884),(2677,873),(2880,742)],263,'43447b','9678a5',8,27,63,65,'696594',1,.51)
+    near=wooded_slope([(0,705),(231,899),(611,963),(1004,986),(1586,1003),(1865,1003),(2270,973),(2531,919),(2880,825)],746,'222b58','536899',7,47,14,67,'48547e',1,.46)
+    near2=Image.new('RGBA',(W,H))
+    d=ImageDraw.Draw(near2)
+    d.polygon([(0,968),(411,981),(767,996),(1761,1010),(2221,984),(2572,968),(2880,918),(2880,1020),(0,1020)],fill='#485887')
+    for k in range(146):
+        xx=r.uniform(0,W)
+        edge=abs(xx-W*.56)/(W*.54)
+        hh=max(15,r.uniform(15,110)*edge**1.68)
+        tree(near2,xx,1003-r.uniform(0,10),hh,r,14,'485383',67)
+    for xx,yy,wd,seed in [(477,992,65,4),(350,987,107,3),(2412,984,127,6),(2519,993,106,2),(2663,985,123,5)]:
+        home(near2,xx,yy,wd,seed,.28)
+    base=over(over(over(base,distant),near),near2)
+    ar=np.array(base,F)
+    for k in range(97):
+        xx=r.uniform(0,W)
+        yy=r.gauss(984,6)
+        rad=r.uniform(.7,2.4)
+        softlight(ar,xx,yy,rad,rad*.71,'ffd57a',.84)
+        softlight(ar,xx,yy,rad*4,rad*2,'ff8638',.31)
+    softlight(ar,2102,937,374,109,'ff6531',.29)
+    softlight(ar,1364,996,704,35,'d293b2',.13)
+    # Mirror the shore through low-amplitude capillary waves.
+    dep=H-lake
+    vy=(np.arange(dep,dtype=F)[:,None]/dep)
+    rx=fbm(W,dep,254,rng,7,.61,4)
+    ry=fbm(W,dep,442,rng,6,.61,8)
+    sx=x+rx*(2+vy*8)
+    sy=lake-1-vy*dep+ry*(1+vy*8)
+    under=cv2.remap(ar,sx,sy,cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT_101)
+    under=mix(under,a('141b49'),(.30+.47*vy)[:,:,None])
+    under+=rx[:,:,None]*a('030305')
+    under+=noise(W,dep,143,rng,2)[:,:,None]*a('040409')
+    # Patches of pale slush advance inward from the banks.
+    ice=fbm(W,dep,500,rng,7,.57,70)+.33*rx
+    side=smooth((np.abs(x-W*.48)-W*.25)/550)
+    glaze=clamp((ice*.25+side*.76+vy*.30-.60)*2.88)
+    frost=grad(vy,[(0,'aea7cf'),(.33,'7a8bd2'),(.58,'697cb5'),(1,'47598f')])
+    under=mix(under,frost,glaze[:,:,None]*.70)
+    under+=np.exp(-((x-2100)/410)**2)[:,:,None]*np.exp(-vy*3)[:,:,None]*a('562011')
+    under+=np.exp(-vy*48)[:,:,None]*a('253356')
+    ar[lake:]=under
+    for xx in [350,476,2411,2680]:
+        for j in range(50):
+            yy=lake+r.random()**1.42*124
+            rad=r.uniform(.8,9)
+            softlight(ar,r.gauss(xx,26),yy,rad,.77,'ef7c30',r.uniform(.2,.71))
+    # Asymmetrical headlands with frost veins, rock and submerged ice shelves.
+    h0=830
+    yy=np.arange(h0,H,dtype=F)[:,None]
+    ww=(H-h0)
+    arr=ar[h0:].copy()
+    patch=fbm(W,ww,230,rng,7,.53,21)
+    grains=fbm(W,ww,63,rng,5,.58,14)
+    edgeL=curve([(0,1575),(112,1474),(154,1391),(231,1347),(274,1274),(378,1249),(416,1182),(573,1146),(625,1104),(733,1081),(875,1064),(954,1055),(1265,1029),(2880,983)])
+    edgeR=curve([(0,960),(1493,989),(1923,1031),(2031,1048),(2134,1083),(2287,1093),(2334,1125),(2439,1129),(2674,1227),(2880,1262)])
+    crest=np.maximum(edgeL,edgeR)
+    crest+=fbm(W,1,138,rng,7,.65)[0]*7
+    validW=smooth((crest-1040)/65)
+    dist=(crest[None,:]-yy+7*patch+1.5*grains)
+    upper=1035+smooth((crest-1047)/288)*23
+    render=clamp((dist+14)/17)*smooth((yy-upper[None,:])/26)*validW[None,:]
+    drifts=clamp(.52+.12*patch+.08*grains+dist/236)
+    tone=mix(a('344b7e'),a('9fafd6'),drifts[:,:,None])
+    rock=mix(a('0b183c'),a('49557b'),clamp(.32+grains*.24)[:,:,None])
+    tone=mix(rock,tone,smooth((dist-3)/14)[:,:,None])
+    line=np.exp(-((dist-22)/6)**2)
+    tone+=line[:,:,None]*a('333660')
+    arr=mix(arr,tone,render[:,:,None])
+    crack=np.exp(-((dist+25+patch*6)/9)**2)*clamp(patch+.35)*validW[None,:]
+    arr+=crack[:,:,None]*a('454168')
+    pale=smooth((dist+114)/127)*smooth((yy-upper[None,:])/41)*validW[None,:]
+    arr+=pale[:,:,None]*a('0b0d21')
+    # Distant lights scatter in the ground mist.
+    ar[h0:]=arr
+    softlight(ar,563,1094,640,54,'a699d8',.16)
+    softlight(ar,2409,1084,586,41,'9276bf',.19)
+    layer=Image.new('RGBA',(W,H))
+    planted=[]
+    for k in range(166):
+        xx=r.choice([r.uniform(0,741),r.uniform(2137,2880)])
+        depth=crest[int(xx)]-1062
+        if depth<29:continue
+        yy=r.uniform(1061,crest[int(xx)]-14)
+        ht=(31+depth*.74)*r.uniform(.41,1.43)
+        planted.append((yy,xx,ht))
+    planted.extend([(1380,43,954),(1318,215,487),(1177,2754,495),(1124,2608,289),(1215,2877,659)])
+    for yy,xx,ht in sorted(planted):
+        softlight(ar,xx,yy,ht*.24,ht*.046,'132649',-.60)
+        tree(layer,xx,yy,ht,r,6,'664f78',70)
+    im=img(ar)
+    im=over(im,layer)
+    return winter_grade(bloom(im,levels=((5,.11),(21,.09),(67,.05)),threshold=164),5577)
+
+def run():
+    first=mountain_lake()
+    save(first,'lake_bg')
+    balloon=aerostat()
+    save(balloon,'balloon')
+    ar=np.array(balloon.transpose(Image.Transpose.FLIP_TOP_BOTTOM),F)
+    h,w=ar.shape[:2]
+    rng=np.random.default_rng(1881)
+    xx,yy=np.meshgrid(np.arange(w,dtype=F),np.arange(h,dtype=F))
+    nx=noise(w,h,383,rng,4)
+    ny=noise(w,h,119,rng,2)
+    ar=cv2.remap(ar,xx+nx*8,yy+ny*4,cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT)
+    ar[:,:,3]*=(.15+.21*clamp(nx+.5))
+    ar[:,:,:3]*=a((.89,.75,.94))
+    save(img(blur(ar,1.55)),'reflection')
+    export('03')
+if __name__=='__main__':run()

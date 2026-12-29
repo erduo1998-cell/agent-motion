@@ -1,0 +1,113 @@
+"""Shared-coordinate crop, light flag and inspection loupe for chapter one."""
+from studio import *
+def source_xy(p,k,u,v,x,y,w,h,U,V,z):
+ xx,yy,wx,wy=crop(cleanattr(p,k),w,h,U,V,z)
+ return x+w*((u-xx)/wx-.5),y+h*((v-yy)/wy-.5)
+def station(p,t,i,span,switch,wide,reveal):
+ # x,y of photographed hair, temple and overhead steel are all normalized in the original.
+ k=['f03','f02'][i];x=800-332*span+332*wide
+ y=523;w=mix(729,653,span)+710*wide;h=806+54*span+48*wide
+ U=[.5,.466][i]+.034*wide
+ V=[.25+.031*span,.214-.027*wide][i]
+ z=[1.89-.361*span,2.38-1.38*wide][i]
+ u,v=[(.561,.297),(.497,.202)][i]
+ state=[(.538,.262,.158,.113),(.462,.205,.081,.028)][i]
+ active=1-wide
+ body=cleanattr(p,k)
+ q=sm(t,111.05,111.78)
+ area=dict(mode=21,params=state,aux=(q*active,0,0,0))
+ # A card slides over the previous one. There is no morph between the two real shots.
+ change=(1-switch if i else -switch)
+ with p.group(x+(14 if i else 757)*change,y+(49 if i else -58)*change,s=1-.061*abs(change),rz=(.82 if i else 4.26)*change,ry=(4 if i else 19)*change,a=(sm(switch,0,.232) if i else 1-sm(switch,.54,.979))):
+  p.shade(0,0,w,h,56,.41,lift=.54)
+  if not wide:pic(p,body,0,0,w,h,56,U,V,z,**area)
+  else:
+   pic(p,body,0,0,w,h,56,U,V,z,**area)
+   pic(p,body,0,0,w,h,56,U,V,z,wide,mode=23,params=(reveal,0,0,0))
+  p.box(0,0,w,h,W,56,.4,stroke=1.6)
+  if reveal:
+   def pt(a,b):return source_xy(p,k,a,b,0,0,w,h,U,V,z)
+   # Follow the underside of the riveted beam. Stop short of the model.
+   sweep=sm(t,114.73,115.66)
+   def girder(z):
+    pos=.073+.351*z
+    return pt(pos,.346*pos-.014)
+   for j in range(42):
+    segment=(j+1)/42
+    if segment>sweep:continue
+    gain=(.446+.555*exp(-((sweep-segment)/.073)**2))*reveal
+    p.line(*girder(j/42),*girder(segment),3.9,'#b0ddff',gain)
+   xx,yy=girder(sweep)
+   p.glow(xx,yy,91,91,'#5ab9ff',.85*reveal)
+   p.circle(xx,yy,10,W,reveal)
+   p.box(0,h*.266,w,h*.465,opa('#060814',.0),0,.92*reveal,to=opa('#020710',.82),clip=(0,-h*.266,w,h),cr=56)
+   p.txt('黄昏',-w/2+82,h*.214,53,'#ffd69a',a=reveal,align='l',cut='leading',track=.084)
+   p.txt('高架桥下',-w/2+78,h*.341,83,W,a=reveal,align='l',cut='lapel')
+ return source_xy(p,k,u,v,x,y,w,h,U,V,z)
+def loupe(p,t,coords,span,turn,wide):
+ show=accent(t,111.57,112.5)*(1-accent(t,114.135,114.648))
+ if not show:return
+ # Retract the pointer for the card change while the floating lens remains in place.
+ change=sm(t,113.104,113.352)
+ grip=1.-.999*swell(t,112.876,113.083,113.341,113.572)
+ sx,sy=[mix(a,b,change) for a,b in zip(*coords)]
+ x=mix(sx,1159,show);y=mix(sy,459,show);d=(578+11*bump(t,112.375,.097)-49*sin(pi*change))*show
+ link=sm(show,.14,.93)*grip
+ dx=x-sx;dy=y-sy;l=hypot(dx,dy)
+ if l>d*.494 and link:
+  xx=x-dx/l*.476*d;yy=y-dy/l*.476*d
+  p.line(sx,sy,xx,yy,6.1,'#1d3156',.277*link)
+  p.line(sx,sy,xx,yy,2.7,'#6aacf9',link)
+  p.glow(sx,sy,126,126,'#91efff',.44*link)
+  p.arc(sx,sy,51,3.8,W,a=link)
+  p.circle(sx,sy,11,W,link)
+ with p.group(x,y,a=sm(show,.081,.6)):
+  p.glow(4,28,d*1.39,d*1.39,'#142a4c',.293*show)
+  p.shade(0,0,d,d,d/2,.64,lift=.637)
+  p.circle(0,0,d+16*show,W,show)
+  for i,k in enumerate(('f03','f02')):
+   if i and not change or not i and change==1:continue
+   u,v,z=[(.551,.266,2.604+.332*sm(t,111.55,112.38)),(.466,.21,6.02-.34*sm(t,113.32,114.09))][i]
+   # Wipe the two enlargements on the optical axis. A light sweep crosses the sunglass lenses.
+   clip=(d*(1-change),0,d,d) if i else ZERO
+   pic(p,k,0,0,d,d,d*.5,u,v,z,1,mode=22,params=(i,mix(-.35,1.45,sm(t,113.489,113.969)),0,0),clip=clip,cf=8)
+  # A short tapered tracer follows the true outline behind the ear in f03.
+  trail=swell(t,112.011,112.333,112.836,113.04)
+  if trail:
+   coords=[(.444,.191),(.471,.188),(.509,.188),(.542,.193),(.568,.203),(.585,.216),(.598,.237),(.603,.255),(.6,.274),(.59,.297),(.593,.314),(.607,.334)]
+   st=sm(t,112.05,112.681)*(len(coords)-1)
+   def point(q):
+    i=min(int(q),len(coords)-2)
+    a,b=coords[i],coords[i+1]
+    x,y=(mix(a[n],b[n],q-i) for n in range(2))
+    return (d*2.936*(x-.551),d*2.936*(y-.266)*2047/1152)
+   for j in range(31):
+    k=st-(30-j)*.159
+    if k<0:continue
+    p.line(*point(k),*point(min(st,k+.16)),2.7,'#b4d9ff',trail*.84*(j/30)**1.11)
+   p.glow(*point(st),61,61,'#6aabff',.65*trail)
+   p.circle(*point(st),7.5,W,.88*trail)
+  p.edge(0,0,d+2,d+2,(d+2)*.5,4.2,show,p.t*.157,.49,10,0)
+  p.arc(0,0,d+13,6,'#2e6efc',start=.62+.29*show+change*.12,amount=.16*show)
+  p.arc(0,0,d+13,3.5,'#8cd3ff',start=.443+.17*show+change*.28,amount=.084*show)
+ with p.group(1152,861+62*(1-show),a=sm(show,.59,.977)):
+  for j,s in enumerate(['利落短发','墨镜']):
+   a=(1-sm(change,.0,.451) if not j else sm(change,.448,1.))
+   if not a:continue
+   with p.group(0,(j-change)*59,a=a):
+    if not j:
+     p.txt('利落',-93,5,57,'#1e345e',cut='leading')
+     p.txt('短发',64,0,80,SAPPHIRE,cut='wind',accent='#37a4fd')
+    else:p.txt(s,0,0,82,SAPPHIRE,cut='camera')
+def inspect(p,t):
+ span=accent(t,111.047,112.069)
+ switch=accent(t,112.903,113.657)
+ wide=accent(t,114.131,115.122)
+ finish=accent(t,116.35,117.31)
+ reveal=sm(t,114.61,115.246)*(1-sm(t,116.214,116.881))
+ with p.group(800,523,ry=12*finish,rz=-5*finish,s=1-.276*finish,anchor=(800,523)):
+  coords=[]
+  for j in (1,0):
+   if j and switch==0 or not j and switch==1:coords.append((501,533));continue
+   coords.append(station(p,t,j,span,switch,wide,reveal))
+  loupe(p,t,coords[::-1],span,switch,wide)

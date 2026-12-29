@@ -1,0 +1,54 @@
+"""Focused cut review. Only the short review reel eases audio across discontiguous excerpts."""
+from v6 import *
+import numpy as np
+import tempfile,soundfile as sf
+reviews=[(0,638,'十秒混剪 · 开场到第一句')]
+def create():
+ path=REEL
+ assert not path.exists()
+ w,h=1440,1080
+ audio,sr=sf.read(PD/'成片音轨.wav',dtype='float32')
+ assert sr==48000
+ n=sum(b-a for a,b,name in reviews);cursor=0;mix=[];parts=[]
+ tags=';FFMETADATA1\n'
+ for j,(a,b,name) in enumerate(reviews):
+  y=audio[a*1000:b*1000].copy()
+  # Each section starts and ends between speech sounds. Fade only the excerpt boundary.
+  fi=[.001,.135][j]
+  fo=[.156,.081][j]
+  ni=round(fi*sr);no=round(fo*sr)
+  y[:ni]*=np.sin(np.linspace(0,np.pi/2,ni))[:,None];y[-no:]*=np.cos(np.linspace(0,np.pi/2,no))[:,None]
+  mix.append(y)
+  mark=f'{a//2880:02d}:{a//48%60:02d}'
+  tags+=f'[CHAPTER]\nTIMEBASE=1/48000\nSTART={cursor*1000}\nEND={(cursor+b-a)*1000}\ntitle={mark}  {name}\n'
+  parts.append(dict(name=name,master_frame=a,master_end=b,preview_frame=cursor,preview_end=cursor+b-a))
+  cursor+=b-a
+ print('Review frames',n,n/48,flush=True)
+ with tempfile.TemporaryDirectory(dir='edit')as td:
+  work=Path(td);out=work/'review.mp4';meta=work/'map.ffmeta';meta.write_text(tags)
+  sf.write(work/'audio.wav',np.vstack(mix),sr,subtype='PCM_24')
+  cmd=['ffmpeg','-v','error','-nostdin','-n','-f','rawvideo','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv','-framerate','48','-pixel_format','yuv420p','-video_size',f'{w}x{h}','-i','pipe:0',
+   '-i',work/'audio.wav','-i',meta,'-map','0:v','-map','1:a','-map_chapters','2','-vf','setsar=1','-c:v','libx264','-preset','veryfast','-crf','15','-g','96','-threads','7',
+   '-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv','-c:a','aac','-b:a','320k',
+   '-movflags','+faststart+write_colr','-video_track_timescale','48000','-movie_timescale','48000','-metadata','title=豆包工作 · 十秒开场与第一句',out]
+  enc=sp.Popen(cmd,stdin=sp.PIPE)
+  try:
+   for a,b,name in reviews:
+    read=['ffmpeg','-nostdin','-v','error','-xerror','-threads','6','-ss',f'{a/48:.9f}','-i',MASTER,'-frames:v',str(b-a),'-an','-map','0:v:0','-filter_threads','4',
+       '-vf',f'scale={w}:{h}:flags=lanczos+accurate_rnd:in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p',
+       '-fps_mode','passthrough','-threads','2','-f','rawvideo','pipe:1']
+    sp.run(read,stdout=enc.stdin,check=True);print(a,b,name,flush=True)
+  finally:enc.stdin.close();ret=enc.wait()
+  assert ret==0
+  d=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_chapters','-of','json',out]))
+  v,u=d['streams'][:2];assert int(v['nb_frames'])==n and int(u['duration_ts'])==n*1000
+  assert len(d['chapters'])==len(reviews)
+  tagged=work/'bt709.mp4'
+  sp.run(['ffmpeg','-nostdin','-v','error','-n','-i',out,'-map','0:v:0','-map','0:a:0','-map_metadata','0','-map_chapters','0','-c','copy',
+      '-bsf:v','h264_metadata=sample_aspect_ratio=1/1:colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0',
+      '-color_primaries:v','bt709','-color_trc:v','bt709','-colorspace:v','bt709','-color_range:v','tv',
+      '-video_track_timescale','48000','-movie_timescale','48000','-movflags','+faststart+write_colr',tagged],check=True)
+  tagged.rename(path)
+  save(PD/'返修选段.json',dict(file=str(path),frames=n,duration=n/48,width=w,height=h,source=digest(MASTER),segments=parts))
+ print(path,path.stat().st_size)
+if __name__=='__main__':create()

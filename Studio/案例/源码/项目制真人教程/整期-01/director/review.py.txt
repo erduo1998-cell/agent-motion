@@ -1,0 +1,33 @@
+from director.stage import *
+import sys
+from subs.overlay import apply
+from PIL import ImageFont
+def grid(part,frames,w=260,cols=5,dest=None,final=False):
+ a,b=RANGES[part]
+ if final:
+  c=cv2.VideoCapture(str(next((ROOT/'交付').glob('*.mp4'))));a=0
+ else:
+  c=cv2.VideoCapture(str(ROOT/'stage/native'/(part+'.mkv')))
+ h=round(.75*w)
+ im=Image.new('RGB',(cols*w,((len(frames)+cols-1)//cols)*(h+15)))
+ d=ImageDraw.Draw(im)
+ prior=-1
+ for i,f in enumerate(frames):
+  if f-prior>60 or prior>=f or prior<0:c.set(1,f-a)
+  else:
+   for j in range(prior+1,f):c.grab()
+  ret,m=c.read()
+  assert ret and int(c.get(1))==f-a+1,(f,a,c.get(1))
+  tmp=Image.fromarray(m[:,:,::-1])
+  if not final:tmp=apply(tmp,f)
+  x,y=(i%cols*w,i//cols*(h+15))
+  im.paste(tmp.resize((w,h),Image.Resampling.LANCZOS),(x,y))
+  d.text((x+2,y+h),str(f),fill='white')
+  prior=f
+ c.release()
+ im.save(dest or 'director/'+part+'.jpg',quality=91)
+if __name__=='__main__':
+ part=sys.argv[1]
+ if len(sys.argv)==2:fs=np.linspace(*[RANGES[part][0]+9,RANGES[part][1]-9],30).astype(int).tolist()
+ else:fs=list(map(int,sys.argv[2:]))
+ grid(part,fs)

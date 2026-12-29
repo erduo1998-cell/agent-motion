@@ -1,0 +1,243 @@
+"""把一条小金鱼从雪山带回日常。水、云、星星和有环的行星皆为实时着色。"""
+from actor import *
+from pulse import atf
+from minnow import goldie
+CINNAMON='#F39826';SAIL='#FFEABC';PEACH='#FFDA81'
+def rand(i):
+ return (sin(77.129*i+11.652)*43389.976)%1
+def bubble(p,x,y,d,a,soft=1):
+ if d<1 or a<.01:return
+ p.circle(x,y,d,'#02213B',a*.31,soft=soft)
+ p.arc(x,y,d,max(1.4,.051*d),'#A2E8F7',0,1,.375*a,soft=soft)
+ p.arc(x,y,d-1,max(1.56,.069*d),'#D6FFF9',.814,.134,.87*a,soft=soft)
+ p.arc(x,y,d-1,max(1.32,.048*d),'#F2FFDD',.313,.116,.68*a,soft=soft)
+ p.circle(x-.11*d,y-.291*d,max(1.14,.117*d),MILK,a*.58,soft=.5*soft)
+def grove(p,t,a=1,close=0,camera=0):
+ # 多层水草。越近底端失焦越强。
+ for j in range(19):
+  side=1 if j%2 else -1
+  seed=rand(j)
+  x=800+side*(417+562*seed)-81*camera
+  h=127+(402 if close else 232)*rand(j+19)+(142 if close else 50)*(x/1600)
+  w=(21+53*rand(71+j))*(1. if close else .48)
+  yy=1225
+  wave=t*(1.25+seed)+seed*32
+  bend=46*sin(wave)+20*cos(wave*.27)
+  tone=tint('#031321','#0C3D44' if close else '#146375',.55*seed+.23)
+  soft=2.2+8*seed if close else 6.5
+  base=x;h*=1.147
+  for i in range(1,14):
+   k=i/13
+   xx=base+69*sin(k*4.+wave)*k+59*sin(wave+k*7.4)+bend*k*k
+   y=1223-h*k
+   p.line(x,y+h/13,xx,y,w*(.115+.88*math.sqrt(1.-k*k*.993)),tone,a*(.69 if close else .27),soft=soft)
+   x=xx
+def water(p,f,t,a=1,drift=0,rise1=0,grass=True):
+ p.box(800,600,1605,1204,'#FFFFFF',0,a,mode=31,params=(t,drift,rise1,.0),bleed=0)
+ if grass:grove(p,t,a,0,drift)
+ dust(p,2,.85*a,243,800,556,1771,1313,-22-13*drift,-34,'#E0FCFF')
+ for i in range(27):
+  seed=rand(i*301)
+  x=(rand(i*188.283)*1828-103-100*drift+39*cos(t*1.31+seed*4.3))%1802-101
+  y=1282-((t*(52.+66*seed)+1300*rand(i*88.13))%1374)
+  d=5+25*seed**3
+  bubble(p,x,y,d,a*(.264+.36*seed),1.3)
+def afloat(p,t,x,y,d,angle=0,yaw=0,roll=0,pulse=1,speed=1,bright=1,slot='swimmer'):
+ # 保持同一尾鱼的眼睛、鳞片、腹鳍、长尾与口鼻比例。以体心旋转，尾鳍按行波摆动。
+ if d<.8:return
+ p.glow(x,y,d*.81,d*.68,'#FF8914',.18*bright,rz=angle)
+ p.glow(x,y,d*.51,d*.42,'#FFC241',.24*bright,rz=angle)
+ w=world(p,f=2650,ao=.21,amb=.55,key=(-.23,-.99,.4),edge=(1.2,.72,.22),direct=(1.11,.94,.72),sky=(.92,.737,.535))
+ with w.group(x,y,0,ry=0,rz=angle):
+  goldie(w,t,-.146*d,0,0,d,0,yaw,roll,pulse,speed)
+ p.img(w.end(slot),800,600,1600,1200)
+def disc(p,f,j,im,ix,iy,d,r=0,turn=0,amount=1):
+ # 暖铜镜筒包着两段原片，光圈内部单独裁切。
+ with p.group(ix,iy,rz=r,ry=turn,s=max(.01,d/543),a=amount):
+  p.glow(0,39,473,427,BLACKWATER,.92)
+  p.circle(0,5,578,'#0B1020',rim=6)
+  for diameter,size,col in [(574,6.8,'#183543'),(564,5,'#E6C790'),(547,10,'#62382A'),(525,8,'#C48B49')]:
+   p.circle(0,0,diameter,col,stroke=size)
+  p.arc(0,0,548,11,CIT,.32+.004*f*(-1 if j else 1),.895,.73,ticks=111,weight=.098)
+  cover(p,im,0,0,511,511,255,pan=(.335,.42) if j else (.5,.327))
+  p.arc(0,0,520,6,SAIL,.83,.23,.88)
+  p.arc(0,0,567,2.34,MILK,.265,.131,.93)
+  p.circle(-165,-126,86,MILK,.086,soft=5)
+  p.line(-201,-112,-128,-184,22,MILK,.15,soft=12)
+BLACKWATER='#001B31'
+def cxy(u):
+ th=-.684-4.889*u
+ return 800+288*cos(th),516+299*sin(th),math.degrees(th-pi*.5)
+def shineC(p,t,u,bright,hand=1):
+ if hand<=.002 or u<=.0:return
+ x,y0,angle=cxy(u)
+ for w,alpha,col,soft in [(100,.19,'#F5981A',52),(77,.52,'#DE5617',17),(69,1,'#C75C17',0),(59,1,'#F5AD37',0),(38,.93,'#FFE8A6',4),(14,.7,'#FFFFDF',7)]:
+  with p.group(800,516,sy=299/288):
+   p.arc(0,0,576+w,w,col,.25-.684/tau-.7781*u,.7781*u,alpha*hand,soft=soft)
+ # 金屑从鱼鳍上扬起，沿轨迹轻微扩散。
+ for i in range(139):
+  r=rand(i*91+4)
+  a=rand(i*11.35)
+  z=rand(i*13.89)
+  if a>u:continue
+  scatter=49+82*bright
+  x,y,ang=cxy(a)
+  g=1.-sm(u-a,.11,1)*.724
+  x+=(r-.5)*scatter*(1.+.55*cos(t*3.04+r*6.96))
+  y+=(z-.5)*scatter-63*sin((u-a)*.95)
+  p.circle(x,y,(3+6*r)*(.88+.35*sin(t*6.3+i*2.382)),SAIL,g*hand*.85,soft=.66)
+def letter(p,t):
+ f=atf(p);ts=p.t
+ xi=sm(f,15442,15484);lead=sm(f,15458,15522)
+ left=pop(f,15496,15532,1.12);right=pop(f,15535,15572,1.12)
+ split=sm(f,15618,15770);escape=sm(f,15602,15630)
+ hook=sm(f,15631,15735)
+ wave=sm(f,15735,15763)
+ write=lin(f,15763,15874)
+ u=write-.043*sin(write*tau)
+ flit=sm(f,15865,15919)
+ water(p,f,ts)
+ if xi<1:
+  with p.group(800,600,s=1+.158*xi,anchor=(800,600),a=1-xi):
+   imagine(p,270.806)
+ if split<1:
+  for j in (0,1):
+   side=2*j-1
+   k=sm(f,15448+19*j,15503+20*j)
+   if k<=0:continue
+   g=left if not j else right
+   xx=800+side*(366-59*(1-k)+498*split)
+   yy=415+548*(1-k)-181*split+9.5*sin(f*.027+3*j)
+   d=513+57*g-290*split
+   roll=(42-84*j)*(1-k)+side*48*split
+   im=bvideo(p,3.59+.74*sm(f,15464,15649)) if j else avideo(p,1.77+2.46*lin(f,15454,15627))
+   disc(p,f,j,im,xx,yy,d,-side*1.86,roll,k*(1-sm(split,.49,1)))
+   if g>0:
+    with p.group(xx,yy+375-112*split,s=max(.031,g),a=k*(1-sm(split,.03,.76)),ry=-51*(1-sm(g))):
+     mark(p,'AB'[j],0,0,136,MILK,sm(g))
+     p.line(-137,0,-97,0,4,CIT)
+     p.line(97,0,137,0,4,CIT)
+ if write>0:
+  intro=sm(f,15862,15877)
+  p.glow(800,516,724,655,'#FF9513',.18*intro)
+  with p.group(800,516,s=1+.58*flit,anchor=(800,516)):
+   shineC(p,ts,u,1+flit,1-flit)
+ if f>15602:
+  xx=inter(f,15601,462,15641,648,15688,955,15718,1101,15763,cxy(0)[0])
+  yy=inter(f,15601,413,15638,523,15695,460,15733,383,15763,cxy(0)[1])
+  angle=inter(f,15601,18,15648,-3,15697,-29,15725,-75,15763,cxy(0)[2])
+  d=inter(f,15602,47,15630,196,15686,327,15763,258,15831,202,15874,224,15919,363)
+  if f>=15763:
+   xx,yy,angle=cxy(u)
+   angle=mix(angle,-358.,flit)
+   xx+=111*flit;yy-=222*flit
+  if f<15763:
+   for i in range(14):
+    r=rand(i);b=(ts*.79+rand(i*101))%1
+    bubble(p,xx-60-b*287,yy-126*b+(r-.5)*119,3+12*r,sin(pi*b)*.82*escape*(1-wave))
+  afloat(p,ts,xx,yy,d*escape,angle,-9+4*hook,12*sin(ts*3.13),1,1.533)
+ grove(p,ts,.87*xi,1)
+ lower(p)
+
+
+def needle(p,x,y,z,dev=0,glow=1,ink=PEACH):
+ d=z
+ with p.group(x,y,rz=dev):
+  p.glow(0,0,d*2.25,d*2.25,ink,.43*glow)
+  for i in (0,90):
+   p.glow(0,0,3.1*d,d*.179,ink,.63,rz=i)
+   p.box(0,0,d*.091,d,ink,d*.044,.71,rz=i)
+  p.circle(0,0,.25*d,MILK,.86,soft=.9)
+def constellation(p,f):
+ # 视觉方向的选择是三条星轨，不再抛出三块按钮。
+ pick=sm(f,16537,16583)
+ fade=1-sm(f,16591,16635)
+ if fade<.006:return
+ paths=[
+ [(731,548),(555,411),(378,381),(239,196),(129,233)],
+ [(766,543),(836,412),(1068,391),(1179,195),(1394,117)],
+ [(758,615),(966,779),(1192,681),(1317,837),(1410,788)]]
+ for i,points in enumerate(paths):
+  t0=16428+i*22
+  on=sm(f,t0,t0+41)
+  if on<=0:continue
+  lit=(.81-.6*pick if i else .87+.11*pick)*fade
+  with p.group(800+31*pick,600+46*pick,rz=2.9*pick,anchor=(800,600),s=1+.08*pick,a=lit):
+   for j,((x,y),(u,v)) in enumerate(zip(points[:-1],points[1:])):
+    q=sm(f,t0+8.84*j,t0+15.5+8.84*j)
+    if q<=0:continue
+    p.line(x,y,mix(x,u,q),mix(y,v,q),2.8,SAIL,.585)
+    needle(p,mix(x,u,q),mix(y,v,q),(32 if j<3 else 62)*pop(q),sin(.062*f+j)*12,lit,SAIL)
+def flight(p,t):
+ f=atf(p);ts=p.t
+ # 左转、蓄力、冲出水面；升空时滚转相机。月面升高，环状行星转入。
+ launch=sm(f,15947,16031);jump=sm(f,16004,16090);cross=sm(f,16036,16121)
+ night=sm(f,16121,16278);drift=lin(f,15919,16646)
+ approach=sm(f,16155,16290);orbit=sm(f,16263,16425)
+ over=sm(f,16485,16622)
+ w=0 if f<16035 else sm(f,16035,16048)
+ x=inter(f,15919,cxy(1)[0]+111,15962,1151,16027,824,16068,612,16114,411,16158,444,16219,507,16286,691,16378,972,16444,769,16574,729,16645,422)
+ y=inter(f,15919,cxy(1)[1]-222,15949,517,16006,762,16066,401,16113,272,16163,414,16259,659,16331,784,16418,521,16487,614,16531,553,16645,567)
+ ang=inter(f,15919,2,15972,-23.1,16015,23,16061,51,16104,5,16150,15,16224,19,16295,24,16351,-36,16396,37,16451,-18,16478,-9,16522,15,16539,22,16554,-8,16603,6,16643,-11)
+ yaw=inter(f,15919,-5,15969,-157,16021,-174,16109,-159,16150,-7,16264,9,16317,11,16380,-98,16419,-175,16476,-132,16514,-34,16550,-118,16584,-166,16624,-175)
+ d=inter(f,15919,363,15943,438,15998,419,16053,565,16116,331,16156,423,16241,291,16288,223,16362,507,16430,414,16473,306,16595,299,16643,246)
+ y+=14.31*sin((f-15919)*.0517)
+ ang+=2.2*sin((f-15919)*.127)
+ walk=(f-15919)/60
+ if w>0:
+  p.box(800,600,1604,1203,'#073149',0,1,mode=32,params=(walk,drift*2.47,night,walk*.319),aux=(0,0,0,0),bleed=0)
+  sun=1-sm(f,16116,16222)
+  p.glow(1179,399,627,454,'#FFD98F',sun*.319)
+  if approach>0:
+   # 从太阳后的胶片小点走近到一颗带环的星体。
+   sz=346+918*approach+393*orbit
+   xx=1392-334*approach-1853*orbit
+   yy=654-272*approach+32*sin(ts*2)-105*orbit
+   p.glow(xx,yy,sz*.69,sz*.76,'#EB7173',.296*approach)
+   p.box(xx,yy,sz,sz,MILK,0,approach,mode=33,rz=-18-7*approach+11*orbit,params=(walk,.36+.051*sin(walk),0,0),bleed=0)
+  if night:
+   for i in range(47):
+    r=rand(i*72.61);speed=.71+134*r**3
+    px=(rand(i*1.755)*1792-speed*(walk-3.9))%1851-141
+    py=(rand(i*15.92)*1363+67*(walk-4.73))%1434-163
+    scale=14+55*r**8
+    with p.group(a=night*(.31+.23*sin(ts*2.68+9.21*i))):
+     needle(p,px,py,scale,35*r-17,.851,SAIL if i%2 else '#BBE0FF')
+  if f<16136:
+   waterline=-.084+1.18*cross
+   p.box(800,600,1604,1203,MILK,0,1,mode=34,params=(ts,launch*.73,.02,waterline),bleed=0)
+  dust(p,41,.83*night,112,800,592,1958,1424,-47,74,'#D3E2FF')
+ if w<1:
+  water(p,f,ts,1-w,launch*.73,.02*launch)
+  grove(p,ts,.87*(1-w),1,launch*.88)
+ if f<16090:
+  for i in range(18):
+   u=(walk*.812+rand(i*19.85))%1.
+   dx=(92*u+55)*cos(radians(yaw))
+   bubble(p,x-dx*2-66*u,y-258*u+(rand(i)-.5)*119,3+rand(i)*21,.743*sin(pi*u)*(1-cross))
+ if 16061<f<16145:
+  # 空抛水滴受重力重新落回浪面，破水位置以视线交点为准。
+  s=max(.001,(f-16061)/60)
+  for i in range(213):
+   pos=rand(i+.22);pow1=rand(i*41.13)
+   q=s-.16*rand(i*61.231)
+   if q<=0:continue
+   x0=596+187*(pos-.5)+q*(1298*(pos-.5)-89)
+   y0=401-q*(578+792*pow1)+2112*q*q+567*rand(i*61.231)**2
+   if y0>1256:continue
+   r=(1.97+12.279*pow1**6)
+   p.line(x0,y0,x0+(.491-pos)*r*2.1,y0+r*(.815-q)*2.2,r,SAIL,.79*(1-sm(q,.34,.85)),soft=.07*r)
+   if i%7==1:bubble(p,x0,y0,1.74*r,.72,soft=.57)
+ if f>16427:constellation(p,f)
+ if night>0:
+  for i in range(56):
+   g=rand(i*3.52)
+   q=(ts*.773+rand(i*.49))%1.
+   a=ang+13*sin(g*7.+q*3.4)
+   dx=-d*(.47+q*.82)*cos(radians(yaw))
+   px=x+dx*cos(radians(a))
+   py=y+dx*sin(radians(a))+q*97*(g-.49)+52*q*q
+   p.circle(px,py,(3+8*g)*(1.-q)+1,CIT,night*math.sin(q*pi)*.74,soft=1.08)
+ afloat(p,ts,x,y,d,ang,yaw,14*sin(ts*2.17),.95+.18*sin(ts*2.11),1.533)
+ lower(p,.98)
+

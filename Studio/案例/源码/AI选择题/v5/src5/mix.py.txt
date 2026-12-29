@@ -1,0 +1,103 @@
+"""在第四版分轨上挪动剪口。不把已经限幅或 AAC 编码过的成片再混一次。"""
+from cut import *
+sys.path.insert(0,str(P/'music'))
+from meter import *
+def envelope(x,dots):
+    return np.interp(x,*zip(*dots)).astype('f')
+def ride(x,a,points):
+    return x*db(envelope(a+np.arange(len(x))/Z,points))[:,None]
+def sine(n):
+    return (np.sin(np.linspace(0,np.pi/2,n))**2).astype('f')[:,None]
+def edits(x,i):
+    out=np.zeros_like(x)
+    for a,b,c,d in cutpieces():
+        if c is None:continue
+        out[a*Z:b*Z]=x[c*Z:d*Z]
+    if i==1:
+        # f6615 之后只有句间气声。留下“小金鱼”的自然尾音。
+        for f in [remap(a) for a,b in OMIT]:
+            out[f*Z-1152:f*Z]*=sine(1152)[::-1]
+            out[f*Z:f*Z+456]*=sine(456)
+        for a,b in [(5057,5798),(6739,7025),(924,1165)]:
+            out[a*Z:b*Z]=0.
+            out[(a-1)*Z:a*Z]*=sine(Z)[::-1]
+            out[b*Z:(b+1)*Z]*=sine(Z)
+    if i==4:
+        f=remap(6618)
+        out[f*Z-5600:f*Z]*=sine(5600)[::-1]
+    if i==6:
+        # 点字落键余声和眼泪落地都完整，后者在“画”说完后 1/15 秒。
+        out[(B-10)*Z:(B+21)*Z]=x[(B-10)*Z:(B+21)*Z]
+        out[(B+GAP)*Z:(B+GAP+24)*Z]=0.
+        out[6840*Z:7001*Z]=x[6840*Z:7001*Z]
+    if i==7:
+        # 保留自然机芯底噪的最后 240 毫秒，从有声处进入短空拍。
+        n=12*Z
+        out[B*Z-n:B*Z]*=sine(n)[::-1]
+        out[(B+GAP)*Z:(B+GAP)*Z+n]*=sine(n)
+    if i==5:
+        # 旧旋律在 f940 左右由 D 转 E。新的 6 拍出现在 D 音的尾巴上。
+        out[928*Z:931*Z]*=sine(3*Z)[::-1]
+        out[1147*Z:1153*Z]*=sine(6*Z)
+        def stage(n):
+            return sf.read(f'build/performance/{n:02d}/stage.wav',dtype='float32')[0]
+        y=ride(stage(8),914,[(914,-5),(925,-1.2),(933,1.1),(953,1.5),(984,2),(1006,1.6),(1042,1.75),(1078,2.05),(1096,2.2),(1132,1.06),(1145,-1.4),(1163,-10.6),(1176,-17.)])
+        out[914*Z:1176*Z]+=y
+        # 留下 6691 之前旧曲的起伏，重写金鱼到哭腔的过门，在原来的泪滴落点接回。
+        out[6686*Z:6691*Z]*=sine(5*Z)[::-1]
+        out[6691*Z:6923*Z]=0.
+        out[6923*Z:6932*Z]=x[6923*Z:6932*Z]*sine(9*Z)
+        out[6932*Z:7050*Z]=x[6932*Z:7050*Z]
+        y=ride(stage(9),6660,[(6660,-10),(6691,-8.55),(6718,-9.27),(6739,-10.04),(6756,-8.29),(6788,-7.32),(6847,-7.53),(6882,-8.53),(6911,-8.5),(6944,-10)])
+        out[6660*Z:6951*Z]+=y
+    return out
+
+def assemble():
+    # 交付只有 MP4 一条。8 个分轨与总混属于可返工的项目。
+    old=V4/'mix';here=P/'mix'
+    total=np.zeros((N*Z,2),'f')
+    summ=np.zeros_like(total)
+    v=np.zeros_like(total)
+    info={}
+    for i in range(1,9):
+        f=next(old.glob(f'{i:02d}-*.wav'))
+        x,s=sf.read(f,dtype='float32')
+        assert s==S and len(x)==N*Z
+        summ+=x
+        y=edits(x,i)
+        if i==6 and Path('src5/foley5.py').exists():
+            from foley5 import play
+            play(y)
+        if i==5:m=y
+        if i<=3:v+=y
+        assert np.max(np.abs(y))<.992
+        total+=y
+        info[f.stem]=dict(max_db=float(gain(abs(y).max())),length=len(y))
+        sf.write(here/f.name,y,S,subtype='PCM_24')
+    prev=read(old,[9])
+    print('Old max residual',np.max(np.abs(summ-prev)))
+    assert np.max(np.abs(summ-prev))<.00001
+    # 恢复整段已混好的 24bit 舍入结果，使未编辑段保持位对位一致
+    for a,b,c,d in cutpieces():
+        if c is None:continue
+        for lo,hi in [(0,914),(1183,5055),(5800,6660),(7060,11272),(11495,N)]:
+            l,r=max(lo,a+(2 if a else 0)),min(hi,b-(2 if b<N else 0))
+            if l>=r:continue
+            target=total[l*Z:r*Z]
+            ref=prev[(l-a+c)*Z:(r-a+c)*Z]
+            assert np.max(np.abs(target-ref))<.00001,(l,r)
+            target[:]=ref
+    print('peak',gain(abs(total).max()))
+    assert np.max(np.abs(total))<=.825
+    for a,b in [(11,15.4),(15.5,19.2),(19.4,22),(112.4,115.4),(188.10,189.6),(216.82,220.74)]:
+        q=lu(avg(power(m[round(a*S):round(b*S)])))
+        print(a,b,'music max M',round(q.max(),2),'median',round(np.median(q),2))
+    vv=power(v);mm=power(m)
+    info['人声与音乐']=report(vv,mm,[(0,318),(0,15.4),(19.3,26.8),(110.6,117.5),(186,191)])
+    print(info['人声与音乐'])
+    save(here/'分轨.json',info)
+    sf.write(here/'09-完整混音.wav',total,S,subtype='PCM_24')
+    for i in [1,2]:
+        stem=read('mix',[i+1])
+        sf.write('build/voice%d.wav'%i,stem.mean(axis=1),S,subtype='PCM_24')
+if __name__=='__main__':assemble()

@@ -1,0 +1,64 @@
+"""Thirty-fps, complete screen, native YUV. Delivery MP4 for AVFoundation and exact YUV master in Matroska."""
+from plates import *
+from bisect import bisect_right
+import math,sys,functools
+cv2.setNumThreads(1)
+clips=[
+ ('toggle',1,35.4,108, [ 'chat','work','work_avatar','work_clear' ], '从对话切换到工作，落在工作空输入栏。'),
+ ('voice',1,334.8,570,['attach_both_bar','dictate','recognizing','sent'], '保留原摄完整口述窗口，含进入语音、语音过程、识别中和消息已发送。'),
+ ('models',1,382.0,180,['auto_input','menu_top','menu_offer','menu_hover','selected_input'], '自动按钮、限时优惠、滚动与 MiniMax M4 高选中反馈。'),
+ ('drop',1,327,63,['attach_srt','attach_both','attach_both_bar'],'SRT 已在输入框，音频加入，停在双文件。'),
+ ('expand',2,7.0,162,['generation_capsule'],'展开图片生成记录，打开真实图片预览并切换图片。'),
+ ('gallery',2,15.8,138,[],'展开成组纸艺图片，含字纹、烟雾、地球和宇航员工作层。'),
+ ('search',1,476.9,99,['search','keyword'],'搜索资料状态和结果条交替，尾部回到搜索。'),
+ ('send_install',1,57.8,60,['install_draft','install_command'],'实际自动模式安装指令发送，未重新拼接选型。'),
+ ('install_steps',1,224.8,99,['install_steps'],'展开安装记录至安装回执，保留自然滚动。'),
+ ('generation',2,35.7,81,['generation'],'完整生成列表向下滚动，保留标题与右侧产品摘要。'),
+ ('smoke',2,20.3,171,[],'点击生成材料，切换纹理预览。'),
+ ('search_result',1,479.9,69,['search','keyword'],'搜索与参考六篇资料的反馈，和 v1 资料查询序列起点相同。'),
+ ('sent_rest',1,353.8,78,['sent','sent_request','sent_audio','sent_srt'],'无缝接 voice，等待气泡滚动落位与状态更新。'),
+ ('artemis',1,486.7,117,['artemis'],'从核对画面要求到梳理阿尔忒弥斯 2 号相关素材。'),
+]
+@functools.cache
+def times(k):
+ a=subprocess.check_output(['ffprobe','-loglevel','error','-select_streams','v:0','-show_entries','packet=pts','-of','csv=p=0',src[k-1]['path']],text=True)
+ return sorted(int(n.split(',')[0]) for n in a.splitlines() if n and n.split(',')[0].isnumeric())
+def proc(k,start,n,both=True):
+ filt=f'[0:v:0]setpts=PTS-{round(start*600)},fps=30:start_time=0:round=up,trim=end_frame={n},setsar=1,split=3[bg][names][person];'
+ for (label,(x,y,w,h)),raw,layer,w2,h2 in zip(MASKS.items(),['names','person'],['nm','av'],[20,14],[50,6]):
+  filt+=f'[{raw}]crop={w}:{h}:{x}:{y},scale={w2}:{h2}:flags=area,gblur=sigma=1.1:steps=3,scale={w}:{h}:flags=bicubic,setsar=1[{layer}];'
+ filt+='[bg][nm]overlay=84:946:format=yuv420:shortest=1[bg2];[bg2][av]overlay=8:1772:format=yuv420:shortest=1,setsar=1'
+ filt+=',split=2[delivery][master]' if both else '[master]'
+ cmd=['ffmpeg','-loglevel','error','-nostdin','-threads','3','-filter_complex_threads','2','-copyts','-ss','%.6f'%max(0,times(k)[bisect_right(times(k),round(start*600))-1]/600-.22),'-t','%.6f'%(n/30+1.70),'-i',src[k-1]['path'],'-filter_complex',filt]
+ return cmd
+def render(spec):
+ name,k,start,n,labels,txt=spec
+ static=[x for x in MASKS.values()]
+ ta=times(k);pts=[ta[bisect_right(ta,round(start*600)+i*20)-1] for i in range(n)]
+ span=round(start+n/30,6)
+ mp4=Path('video')/(name+'.mp4');master=Path('lossless')/(name+'.mkv')
+ timing=dict(id=name,source=k,in_s=start,out_s=span,frames=n,src_pts_600=pts,description=txt,mp4=str(mp4),master=str(master),rois={s:v1[s]['crop_xywh'] for s in labels})
+ common=['-an','-sn','-dn','-map_metadata','-1','-map_chapters','-1','-fps_mode','passthrough','-threads','3','-c:v','libx264','-pix_fmt','yuv420p','-color_range','tv','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-g','30','-bf','0','-refs','2','-x264-params','scenecut=0:ipratio=1.0:aq-mode=0:no-deblock=1']
+ if not (mp4.exists() and master.exists()) or "--refresh" in sys.argv:
+  cmd=proc(k,start,n)
+  cmd+=['-map','[delivery]']+common+['-profile:v','high','-level:v','5.1','-preset','veryfast','-qp','1','-movflags','+faststart','-video_track_timescale','600','-y',str(mp4.with_suffix('.writing.mp4'))]
+  cmd+=['-map','[master]']+common+['-preset','veryfast','-qp','0','-y',str(master.with_suffix('.writing.mkv'))]
+  subprocess.run(cmd,check=True)
+  for p in [mp4,master]:
+   tmp=p.with_suffix('.writing'+p.suffix)
+   tmp.replace(p)
+ for p in [mp4,master]:
+  actual=json.loads(subprocess.check_output(['ffprobe','-loglevel','error','-count_packets','-show_entries','stream=codec_type,codec_name,width,height,profile,avg_frame_rate,nb_read_packets,color_space,color_range,color_transfer,color_primaries,pix_fmt','-of','json',str(p)]))['streams']
+  assert len(actual)==1 and actual[0]['codec_type']=='video',actual
+  z=actual[0]
+  assert (int(z['nb_read_packets']),z['width'],z['height'],z['color_space'],z['color_transfer'],z['color_primaries'],z['color_range'],z['pix_fmt'],z['avg_frame_rate'])==(n,3024,1898,'bt709','bt709','bt709','tv','yuv420p','30/1'),(name,z)
+  with p.open('rb') as f:ht=hashlib.file_digest(f,'sha256').hexdigest()
+  timing[p.suffix[1:]+'_sha256']=ht
+ from cues import attach_cues
+ attach_cues(timing)
+ Path('video/'+name+'.json').write_text(json.dumps(timing,ensure_ascii=False,indent=2)+'\n')
+ print(name,start,span,n,mp4.stat().st_size,master.stat().st_size,flush=True)
+ return timing
+if __name__=='__main__':
+ for a in clips:
+  if not sys.argv[1:] or a[0] in sys.argv[1:]:render(a)

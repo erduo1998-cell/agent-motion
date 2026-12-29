@@ -1,0 +1,163 @@
+
+float3 powder(float2 p,float a) {
+ float2 f=fract(p),ip=floor(p);
+ float3 val=float3(.0);
+ for(int i=-1;i<=1;++i)for(int j=-1;j<=1;++j){
+  float2 off=float2(i,j);
+  float2 cell=ip+off;
+  float z=hash21(cell);
+  if(z<a)continue;
+  float2 d=off+.09+.82*float2(hash21(cell+173.),hash21(cell+19.))-f;
+  float h=exp(-dot(d,d)*(300.+1550.*(1.-z)));
+  float ray=bell(d.x*119.)*bell(d.y*12.)+bell(d.y*144.)*bell(d.x*8.);
+  float mini=exp(-dot(d,d)*83.);
+  val+= mix(float3(.55,.83,1.),float3(1.,.81,.49),hash21(cell+18.))*(h+.16*mini+.32*ray*z)*(.1+.5*z);
+ }
+ return val;
+}
+float mbm(float2 p,int oct) {
+ float a=.525,s=0.;
+ for(int i=0;i<oct;i++){
+  s+=a*noise(p);a*=.497;
+  p=float2(1.793*p.x-1.09*p.y+66.,1.09*p.x+1.793*p.y+13.);
+ }
+ return s;
+}
+// 下潜。抬头时一整层波面掠过取景口，光柱跟随水面的折射。
+float3 pool(float2 uv,float4 args,float4 b) {
+ float t=args.x;
+ float2 pq=(uv-.5)*float2(1.333333,1.);
+ pq+=float2(args.y*.18,-args.z*.13);
+ float2 sun=float2(.258,-.49);
+ float2 hit=pq-sun;
+ float3 bright=float3(.654,.897,.772);
+ float3 deep=float3(.008,.034,.101);
+ float3 blue=float3(.019,.236,.313);
+ float d=length(float2(hit.x*.82,hit.y*1.18));
+ float3 c=mix(deep,blue,1.-smoothstep(.12,1.32,d));
+ float2 q=float2(pq.x+.041*t,pq.y);
+ float w=mbm(float2(q.x*3.,q.y*2.6-t*.04),4);
+ float s=hit.x/(1.1+hit.y)+.13;
+ float x1=s*15.+.33*sin(3.*s+.17*t)+.057*t;
+ float rays=mbm(float2(x1+.083*w,.134*t),4);
+ rays=pow(rays+.055,3.9);
+ c+=bright*exp(-d*1.89)*(.18+1.48*rays+.46*bell(s*4.66));
+ float2 aqua=float2(pq.x*5.,1.8/(pq.y+.66))+.15*t;
+ float ca=mbm(aqua*1.4+1.11*w,4);
+ float ca2=mbm(aqua*1.65-.65*ca-float2(.34*t,.0),3);
+ float wave=pow(1.-abs(ca-ca2),11.);
+ c+=bright*(.098+.63*wave)*(1.-smoothstep(.0,.41,uv.y))*(.45+.66*bell(s*2.2));
+ c+=bright*.39*exp(-d*d*16.);
+ c*=.67+.46*w;
+ c+=float3(.15,.49,.591)*smoothstep(.66,.97,w)*.38;
+ c*=1.-.34*smoothstep(.36,.789,length(pq));
+ return c;
+}
+// 云层向相机后方移动，远处保留一小块夕阳的光。
+float3 highsky(float2 uv,float4 a,float4 b) {
+ float t=a.x,flight=a.y,night=a.z,crank=a.w;
+ float2 q=(uv-.5)*float2(1.333333,1.);
+ float2 r=float2(q.x-.28*cos(crank),q.y+.121*sin(crank));
+ float2 n=q+float2(flight*.11,night*.16+.024*sin(t*.5));
+ float2 sun=float2(.41-.48*night,-.146+.876*night);
+ float d=length(sun-q);
+ float hue=pow(saturate(uv.y+.04),1.14);
+ float3 c=mix(float3(.096,.326,.515),float3(.949,.718,.491),hue);
+ float edge=smoothstep(.05,1.,night);
+ float2 ad=n*float2(1.23,.93);
+ ad=float2(ad.x*.89+ad.y*.421,-.421*ad.x+.89*ad.y);
+ float w=mbm(ad*3.33+.02*t,5),gas=mbm(ad*float2(3.6,6.9)+.42*w+float2(.041*t,.105*t),5);
+ float3 cosmo=float3(.021,.023,.082)+float3(.071,.122,.232)*(.26+.72*w);
+ float arc=exp(-pow(abs(ad.y+.37-.21*sin(ad.x*2.18))*3.16,2.0));
+ cosmo+=pow(.28+w,3.)*(float3(.15,.22,.39)*gas+float3(.383,.119,.2)*w*w)*arc;
+ cosmo+=pow(1.-abs(.714-gas),7.)*arc*float3(.235,.12,.086);
+ c=mix(c,cosmo,edge);
+ c+=float3(1.,.735,.47)*(exp(-d*d*4.28)*.657+bell(d*7.5)*.38+.19*bell(d*13.)+.71*(1.-smoothstep(.055,.058,d)))*(1.-edge);
+ if(night>.02){
+  float2 st=(n+float2(.22,.12))+.054*float2(crank,t*.31);
+  float2 q1=st*33.;float z=hash21(floor(q1));
+  float core=bell(length(fract(q1)-.5)*(6.4+19.*z));
+  float2 q2=st*146.;float z2=hash21(floor(q2));
+  float2 s2=fract(q2)-.5;float micro=exp(-dot(s2,s2)*80.)*pow(z2,5.)*.627;
+  c+=edge*(powder(st*8.,.54)+float3(.74,.829,1.)*(core*pow(z,5.9)*(.44+.4*sin(.8*t+236.*z))+micro));
+ }
+ if(night<.999){
+  float2 far=1.83*(q+float2(.063*t+flight*.011,-.095*night-.032*t));
+  float2 cloud=far*float2(1.75,3.73);
+  float density=mbm(cloud+.54*w,6);
+  float sea=pow(saturate(uv.y),3.);
+  float partial=mbm(cloud*2.73+t*.017,4);
+  float h=density+.16*partial+.39*sea;
+  float light=1.-smoothstep(.0,.41,h-.549);
+  float3 pink=mix(float3(.192,.212,.284),float3(.99,.761,.58),light);
+  pink+=float3(.98,.72,.49)*bell((h-.587)*16.)*.246;
+  c=mix(c,pink,(1.-edge)*smoothstep(.548,.673,h)*.872);
+ }
+ c*=1.-.446*smoothstep(.301,.96,length(q));
+ return c;
+}
+// 环带和本体按视线的深度关系作遮挡。环的阴影落在有纹理的球面上。
+float4 planet(float2 uv,float4 x,float4 tint){
+ float t=x.x,turn=x.y;
+ float2 u=(uv-.5)*4.45;
+ float3 ro=float3(u,4.);
+ float3 rd=float3(0.,0.,-1.);
+ float3 L=normalize(float3(-.872,-.47,.426));
+ float3 plane=normalize(float3(.0,-1.,turn));
+ float2 q=u;
+ float disc=length(q);
+ float z=sqrt(max(0.,1.-dot(q,q)));
+ float3 N=normalize(float3(q,z));
+ float3 col=float3(.0);
+ float aa=length(fwidth(q));
+ float al=1.-smoothstep(1.-aa,1.+aa,disc);
+ float inRing=ro.y/turn;
+ float3 coord=float3(q,inRing);
+ float r=length(coord);
+ float2 st=float2(atan2(N.x,N.z)*1.66+t*.083,dot(plane,N)*24.);
+ float cloud=mbm(st*float2(2.3,.5),3)-.5;
+ float lines=noise(float2(st.y*.67+cloud*1.081,.72));
+ float stripes=1.-noise(float2(st.y*5.37+cloud*1.8,11.3));
+ float ridges=mbm(float2(st.x*3.,st.y*1.271+cloud*1.32),4);
+ float light=dot(N,L);
+ float edged=saturate(1.-N.z);
+ float lum=pow(saturate(light+.081),.924);
+ float3 ice=mix(float3(.52,.259,.137),float3(1.,.863,.582),saturate(.79*lines+.242*cloud+.26*ridges+.111*stripes));
+ float tt=dot(-N,plane)/dot(L,plane);
+ float rr1=length(N+tt*L);
+ float cast=(1.-smoothstep(1.877,1.947,rr1))*smoothstep(1.17,1.245,rr1)*float(tt>0.);
+ col=ice*(.072+1.017*lum)*(1.-.56*cast);
+ col+=float3(.157,.142,.226)*(.115+.238*(1.-lum)+.81*pow(edged,3.));
+ col+=float3(1.,.69,.283)*pow(edged,1.77)*lum*.49;
+ if(r<2.08&&r>1.127&&(inRing>=z||disc>=1.)){
+  float fine=.42+.58*noise(float2(r*273.,3.9));
+  float band1=smoothstep(1.151,1.17,r)*(1.-smoothstep(1.64,1.654,r));
+  float band2=smoothstep(1.68,1.697,r)*(1.-smoothstep(1.973,1.999,r));
+  float a=(band1+band2)*(.44+.53*fine)*(.51+.49*noise(float2(r*51.,.715)));
+  float shade=dot(coord,L)<0.?smoothstep(.97,1.11,length(coord-L*dot(coord,L))):1.;
+  float3 co=mix(float3(.746,.40,.212),float3(1.,.92,.674),fine)*(.091+shade*.935);
+  col=(co*a+col*al*(1.-a))/max(.0001,al+(1.-al)*a);
+  al+=(1.-al)*a;
+ }
+ return float4(col*al,al);
+}
+
+
+// 浪线从顶端掠过镜头。上边是迎光的浪尖，浪下有相同的折射光柱。
+float4 surfacefilm(float2 p,float4 args){
+ float t=args.x,phase=args.w;
+ float2 q=p;
+ float a=noise(float2(p.x*11.+t*.779,t))-.5;
+ float edge=phase+.014*sin(18.*p.x-4.2*t)+.023*sin(7.*p.x+.81*t)+.039*a+.011*noise(float2(p.x*61.-t*2.,t));
+ float d=p.y-edge;
+ float al=smoothstep(-.003,.001,d);
+ if(al<.0001)return float4(0.);
+ q.y=max(.0,d);
+ q.x+=.022*bell(d*12.)*sin(131.*d+a*33.);
+ float3 c=pool(q,args,float4(0.));
+ float reflect=exp(-d*32.)*noise(float2(31.*p.x,d*189.+a+t*2.75));
+ c+=float3(.51,.793,.817)*reflect;
+ c+=float3(.979,.943,.712)*bell(d*337.);
+ return float4(c*al,al);
+}
+

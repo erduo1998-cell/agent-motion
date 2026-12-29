@@ -1,0 +1,8 @@
+import sys
+S={}
+for l in open(f'qa/poses/{sys.argv[1]}.details'):
+ t=l.split()
+ if len(t)<11 or not t[0].isdigit():continue
+ f=int(t[0]);k=(t[1],next(x for x in [227,2226,2502,2754,3005,3199,3428,3948,4276,5880,14900,15000,15336,15760,15965,16201] if f<x))
+ if k not in S or float(t[4])<S[k][0]:S[k]=float(t[4]),l.strip()
+for v in S.values():print(v[1])

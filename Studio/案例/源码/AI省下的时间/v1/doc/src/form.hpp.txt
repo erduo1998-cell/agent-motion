@@ -1,0 +1,122 @@
+/* 等雨停 · Made of triangles, all dimensions in metres. */
+#pragma once
+#include <cmath>
+#include <vector>
+#include <string>
+#include <cstdint>
+#include <iostream>
+#include <iomanip>
+#include <cstdio>
+#include <cstdlib>
+#include <algorithm>
+#include <random>
+#include <array>
+#include <simd/simd.h>
+using namespace std;
+using V=simd_float3;using Q=simd_float4;using UV=simd_float2;
+V v(float x,float y,float z){return V{x,y,z};}
+Q q(float x,float y,float z,float w){return Q{x,y,z,w};}
+Q q(V a,float w){return Q{a.x,a.y,a.z,w};}
+V z0=v(0,0,0),ex=v(1,0,0),ey=v(0,1,0),ez=v(0,0,1);
+V norm(V a){return simd_normalize(a);}
+float len(V a){return simd_length(a);}
+V cross(V a,V b){return simd_cross(a,b);}
+float dot(V a,V b){return simd_dot(a,b);}
+float clamp01(float x){return min(1.f,max(0.f,x));}
+float ease(float a,float b,float t){float x=clamp01((t-a)/(b-a));return x*x*(3-2*x);}
+template<class T>T mix(T a,T b,float f){return a+(b-a)*f;}
+V cx(unsigned c){return v((c>>16)&255,(c>>8)&255,c&255)/255.f;}
+V lit(unsigned c,float s=1){V a=cx(c);return a*a*s;}
+mt19937 rng(135);
+float rnd(float a=0,float b=1){return a+(b-a)*(float(rng()>>8)*(1.f/16777216.f));}
+int pick(int n){return int(rng()%n);}
+template<class T> T choose(initializer_list<T> arr){return *(arr.begin()+pick(arr.size()));}
+V palette(initializer_list<int> arr,float k=1){return lit(choose(arr),k);}
+const float PI=3.141592654f,TAU=6.283185307f;
+V rz(V a,float t){return v(a.x*cosf(t)-a.y*sinf(t),a.x*sinf(t)+a.y*cosf(t),a.z);}
+V ry(V a,float t){return v(a.x*cosf(t)+a.z*sinf(t),a.y,a.z*cosf(t)-a.x*sinf(t));}
+V rx(V a,float t){return v(a.x,a.y*cosf(t)-a.z*sinf(t),a.z*cosf(t)+a.y*sinf(t));}
+struct Vertex{Q pos,normal,colour;};
+struct Mat{
+ V rgb;float kind;
+ Mat(unsigned c=0,float k=0,float l=1):rgb(lit(c,l)),kind(k){}
+ Mat(V c,float k=0):rgb(c),kind(k){}
+ Mat scale(float x){return Mat(rgb*x,kind);}
+};
+struct Tform{
+ V off,dx,dy,dz;
+ Tform(V O=z0,V X=ex,V Y=ey,V Z=ez):off(O),dx(X),dy(Y),dz(Z){}
+ V dir(V a)const{return dx*a.x+dy*a.y+dz*a.z;}
+ V loc(V a)const{return off+dir(a);}
+ Tform compose(const Tform& b)const{return {loc(b.off),dir(b.dx),dir(b.dy),dir(b.dz)};}
+};
+Tform pose;
+struct Scope{
+ Tform prev;
+ Scope(V off,float yaw=0,float roll=0,float pitch=0,float scale=1){
+  prev=pose;auto R=[&](V a){return ry(rz(rx(a,pitch),roll),yaw)*scale;};pose=prev.compose(Tform(off,R(ex),R(ey),R(ez)));
+ }
+ Scope(Tform t){prev=pose;pose=prev.compose(t);}
+ ~Scope(){pose=prev;}
+};
+vector<Vertex> verts;
+void put(V pos,V normal,Mat c,float U=0,float W=0){verts.push_back({q(pose.loc(pos),U),q(pose.dir(normal),W),q(c.rgb,c.kind)});}
+void tri(V a,V b,V c,Mat m){V n=norm(cross(b-a,c-a));put(a,n,m);put(b,n,m,1,0);put(c,n,m,1,1);}
+void quadn(V a,V b,V c,V d,V n,Mat m,float du=1,float dv=1){
+ put(a,n,m);put(b,n,m,du,0);put(c,n,m,du,dv);put(a,n,m);put(c,n,m,du,dv);put(d,n,m,0,dv);
+}
+void quad(V a,V b,V c,V d,Mat m,float du=1,float dv=1){quadn(a,b,c,d,norm(cross(b-a,d-a)),m,du,dv);}
+void sq(V p,V a,V b,Mat m,float du=1,float dv=1){
+ quadn(p-a-b,p+a-b,p+a+b,p-a+b,norm(cross(a,b)),m,du,dv);
+}
+void box(V p,V sz,Mat mat){
+ V X=ex*(sz.x*.5f),Y=ey*(sz.y*.5f),Z=ez*(sz.z*.5f);
+ sq(p+Z,X,Y,mat);sq(p-Z,-X,Y,mat);
+ sq(p+Y,X,-Z,mat);sq(p-Y,X,Z,mat);
+ sq(p+X,-Z,Y,mat);sq(p-X,Z,Y,mat);
+}
+void block(V p,float x,float y,float z,Mat m){box(p,v(x,y,z),m);}
+void slab(float x,float y,float z,float w,float h,float d,Mat m){block(v(x,y,z),w,h,d,m);}
+void cyl(V a,V b,float r,float r2,Mat m,int N=12,int caps=3){
+ V L=norm(b-a),A=norm(cross(fabs(L.y)>.94?ez:ey,L)),B=cross(L,A);
+ V h=L*((r-r2)/len(b-a));
+ for(int i=0;i<N;i++){
+  float f=TAU*i/N,g=TAU*(i+1)/N;V j=A*cosf(f)+B*sinf(f),k=A*cosf(g)+B*sinf(g);
+  V J=j+h,K=k+h,p=a+r*j,q=a+r*k,s=b+r2*k,t=b+r2*j;
+  put(p,J,m);put(q,K,m);put(s,K,m);put(p,J,m);put(s,K,m);put(t,J,m);
+  if((caps&1)&&r>0){put(a,-L,m);put(q,-L,m);put(p,-L,m);}
+  if((caps&2)&&r2>0){put(b,L,m);put(t,L,m);put(s,L,m);}
+ }
+}
+void stick(V a,V b,float r,Mat m,int n=7){if(len(b-a)>1e-4f)cyl(a,b,r,r,m,n);}
+void wire(V a,V b,float drop,float r,Mat m,int n=19){V z=a;for(int i=1;i<=n;i++){float t=float(i)/n;V p=mix(a,b,t)-ey*(4*t*(1-t)*drop);if(len(p-z)>.0001f)cyl(z,p,r,r,m,5,0);z=p;}}
+void cubepath(V a,V b,V c,V d,float R,Mat m,int n=12){
+ V p=a;for(int i=1;i<=n;i++){float t=float(i)/n,z=1-t;V x=a*z*z*z+b*(3*z*z*t)+c*(3*z*t*t)+d*t*t*t;stick(p,x,R,m,6);p=x;}
+}
+void ell(V p,V sz,Mat m,int n=16,int k=8){
+ auto coord=[&](float u,float w){float a=TAU*u/n,b=PI*(w/k-.5f);return v(cosf(b)*cosf(a),sinf(b),cosf(b)*sinf(a));};
+ for(int j=0;j<k;j++)for(int i=0;i<n;i++){
+  V a=coord(i,j),b=coord(i,j+1),c=coord(i+1,j+1),d=coord(i+1,j);
+  auto send=[&](V u){put(p+u*sz,u/sz,m);};
+  if(j<k-1){send(a);send(b);send(c);} if(j>0){send(a);send(c);send(d);}
+ }
+}
+void ball(V p,float r,Mat m,int n=12){ell(p,v(r,r,r),m,n,n/2);}
+struct Shot {
+ Q eyeTime,rxTan,uyTan,fwdShot,sunPower,glowFocus,post,control,lightOrigin,lightU,lightV,mirror;
+};
+Shot cam;
+float localTime=0,globalTime=0;
+int shot=0;
+void watch(V eye,V point,float th,V sun,float pow,float focus,float dof,float fog,float ev=1,float tilt=0){
+ V fwd=norm(point-eye),dx=norm(cross(fwd,ey)),dy=norm(cross(dx,fwd));
+ V horiz=dx*cosf(tilt)+dy*sinf(tilt),up=dy*cosf(tilt)-dx*sinf(tilt);
+ cam.eyeTime=q(eye,localTime);cam.rxTan=q(horiz,th);cam.uyTan=q(up,th*.75f);cam.fwdShot=q(fwd,shot);
+ cam.sunPower=q(norm(sun),pow);cam.glowFocus=q(focus,dof,fog,ev);
+ cam.post=q(.2,0.14,.033,0.5);cam.control=q(globalTime,0,0,0);
+}
+void sunbox(V target,float radius){
+ V A=cam.sunPower.xyz,dx=norm(cross(ey,A)),dy=cross(A,dx);
+ cam.lightOrigin=q(target,radius);cam.lightU=q(dx/radius,0);cam.lightV=q(dy/radius,0);
+}
+

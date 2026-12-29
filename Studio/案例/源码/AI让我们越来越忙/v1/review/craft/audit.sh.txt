@@ -1,0 +1,1 @@
+clang++ -std=c++20 -O2  -Wno-deprecated-anon-enum-enum-conversion -DSOLO=Craft -DONE_SCENE='"craft.h"' -DLOCAL_ATLAS='"../review/craft/atlas.h"' review/craft/audit.cpp -o review/craft/audit && review/craft/audit

@@ -1,0 +1,34 @@
+"""Add the short V2 editor instructions in unused space of the letterpress atlas.
+Existing text and the research pages stay at their absolute V1 texture coordinates."""
+from pathlib import Path
+from atlasgen import ink
+from PIL import Image
+import json
+def update():
+ p=Path('art')
+ baseline=Path('../v1')
+ old=json.loads((baseline/'art/字形定位.json').read_text())
+ W=8192
+ a=Image.frombytes("L",(W,W),(baseline/'art/glyphs.bin').read_bytes())
+ y=max(y+h for x,y,w,h in old.values())+64
+ x=16;top=y
+ parts=[('FLY','让飞机飞出来'),('MAKE','生成动画'),('LOOK','预览'),('STOP','静帧')]
+ header=(baseline/'src/atlas.h').read_text()
+ labels=[];rect=[]
+ for n,w in parts:
+  sym='FN_'+n
+  g=ink(w,sz=238,k=12,sw=6)
+  a.paste(g,(x,y));old[sym]=[x,y,*g.size]
+  labels.append(sym+',')
+  rect.append('{%.9ff,%.9ff,%.9ff,%.9ff}, // %s'%(x/W,y/W,g.width/W,g.height/W,sym))
+  x+=g.width+40
+  top=max(top,y+g.height)
+ assert top<W and x<W
+ header=header.replace('NAMES };','\n'.join(labels)+'\nNAMES };')
+ header=header[:header.rfind('};')]+'\n'.join(rect)+'\n};\n}'
+ (p/'字形定位.json').write_text(json.dumps(old,ensure_ascii=False,indent=1))
+ Path('src/atlas.h').write_text(header)
+ (p/'glyphs.bin').write_bytes(a.tobytes())
+ a.crop((0,0,W,top+8)).resize((1830,int((top+8)*1830/W))).save(p/'字稿.png')
+ print(len(old),top)
+if __name__=='__main__':update()

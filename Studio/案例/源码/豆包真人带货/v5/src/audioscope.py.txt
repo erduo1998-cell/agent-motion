@@ -1,0 +1,54 @@
+from common import *
+from functools import lru_cache
+@lru_cache(maxsize=14)
+def pick(v):
+ if isinstance(v,str):
+  f=Path({'M':'../v4/mix/01-旁白.wav','P':'mix/01-旁白.wav','T':'mix/总混.wav','O':'../v4/mix/总混.wav','F':'review/4K/成片音轨.wav'}.get(v,v))
+  if not f.exists() and v[:1] in ['A','B','C']:f=Path(f'voice/合成候选-{v[0]}/00{v[1]}-{v[2]}.wav')
+  if not f.exists() and v.startswith('S'):f=Path(f'voice/试读-三个维度/takes-001/001-{v[1]}.wav')
+  x,r=sf.read(f,dtype='float32')
+  if x.ndim==2:x=x[:,0].copy()
+  return x if r==48000 else signal.resample_poly(x,160,147)
+ return v
+def pitch(a):
+ a=a-np.mean(a)
+ if rms(a)<db(-39):return 0.
+ g=signal.correlate(a,a,mode='full')[len(a)-1:]
+ d=np.r_[0,np.cumsum(a**2)]
+ corr=g*2/np.maximum(1e-8,d[-1]-d[:-1]+d[:0:-1])
+ pk=signal.find_peaks(corr[172:715],height=.51)[0]+172
+ return S/pk[np.argmax(corr[pk]-.00035*pk)] if len(pk) else 0.
+def clip(v,a,b):
+ return pick(v)[s(a):s(b)].copy()
+def desc(x):
+ ps=[pitch(x[i:i+s(.04)]) for i in range(0,len(x)-s(.04),s(.01))]
+ v=[n for n in ps if n]
+ f,g=signal.welch(x,fs=S,nperseg=2400)
+ freq=[60,150,300,530,950,1900,3500,5500,8000,10500,15000]
+ fr=[round(float(lvl(np.sqrt(g[(f>=l)&(f<h)].sum()*20)))) for l,h in zip(freq,freq[1:])]
+ return 'RMS/peak '+str(np.round([lvl(rms(x)),lvl(abs(x).max())],1))+' F0: '+str(np.round(np.percentile(v,[15,50,85]) if v else [0]))+' / '+' '.join(map(str,fr))
+def scope(v,a,b,d=.02):
+ x=pick(v)
+ print(v,a,b,desc(clip(v,a,b)))
+ for i,t in enumerate(np.arange(a,b,d)):
+  j=s(t)
+  y=x[j:j+s(d)]
+  if not len(y):break
+  energy=float(lvl(rms(y)))
+  f0=pitch(x[max(0,j+s((d-.04)/2)):j+s((d+.04)/2)])
+  treble=lvl(rms(np.diff(y))) if len(y)>1 else -100.
+  if i%10==0:print(f'\n{t:7.3f}:',end=' ')
+  print(f'{max(-90,energy):3.0f}{("!" if treble>-33 else "+" if treble>-41 else "/")}{(f"{f0:03.0f}" if f0 else "  -")}',end=' ')
+ print()
+def gaps(v,a,b,floor=-40,minwidth=.015):
+ y=clip(v,a,b);dt=.005;k=s(dt)
+ p=lvl(np.mean(y[:len(y)//k*k].reshape(-1,k)**2,axis=1)**.5)
+ idx=np.flatnonzero(np.diff(np.r_[False,p<floor,False]))
+ print(v,round(a,2),'  '.join(f'{a+dt*i:.3f}-{a+dt*j:.3f}'for i,j in idx.reshape(-1,2) if (j-i)*dt>=minwidth))
+if __name__=='__main__':
+ for q in sys.argv[1:]:
+  args=q.split(',')
+  v=args[0];a,b=map(float,args[1:3])
+  if len(args)>3 and args[3]=='d':print(q,desc(clip(v,a,b)))
+  elif len(args)>3 and args[3]=='g':gaps(v,a,b,*map(float,args[4:]))
+  else:scope(v,a,b,*map(float,args[3:]))

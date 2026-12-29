@@ -1,0 +1,74 @@
+from stage import *
+import subprocess as sp,hashlib,bisect
+from PIL import Image
+CROOT=ROOT/'captions'
+CAP=json.loads((CROOT/'cues.json').read_text())
+POINTS=[r['start'] for r in CAP]
+@lru_cache(5)
+def ink(idx,w):
+ im=Image.open(CROOT/CAP[idx]['png'])
+ assert im.size==(3840,384)
+ if w!=3840:im=im.resize((w,round(w/10)),Image.Resampling.LANCZOS)
+ box=im.getbbox();return box,im.crop(box)
+def subs(px,f):
+ idx=bisect.bisect_right(POINTS,f)-1
+ if idx<0 or CAP[idx]['end']<=f:return px
+ h,w=px.shape[:2];(x,y,r,b),layer=ink(idx,w)
+ off=h-round(w/10)
+ patch=px[y+off:b+off,x:r,:]
+ base=Image.fromarray(patch);base.alpha_composite(layer);patch[:]=base
+ return px
+def quickframe(p,fn,t,show=False):
+ p.begin(t);value=fn(p,t)
+ img=value.copy() if isinstance(value,np.ndarray) else p.flush()
+ return subs(img,round(t*60)) if show else img
+def measure(file):
+ return json.loads(sp.check_output(['ffprobe','-v','error','-select_streams','v','-show_entries','stream=codec_name,width,height,avg_frame_rate,r_frame_rate,nb_frames,duration,start_time,pix_fmt,color_space','-of','json',str(file)]))['streams'][0]
+def digest(path):
+ with open(path,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+
+
+def render(o):
+ from edits import ranges
+ import importlib
+ p=Stage(o.width,o.samples,o.shadow)
+ for i,a,b,m,title in ranges():
+  if not (i>=o.from_index and (o.name=='film' or o.name==m) and (o.times==[-1] or i in o.times)):continue
+  dest=ROOT/'render'/f's{i:02d}.mp4'
+  report=ROOT/'review'/f's{i:02d}.json'
+  if dest.exists() and report.exists() and not o.force:
+   meta=measure(dest)
+   assert int(meta['nb_frames'])==b-a and int(meta['width'])==o.width
+   print('checked',i,title);continue
+  if i in (11,12,13,16,17) and not (ROOT/'doc/city.mov').exists():raise FileNotFoundError('waiting for full resolution city.mov')
+  if i in (16,17):
+   for q in [0,9,11]:assert (ROOT/f'render/s{q:02d}.mp4').is_file()
+  path=dest.with_suffix('.partial.mp4')
+  vf='scale=in_range=full:out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv444p,setsar=1'
+  cmd=['ffmpeg','-hide_banner','-v','error','-nostdin','-y','-f','rawvideo','-pix_fmt','rgba','-s',f'{p.w}x{p.h}','-r','60','-i','pipe:0','-an','-vf',vf,'-c:v','libx264','-preset','veryfast','-crf','10','-threads','9','-x264-params','aq-mode=3:aq-strength=0.81:deblock=-1,-1','-g','60','-pix_fmt','yuv444p','-video_track_timescale','60000','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-fps_mode','passthrough','-movflags','+faststart',str(path)]
+  module=importlib.import_module(m)
+  fn=module.draw
+  proc=sp.Popen(cmd,stdin=sp.PIPE)
+  print('START',i,title,a,b,p.w,p.h,flush=True)
+  ts=time.monotonic();deltas=[];prev=None
+  try:
+   for f in range(a,b):
+    frame=quickframe(p,fn,f/60)
+    if not frame.flags.c_contiguous:frame=np.ascontiguousarray(frame)
+    assert frame.shape==(p.h,p.w,4)
+    small=frame[::24,::24,:3].astype('f')
+    v=0 if prev is None else np.abs(small-prev).mean()
+    prev=small
+    deltas.append([f,round(float(v),4),round(float(small.mean()),3),round(float(small.std()),3),round(float(small[-12:].mean()),3)])
+    proc.stdin.write(frame.data)
+    if (f+1-a)%90==0:print(f'{i} {f+1-a:4}/{b-a} {(f+1-a)/(time.monotonic()-ts):.2f} fps',flush=True)
+  finally:
+   proc.stdin.close();ret=proc.wait()
+  assert ret==0
+  meta=measure(path);assert int(meta['nb_frames'])==b-a and meta['avg_frame_rate']=='60/1' and int(meta['width'])==3840 and meta['height']==2880
+  assert min(row[3] for row in deltas)>1.0, min(row[3] for row in deltas)
+  os.replace(path,dest)
+  record=dict(index=i,start=a,end=b,name=title,scene=m,hash=digest(dest),meta=meta,seconds=round(time.monotonic()-ts,3),time_samples='frame, mean absolute interframe delta, mean, stdev, bottom mean',frames=deltas)
+  report.write_text(json.dumps(record,ensure_ascii=False))
+  print('DONE',i,meta['nb_frames'],round(dest.stat().st_size/1e6,2),'MB',record['seconds'],'s',flush=True)
+

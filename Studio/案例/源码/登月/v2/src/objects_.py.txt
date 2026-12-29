@@ -1,0 +1,166 @@
+"""场景对象与声波，不重复创造产品状态。"""
+from pen import *
+import soundfile as sf
+@lru_cache(maxsize=6)
+def peaks(src=None):
+ if src=='lunar':path=FILM.parent/'input/voice.wav'
+ else:path=CLOCK/'剪辑参考.wav'
+ a,fs=sf.read(path,dtype='float32')
+ y=a[:len(a)//240*240].reshape(-1,240);x=np.sqrt(np.mean(y*y,axis=1))
+ return np.convolve(np.minimum(1,x/np.quantile(x,.963))**.75,[.12,.21,.34,.21,.12],'same')
+@lru_cache(maxsize=1024)
+def waveform(n,t0,t1,source='lunar'):
+ y=peaks(source)
+ return np.array([y[max(0,round(lo)):min(len(y),round(hi)+1)].max(initial=0) for lo,hi in zip(np.linspace(t0*200,t1*200,n+1)[:-1],np.linspace(t0*200,t1*200,n+1)[1:])])
+def bars(p,x,y,w,h,n=100,t0=21.98,t1=24.28,progress=0,source='lunar',c=BLUE,off='#CED8E9',a=1,wide=.56):
+ heights=waveform(n,t0,t1,source);unit=w/n
+ for i,v in enumerate(heights):
+  k=(i+.5)/n;g=unit*wide
+  cc=c if not callable(c) else c(k)
+  col=tint(off,cc,sm(progress,k-.017,k+.013))
+  p.box(x+w*(k-.5),y,g,g+v*h,col,g*.5,a)
+def audioGlyph(p,x,y,w,h,t,a=1,tone=None,n=13,phase=0):
+ for i in range(n):
+  q=i/(n-1);b=w/n*.65
+  lev=.17+.83*sin(q*pi)**1.35*(.18+.56*(.5+.5*cos(t*11.5+i*1.62+phase))+.26*(.5+.5*cos(t*8.3-i*2.6)))
+  col=hue(q) if not tone else tone
+  p.box(x+w*(q-.5),y,b,b+(h-b)*lev,col,b*.5,a,rim=.6)
+def fileIcon(p,k,x,y,w,a=1,rx=0,ry=0,rz=0,z=0,angle=False,shade=1,**kw):
+ if a<.001 or w<.01:return
+ prefix='art/files/'+('WAV' if k==0 else 'SRT')+('-angle' if angle else '')+'.png'
+ if not Path(prefix).exists():prefix=prefix.replace('files/','files/proof-')
+ with p.group(x,y,z,rx,ry,rz,s=w/400.,a=a):
+  if shade:
+   p.box(10,32,340,430,'#0A224E',42,.21*shade,soft=22,z=-11)
+   p.box(11,14,348,446,'#01184D',31,.11*shade,soft=8,z=-6)
+  p.img(prefix,0,0,400,500,**kw)
+def plus(p,x,y,d,b=6,c=INK,a=1,angle=0):
+ for j in (0,90):p.box(x,y,d,b,c,b*.5,a,rz=j+angle)
+def arrow(p,x,y,d,c='#FFFFFF',a=1,tilt=0):
+ with p.group(x,y,rz=tilt,a=a,s=d/100):
+  p.line(0,44,0,-39,10,c);p.line(-37,-6,0,-43,10,c);p.line(0,-43,37,-6,10,c)
+def mark(p,x,y,d,c,a=1,progress=1):
+ q=lin(progress,0,.355);v=lin(progress,.355,1)
+ x0,y0=x-.43*d,y-.015*d;x1,y1=x-.117*d,y+.283*d;x2,y2=x+.426*d,y-.321*d
+ if q>0:p.line(x0,y0,mix(x0,x1,q),mix(y0,y1,q),.118*d,c,a)
+ if v>0:p.line(x1,y1,mix(x1,x2,v),mix(y1,y2,v),.118*d,c,a)
+def hero(p,st,ox=0,oy=0,zoom=1,a=1):
+ # Keep all characters and base in 4:3, let the plate breathe beyond the left edge.
+ p.img(p.film(st),800+ox,600+oy,2133.333333*zoom,1200*zoom,a=a)
+def screen(p,tx,x,y,w,h=0,r=44,light=.48,a=1,uv=None,shadow=True,**opts):
+ h=h or w*9/16
+ with p.group(x,y,a=a):
+  if shadow:p.shade(0,0,w,h,r,a=.76,lift=.85,c='#111C39')
+  if light:p.edge(0,0,w+7,h+7,r+4,20,light,p.t*.24,.27,8,p.t*.13,soft=18)
+  p.img(tx,0,0,w,h,r,uv=uv,**opts)
+  if r>0:p.box(0,0,w,h,'#FFFFFF',r,.31,stroke=1.8)
+def softborder(p,tx,x,y,w,h=None,a=1,**opts):
+ p.img(tx,x,y,w,h,a=a,feather=(.17,.24),**opts)
+def miniLight(p,t,x,y,d,alpha=1):
+ p.glow(x,y,d*3.6,d*3.6,'#3D7BFF',.24*alpha)
+ p.glow(x,y,d*1.9,d*1.9,'#5DC2FF',.20*alpha)
+ p.circle(x,y,d,'#54CBFF',alpha,to='#254DFF',mode=6)
+def aperture(p,x,y,w,h,r,frac,wt=2.,a=1,c='#467AFF',halo=1.,start=.5):
+ """Two moving tips start at the same point on the bottom and meet at the top."""
+ l=(w-2*r);v=(h-2*r);arc=r*pi*.5;total=l+v+arc*2
+ dist=frac*total
+ def pt(u,sig):
+  u=max(0,min(total,u))
+  if u<=l/2:X=u;Y=h*.5
+  elif u<l/2+arc:
+   q=(u-l/2)/r;X=l/2+r*sin(q);Y=v/2+r*cos(q)
+  elif u<=l/2+arc+v:X=w/2.;Y=v/2-(u-arc-l/2)
+  elif u<l/2+arc*2+v:
+   q=(u-l/2-arc-v)/r;X=l/2+r*cos(q);Y=-v/2-r*sin(q)
+  else:X=max(0,total-u);Y=-h/2
+  return x+sig*X,y+Y
+ for sig in (-1,1):
+  co=pt(0,sig)
+  breaks=[0,l/2]+[l/2+arc*i/16 for i in range(1,17)]+[l/2+arc+v]+[l/2+arc+v+arc*i/16 for i in range(1,17)]+[total]
+  for lo,hi in zip(breaks[:-1],breaks[1:]):
+   if lo>=dist:break
+   nc=pt(min(hi,dist),sig)
+   p.line(*co,*nc,wt,c,a)
+   co=nc
+  if halo:
+   for j in range(8):
+    u=max(0,dist-19*j)
+    p.glow(*pt(u,sig),95+8*j,95+8*j,BLUE if sig<0 else '#FB8D6F',a*halo*(1-j/8)*.48)
+   p.glow(*co,56,56,'#8BCCFF',a*halo*.8)
+   p.circle(*co,wt*3.9,'#FFFFFF',a*halo)
+def startWave(p,t,amount=1):
+ # Macro equalizer → a narrow type-insertion cursor.
+ settle=ease(t,.009,.77)
+ align=ease(t,1.25,2.24)
+ disappear=ease(t,2.22,2.86)
+ s=mix(2.37,.79,settle)*(1-.1*align)
+ x=800-152*(1-settle)+36*align
+ with p.group(x,599+161*ease(t,.13,.76),-42*align,rx=26*(1-settle),ry=-25*(1-settle),rz=-20*(1-settle),s=s,a=amount*(1-disappear)):
+  vals=peaks()
+  for i in range(-16,17):
+   u=(i+16)/32
+   dx=i*54*(1-.34*align)
+   shift=sm(t,.37+.009*i,1.21+.009*i)
+   close=lin(abs(i),0,14)
+   base=vals[int(max(0,t-.035*i)*200)]
+   z=(.5+.5*sin(i*.84+t*8.3))*sin((i+16)*pi/32)**2
+   b=30-14*align
+   ht0=100+280*(.27+.55*base+z*.38)*(.25+.75*sin(pi*u))*(.68+.32*sin(i*1.27+1.4*t))
+   ht=mix(ht0,b+(62+base*118)*(.12+.88*(1-close)**.64)*(.69+.31*sin(1.51*i+7*t)),shift)
+   ht=mix(ht,b+(ht-b)*.57,align)
+   ht=mix(ht,b,disappear)
+   yy=sin(u*5.4+t*1.6)*34*(1-settle)
+   col=tint(hue(u),'#FF6946',.94*sm(u,.68,.98))
+   light=tint(col,'#FFFFFF',.29)
+   p.box(dx+5,yy+20,b+8,ht+7,col,b*.5,.20*(1-align*.72),soft=12,z=-8)
+   p.box(dx+2.5,yy+7,b,ht,INK,b/2,.145*(1-align),soft=4,z=-2)
+   p.box(dx,yy,b,ht,light,b*.5,to=col,ang=78,mode=10,z=22*(1-settle)*sin(i*.69+t*3.7),params=(.12,t,0,0))
+def entryBox(p,x,y,w,h,lit=0.,a=1.,phase=.1,fan=0,action=False):
+ r=min(h*.5,92.+fan*9.)
+ with p.group(x,y,a=a):
+  p.plate(0,0,w,h,r,g=lit,phase=phase,lift=.82)
+  if w>265:
+   px=w/2-94
+   plus(p,-px,0,58,6,tint('#777F8C',BLUE,lit),angle=fan*90)
+   p.circle(px,0,108,tint('#DDE3EC','#448DFF',1. if action else lit*.69),to=tint('#CDD4DE','#2C58EE',1. if action else lit*.73),ang=70,rim=2.2)
+   arrow(p,px,0,53,'#FFFFFF')
+BBOX={'slsRocket':(267,45,690,1807),'earthGazer':(289,326,665,1295),'artemisCrew4':(88,131,1700,1006),'orionCraft':(414,134,1160,1006),'eagleLander':(43,114,1454,1294)}
+def cutout(p,k,x,y,h,tilt=0,swivel=0,roll=0,z=0,lift=0,tone=1,a=1,dof=0,shadow=1):
+ if h<=.5 or a<=0:return
+ obj=p.art(k);crop=BBOX[k];w=h*crop[2]/crop[3]
+ with p.group(x,y,z,a=a):
+  p.glow(0,0,w*.88+lift*.5,h*.049+lift*.24,'#233150',.52*shadow/(1+lift*.02))
+  p.glow(w*.08,-8,w*1.45+lift*.4,h*.16+lift*.24,'#182344',.17*shadow/(1+lift*.01))
+  with p.group(0,-.28*lift,rx=82,rz=3,sy=.9):
+   p.matrix[:,1]-=p.matrix[:,0]*.34
+   p.img(obj,0,-h/2,w,h,crop=crop,mask=True,c='#2F415F',a=.16*shadow,lod=4.7+.012*lift,params=(.5,.98,3.7,pi/2),feather=(.25,.21))
+  with p.group(0,-lift,rx=tilt,ry=swivel,rz=roll):
+   if tone<1:
+    p.img(obj,0,-h/2,h=h,mask=True,c='#FFFFFF',lod=1.5,crop=crop)
+   p.img(obj,0,-h/2,h=h,crop=crop,mode=12,c='#153E91',to='#FEFFFF',params=(tone,0,0,0),lod=dof,lit=.31)
+def paperbook(p,x,y,scale=1,open_=0,phase=0,a=1,angle=0):
+ # Three interior paper leaves, a printed ridge, then a die-cut rocket on the front.
+ with p.group(x,y,ry=angle,rz=-5.2+1.8*sin(phase),s=scale,a=a):
+  p.shade(0,0,368,460,37,lift=.99)
+  p.box(0,0,370,454,'#375DAC',27,to='#192F64',ang=42,rim=5)
+  for i in range(6):
+   p.box(-3*i,-4*i,365,452,'#C3CCDC' if i%2==0 else '#F7F8FC',25,rim=4,z=i*1.3)
+  p.box(97,188,40,83,'#E4462D',5,rz=-1.,z=11)
+  for i in range(3):
+   with p.group(-194,-25,10+i*3,ry=-(i+1)*13.5*open_,rz=-(i+1)*3*open_,anchor=(-180,0)):
+    p.box(0,0,366,454,'#FAFBFD',23,to=('#D4DCE8','#F0EDE6','#FDF8ED')[i],ang=36,rim=5)
+    p.box(-142,0,2,418,'#6E6C5F',1,.25)
+    if i==2:
+     p.img(p.art('lunarRidge'),6,127,348,116,feather=(.08,.13))
+     p.glow(14,156,210,43,'#756048',.51)
+     p.img(p.art('slsRocket'),10,-19,237,rz=5,mask=True,c='#413344',a=.23,lod=4,z=4)
+     p.img(p.art('slsRocket'),7,-26-6*math.cos(phase),239,rz=5,z=18+17*open_)
+def crosshair(p,x,y,length,c=BLUE,a=1):
+ p.line(x-length,y,x+length,y,2.,c,a)
+ p.line(x,y-length,x,y+length,2.,c,a)
+def cropCorners(p,x,y,w,h,ln,b,c,a=1):
+ for i in (-1,1):
+  for j in (-1,1):
+   X=x+i*w*.5;Y=y+j*h*.5
+   p.line(X,Y,X-i*ln,Y,b,c,a)
+   p.line(X,Y,X,Y-j*ln,b,c,a)

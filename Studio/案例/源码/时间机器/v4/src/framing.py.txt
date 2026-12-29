@@ -1,0 +1,16 @@
+import csv
+from collections import defaultdict
+g=defaultdict(list);marg=defaultdict(list)
+for f,k,t,word,l,r,top,bot in csv.reader(open("review/frames.csv")):
+ x1,x2,y1,y2=map(float,(l,r,top,bot))
+ if x2<0 or x1>1 or y2<0 or y1>1 or y2-y1<.011:continue
+ if k=='37' and int(f)>=13904:continue
+ margin=min(x1,1-x2,y1,1-y2)
+ marg[k,word].append(margin)
+ if margin<.026:g[k,word].append((int(f),float(t),round(margin,3)))
+for (k,w),a in marg.items():
+ ranges=[]
+ for f,t,r in g[k,w]:
+  if not ranges or ranges[-1][1]+1<f:ranges.append([f,f,t,t,r])
+  else:ranges[-1][1:]=[f,ranges[-1][2],t,min(ranges[-1][-1],r)]
+ print(k,w,round(min(a),3),[(round(a,3),round(b,3),c) for _,_,a,b,c in ranges])

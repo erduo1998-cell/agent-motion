@@ -1,0 +1,172 @@
+"""按《AI选择题》A 版字体排白字。调用项目本地排字程序，输入时间线只读。"""
+import sys
+sys.dont_write_bytecode=True
+from timeline import BASE, rows, source, fps, total, write, layout
+sys.path.insert(0,str(BASE/'排字'))
+from render_alpha import load_type, read_input, place_frame, timeline, write_srt
+from PIL import Image,ImageDraw,ImageFont
+from pathlib import Path
+from collections import defaultdict
+import re,json,hashlib
+import numpy as np
+from fractions import Fraction
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+
+norm=lambda s:re.sub(r'[^0-9A-Za-z一-鿿]','',s)
+def track(scene):
+    memo=defaultdict(str)
+    staged=[];last=-1
+    for row in (BASE/'分句.txt').read_text().splitlines():
+        if not row.strip(): continue
+        key,zh,en=row.split('|')
+        if '.' in key:
+            clock=float(key)
+            assert source[id]['start']<clock<source[id]['end'],row
+            frame=round(fps*clock)
+        else:
+            id=int(key)
+            assert id in source.keys(),id
+            frame=source[id]['frames'][0]
+        assert frame>last,(last,row)
+        memo[id]+=zh
+        last=frame
+        staged.append((frame,zh,en))
+    assert sorted(memo)==sorted(source)
+    for k,r in source.items():
+        assert norm(memo[k])==norm(r['line']),(k,norm(memo[k]),norm(r['line']))
+    out=[]
+    for start,end in scene['narration_ranges']:
+        seg=[x for x in staged if start<=x[0]<end]
+        assert seg and seg[0][0]==start
+        for k,(f,zh,en) in enumerate(seg):
+            cut=seg[k+1][0] if k+1<len(seg) else end
+            out.append(dict(start=f,end=cut,zh=zh,en=en,png=f"alpha/{len(out)+1:03}.png"))
+    assert len(out)==len(staged)
+    assert sum(c['end']-c['start'] for c in out)==sum(b-a for a,b in scene['narration_ranges'])
+    return out
+
+def typeset(scene,cues,do_render=False):
+    width,height=3840,2880
+    design=(2880,2160)
+    scale=scene['scale_percent']/100
+    baseline=scene['english_baseline']
+    render,measure=load_type()
+    metrics=[];bad=[];outdir=BASE/'alpha'
+    for i,c in enumerate(cues,1):
+        try:
+            upper,lower,stretch=measure(c['zh'],c['en'])
+        except AssertionError as e:
+            bad.append((i,repr(e)));continue
+        dz=round(upper[2]*scale*4/3)
+        de=round(lower[2]*scale*4/3)
+        span=(c['end']-c['start'])/fps
+        speed=lambda n:round(n/span,1)
+        # 英文基线稿面 2064，英文字宽与中文字幕相齐，MAX_WIDTH 由项目 A 版控制。
+        m=dict(id=i,zh=c['zh'],en=c['en'],n=c['end']-c['start'],at=c['start'],duration=round(span,3),zh_width=dz,en_width=de,extension=round(stretch/max(1,len(c['en'])-1),2),zh_rate=speed(len(norm(c['zh']))),en_rate=speed(len(c['en'])))
+        assert max(dz,de)<.88*width
+        metrics.append(m)
+    print(len(metrics),'measured |',bad,'failed')
+    for key,count in [('en_rate',15),('zh_rate',6),('extension',12),('en_width',3)]:
+        print(key)
+        for rec in sorted(metrics,key=lambda r:-r[key])[:count]:
+            print(rec['id'],rec['n'],rec[key],rec['zh'],rec['en'])
+    write('行宽与读速.json',metrics)
+    assert not bad
+    if not do_render:return
+    outdir.mkdir(exist_ok=True)
+    def one(c):
+        # 缩放顺序、原始字形、阴影和字距与项目 A 版本地工具一致。
+        # 只放大 y>=1830 的底带，视觉截止 1872 以上仍有 42 px 的滤波余量。
+        img=place_frame(render(c,'white',design,0),0,scale,baseline)
+        x1,y1,x2,y2=img.getbbox()
+        assert 1878<y1<y2<2148 and x1>0 and x2<2880
+        band=img.crop((0,1830,2880,2160)).resize((3840,440),Image.Resampling.LANCZOS)
+        tile=band.crop((0,56,3840,440))
+        tile.save(BASE/c['png'],compress_level=4)
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        list(pool.map(one,cues))
+    # 对照全画幅原排字结果，验证截取方式免裁切、未偏色。
+    for x in [cues[0],max(cues,key=lambda c:len(c['zh'])),max(cues,key=lambda c:len(c['en'])),cues[-1]]:
+        master=place_frame(render(x,'white',design,0),0,scale,baseline).resize((3840,2880),Image.Resampling.LANCZOS)
+        assert master.crop((0,0,3840,2496)).getbbox() is None
+        with Image.open(BASE/x['png']) as til:
+            assert np.array_equal(np.asarray(til),np.asarray(master.crop((0,2496,3840,2880))))
+    return metrics
+
+def review(scene,cues):
+    # 用全时长布尔掩码检查连续、角色留空，以及实际 PNG 的边界。
+    expected=np.zeros(total,np.uint8)
+    for a,b in scene['narration_ranges']:expected[a:b]=1
+    seen=np.zeros(total,np.uint8)
+    report=[]
+    dims=(3840,384)
+    for i,c in enumerate(cues):
+        seen[c['start']:c['end']]+=1
+        path=BASE/c['png']
+        with Image.open(path) as im:
+            assert im.size==dims and im.mode=='RGBA'
+            a=im.getchannel('A')
+            bbox=a.getbbox()
+            assert bbox is not None and bbox[0]>0 and bbox[1]>0 and bbox[2]<3840 and bbox[3]<384
+            assert abs((bbox[2]+bbox[0])/2-1920)<6
+            core=np.array(a)>160
+            line_count=np.count_nonzero(np.diff(core.any(axis=1).astype('i1'))==1)
+            # 字母上部、分离横笔使连续墨组可能大于 2。单独核两条基线各自覆盖。
+            z=np.where(core[:197,:]);e=np.where(core[197:,:])
+            assert len(z[0]) and len(e[0])
+            report.append(dict(id=i+1,hash=hashlib.sha256(path.read_bytes()).hexdigest(),
+                               bbox=bbox,width=bbox[2]-bbox[0],center=round((bbox[2]+bbox[0])/2,2),
+                               bottom_pad=384-bbox[3],zh_pixels=len(z[0]),en_pixels=len(e[0])))
+    assert np.array_equal(seen,expected)
+    for r in rows:
+        a,b=r['frames']
+        assert np.all(seen[a:b]==int(r['role']=='旁白'))
+        if r['role']!='旁白':
+            assert not seen[int(r['start']*fps):int(r['end']*fps)+1].any()
+    states=timeline(cues,scene['ink_ranges'],total)
+    assert sum(b-a for a,b,*_ in states)==total
+    assert all((s[-2],s[-1])==('white',0) for s in states)
+    info=dict(fps=fps,frames=total,voice_frames=int(expected.sum()),blank_frames=int(total-expected.sum()),lines=len(cues),roles=[r['id'] for r in rows if r['role']!='旁白'],size=dims,top=2496,bottom_space=min(x['bottom_pad'] for x in report),max_width=max(x['width'] for x in report),min_x=min(x['bbox'][0] for x in report),max_x=max(x['bbox'][2] for x in report),min_y=min(x['bbox'][1] for x in report)+2496,max_y=max(x['bbox'][3] for x in report)+2496,states=[dict(start=a,end=b,png=c['png'] if c else None) for a,b,c,*_ in states])
+    write('检查.json',dict(info,pngs=report))
+    print(json.dumps({k:v for k,v in info.items() if k!='states'},ensure_ascii=False))
+
+def srt(cues):
+    dst=BASE/'SRT'
+    dst.mkdir(exist_ok=True)
+    def tick(s):
+        h,m,sec,ms=[int(v) for v in re.split(r'[,:]',s)]
+        return round(((h*60+m)*60+sec+ms/1000)*fps)
+    for n,k in [('中文','zh'),('英文','en'),('中英','both')]:
+        p=dst/(n+'.srt')
+        write_srt(p,cues,k,Fraction(fps,1))
+        lines=p.read_text().strip().split('\n\n')
+        assert len(lines)==len(cues)
+        for i,(part,c) in enumerate(zip(lines,cues)):
+            idx,tick_pair,*content=part.splitlines()
+            assert int(idx)==i+1
+            assert [tick(t) for t in tick_pair.split(' --> ')]==[c['start'],c['end']]
+            assert content==([c['zh'],c['en']] if k=='both' else [c[k]])
+    # 仅供回查，包含角色对话，不当作可外放的旁白字幕。
+    def stamp(f):
+        hh,q=divmod(round(f/fps*1000),3600000)
+        mm,q=divmod(q,60000)
+        ss,ms=divmod(q,1000)
+        return f'{hh:02}:{mm:02}:{ss:02},{ms:03}'
+    (BASE/'全台词回查-勿叠.srt').write_text('\n'.join(f'{r["id"]}\n{stamp(r["frames"][0])} --> {stamp(r["frames"][1])}\n【{r["role"]}】{r["line"]}\n' for r in rows))
+
+def main():
+    plan=layout()
+    cues=track(plan)
+    check='--measure' in sys.argv
+    typeset(plan,cues,not check)
+    if check:return
+    path=BASE/'cues.tmp.json'
+    write(path,cues)
+    records,ink=read_input(path,plan,total)
+    assert records==cues and not ink
+    review(plan,records)
+    srt(records)
+    path.replace(BASE/'cues.json')
+
+if __name__=='__main__':main()

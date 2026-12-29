@@ -1,0 +1,21 @@
+"""Install locally rendered and checked sets atomically while preserving the preflight version."""
+import os,shutil,hashlib,sys
+from pathlib import Path
+root=Path(__file__).resolve().parent.parent
+work=root/'review'/'rounded'
+archive=root/'review'/'seam'
+def ship(name):
+ old=root/name
+ scratch=root/('.next-'+name)
+ fresh=work/name
+ assert fresh.is_file()
+ if old.exists() and old.read_bytes()!=fresh.read_bytes() and not (archive/name).exists():
+  os.link(old,archive/name)
+ shutil.copy2(fresh,scratch)
+ assert hashlib.file_digest(scratch.open('rb'),'sha256').digest()==hashlib.file_digest(fresh.open('rb'),'sha256').digest()
+ scratch.replace(old)
+ print('Installed',name)
+for pick in sys.argv[1:]:
+ for ext in ('.blend','.png'):ship(pick+ext)
+if len(sys.argv)>1:
+ for src in ['papermill.py','check_bars.py']:ship(src)

@@ -1,0 +1,34 @@
+"""从最终 MP4 连续解码几个动作，跟踪火箭底部和纸签的抬升，保留落点图。"""
+from common import *
+from finish import MP4
+import cv2
+from PIL import Image,ImageDraw
+def extract(path,lo,hi,width=768):
+ a=round(lo*30);b=round(hi*30)
+ cmd=['ffmpeg','-v','error','-nostdin','-ss',str(a/30),'-i',str(path),'-an','-frames:v',str(b-a),'-vf',f'scale={width}:-2:flags=area:in_color_matrix=bt709,format=rgb24','-fps_mode','passthrough','-f','rawvideo','-']
+ frames=np.frombuffer(subprocess.check_output(cmd),np.uint8).reshape((b-a,3*width//4,width,3))
+ return {a+i:q for i,q in enumerate(frames)}
+def sheet(seq,at,filename,unit=362,cols=3,crop=None):
+ h=unit*3//4 if not crop else round(unit*(crop[3]-crop[1])/(crop[2]-crop[0]))
+ out=Image.new('RGB',((unit+2)*cols,(h+24)*math.ceil(len(at)/cols)),'#0C1120');lab=ImageDraw.Draw(out)
+ for k,a in enumerate(at):
+  y=(h+24)*(k//cols);x=(unit+2)*(k%cols);i=round(a*30)
+  q=Image.fromarray(seq[i]);q=q.crop(crop) if crop else q
+  q=q.resize((unit,h),Image.Resampling.LANCZOS)
+  out.paste(q,(x,y));lab.text((x+3,y+h+3),f'{i//1800:02d}:{i/30%60:06.3f}   f{i}',fill='#ECF1FF',font_size=14)
+ out.save(filename,quality=94,subsampling=0)
+if __name__=='__main__':
+ a=extract(MP4,60.13,62.33);b=extract(MP4,184.15,186.24);c=extract(MP4,191.833,193.87)
+ sheet({**a,**b,**c},[60.19,60.5,60.79,61.18,61.585,62.04,185.17,185.505,186.04,192.2,192.535,192.755],'review/起飞与翻纸.jpg')
+ sheet(c,[192.33,192.4,192.46,192.535,192.606,192.677,192.755,192.814,192.92],'preview/leaf-ROI.jpg',268,3,(72,340,446,545))
+ tracks={}
+ for label,dic in [('demo',a),('replay',b),('leaf',c)]:
+  td={}
+  for fr,im in dic.items():
+   p=im.astype('f')
+   yy,xx=np.where((p[:,:,0]>p[:,:,1]+33)&(p[:,:,1]<113)&(p[:,:,0]>86))
+   yy=yy[(xx<362)&(xx>135)]
+   if len(yy)>18:td[fr]=[round(fr/30,6),int(np.percentile(yy,.1)),int(np.percentile(yy,99.93))]
+  tracks[label]=td
+ save('review/跟踪-发射.json',tracks)
+ for k,f in [('demo',1848),('replay',5565)]:print(k,[tracks[k][i]for i in [f-13,f-8,f-4,f-1,f,f+4,f+8]])

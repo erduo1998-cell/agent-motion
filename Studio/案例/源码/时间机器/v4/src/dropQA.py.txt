@@ -1,0 +1,18 @@
+from base import *
+marks=[13491,13580,13672,13781,13907]
+stats={}
+for ver,d in [('第三版',Path('../v3')),('第四版',Path('.'))]:
+ for track in ['仅音乐','仅音效','01-旁白','总混']:
+  x,rate=sf.read(d/'mix'/(track+'.wav'),start=marks[0]*800,stop=(marks[-1]+120)*800,dtype='float32')
+  assert rate==48000
+  def P(f,g):
+   return round(float(power(x[(f-marks[0])*800:(g-marks[0])*800])),2)
+  for name,fn in [('落点起250ms',lambda a,b:(a,a+15)),('推进',lambda a,b:(a+15,b-20)),('句尾333ms',lambda a,b:(b-20,b)),('整句',lambda a,b:(a,b))]:
+   levels=[P(*fn(a,b)) for a,b in zip(marks,marks[1:])]
+   stats[ver+' '+track+' '+name]=levels
+   if track=='仅音乐' or ver=='第四版' and name=='整句':print(ver,track,name,levels)
+  if track=='仅音乐':
+   print('末击及留白',P(marks[-1],marks[-1]+15),P(marks[-1]+30,marks[-1]+92))
+with open('qa/四句电平.tsv','w') as f:
+ print('分轨 RMS dBFS','等 AI','等行业','等方向','等财富',sep='\t',file=f)
+ for k,v in stats.items():print(k,*v,sep='\t',file=f)

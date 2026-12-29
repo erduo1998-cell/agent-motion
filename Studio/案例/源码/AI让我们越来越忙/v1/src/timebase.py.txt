@@ -1,0 +1,64 @@
+"""Edit in the 48 kHz, 1.18x supplied master. Markers use source seconds, frame numbers are zero based."""
+import json, pathlib, math
+fps=60
+changes=[
+ (2.325,82,'一口气做完，工作又来，标题落桌'),
+ (6.795,10,'发现错误'),(9.77,14,'开始拆账'),(13.61,21,'倒走的工时停在一格'),(17.55,57,'七小时日光落在脸上'),
+ (22.85,19,'剪完了，终点还会动'),(24.88,13,'两个终点对齐'),(27.935,50,'七格重新填满，转剪片台'),
+ (36.96,16,'三样活都交完'),(39.055,19,'八十分'),(40.355,19,'点头'),(45.05,-42,'故意抢答，删去 0.70 秒房底'),
+ (46.58,16,'得意后停一下'),(51.665,23,'看不见的二十分'),(55.945,28,'最后一剪'),(58.545,9,'回看不对'),
+ (63.54,98,'与原气口合成约两秒，与观众对视'),
+ (65.385,8,'先看空轨'),(66.83,8,'听一拍'),(67.87,17,'相框落位'),(70.28,144,'红色双翼机表演，120帧完整飞行和一拍收口'),
+ (75.295,59,'两小时与两秒一起看'),(78.945,11,'桌面越铺越大'),(83.435,15,'撤挡板'),(86.1,29,'翻到研究页'),
+ (91.58,24,'题目读完'),(95.465,16,'人数读完'),(98.425,20,'研究对象到发现'),(104.92,18,'无人要求'),(108.69,25,'自己举手'),
+ (111.685,10,'研究者补充'),(116.465,39,'额外变成日常，留一次反应'),
+ (124.485,48,'放倒椅背，影院声先入'),(128.245,12,'银幕亮起'),(133.58,34,'起立接力'),(135.77,10,'所有人都站齐'),
+ (139.245,51,'答案先藏在座位底下'),(143.065,65,'看清梯子后回到讲述者'),(148.415,12,'不动也能听懂'),
+ (157.82,480,'主间奏 五小节二十拍 每拍二十四帧'),(161.5,87,'第一把梯子，笑意停住'),
+ (166.185,11,'追上来的人'),(171.715,35,'原来的观众再也看不到了'),
+ (175.055,9,'加分以前'),(177.795,10,'落差'),(178.855,56,'扣分，音乐抽空'),
+ (184.095,23,'追问到动作'),(187.835,26,'第一阶'),(191.425,27,'第二阶'),(196.51,74,'第三阶变成门槛，俯看'),
+ (200.29,12,'由便利到压力'),(203.93,44,'转回真正的小事'),(209.26,39,'桌边报时'),(216.76,46,'换季，同一个十点'),
+ (223.41,72,'第二次两秒，等他决定')
+]
+tail=101
+def frame(s):
+ return round(s*60)+sum(n for a,n,_ in changes if s>a)
+def cue(s):return s+sum(n for a,n,_ in changes if s>a)/60.
+D=pathlib.Path(__file__).resolve().parents[1]
+if __name__=='__main__':
+ import soundfile as sf,numpy as np, csv
+ wav=next((D/'source').glob('*.wav')); data,sr=sf.read(wav);assert sr==48000 and data.ndim==1
+ N=math.ceil(len(data)/800)+sum(n for _,n,_ in changes)+tail
+ total=N*800
+ mix=np.zeros(total);buf=data[round(45.19*sr):round(45.64*sr)].copy()
+ buf=np.r_[buf,buf[::-1]];pad=np.tile(buf,16)
+ l=0;f=0
+ parts=[];gaps=[]
+ for a,n,h in changes+[(len(data)/sr,tail,'尾停，小心落黑')]:
+  j=round(a*sr);length=j-l
+  out=f+length;mix[f:out]=data[l:j]
+  parts.append(dict(src_start=l,src_end=j,dst_start=f,dst_end=out))
+  p=j+max(0,-n)*800;mv=max(0,n)*800
+  est=data[j:p] if p>j else data[max(0,j-480):min(len(data),j+480)]
+  assert max(abs(est))<.025,(a,max(abs(est)))
+  if mv:mix[out:out+mv]=pad[:mv]
+  for ib in {out,out+mv}:
+   mix[ib-120:ib]*=np.linspace(1,0,120);mix[ib:ib+120]*=np.linspace(0,1,min(120,len(mix)-ib))
+  gaps.append([a,n,round(out/sr,6),round((out+mv)/sr,6),h])
+  l=p;f=out+mv
+ assert 0<=total-f<800
+ sf.write(D/'mix/01-旁白.wav',mix,sr,subtype='PCM_24')
+ (D/'edit/时间映射.json').write_text(json.dumps(dict(fps=60,sr=sr,frames=N,total_samples=total,parts=parts,gaps=gaps),ensure_ascii=False,indent=1))
+ with open(D/'plan/气口.tsv','w') as a:
+  for g in gaps:a.write('\t'.join(map(str,g))+'\n')
+ with open(next((D/'source').glob('*.csv')),encoding='utf-8-sig') as r,open(D/'plan/主时间.tsv','w') as a:
+  a.write('段\t源始\t源止\t成片首帧\t成片尾界\t成片首秒\t实读\n')
+  for line in list(csv.reader(r))[1:]:
+   i,l,h,_,z=line
+   a.write(f'{i}\t{l}\t{h}\t{frame(float(l)+.05)}\t{frame(float(h)-.05)}\t{cue(float(l)+.05):.3f}\t{z}\n')
+ with open(D/'src/clock.h','w') as a:
+  a.write('#pragma once\nconstexpr int totalFrames=%d;\ninline float cue(float s){int n=0;\n'%N)
+  for x,i,h in changes:a.write(f'if(s>{x:.6f}f)n+={i}; // {h}\n')
+  a.write('return s+n/60.f;}\n')
+ print(N, N/60.)

@@ -1,0 +1,5 @@
+#!/bin/zsh
+set -e
+cd "$(dirname "$0")"
+PRE=${1-proof-}; DEST=${2:-contact.png}
+/opt/homebrew/bin/ffmpeg -y -loglevel error -i "${PRE}WAV.png" -i "${PRE}SRT.png" -i "${PRE}WAV-angle.png" -i "${PRE}SRT-angle.png" -filter_complex "[0]scale=340:425:flags=lanczos,format=rgba[a]; [1]scale=340:425:flags=lanczos,format=rgba[b]; [2]scale=340:425:flags=lanczos,format=rgba[c]; [3]scale=340:425:flags=lanczos,format=rgba[d]; color=c=0x1E2537:s=1520x500:r=1:d=1,format=rgba[bg]; [bg][a]overlay=34:38:format=rgb[u]; [u][b]overlay=404:38:format=rgb[v]; [v][c]overlay=774:38:format=rgb[w]; [w][d]overlay=1144:38:format=rgb,format=rgb24[out]" -map "[out]" -frames:v 1 -update 1 "${DEST}"

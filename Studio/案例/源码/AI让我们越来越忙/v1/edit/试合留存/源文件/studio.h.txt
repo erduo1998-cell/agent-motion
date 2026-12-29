@@ -1,0 +1,34 @@
+#pragma once
+#include "cinema_ladder.h"
+#include "craft_plane.h"
+namespace Studio {
+#include "studio_rail.h"
+#include "studio_set.h"
+#include "studio_hook.h"
+#include "studio_abacus.h"
+#include "studio_gates.h"
+#include "studio_screen.h"
+#include "studio_press.h"
+#include "studio_steps.h"
+#include "studio_flow.h"
+#include "studio_morning.h"
+void init(){
+ clicklessMouseInit();
+ #if defined(SOLO)
+ Air::init();
+ #endif
+}
+void draw(float s){
+ if(s<3.782)hook(s);
+ else if(s<18.79)abacus(s);
+ else if(s<21.50)freedom(s);
+ else if(s<32.2)endpoints(s);
+ else if(s<169.f)onAir(s);
+ else if(s<189.60)mirror(s);
+ else if(s<209.16)press(s);
+ else if(s<212.603)fleet(s);
+ else if(s<229.51)steps(s);
+ else if(s<237.638)pressure(s);
+ else morning(s);
+}
+}

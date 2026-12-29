@@ -1,0 +1,40 @@
+from speech import *
+# The click was made earlier on V5. Keep the rest of the event envelopes locked.
+TAP=47.6875
+def master():
+ a,b,x=phrase(3)
+ vx=load(ref/'01-旁白.wav')
+ orig=vx[a:b].copy()
+ vx[a:b]=x
+ full=load(ref/'总混.wav')
+ full[a:b]+=x-orig
+ dump('mix/01-旁白.wav',vx,'PCM_24')
+ fx=load(ref/'04-拟音.wav')
+ i,j=s(47.407),s(47.708)
+ key=fx[i:j].copy()
+ m=fx.copy()
+ m[i:j]=0.
+ u=i+s(TAP-47.4375)
+ fade(key,.003,.004)
+ m[u:u+len(key)]+=key
+ full+=m-fx
+ dump('mix/04-拟音.wav',m,'PCM_24')
+ assert abs(full).max()<.91
+ for w in sorted(ref.glob('0*.wav')):
+  if w.name[:2] not in ('01','04'):
+   dest=Path('mix')/w.name
+   if not dest.exists():subprocess.run(['cp','-c',w,dest],check=True)
+   assert sha(w)==sha(dest)
+ dump('mix/总混.wav',full,'PCM_24')
+ output=load('mix/总混.wav');base=load(ref/'总混.wav')
+ assert len(output)==s(279)
+ change=np.flatnonzero(np.any(output!=base,axis=1))
+ diff=np.max(abs(output-sum(load(k) for k in sorted(Path('mix').glob('0*.wav')))))
+ assert diff<1e-6
+ assert change[0]>=s(47.40) and change[-1]<s(48.65)
+ print('diff range',change[0]/S,change[-1]/S,'peak',abs(full).max(),'stems',diff)
+ secs=np.arange(s(47.80),s(48.6))
+ last=secs[abs(vx[secs]).max(1)>.003][-1]
+ print('last voice',last/S, '48fps end',int(np.ceil(last/1000)))
+ save('edit/音频更改.json',dict(clip_source='V6 旁白与拟音分轨',sample_rate=S,actual_change=[int(change[0]),int(change[-1]+1)],before_word_end=47.831,word_source=48.117,word_placement=47.882,word_gap_ms=51,original_tap=47.4375,final_tap=TAP,final_tap_frame=int(48*TAP),last_voice_sample=int(last),sum_max_error=float(diff),total_sha=sha('mix/总混.wav')))
+if __name__=='__main__':master()

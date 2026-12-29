@@ -1,0 +1,49 @@
+"""AAC splice of the revised phrase. Pick the quietest verified overlap before and after."""
+from v7 import *
+import numpy as np, soundfile as sf
+def adts(data):
+ n=0;arr=[]
+ while n<len(data):
+  assert data[n]==255 and data[n+1]&1
+  cnt=((data[n+3]&3)<<11)|(data[n+4]<<3)|(data[n+5]>>5)
+  assert cnt>7 and cnt+n<=len(data)
+  arr.append(data[n:n+cnt]);n+=cnt
+ return arr
+def stream(f):
+ return adts(sp.check_output(['ffmpeg','-nostdin','-v','error','-i',f,'-map','0:a:0','-c:a','copy','-f','adts','-']))
+def decode(seq):
+ return np.frombuffer(sp.check_output(['ffmpeg','-v','error','-f','aac','-i','pipe:0','-f','f32le','-'],input=b''.join(seq)),np.float32).reshape(-1,2)
+def build():
+ old,new=stream(CC),stream('edit/配音.m4a')
+ assert len(old)==len(new)==13080
+ m,sr=sf.read('mix/总混.wav',stop=1024*2399,dtype='float32');assert sr==48000
+ u0,u1=load('edit/音频更改.json')['actual_change']
+ a=2140;b=2340
+ def dbfs(z):
+  return round(float(10*np.log10(np.maximum(1e-24,np.mean(z.astype('d')**2)))),5)
+ def bridge(first,second,candidates):
+  results={}
+  i0=min(candidates)-16;i1=max(candidates)+8
+  ref=m[i0*1024:(i1-1)*1024]
+  for i in candidates:
+   q=decode(first[i0:i]+second[i:i1])[1024:]
+   assert len(q)==len(ref)
+   d=q-ref
+   k=(i-i0-1)*1024
+   results[i]=dict(time=(i-1)*1024/48000,exact=first[i-1]==second[i-1] or first[i]==second[i],join_error_dbfs=dbfs(d[k:k+1024]),peak_delta=float(abs(d[k:k+1024]).max()),before_dbfs=dbfs(d[k-1024:k]),after_dbfs=dbfs(d[k+1024:k+2048]))
+  k=min(results,key=lambda i:(results[i]['join_error_dbfs']-int(results[i]['exact'])*2,results[i]['peak_delta']))
+  return k,results
+ i,h=bridge(old,new,range(u0//1024-22,u0//1024-2))
+ j,r=bridge(new,old,range(u1//1024+4,u1//1024+11))
+ chosen=old[:i]+new[i:j]+old[j:]
+ assert len(chosen)==len(new) and chosen[:i]==old[:i] and chosen[j:]==old[j:]
+ print('overlap',i,h[i],j,r[j])
+ assert max(h[i]['join_error_dbfs'],r[j]['join_error_dbfs'])< -42
+ path=Path('edit/配音-锁定.m4a')
+ with tempfile.TemporaryDirectory(dir='edit') as td:
+  buf=Path(td)/'merged.aac';buf.write_bytes(b''.join(chosen))
+  tmp=Path(td)/'joined.m4a'
+  sp.run(['edit/wrap_audio','edit/配音.m4a',buf,tmp],check=True)
+  assert stream(tmp)==chosen;tmp.replace(path)
+ save('edit/音频保留.json',dict(start_check=h,end_check=r,actual=[i,j],packet_guard=[i-1,j+1],time_in_seconds=[h[i]['time'],r[j]['time']],source=str(CC),audio=str(path)))
+if __name__=='__main__':build()

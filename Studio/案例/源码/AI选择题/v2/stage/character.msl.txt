@@ -1,0 +1,104 @@
+ if(k>=31&&k<=39){
+  float t=u.dim.w;
+  float2 q=uv*float2(256.,128.);
+  float fiber=(grain2(q*2.04)-.48)*.045+(grain2(q*4.4)-.5)*.035;
+  float3 H=normalize(V+normalize(u.key.xyz));
+  float speck=pow(saturate(dot(H,n)),33.);
+  float fres=pow(1.-saturate(dot(n,V)),3.);
+  if(k==31){
+   // 搪胶皮肤。红晕、唇周、灯下的透光薄边，刻出耳边的小雀斑。
+   float3 s=v.point;
+   float blush=spot((abs(s.x)-.563)/.235,(s.y-.358)/.181)*smoothstep(.25,.61,s.z)*m.p.x;
+   float3 color=mix(c,float3(.927,.268,.19),.55*blush);
+   color=mix(color,float3(.848,.258,.182),.14*m.p.x*spot(s.x/.26,(s.y-.23)/.218));
+   c=shadeVelvet(color,v.point,n,V,u,.92,.048,.014);
+   c+=fiber*float3(.86,.774,.54);
+   c+=float3(.12,.026,.016)*saturate(.51-.5*dot(n,normalize(u.key.xyz)));
+   c+=float3(.23,.113,.014)*pow(saturate(dot(normalize(float3(-1.,-.28,-.673)),n)),2.);
+   if(m.p.x>.2){
+    float2 cheek=float2(abs(s.x)-.555,s.y-.385);
+    float spots=bell(length(cheek+float2(.013,.031))/.011)+bell(length(cheek+float2(.083,-.02))/.014)+bell(length(cheek-float2(.075,.018))/.013);
+    c*=1.-spots*.46*smoothstep(.4,.6,s.z);
+    c*=1.-.15*bell(length(s.xy-float2(0,.35))/.12);
+   }
+  }
+  if(k==32){
+   // 手捏发绺和梳刷痕迹。
+   float b=uv.x*69.+.19*sin(30.*uv.y+uv.x*22.)+.16*grain2(q);
+   float stripe=sin(b*TAU)*.5+.5;
+   float h=.71+.29*stripe;
+   c=shadeVelvet(c,v.point,n,V,u,.58,.067,.008)*h;
+   c+=float3(.158,.086,.055)*saturate(-n.x)*smoothstep(.84,.99,fres+.44)*h+fiber*.63;
+   c+=float3(.178,.11,.072)*pow(max(0.,dot(n,H)),12.)*.4*stripe;
+  }
+  if(k==33){
+   // 毛线用左右交错的 V 形针脚。
+   float2 p2=q*m.p.x;
+   float w=abs(fract(p2.x)-.5);
+   float knitted=sin(TAU*(p2.y+w*.738))*.5+.5;
+   float hole=(.5+.5*cos(TAU*p2.x))*knitted;
+   float sh=1.-.31*hole-.19*knitted;
+   c=shadeVelvet(c,v.point,n,V,u,.98,.061,.04)*sh+fiber;
+   c+=float3(.42,.16,.041)*pow(saturate(dot(normalize(float3(-1.,-.24,-.4)),n)),3.1)*sh;
+   c+=fres*.086;
+  }
+  if(k==34){
+   // 镜面反射标题中的猫、台灯和窗户。
+   float3 R=reflect(-V,n);
+   float2 q1=(uv-.5)*float2(1.,1.);
+   float2 light=R.xy-float2(-.36,-.43);
+   float h1=spot(light.x/.105,light.y/.19);
+   float h2=spot((light.x+.157)/.036,(light.y+.08)/.069);
+   float k1=spot((R.x-.312)/.034,(R.y+.361)/.37);
+   float k2=spot((R.x-.398)/.022,(R.y+.37)/.31);
+   float3 c0=float3(.094,.285,.359);
+   float spec=1.2*h1+.96*h2+.27*k1+.28*k2+.22*fres;
+   float3 bounce=float3(1.,.73,.349)*saturate(1.3*h1+h2)+float3(.33,.71,.94)*(k1+k2);
+   float2 sampleUV=float2(.5+.63*v.point.x,.5+.51*v.point.y);
+   float3 pix=img.sample(smp,sampleUV).rgb;
+   float mask=m.p.x*smoothstep(.41,.75,n.z);
+   float cover=saturate(.081+spec+mask);
+   c=(c0*.071+bounce*.58+c0*.26*fres+mask*pix)/max(.1,cover);
+   a*=cover;
+   if(v.point.z<0.)discard_fragment();
+  }
+  if(k==35){
+   float3 R=reflect(-V,n);
+   float3 room=plate.sample(smp,float2(.5+.43*R.x,.5+.48*R.y),level(2.16)).rgb;
+   float spec=pow(saturate(dot(n,normalize(float3(-.44,-.39,.8)))),68.);
+   float edge=smoothstep(.02,.73,fres+.134*max(.0,-n.y));
+   float caustic=spot((n.x-.22)/.283,(n.y-.72)/.147);
+   c=mix(float3(.046,.294,.39),float3(.697,.887,1.),edge);
+   c+=.348*room+float3(.923,.997,1.)*(spec+.64*caustic);
+   a*=saturate(.73+spec+caustic+edge);
+   if(v.point.z<-.002)discard_fragment();
+  }
+  if(k==36){
+   float2 xy=v.point.xy;float2 eyePos=xy-float2(-.33,-.35);
+   float d=length(xy);
+   float iris=grain2(float2(102.*atan2(xy.y,xy.x),d*5.))*.36+.68;
+   c=mix(c,float3(.335,.143,.038)*iris,smoothstep(.55,.66,d)*(1.-smoothstep(.81,1.,d)));
+   c+=float3(.58,.238,.092)*.63*spot((xy.x-.01)/.47,(xy.y-.661)/.238);
+   c+=.067*float3(.19,.572,.91)*(1.-smoothstep(-.61,.38,xy.y));
+   c+=float3(.93,.866,.701)*bell(length(eyePos)/.17);
+   c+=float3(.99,.965,.94)*(1.-smoothstep(.065,.111,length(xy+float2(.26,.41))));
+   c+=float3(.64,.892,.98)*(1.-smoothstep(.042,.071,length(xy-float2(.37,-.172))));
+   c+=float3(.098,.161,.21)*fres;
+  }
+  if(k==37){
+   // 打字纸实景
+   float3 ink=src.sample(smp,uv).rgb;
+   c=shadeVelvet(ink,v.point,n,V,u,.89,.039,.04)+fiber;
+  }
+  if(k==38){
+   float3 reflectance=plate.sample(smp,reflect(-V,n).xy*.4+.5,level(3.41)).rgb;
+   c=shadeVelvet(c,v.point,n,V,u,.093,.49,.01)+reflectance*(.17+.36*fres);
+  }
+  if(k==39){
+   float2 p2=v.point.xz*float2(.036,.41);
+   float s1=grain2(p2*.13);
+   float v1=grain2(p2+s1*2.);
+   float g=.73+.24*v1+.24*s1+.089*sin(p2.y+v1*2.1);
+   c=shadeVelvet(c*g,v.point,n,V,u,.31,.13,.04);
+  }
+ }

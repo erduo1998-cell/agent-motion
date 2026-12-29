@@ -1,0 +1,171 @@
+"""Two miniature actors. Local +Y stands up, +Z faces the viewer. Distances measured at the neck controls."""
+from stage import *
+import random
+BISCUIT='eba476'; IVORY='ffefc8'; COPPER='b76531'; GOLD='e7a148'
+WOOL=['197573','ce4d1b'];TURTLE=['0f5557','aa3613']
+SKIN=['dc895b','eda47b']; HAIR=['743219','341b24']; IRIS=['432719','392119']
+PANT=['2e384a','42415a']; SOCK=['daba7c','e0d8bf']
+def eyelid(p,t,id):
+ marks=[.68,2.19,4.96,5.91,7.48,9.4,11.24,13.37,14.9,16.35,17.92,19.14,21.63,24.13,26.82,29.94,32.08,33.84,35.18,37.64,40.88,42.12,44.73,47.1,48.4,51.48,53.87,56.1,57.49,60.33,62.27,64.75,66.03,67.32,68.71,70.47,71.98,73.38,75.25,76.78,98.14,98.51,100.55,101.44,103.36,104.48,106.52,109.88,111.66,113.47,117.16,119.55,122.94,124.33,126.95,129.26,131.6,133.79,135.29,138.71,140.32,141.4,143.21,145.54,147.59,149.13,152.14,155.39,156.71,158.04,160.6,170.84,174.67,176.18,178.25,180.3,181.78,185.12,188.38,190.6,193.55,195.09,198.7,200.79,202.23,204.81,207.03,208.93]
+ a=min(abs(t-k-(.19*sin(k*1.7) if id==0 else 0.)) for k in marks)
+ return sm(a,.006,.083)
+def hairdo(p,h,id,t,flop):
+ c=HAIR[id];dark=['542620','28141d'][id];shade=['843c20','45222a'][id]
+ p.ell(h@T(0,.20,-.187),(.821,.733,.699),dark,e=.84,kind=4,rough=.57,rate=78,detail=48)
+ for s in (-1,1):
+  ear=h@T(s*.785,-.097,.0)@RY(21*s)@RZ(-s*12)
+  p.ell(ear,(.143,.187,.124),SKIN[id],rough=.73)
+  p.ell(ear@T(.013*s,-.017,.087),(.087,.102,.045),'c3694c',rough=.75)
+  p.ell(ear@T(.004*s,-.042,.109),(.044,.063,.037),'e9956d')
+  p.ell(h@T(.737*s,.20,.137)@RY(s*19)@RZ(s*6),(.086,.246,.176),c,e=.79,taper=.28,kind=4,rate=42)
+ # hand combed locks, self-shadowing silhouette
+ if id:
+  locks=[(-.585,.508,.192,.271,.318,.35,31,0),(-.356,.706,.086,.358,.274,.446,-35,1),
+   (-.044,.78,.022,.351,.306,.382,12,0),(.31,.77,.028,.342,.246,.35,-20,1),
+   (.55,.582,.11,.33,.3,.31,17,0),(.697,.35,.157,.178,.30,.266,22,0),
+   (.565,.426,.398,.216,.362,.22,36,1),(.268,.682,.386,.409,.275,.245,-3,0),
+   (.036,.564,.51,.25,.346,.205,48,0),(-.31,.553,.436,.254,.36,.282,-43,1),(-.536,.371,.389,.15,.306,.188,-18,0)]
+ else:
+  locks=[(-.59,.45,.12,.255,.34,.392,12,0),(-.41,.64,.15,.27,.36,.395,-34,1),
+   (.1,.76,.11,.506,.248,.404,-11,0),(.55,.571,.09,.367,.315,.433,-29,0),
+   (.653,.39,.23,.149,.269,.253,19,1),(-.574,.427,.402,.147,.26,.179,-29,0),
+   (-.206,.662,.405,.398,.23,.226,-8,1),(.265,.602,.425,.444,.201,.220,-25,0)]
+ for j,(x,y,z,sx,sy,sz,k,v) in enumerate(locks):
+  root=h@T(x,y+.009*flop*(j%3),z)@RZ(k+flop*(j%3-1)*3.)@RY(18*x)
+  p.ell(root,(sx,sy,sz),shade if v else c,e=.91,detail=32,taper=.13 if sy>sx else .02,kind=4,rate=33.,rough=.56)
+  if z>.35:
+   for q in (-.45,-.29):
+    ts=np.linspace(-.82,.81,12)
+    th=q+.125*np.cos(ts*1.7)
+    pts=np.stack([sx*th*np.sqrt(1-ts**2),sy*ts,sz*np.sqrt(1-ts**2)*np.sqrt(1-th**2)],1)
+    p.cord(root,('comb',id,j,q),pts,.007*(1-ts*ts),mixc(c,shade,.56),8,ref=(0,0,1),rough=.45)
+ if id:
+  for a in range(2):
+   ctl=bez((-.135,.86,.04),(-.29,1.1,.04),(-.078,1.242-a*.16,.04),(.072+a*.08,1.125-a*.086,-.014),20)
+   p.cord(h@RZ(flop*4),('curl',a),ctl,np.linspace(.074-a*.024,.004,20),c,12,(0,0,1),.68)
+def face(p,h,id,t,gaze=(0,0),blink=1.,smile=.6,talk=0.,brow=0.,flop=0.,tilt=0.):
+ blink=clamp(blink*eyelid(p,t,id));skin=SKIN[id]
+ # Leave room for a question. Less varnish on the cheeks; eye reflection follows the spot.
+ smile*=.68
+ if 104.38<t<108.23:smile*=1.-.89*sm(t,104.38,105.14)
+ p.ell(h,(.791,.738,.677),skin,e=.847,e2=.896,detail=68,taper=-.045,kind=3,x=(.47,-.228,.195,.48),rough=.70)
+ hairdo(p,h,id,t,flop)
+ for a in (-1,1):
+  e=h@T(.306*a,-.032,.641)@RY(a*13)
+  if blink>.57:
+   f=e@S(1,blink**.75,1)
+   p.ell(f,(.16,.179,.067),'fff2df',rough=.53,detail=36)
+   dx,dy=.058*gaze[0]-a*.013,.052*gaze[1]
+   iris=f@T(dx,dy,.055)@RY(dx*125.)@RX(-dy*142.)
+   p.ell(iris,(.104,.129,.04),IRIS[id],rough=.35,detail=36)
+   p.ell(iris@T(.0,.012,.014),(.091,.111,.033),'160e16',rough=.22,detail=36)
+   p.ell(iris@T(-.037,.061,.042),(.029,.031,.009),'fff7e4',kind=22,em=1.47,detail=18)
+   p.ell(iris@T(.043,-.041,.039),(.011,.011,.005),'ffda93',kind=22,em=.72,detail=12)
+  else:
+   path=bez2((-.119,.017,.058),(.0,-.066,.079),(.119,.017,.055),15)
+   p.cord(e,('closed',id,a),path,.0155,'441c1e',ref=(0.,0.,1.))
+   for s in [-1,1]:p.ell(e@T(.119*s,.017,.058),(.015,.015,.015),'441c1e',detail=12)
+  # eyebrows and freckle dots follow the skin
+  be=e@T(.012*a,(.265 if id==0 else .3)+brow*.055+tilt*a*.049,-.066)@RX(-19)@RZ(a*(-5-12*tilt))
+  ar=bez2((-.118,.021,0),(.0,.066,.024),(.118,.021,.001),14)
+  p.cord(be,('brow',a),ar,.013+.016*np.sin(np.linspace(0,pi,14)),HAIR[id],12,(0,0,1))
+  for xx,yy,sz in [(.423,-.262,.012),(.491,-.218,.011),(.515,-.268,.0085)]:
+   rad=(1-abs(yy/.738)**(2/.847))**(.847/2);zz=.677*rad*(1-(xx/(.791*rad*(1-.045*yy/.738)))**(2/.896))**(.896/2)
+   p.ell(h@T(a*xx,yy,zz), (sz,sz,sz*.81),'a65339' if id else 'a74721',detail=12)
+  if id:
+   frame=h@T(.324*a,-.043,.746)@RY(9*a)
+   p.ring(frame,.275,.028,'372027',nn=72,kk=14,rough=.32,flags=1)
+   p.ring(frame@T(0,0,.003),.246,.0035,'d68d4c',nn=64,kk=8,rough=.22,metal=.6,flags=1)
+   p.disk(frame@T(.280*a,0.,-.007)@RX(90),.028,.085,GOLD,rough=.31,metal=.68)
+   p.rod((.605*a,-.021,.685),(.772*a,.002,.092),.022,'3c1f1c',h,detail=18,flags=1)
+ if id:
+  p.cord(h,'bridge',bez2((-.065,-.052,.79),(0,.012,.803),(.065,-.052,.79)),.021,'432421')
+ p.ell(h@T(0,-.15,.69),(.106,.089,.096),'df8053' if id else 'd87547',e=.91,detail=32,rough=.53)
+ # smile is an articulated lip arc; open vowels add the dark inset and tongue
+ half=.092+.076*abs(smile)-.034*talk
+ openY=.031+talk*.067
+ m=h@T(0,-.352-.023*talk,.64)@RX(18)
+ if talk>.04:
+  p.ell(m,(half,openY,.024),'511e22',e=.93,detail=28)
+  if talk>.3:p.ell(m@T(.001,-openY*.59,.014),(half*.65,openY*.35,.012),'e57667',detail=22)
+ else:
+  pts=bez2((-half,.040*smile,-.007),(0,-.063*smile,.011),(half,.040*smile,-.007),16)
+  p.cord(m,('mouth',id),pts,.018,'592027',nn=10,dynamic=True)
+  for a in [-1,1]:p.ell(m@T(half*a,.04*smile,-.007),(.017,.017,.017),'592027',detail=12)
+ return h
+def torso(p,body,id,t,breathe=0.,bend=0.):
+ s=body@S(1+.012*breathe,1+.018*breathe,1+.012*breathe)
+ sw=WOOL[id]; dark=TURTLE[id]
+ p.ell(s@T(0,.418,0),(.587,.602,.408),sw,e=.71,e2=.83,taper=-.145,kind=2,rough=.84,rate=101.,detail=44)
+ # ribbed hem and rollneck
+ p.ell(s@T(0,.009,0),(.599,.108,.410),dark,e=.45,e2=.73,kind=9,rate=102,rough=.89)
+ p.disk(s@T(0,1.043,0),.222,.38,SKIN[id],b=.12)
+ p.ell(s@T(0,.978,.0),(.36,.132,.321),dark,e=.54,kind=9,rate=68.,rough=.86)
+ p.ell(s@T(0,1.025,.0),(.384,.092,.326),sw,e=.47,kind=9,rate=76.,rough=.87)
+ if id:
+  for j in range(3):
+   pts=[]
+   for x in np.linspace(-.5,.5,18):
+    a=sin(x*pi)*.27
+    y=.635-.045*j+.046*(x/.5)**2
+    r=(1.-abs((y-.418)/.602)**(2/.71))**(.71/2.)
+    z=.408*r*(max(.01,1.-abs(x/(.587*r*(1.-.145*(y-.418)/.602)))**(2/.83))**(.83/2.))
+    pts.append((x,y,z+.002))
+   p.cord(s,('stripe',j),pts,.013 if j==1 else .008,'ffc064' if j!=1 else 'ffe2ad',8,(0,0,1),kind=2,rate=92,flags=3)
+ else:
+  for j in range(3):
+   y=.767-j*.168
+   p.disk(s@T(0,y,.354+.025*j)@RX(90),.036,.034,'a46a32',detail=24,rough=.53)
+  p.box(s@T(.259,.489,.394)@RY(12),(.252,.206,.044),'0d595b',.02,kind=11,rate=32)
+  p.box(s@T(.259,.566,.412)@RY(12),(.266,.038,.031),'3c9285',.012,kind=11,rate=34)
+def arm(p,body,id,side,elbow,wrist,hand=(0,0,0),raiseS=0.,grip=0.):
+ s=side;c=WOOL[id];dark=TURTLE[id]
+ a=vec([.418*s,.764+raiseS,.007]);b=vec(elbow);d=vec(wrist)
+ # padded underarm, round seams, articulated sleeve with a tucked cuff
+ for i,(f,g,az) in enumerate([(a,b,.201),(b,d,.18)]):
+  mat=body@aim(f,g);h=dist(f,g)
+  p.ell(mat,(az,h*.5+.126,az*.96),c,e=.68,taper=-.064,kind=2,rate=49.,rough=.83,detail=28)
+  if i:
+   p.ell(mat@T(0,h*.5-.033,0),(.168,.094,.166),dark,e=.56,kind=9,rate=41.,rough=.82,detail=28)
+   p.ell(mat@T(0,h*.5+.017,0),(.17,.038,.166),c,e=.58,kind=9,rate=38.,rough=.82,detail=24)
+ # Knitted sleeve ends in a peachwood curved palm with tucked digits.
+ m=body@pose(d,hand)
+ p.ell(m@T(0,0,.10),(.155,.102,.178),SKIN[id],e=.78,rough=.66,detail=24)
+ for i,x in enumerate([-.098,-.029,.041,.108]):
+  length=[.086,.096,.086,.075][i]
+  f=m@T(x*s,-.013,.207)@RX(12+grip*64)@RY(x*s*56)
+  p.ell(f@T(0.,-.008,length*.45),(.043,.052,length),SKIN[id],e=.86,rough=.68,detail=18)
+ p.ell(m@T(-s*.135,.045,.103)@RY(-31*s)@RZ(21*s),(.07,.072,.112),SKIN[id],detail=18)
+ return m
+def legs(p,par,id,seated,phase=0,stride=0,spin=0.):
+ for s in (-1,1):
+  k=phase+pi*.5*(1-s)
+  forward=stride*sin(k);lift=stride*max(0.,cos(k))
+  hip=vec([s*.23,.04,0]);knee=vec([.265*s,-.391+.327*seated+.145*lift,.52*seated+.173*forward])
+  foot=vec([.27*s,-.823+.382*seated+.138*lift,.529*seated+.354*forward])
+  for a,b,r in [(hip,knee,.214),(knee,foot,.153)]:
+   p.ell(par@aim(a,b),(r,.5*dist(a,b)+.093,r),PANT[id],e=.66,taper=-.16,kind=2,rate=59.,detail=24)
+  shoe=par@T(*foot)@RY(s*8.)@RX(lift*14+forward*4)
+  p.disk(shoe@T(0,.033,0),.134,.17,SOCK[id],kind=9,rate=56.,detail=28)
+  p.ell(shoe@T(0,-.054,.084),(.18,.126,.282),'955133' if id==0 else 'cf8631',e=.66,e2=.8,kind=2,rate=46.)
+  p.ell(shoe@T(0,-.137,.084),(.186,.062,.29),'61311e',e=.48,e2=.74,rough=.72)
+def actor(p,base,id,t,seated=0,phase=0,stride=0,look=(0,0,0),lean=(0,0,0),gaze=(0,0),blink=1,smile=.6,talk=0,brow=0.,flop=0.,tilt=0.,arms=None,shrug=0.,height=0.,hidelegs=False):
+ breathe=sin(2*pi*t*.34+id);bob=.016*breathe+abs(cos(phase))*.048*stride
+ hips=base@T(.018*stride*sin(phase),1.022-.382*seated+bob+height,0)
+ if not hidelegs:legs(p,hips,id,seated,phase,stride)
+ body=hips@T(0,.079*seated,0)@RY(lean[1])@RX(lean[0])@RZ(lean[2])
+ torso(p,body,id,t,breathe)
+ if arms==None:
+  arms=[((s*.623,.39,.065-.21*stride*s*sin(phase)),(s*(.635+.22*shrug),.050+.61*shrug,.097-.315*stride*s*sin(phase)+.28*shrug),(76-95*shrug,0,30*shrug*s),.098*shrug,.2) for s in [-1,1]]
+ hands=[arm(p,body,id,s,*val) for s,val in zip([-1,1],arms)]
+ head=body@T(0,1.065+.012*breathe,.033)@RY(look[1])@RX(look[0])@RZ(look[2])@T(0,.666,.026)
+ face(p,head,id,t,gaze,blink,smile,talk,brow,flop,tilt)
+ return body,head,hands
+def draw(p,t):
+ p.camera((.2,2.5,5.5),(0,2.25,.08),33,dof=.055,focus=(0,2.7,.665))
+ p.lighting(center=(0.,2.,0),width=7.,key=(-.89,.82,.69),rim=(.84,.61,-.85),gain=.83,upper=(.3,.39,.53),lower=(.21,.102,.074),wash=(.024,.018,.008),rimC=(1.94,1.46,.92),ao=1.38,soft=(.25,.14))
+ p.box(T(0.,2.,-2.),(12.,8.,.2),'377477',kind=5,rate=44)
+ p.box(T(0.,-.11,0.),(12.,.22,12.),'a76131',kind=1)
+ id=int(t>=3)
+ actor(p,I,id,t,look=(2,15*sin(1.77*t),4.*cos(2.*t)),shrug=sm(t,4,5),smile=.85 if t<3.5 else .15,brow=1. if t>4.5 else 0.,blink=0. if t==4 else 1.)
+

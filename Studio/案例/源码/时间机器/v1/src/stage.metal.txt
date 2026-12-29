@@ -1,0 +1,475 @@
+#include <metal_stdlib>
+using namespace metal;
+struct Vtx {float4 p,n;};
+struct Draw {float4x4 model;float4 x,y,z,base,surf,region,shape;};
+struct G {
+ float4x4 VP,shadow;
+ float4 eye,right,up,forward,lightPos,lightAt,key,ambient,rim,rimDir,lamp1,col1,lamp2,col2,haze,sky,below,extra,post,story,fx,screen,plane,flash;
+};
+struct Geom {
+ float4 pos [[position]];
+ float3 p,n;float3 local;
+ float2 uv;uint id [[flat]];
+};
+struct MRT{half4 color [[color(0)]]; half4 normal [[color(1)]];};
+struct World {float4 p;float3 n;};
+inline World locate(Vtx v,device const Draw &i){
+ float3 p=v.p.xyz;
+ if(i.shape.x==1)p+=(v.n.xyz-sign(p))*i.shape.y/float3(i.x.w,i.y.w,i.z.w);
+ if(i.shape.x==2)p+=v.n.xyz*i.shape.y;
+ return World{i.model*float4(p,1),float3x3(i.x.xyz,i.y.xyz,i.z.xyz)*v.n.xyz};
+}
+vertex float4 cast(uint id [[vertex_id]],uint ix [[instance_id]],device const Vtx* geo [[buffer(0)]],device const Draw* batch [[buffer(1)]],constant G &g [[buffer(2)]]){
+ return g.shadow*locate(geo[id],batch[ix]).p;
+}
+vertex Geom paint(uint id [[vertex_id]],uint ix [[instance_id]],device const Vtx* geo [[buffer(0)]],device const Draw* batch [[buffer(1)]],constant G& g [[buffer(2)]]){
+ Vtx a=geo[id];device const Draw& i=batch[ix];
+ World h=locate(a,i);
+ Geom b;b.pos=g.VP*h.p;b.p=h.p.xyz;b.n=h.n;b.local=a.p.xyz*float3(i.x.w,i.y.w,i.z.w);
+ if(i.shape.x==1)b.local+=(a.n.xyz-sign(a.p.xyz))*i.shape.y;
+ b.id=ix;b.uv=float2(a.p.w,a.n.w);return b;
+}
+float sq(float x){return x*x;}
+float hash21(float2 p){
+ float3 q=fract(float3(p.xyx)*float3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
+}
+float hash11(float p){float x=fract(p*.1031);x*=x+33.33;x*=x+x;return fract(x);}
+float n2(float2 p){
+ float2 i=floor(p),f=fract(p);f=f*f*(3-2*f);
+ return mix(mix(hash21(i),hash21(i+float2(1,0)),f.x),mix(hash21(i+float2(0,1)),hash21(i+1),f.x),f.y);
+}
+constexpr sampler wrapS(coord::normalized,address::repeat,filter::linear,mip_filter::linear);
+constexpr sampler texS(coord::normalized,address::clamp_to_edge,filter::linear,mip_filter::linear);
+constexpr sampler linS(coord::normalized,address::clamp_to_edge,filter::linear);
+constexpr sampler nearS(coord::normalized,address::clamp_to_edge,filter::nearest);
+constexpr sampler shS(coord::normalized,address::clamp_to_edge,filter::linear, compare_func::less_equal);
+inline float shadowValue(float3 p,float3 n,float l,constant G& g,depth2d<float> tex){
+ float div=1./tex.get_width();
+ float3 sc=(g.shadow*float4(p+n*((.6+1.42*(1-l))*g.key.w*div),1)).xyz;
+ float2 uv=sc.xy*float2(.5,-.5)+.5;
+ float a=max(abs(sc.x),abs(sc.y));
+ if(a>1||sc.z>1||sc.z<0)return 1;
+ float base=sc.z-(.000028+.000048*(1-l));
+ float block=0.,wt=.02;
+ for(int j=0;j<7;j++){
+  float h=j*2.39996;float2 off=float2(cos(h),sin(h))*.00088*j;
+  float s=base-tex.sample(nearS,uv+off);
+  if(s>.0015){block+=s;wt+=1.;}
+ }
+ float r=min(.014,g.ambient.w*div+block/wt*.085);
+ float result=0;float shift=hash21(floor(uv*tex.get_width()))*2.4;
+ for(int j=0;j<20;j++){
+  float h=j*2.39996+shift;
+  result+=tex.sample_compare(shS,uv+float2(cos(h),sin(h))*sqrt(j*.05263)*r,base);
+ }
+ return mix(result/20.,1.,smoothstep(.92,1.,a));
+}
+inline float3 specular(float3 n,float3 v,float3 l,float r,float3 f){
+ float3 h=normalize(v+l);float nh=saturate(dot(n,h)),nv=abs(dot(n,v))+.002,nl=saturate(dot(n,l)),vh=saturate(dot(v,h));
+ float d=sq(.085+.91*r*r);
+ float nd=d/max(.00001,sq((nh*nh)*(d-1)+1));
+ float a=sq(.98+r)*.19;
+ float vis=1./(max(.08,nv*(1-a)+a)*(nl*(1-a)+a));
+ float3 fr=f+(1-f)*powr(1-vh,5.);
+ return min(10.,nd*.072*vis*nl)*fr;
+}
+inline float3 bulb(float3 n,float3 v,float3 p,float4 a,float3 col,float3 c,float3 f0,float rough){
+ if(max(max(col.x,col.y),col.z)<.0001)return float3(0);
+ float3 q=a.xyz-p;float r=length(q);float att=1./(1+3.5*sq(r/a.w));
+ float3 l=q/max(r,.00005);
+ return col*att*(c*saturate((dot(l,n)+.15)*.86)+specular(n,v,l,rough,f0)*.52);
+}
+inline float3 studio(float3 r,float rough){
+ float w=rough*.7;
+ float top=smoothstep(.36-w,.57+w,r.y);
+ float strip=(1-smoothstep(.03,.095+w*.42,abs(r.x+.62+r.y*.16)))*smoothstep(.05,.4,r.z);
+ float lamp=(1-smoothstep(.08,.16+w,abs(r.z-.34)))*smoothstep(.32,.65,r.y);
+ float b=(1-smoothstep(0.,.17+w,abs(r.x-.77)))*smoothstep(-.61,.06,r.y);
+ float rim=(1-smoothstep(.02,.25+w,abs(r.y-.16)))*smoothstep(.43,.87,-r.z);
+ return .015+float3(.14,.2,.3)*(.41+top)+float3(.95,.71,.48)*(3.25*strip+lamp*1.4+rim*2.9)+float3(.56,.79,1.0)*2.35*b;
+}
+fragment MRT finish(Geom a [[stage_in]],device const Draw *batch [[buffer(1)]],constant G& g [[buffer(2)]],
+                    depth2d<float> sh [[texture(0)]],texture2d<half> glyph [[texture(1)]],texture2d<half> grain [[texture(2)]]){
+ device const Draw& obj=batch[a.id];
+ float3 n=normalize(a.n),p=a.p,v=normalize(g.eye.xyz-p);float z=dot(g.forward.xyz,p-g.eye.xyz);
+ float rough=obj.surf.x,metal=obj.surf.y,emit=obj.base.w;
+ uint mat=uint(obj.surf.z+.25);
+ bool ink=obj.shape.x==3;
+ float3 col=obj.base.xyz;
+ if(ink){
+  float2 uv=obj.region.xy+obj.region.zw*a.uv;
+  float opacity=glyph.sample(texS,uv).r;
+  if(opacity<.42 || dot(n,v)<-.01)discard_fragment();
+  col*=saturate(opacity*1.32);
+ }
+ float3 lpt=a.local*obj.surf.w;
+ float2 u=float2(lpt.x+.73*lpt.y,lpt.z+.67*lpt.y);
+ float2 tx=float2(a.uv.x,a.uv.y);
+ float grazing=1-saturate(dot(n,v));
+ float3 tint=0;
+ if(mat>0&&!ink){
+  float2 grainUV=u*float2(2.65,2.7);
+  float2 noise=float2(grain.sample(wrapS,grainUV).rg)-.5;
+  if(mat==1||mat==16||mat==15){
+   float2 q=float2(lpt.x+lpt.y*.2,lpt.y*.73+lpt.z*.9);
+   if(mat==15||mat==16)q=float2(p.z+.21*p.y,p.x+.7*p.y)*obj.surf.w;
+   float bend=float(grain.sample(wrapS,q*.033).b);
+   q.y+=.02*bend;
+   float4 f=float4(grain.sample(wrapS,q*float2(.097,.91)));
+   float rings=sin(q.y*234.+f.b*9.+bend*22.+f.r*1.6);
+   float amp=1-smoothstep(.002,.014,fwidth(q.y));
+   col*=.91+amp*.077*rings+.35*(f.x-.5)+.56*(f.b-.5)+.09*noise.x;
+   rough+=.11*(f.y-.5);n=normalize(n+.049*float3(f.r-.5,f.g-.5,noise.x));
+   if(mat==15||mat==16){
+    float2 dims=float2(1.95,.184);
+    float2 line=q/dims;line.x+=.5463*floor(line.y);
+    float2 d=(.5-abs(fract(line)-.5))*dims;
+    float crack=min(d.x,d.y);col*=mix(.52,1.,smoothstep(.0002,.0025,crack))*(.8+.35*hash21(floor(line)));
+   }
+  }else if(mat==2||mat==17||mat==19){
+   float2 ab=tx*float2(110,80);
+   if(mat==17)ab*=.44;
+   float2 aa=1-smoothstep(.18,.65,fwidth(ab));
+   float weave=dot(sin(ab*6.283185),aa)*.038;
+   col*=1+noise.x*.22+weave;
+   n=normalize(n+float3(noise*float2(.126,.14),.047*noise.x));
+   tint=col*.17+float3(.075,.059,.052);
+   if(mat==19)tint*=.32;
+  }else if(mat==4){
+   float m=grain.sample(wrapS,float2(tx.x*.17,tx.y*2.8)+grainUV*float2(.12,.72)).x-.5;
+   rough+=m*.17+noise.x*.084;col*=1+m*.091;n=normalize(n+float3(.026*m,.03*m,.013*noise.y));
+  }else if(mat==5){
+   col*=1+.052*noise.y;
+   tint=float3(.14,.04,.017);
+  }else if(mat==6){
+   float h=sin(a.uv.x*710.+a.uv.y*8.+noise.x);
+   float aa=1-smoothstep(.001,.006,fwidth(a.uv.x));
+   col*=1.+.13*h*aa+.18*noise.y;
+   tint=float3(.072,.052,.036);
+  }else if(mat==7){
+   float2 m=tx*float2(104,74);
+   float2 b=sin(m*6.28318);float aa=1-smoothstep(.16,.81,fwidth(m).x);
+   col*=1.16+.84*aa*b.x*b.y;n=normalize(n+float3(.37*b*aa,.12*b.x*b.y));
+  }else if(mat==8||mat==10||mat==18){
+   float q=grain.sample(wrapS,u*.14).z-.5;
+   col*=1.+.18*noise.y+q*(mat==18?.88:.22);
+   rough+=noise.y*.07;
+  }else if(mat==9){
+   col*=1+(noise.x*.17+.36*(a.uv.y-.5));tint=.16*col;
+  }else if(mat==11){
+   float2 f=tx*float2(26,1);float k=abs(sin(f.x*3.14159));n=normalize(n+float3(k*.042,0,0));col*=1.-k*.083;
+  }else if(mat==12){
+   float2 q=p.xz*.053;
+   float3 ww=float3(grain.sample(wrapS,q*float2(.54,1.62)+float2(0,g.extra.y*.032)).xyz)-.5;
+   float waves=grain.sample(wrapS,q*float2(.15,1.16)-float2(g.extra.y*.007,0)).b;
+   n=normalize(float3(ww.x*.12+.04*(waves-.5),1.,.19*ww.z+ww.y*.1));col*=.57+waves;
+  }else if(mat==13){
+   float xx=p.x*11.+p.y*.21;
+   float curtain=sin(xx)*.54+sin(xx*1.95+.41)*.16;
+   col*=1.+curtain;n=normalize(n+float3(cos(xx)*.45,.012,0));
+  }else if(mat==14)col*=.83+.42*noise.r;
+ }
+ float3 l=normalize(g.lightPos.xyz-p);
+ float ndl=max(0.,dot(n,l));float3 ref=reflect(-v,n);
+ float fall=smoothstep(g.lightPos.w,g.lightAt.w,dot(-l,g.lightAt.xyz));
+ if(g.lightPos.w<-.999)fall=1;
+ float osc=1;
+ if(g.below.w>0.){
+  float2 go=p.xz*.092+p.y*float2(.21,.11);
+  float test=grain.sample(wrapS,go+float2(.013,-.006)*g.extra.y).b;
+  float s=smoothstep(.34,.66,test);osc=mix(1.,.29+.71*s,g.below.w);
+ }
+ float att=fall*osc;
+ if(att>.0001)att*=shadowValue(p,n,ndl,g,sh);
+ float3 direct=g.key.rgb*att,amb=g.ambient.rgb*(.57+.36*n.y+.11*n.z);
+ float3 f0=mix(float3(.034),col,metal);
+ float3 base=col*(1-metal*.92);
+ float3 bounce=col*float3(.12,.064,.028)*powr(saturate(-n.y),.84)*length(g.ambient.rgb);
+ float3 rim=g.rim.xyz;
+ float rimFactor=powr(grazing,2.3);
+ float3 result=(amb+direct*ndl*.76)*base+bounce;
+ result+=direct*specular(n,v,l,rough,f0);
+ result+=(powr(grazing,3.)*.82+.12)*saturate(dot(g.rimDir.xyz,n)+.14)*rim*(.27+col*.73);
+ result+=rim*base*saturate(dot(n,g.rimDir.xyz))*.27;
+ float3 env=studio(ref,rough);
+ float skyLight=clamp(.05+length(g.ambient.rgb)*1.26+att*.34,.035,1.1);
+ result+=skyLight*env*(f0+(1-f0)*rimFactor*.26)*sq(1.-rough*.82);
+ result+=bulb(n,v,p,g.lamp1,g.col1.xyz,base,f0,rough);
+ result+=bulb(n,v,p,g.lamp2,g.col2.xyz,base,f0,rough);
+ if(mat==5||mat==9){
+  float s=saturate(dot(l,n)*.43+.48);
+  result+=col*float3(1,.44,.29)*direct*.26*max(0.,s-.66*ndl);
+  result+=col*rim*.05*powr(saturate(dot(v,-l)),3.);
+ }
+ if(mat==12){
+  float fres=powr(grazing,3.);
+  result=mix(result,g.below.xyz,.111*fres)+col*(.355+.54*fres)*(.76+(n.z*7.)*.86);
+  result+=powr(saturate(dot(n,normalize(l+v))),140.)*g.key.xyz*1.5;
+ }
+ result+=tint*(amb+direct*.52+rim*.36)*rimFactor;
+ result+=emit*col;
+ if(g.story.y>0.)result*=mix(1.,.022+.978*smoothstep(.012,.69,fall),saturate(g.story.y));
+ float fog=1-exp(-g.haze.w*max(z-1.,0.));result=mix(result,g.haze.xyz,fog);
+ return MRT{half4(half3(min(result,32.)),half(z)),half4(half3(n*.5+.5),half(saturate(emit*.68)))};
+}
+struct Plane{float4 p [[position]];float2 uv;};
+vertex Plane plane(uint j [[vertex_id]]){
+ float2 u=float2((j<<1)&2,j&2);
+ return Plane{float4(u.x*2-1,1-u.y*2,.999995,1),u};
+}
+float3 ray(float2 uv,constant G& g){
+ return g.forward.xyz+g.forward.w*((uv.x*2-1)*g.right.w*g.right.xyz+(1-uv.y*2)*g.up.xyz);
+}
+fragment MRT backdrop(Plane q [[stage_in]],constant G& g [[buffer(2)]],texture2d<half> grain [[texture(2)]]){
+ float3 d=normalize(ray(q.uv,g));float h=saturate(d.y*1.55+.05);
+ float3 col=mix(g.below.xyz,g.sky.xyz,smoothstep(0.,1.,min(1.,h*1.71)));
+ if(g.sky.w>0){
+  float sun=saturate(dot(d,normalize(g.rimDir.xyz)));
+  float2 u=d.xz/(abs(d.y)+.079)*.017;
+  float cloud=grain.sample(wrapS,u+float2(g.extra.y*.002,0)).b;
+  col+=.18*smoothstep(.39,.8,cloud)*smoothstep(-.04,.26,d.y);
+  col+=float3(1,.7,.36)*(powr(sun,12.)*.64+powr(sun,128.)*1.42+smoothstep(.9981,.9986,sun)*8)*g.rim.w;
+ }
+ return MRT{half4(half3(col),140),half4(.5,.5,1,1)};
+}
+// Half-resolution ambient contact, dust lit in the beam and atmospheric perspective.
+kernel void shade(texture2d<half> beauty [[texture(0)]],texture2d<half> norms [[texture(1)]],texture2d<half,access::write> dst [[texture(2)]],
+                  constant G& g [[buffer(0)]],uint2 tid [[thread_position_in_grid]]){
+ if(tid.x>=dst.get_width()||tid.y>=dst.get_height())return;
+ float2 uv=(float2(tid)+.5)/float2(dst.get_width(),dst.get_height());
+ float z=beauty.sample(nearS,uv).w;float4 n=float4(norms.sample(nearS,uv));
+ float3 normal=n.xyz*2-1;float3 rd=ray(uv,g);
+ float scale=clamp(g.key.w*.055,.035,.54);
+ float a=0;
+ if(z<95&&n.a<.9&&g.story.w>0){
+  float r=min(.11,scale/(g.forward.w*z*2));
+  float phase=hash21(float2(tid%16))*6.28;
+  float3 p=z*rd;
+  for(int j=0;j<16;j++){
+   float h=j*2.39996+phase;
+   float2 f=uv+float2(cos(h)/g.right.w,sin(h))*r*(.014+.92*sq(float(j+1)/16.));
+   float depth=beauty.sample(nearS,f).w;
+   float3 dv=ray(f,g)*depth-p;float len=max(.000001,length(dv));
+   float d=dot(normal,dv)/len;
+   a+=max(0.,d-.104)*(1.-smoothstep(.05*scale,1.3*scale,len))*smoothstep(.0004,.002,len);
+  }
+ }
+ float sum=0;
+ if(g.rimDir.w>.0005){
+  float len=min(z,g.eye.w+g.key.w*2.45);
+  float jitter=(hash21(float2(tid)+.21)-.5)*.84;
+  for(int i=0;i<18;i++){
+   float3 p=g.eye.xyz+rd*((float(i)+.5+jitter)*len/18.);
+   float3 L=p-g.lightPos.xyz;float d=length(L);float cosA=dot(L,g.lightAt.xyz)/max(.0001,d);
+   float inside=smoothstep(g.lightPos.w,g.lightAt.w,cosA)*smoothstep(0.,.12*g.plane.x,d)*(1.-smoothstep(1.05,1.54,d/g.plane.x));
+   sum+=inside*(1-.53*saturate(d/g.plane.x));
+  }
+  sum*=len/18./g.key.w;
+ }
+ dst.write(half4(saturate(1.-a*(1.-n.a)*.159*g.story.w),sum,0,z),tid);
+}
+inline float high(float3 c){return max(max(c.r,c.b),c.g);}
+kernel void bloom(texture2d<half> beauty [[texture(0)]],texture2d<half,access::write> dst [[texture(1)]],uint2 tid [[thread_position_in_grid]]){
+ if(tid.x>=dst.get_width()||tid.y>=dst.get_height())return;
+ float2 r=1./float2(dst.get_width(),dst.get_height()),uv=(float2(tid)+.5)*r;
+ float3 sum=0;
+ for(int j=0;j<8;j++){
+  float h=2.39996*j;float2 offset=float2(cos(h),sin(h))*r*(.372*j);
+  float3 c=float3(beauty.sample(texS,uv+offset,level(1.6)).rgb);
+  sum+=c*smoothstep(.37,2.3,high(c));
+ }
+ dst.write(half4(half3(sum*.125),0),tid);
+}
+float steam(float2 uv,float z,constant G& g){
+ float3 eye=g.eye.xyz;float3 dir=normalize(ray(uv,g));float res=0.;
+ for(int j=0;j<2;j++){
+  float3 anchor=float3(j? .233:-.477,.825,.47);float3 d=anchor-eye;
+  float c=dot(dir,d+float3(0,.118,0));
+  float3 q=eye+dir*min(c,z)-anchor;float tm=g.extra.y;float zo=dot(g.forward.xyz,dir);
+  if(abs(q.x)<.34&&abs(q.z)<.34&&q.y>-.32&&q.y<.68){
+   for(int k=0;k<15;k++){
+    float dep=c+(k-7.)*.022;if(dep*zo>z)continue;
+    float3 a=eye+dir*dep-anchor;
+    float2 y=a.xz+.021*sin(a.y*float2(32,18)-tm*2.8+j)+float2(.127,.12)*a.y;
+    float h=a.y*12-tm*1.89;
+    float p=n2(float2(y.x*21.+y.y*13.+h*.2,h));
+    float u=.037+a.y*.061;
+    float amp=smoothstep(.0,.06,a.y)*(1-smoothstep(.057,.33,a.y))*exp(-dot(y,y)/(u*u+.00002));
+    res+=max(0.,p-.18)*amp;
+   }
+  }
+ }
+ return res*.218;
+}
+float3 airColumn(float2 uv,float z,constant G& g){
+ float3 eye=g.eye.xyz;float3 rd=ray(uv,g);
+ float3 col=g.key.rgb*.015;
+ float v=0,dist=min(z,11.7);
+ float jitter=hash21(floor(uv*g.screen.xy))-.5;
+ for(int j=0;j<26;j++){
+  float3 p=eye+rd*((j+.5+jitter*.6)*dist/26.);
+  float dx=p.x+4.069;
+  float a=p.y+dx*(.374-.183*g.story.z);
+  float at=p.z+.33*dx;
+  float bottom=smoothstep(.66,1.04,a);
+  float top=1.-smoothstep(2.186,2.645,a);
+  float bb=.5-abs(fract(at/.962)-.5);
+  float fall=smoothstep(.04,.156,bb)*smoothstep(.04,.33,abs(fract((at+.13)*.351)-.56));
+  v+=top*bottom*fall*exp(-abs(dx)*.373);
+ }
+ return col*(v*dist*.083*g.story.z);
+}
+float3 dust(float2 uv,float z,constant G& g){
+ if(g.extra.x<.001)return float3(0);
+ float3 res=0;float2 p=uv*float2(g.right.w,1);
+ for(int j=0;j<3;j++){
+  float k=13.+6.*j;float2 v=p*k;
+  float time=g.extra.y;
+  v+=float2(.07*time+.24*sin(time*.45+j),.085*time-.19*cos(time*.59+j))+j*9.1+g.eye.xy*(1.6+j*.32)+g.forward.xy*float2(7,-7);
+  float2 ip=floor(v),fr=fract(v)-.5;
+  float k1=hash21(ip+float(j)*51.5);
+  float k2=hash21(ip+1.87);
+  float2 pp=(float2(k1,k2)-.5)*.74+.078*float2(sin(k1*8+time),cos(k2*7+time*.68));
+  float m=length(fr-pp);float size=mix(.008,.038,k1);
+  float distance=(j*.45+.24+k2*.36)*g.eye.w;
+  float stepd=smoothstep(.0,.13,z-distance);
+  float fall=1.-smoothstep(size*.27,size*1.12,m);
+  float intensity=smoothstep(.42,.98,hash21(ip+4.6))*(.66+.32*sin(k1*26.+time));
+  res+=fall*intensity*stepd*.46*float3(1,.72,.43);
+ }
+ return res*g.extra.x;
+}
+float3 curve(float3 c){
+ c=max(c,0.);
+ float3 aces=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
+ float3 x=saturate(aces);float l=dot(x,float3(.225,.69,.085));
+ x=mix(float3(l),x,1.038);
+ return powr(saturate(x),float3(.466));
+}
+kernel void develop(texture2d<half> beauty [[texture(0)]],texture2d<half> ambient [[texture(1)]],texture2d<half> lit [[texture(2)]],texture2d<half,access::write> out [[texture(3)]],constant G& g [[buffer(0)]],uint2 tid [[thread_position_in_grid]]){
+ if(tid.x>=out.get_width()||tid.y>=out.get_height())return;
+ float2 pix=g.screen.zw,uv=(float2(tid)+.5)*pix;
+ float2 pt=(uv-.5)*float2(g.right.w,1.0);
+ float4 src=float4(beauty.sample(nearS,uv));
+ float z=max(.001,src.w);float3 col=src.rgb;
+ float2 fog=0;
+ float fsum=0;
+ for(int j=0;j<5;j++){
+  float2 dis=j==4?float2(0):float2((int(j&1)*2-1),(int(j>>1)*2-1));
+  float4 vv=float4(ambient.sample(linS,uv+dis*pix*1.39));
+  float wt=1./(1.+abs(vv.w-z)*16./g.key.w);
+  fog+=vv.xy*wt;fsum+=wt;
+ }
+ fog/=max(fsum,.0000001);
+ float coc=min(abs(1.-g.eye.w/z)*g.up.w,.037)*g.screen.y;
+ if(coc>.7){
+  float lod=clamp(log2(coc*.35),0.,6.);
+  float3 sum=0;float tot=0;
+  for(int j=0;j<16;j++){
+   float a=j*2.39996;
+   float2 off=float2(cos(a),sin(a))*sqrt((.4+j)/16.)*pix*coc;
+   float4 q=float4(beauty.sample(texS,uv+off,level(lod)));
+   float w=(.68+.45*sqrt(min(3.5,high(q.xyz))));
+   if(q.w<z)w*=mix(.13,1.,saturate(abs(1.-g.eye.w/max(.003,q.w))*g.up.w*g.screen.y/coc));
+   sum+=q.xyz*w;tot+=w;
+  }
+  col=mix(col,sum/tot,smoothstep(.5,2.,coc));
+ }
+ col*=mix(fog.x,1.,.56*smoothstep(1.,24.,coc));
+ float3 blush=float3(lit.sample(texS,uv,level(0)).xyz)*.44+float3(lit.sample(texS,uv,level(2.4)).xyz)*.37+float3(lit.sample(texS,uv,level(4.6)).xyz)*.42;
+ col+=blush*g.post.x;
+ col+=g.rimDir.w*(g.key.xyz*.162)*fog.y;
+ if(g.story.z>0.)col+=airColumn(uv,z,g);
+ if(g.story.x>0.)col+=steam(uv,z,g)*g.story.x*float3(1,.82,.62);
+ col+=dust(uv,z,g)*(.2+min(fog.y*2.,1.));
+ col*=g.post.y*max(.16,1.-g.post.z*dot(pt,pt)*1.81);
+ col+=g.flash.xyz;
+ col=curve(col);
+ col=col*float3(.977,.978,.971)+float3(.009,.012,.019);
+ col*=1.-g.post.w*smoothstep(.709,1.01,uv.y);
+ float grain=hash21(float2(tid)+float2(floor(g.extra.y*23.))*float2(27.8,19.7))-.5;
+ col+=g.extra.z*grain;
+ // Staged occluders pass close to the lens. Direction, slope and edge are authored per cut.
+ if(g.fx.z>0.){
+  float u=uv.x+g.fx.y*(uv.y-.5);float x=g.fx.x;
+  float mask=g.fx.w<0.?1.-smoothstep(x-g.fx.z,x+g.fx.z,u):smoothstep(x-g.fx.z,x+g.fx.z,u);
+  float glint=exp(-sq((x-u)/g.fx.z)*3.);
+  col=mix(col,float3(.023,.035,.049),mask)+glint*float3(.093,.062,.031);
+ }
+ out.write(half4(half3(saturate(col*g.extra.w)),1),tid);
+}
+// Optical bridges are mixed in linear light. Lenses, travelling foreground
+// objects and changes of focus are timed to the outgoing or incoming action.
+float3 readImage(texture2d<half> tx,float2 uv){
+ return float3(tx.sample(linS,uv).rgb);
+}
+float3 sweep(texture2d<half> tx,float2 uv,float2 vel,float blur){
+ float3 c=0;
+ for(int i=0;i<13;i++){
+  float a=i*2.399963;float2 pt=uv+(i/12.-.5)*vel+float2(cos(a),sin(a))*blur*sqrt(i/12.);
+  float3 sm=readImage(tx,pt);c+=sm*sm;
+ }
+ return c/13.;
+}
+kernel void bridge(texture2d<half> ta [[texture(0)]],texture2d<half> tb [[texture(1)]],texture2d<half,access::write> dst [[texture(2)]],constant float4 &play [[buffer(0)]],uint2 tid [[thread_position_in_grid]]){
+ float2 uv=(float2(tid)+.5)/float2(dst.get_width(),dst.get_height());
+ float u=play.x;int mode=int(play.y);float2 center=play.zw;
+ float x=u*u*(3.-2.*u);float mid=sin(3.14159265*x);
+ float2 p=(uv-center)*float2(1.3333,1);float r=length(p);
+ float2 a=uv,b=uv,v=0;float mask=x,bokeh=.0;float3 flare=0;float occ=0;
+ switch(mode){
+  case 1:bokeh=.005*mid;break;
+  case 2:case 7:case 8:case 11:{
+   float2 dir=mode==2?float2(1,.0):(mode==7?float2(-1,0):mode==8?float2(0.,-1):float2(0.,1));
+   float h=dot(uv-.5,dir)+.5;
+   mask=smoothstep(.87,1.13,h+1.56*x-.28);
+   a=uv*.94+.03+dir*(.35*x*x);b=uv*.94+.03-dir*.35*sq(1-x);
+   a=mix(uv,a,smoothstep(.0,.86,x));b=mix(uv,b,smoothstep(1.,.14,x));
+   v=dir*.10*mid;bokeh=.003*mid;
+   float disp=h+1.56*x-1.28;
+   occ=(1.-smoothstep(.0,.14,abs(disp)))*.63;
+   flare=float3(.082,.041,.009)*exp(-sq((disp+.13)/.052));break;
+  }
+  case 3:case 6:case 9:{
+   float f=(mode==6?1.-x:x);
+   float rad=1.31*f-.13;
+   float dis=r-rad;
+   mask=1.-smoothstep(-.063,.063,dis);if(mode==6)mask=1.-mask;
+   occ=(1.-smoothstep(.0,.103,abs(dis)))*.89;
+   flare=exp(-sq((dis-.045)/.011))*float3(.15,.074,.02)*mid;
+   if(mode==9){occ=0;flare=float3(.52,.41,.29)*exp(-sq(dis/.147))*mid;}
+   a=center+(uv-center)*(1.-.39*x);b=center+(uv-center)*(.75+.25*x);
+   bokeh=mid*.004;v=(uv-center)*.05*mid;
+   break;
+  }
+  case 4:{
+   float d=uv.x+.13*uv.y+1.98*x-1.58;
+   mask=smoothstep(-.04,.04,d);occ=1.-smoothstep(.28,.438,abs(d));
+   flare=float3(.95,.59,.29)*(.096*exp(-sq((d+.27)/.10))+.029*exp(-sq(d/.32))+.165*exp(-sq((d+.332)/.018)));
+   v=float2(.058*mid,0);bokeh=.008*mid;break;
+  }
+  case 5:{
+   float h=length(uv-center);bokeh=.025*mid;mask=smoothstep(.15,.85,u);
+   flare=float3(1,.73,.37)*.34*powr(mid,3.)*max(.18,1.-h*.87);break;
+  }
+  case 10:{
+   float h=abs(uv.y-.5)*2;float c=1.-1.12*mid;
+   occ=smoothstep(c-.135,c+.105,h)*smoothstep(0.,.28,mid);if(mid>.996)occ=1.;
+   bokeh=.008*mid;mask=smoothstep(.457,.543,x);
+   break;
+  }
+  case 12:{
+   float ang=atan2(p.x,-p.y)/6.283185+.5;
+   float d=(1.12*x-.06)-ang;
+   mask=smoothstep(-.04,.04,d);
+   occ=(1.-smoothstep(.0,.045,abs(d)))*.83;
+   v=float2(-p.y,p.x)*.14*mid;bokeh=.003*mid;
+   break;
+  }
+  default:break;
+ }
+ float3 ca=mask<.999?sweep(ta,a,v,bokeh):float3(0);
+ float3 cb=mask>.001?sweep(tb,b,v,bokeh):float3(0);
+ float3 c=mix(mix(ca,cb,mask),float3(.0004,.0009,.0025),occ)+flare;
+ dst.write(half4(half3(sqrt(saturate(c))),1),tid);
+}

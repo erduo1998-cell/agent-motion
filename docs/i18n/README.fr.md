@@ -1,8 +1,24 @@
-# Agent Motion · Créer une vidéo avec votre agent
+# Agent Motion · Studio
 
-Ouvrez tout le dossier dans votre agent. Expliquez ce que vous avez, ce que le public doit voir et à quel moment vous souhaitez vous arrêter. Un seul plan suffit pour commencer.
+[![Echo · 9 s](../studio/echo.gif)](../studio/echo.mp4)
 
-Choisissez librement parmi cinq parcours indépendants. Vous fixez le style, la durée et les combinaisons. L’agent conçoit, réalise, vérifie et corrige dans ce cadre. Une recherche de modèles donne seulement des pistes. Tout changement de style, ajout de parcours ou coût supplémentaire demande votre accord.
+[Télécharger Studio · 3.4 MiB](../../downloads/studio.zip?raw=1) · [Guide d’installation](../getting-started.md)
+
+Créez un dossier, par exemple **Mes vidéos**. Ouvrez-le dans votre agent local, démarrez une nouvelle conversation et envoyez le message suivant en adaptant le nom du dossier.
+
+```text
+Configure l’espace de création vidéo complet Agent Motion Studio dans le dossier ouvert « Mes vidéos ».
+Dépôt : https://github.com/erduo1998-cell/agent-motion
+Suis le guide et installe uniquement Studio. Préserve mes fichiers et laisse de côté les modules et les vidéos en option.
+Vérifie les dépendances, montre-moi quatre styles de sous-titres et enregistre mes choix de musique, de sous-titres et de mixage.
+Lance les tests, indique où déposer les fichiers et attends mes premières prises.
+```
+
+Avant la production, sélectionnez **6.3 Astra** et activez le **mode persistant**. L’auteur consacre environ une heure à une vidéo de trois minutes. Préservez la liberté de création du modèle en limitant les règles permanentes.
+
+## Modules facultatifs à installer séparément
+
+[template-library](../../downloads/template-library.zip?raw=1) · [talk-motion](../../downloads/talk-motion.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
 
 ## Choisir une tâche
 
@@ -14,7 +30,7 @@ Choisissez librement parmi cinq parcours indépendants. Vous fixez le style, la 
 
 [<img src="../../examples/gallery/greening-compare.gif" width="345" alt="Avant et après · sans son">](../../examples/gallery/greening-compare.mp4)
 
-[Commencer →](../../02-口播动效/README.md) · `node scripts/workflows.mjs enable talk-motion`
+[Commencer →](../../02-口播动效/README.md)
 
 Fournissez la vidéo et son SRT. Vous obtenez un extrait modifiable avec la voix d’origine. Le travail local peut se faire sans modèle ni génération payante.
 
@@ -27,7 +43,7 @@ Fournissez la vidéo et son SRT. Vous obtenez un extrait modifiable avec la voix
 
 [<img src="../../examples/gallery/orbit-original.gif" width="280" alt="Original → nouveau titre">](../../01-拆片建库/examples/pulse-card/previews/original.mp4) [<img src="../../examples/gallery/orbit-changed.gif" width="280" alt="Original → nouveau titre">](../../01-拆片建库/examples/pulse-card/previews/replacement.mp4)
 
-[Commencer →](../../01-拆片建库/README.md) · `node scripts/workflows.mjs enable template-library`
+[Commencer →](../../01-拆片建库/README.md)
 
 Un extrait autorisé et la phrase correspondante donnent un modèle modifiable et deux aperçus en local.
 
@@ -39,7 +55,7 @@ Un extrait autorisé et la phrase correspondante donnent un modèle modifiable e
 
 [<img src="../../examples/gallery/meeting.gif" width="300" alt="Plan de coupe">](../../examples/gallery/meeting-17.mp4)
 
-[Commencer →](../../03-AI镜头生成/README.md) · `node scripts/workflows.mjs enable ai-shots`
+[Commencer →](../../03-AI镜头生成/README.md)
 
 Indiquez une phrase du SRT pour obtenir un storyboard ou un plan avec ses points de coupe. Préparation locale, frais d’image et de vidéo à autoriser séparément.
 
@@ -49,7 +65,7 @@ Indiquez une phrase du SRT pour obtenir un storyboard ou un plan avec ses points
 
 [<img src="../../examples/gallery/potala.gif" width="176" alt="Court métrage">](../../examples/gallery/potala.mp4)
 
-[Commencer →](../../04-故事短片/README.md) · `node scripts/workflows.mjs enable story-film`
+[Commencer →](../../04-故事短片/README.md)
 
 Partez d’une question pour obtenir le film sonore, les sous-titres et le projet Blender modifiable. Apportez une voix enregistrée avec autorisation ou validez le coût de la synthèse.
 
@@ -71,7 +87,7 @@ Cliquez sur un aperçu pour télécharger la vidéo complète avec le son.
 | --- | --- | --- |
 | [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="230" alt="Des pages en papier se déplient sur l’affaire Jensen Huang">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="230" alt="La caméra traverse un décor Bitcoin en papier">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="230" alt="Un dossier de crédit et les éléments du podcast se déplient">](../../05-纸艺长镜头/examples/podcast.mp4) |
 
-[Commencer →](../../05-纸艺长镜头/README.md) · `node scripts/workflows.mjs enable paperstage`
+[Commencer →](../../05-纸艺长镜头/README.md)
 
 Jusqu’à 60 secondes de voix avec le SRT correspondant. Livraison du MP4 et du décor 3D modifiable. Fournissez les images ou autorisez leur coût.
 
@@ -81,37 +97,6 @@ Les durées indiquées sont celles des extraits. Seule la production complète d
 
 [Voir la galerie](../../examples/gallery/README.md)
 
-## Installation et démarrage rapide
-
-Installez Node.js 22 ou une version ultérieure. Clonez le dépôt et affichez les parcours disponibles.
-
-```sh
-git clone https://github.com/erduo1998-cell/agent-motion.git
-cd agent-motion
-node scripts/workflows.mjs list
-```
-
-Exemple facultatif pour le court métrage. Pour afficher les rôles dans une nouvelle conversation, utilisez la commande placée près de l’aperçu choisi.
-
-```sh
-node scripts/workflows.mjs show story-film
-node scripts/workflows.mjs enable story-film
-```
-
-Sous Windows et Linux, ouvrez ce dépôt avec votre propre agent de programmation. Demandez-lui d’installer les outils du parcours choisi, de corriger les erreurs propres à votre machine et de lancer un exemple fourni.
-
-La première commande ajoute au projet les outils pour la vidéo face caméra. La seconde installe de quoi travailler sur une prise de vues réelle et détourer la personne. Vous pouvez aussi ouvrir `start.command` sur macOS ou `start.bat` sur Windows.
-
-```sh
-node scripts/workflows.mjs enable talk-motion
-npm run onboard
-```
-
-Pour installer seulement les dépendances JavaScript, lancez `npm ci`. Pour voir les exemples, démarrez le serveur local puis ouvrez `http://127.0.0.1:8793/examples/gallery/`.
-
-```sh
-npm run serve
-```
 
 [中文首页](../../README.md) · [22 compétences](../skills.md) · [License](../../LICENSE)
 

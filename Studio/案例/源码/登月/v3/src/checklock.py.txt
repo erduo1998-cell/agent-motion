@@ -1,0 +1,8 @@
+"""与耳总认可的 v2 进行逐样本区间检验。独立播放和重建全片均不依赖上一版。"""
+from common import *
+v=load('mix/登月-全混-v3.wav')
+y=load('../v2/mix/登月-全混-v2.wav')
+idx=np.flatnonzero((v!=y).any(axis=1))
+print('变化首尾',idx[[0,-1]]/S)
+assert idx[0]/S>86.58 and idx[-1]/S<89.53
+save('review/对照上版母带.json',dict(original=sha('../v2/mix/登月-全混-v2.wav'),revision=sha('mix/登月-全混-v3.wav'),changed_bounds=[int(idx[0]),int(idx[-1]+1)],outside_identical=True))

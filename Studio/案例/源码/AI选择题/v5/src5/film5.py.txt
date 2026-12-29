@@ -1,0 +1,66 @@
+from cut import *
+from design import Pen,Image,ImageDraw,sm,ease,inter,sat,math,np,time,Path
+import argparse,film,window
+def source_clock(f):
+    # 动画允许加速，声音不受这段曲线影响。两个气泡在各自的第一声前准备好。
+    if 5222<=f<5420:return f-216+42*sm(f,5289,5333)
+    if 5540<=f<5727:return f-174+53*sm(f,5558,5609)
+    if 6687<=f<7046:return f-121+84*sm(f,6703,6760)+37*sm(f,6810,6893)
+    return legacy(f)
+def draw(p,f,mb=1):
+    p.real_frame=f;p.f=f;p.ft=f/60
+    if 931<=f<1218:
+        from costumes import audition
+        n=mb
+        if n>=3 and any(-6<=f-u<2 for u in (952,1006,1042,1096,1132)):n=max(n,6)
+        for j in range(n):
+            a=f+(j+.5-n*.5)*.39/n
+            p.begin(a/60);p.master=a;p.v=a/60
+            audition(p,a)
+            frame=p.flush(j,n)
+        return frame
+    if 11294<=f<11375:
+        n=mb if f<=11341 else max(mb,5) if mb>1 else 1
+        for j in range(n):
+            a=f+(j+.5-n*.5)*.47/n
+            p.begin(a/60);p.master=a
+            window.gate(p,a)
+            frame=p.flush(j,n)
+        return frame
+    if 5222<=f<5420 or 5540<=f<5727 or 6687<=f<7046:
+        # 微信声纹使用新配音的实际片帧。时间扭动仅作用于旧镜头局部运动。
+        n=mb if 5286<=f<=5338 or 5552<=f<=5612 or 6696<=f<=6768 or 6810<=f<=6973 else 1
+        for j in range(n):
+            a=f+(j+.5-n*.5)*.41/n
+            ref=source_clock(a)
+            i=film.index(ref)
+            old=film.to_old(ref,i)
+            p.f=int(round(old));p.ft=old/60
+            p.begin(old/60);p.v=film.pulse.played(p.t,i);p.master=a
+            film.getfn(i)(p,p.v)
+            frame=p.flush(j,n)
+        return frame
+    return film.draw(p,legacy(f),mb)
+def proof(args):
+    p=Pen(args.width,args.width*3//4)
+    w=args.size;h=w*3//4;cols=min(len(args.frames),args.cols)
+    page=Image.new('RGB',((w+3)*cols,(h+24)*math.ceil(len(args.frames)/cols)),'#15191a');d=ImageDraw.Draw(page)
+    if args.cap:
+        from card import Caption
+        caps=Caption(p.w,p.h)
+    for j,f in enumerate(args.frames):
+        frame=draw(p,f,args.mb)
+        if args.cap:frame=caps.burn(frame,f)
+        im=Image.fromarray(frame).convert('RGB')
+        if len(args.frames)==1:im.save('review/'+args.name+'.png')
+        im=im.resize((w,h),Image.Resampling.LANCZOS)
+        x=j%cols*(w+3);y=j//cols*(h+24);page.paste(im,(x,y))
+        d.text((x+5,y+h+3),f'{f/60:07.3f}  /  {f:05d}',fill='#EAC47D',font_size=14)
+    page.save('review/'+args.name+'.jpg',quality=96,subsampling=0)
+    p.purge()
+if __name__=='__main__':
+    q=argparse.ArgumentParser()
+    q.add_argument('frames',nargs='+',type=int);q.add_argument('--width',type=int,default=960)
+    q.add_argument('--size',type=int,default=374);q.add_argument('--cols',type=int,default=3)
+    q.add_argument('--name',default='film5');q.add_argument('--mb',type=int,default=1);q.add_argument('--cap',action='store_true')
+    proof(q.parse_args())

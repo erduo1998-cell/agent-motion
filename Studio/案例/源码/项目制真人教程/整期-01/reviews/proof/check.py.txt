@@ -1,0 +1,48 @@
+from PIL import Image, ImageDraw
+import cv2, json
+import numpy as np
+from pathlib import Path
+from director.stage import lower
+from subs.overlay import apply, at_frame
+cv2.setNumThreads(1)
+root=Path('reviews/proof')
+a=21748;b=24100
+frames=[[21748,21753,21758,21765,21773,21808,21854,21863,21864,21889,21927,21972,22005,22011,22015,22020,22030,22048,22061,22075],
+ [22090,22103,22126,22142,22155,22180,22199,22207,22220,22228,22258,22276,22304,22318,22322,22326,22331,22345,22356,22372],
+ [22377,22382,22385,22389,22395,22401,22428,22443,22462,22486,22502,22517,22524,22538,22568,22596,22615,22621,22626,22636],
+ [22647,22666,22684,22702,22718,22735,22743,22750,22756,22761,22773,22791,22814,22833,22858,22877,22921,22950,22960,22970],
+ [22976,22991,23014,23039,23069,23075,23079,23087,23094,23115,23141,23176,23199,23204,23210,23214,23236,23261,23273,23285],
+ [23299,23315,23325,23342,23356,23373,23391,23409,23418,23427,23434,23441,23448,23454,23461,23472,23482,23492,23504,23511],
+ [23515,23516,23523,23537,23561,23591,23619,23660,23704,23721,23754,23775,23795,23800,23808,23816,23856,23896,23929,23957],
+ [23968,23972,23976,23981,23988,24004,24016,24028,24036,24045,24051,24058,24066,24071,24079,24084,24099,24100,24104,24109]]
+big={22039,22111,22281,22545,22724,22888,23043,23385,23475,23515,23516,23749,24099,24100}
+w,h=384,288
+sheets=[Image.new('RGB',(4*w,5*(h+16)),'#050812') for _ in frames]
+loc={f:(j,i) for j,grp in enumerate(frames) for i,f in enumerate(grp)}
+motion=[]
+prev=None
+for name,l,r in [('proof',a,b),('close',b,24110)]:
+ cap=cv2.VideoCapture('stage/native/'+name+'.mkv')
+ for f in range(l,r):
+  ok,frame=cap.read()
+  assert ok,f
+  tiny=cv2.resize(frame,(320,240),interpolation=cv2.INTER_AREA)
+  if prev is not None:
+   diff=cv2.absdiff(tiny,prev)
+   motion.append((f,float(diff.mean()),np.count_nonzero(diff>55)/diff.size))
+  prev=tiny
+  if f not in loc and f not in big:continue
+  im=Image.fromarray(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB))
+  if at_frame(f):im=apply(lower(im),f)
+  if f in big:im.save(root/f'{f}.jpg',quality=92)
+  if f in loc:
+   j,i=loc[f];p=(i%4*w,i//4*(h+16));s=sheets[j]
+   s.paste(im.resize((w,h),Image.Resampling.LANCZOS),p)
+   ImageDraw.Draw(s).text((p[0],p[1]+h),str(f),fill='white')
+   if i==len(frames[j])-1:s.save(root/f'contact{j}.jpg',quality=90)
+ if name=='proof':assert not cap.read()[0]
+ cap.release()
+print('Largest change',sorted(motion,key=lambda r:-r[1])[:12])
+print('Static under .1/255',sum(v[1]<.1 for v in motion))
+print('Boundary:',[v for v in motion if v[0] in [23515,23516,23517,24099,24100,24101]])
+print('Subtitle boxes',[min(at_frame(f)['bbox'][1] for f in range(a,b) if at_frame(f)),max(at_frame(f)['bbox'][3] for f in range(a,b) if at_frame(f))])

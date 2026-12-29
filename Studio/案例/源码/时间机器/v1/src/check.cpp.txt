@@ -1,0 +1,2 @@
+#include "engine.h"
+int main(){initGeo();auto g=globals(1280,960,0); std::cout << sizeof(g) << ' ' << sizeof(Draw) << ' ' << vertices.size() << '\n';}

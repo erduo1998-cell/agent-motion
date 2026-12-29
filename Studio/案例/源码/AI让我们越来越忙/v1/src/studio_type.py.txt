@@ -1,0 +1,50 @@
+"""Studio letterpress, stopwatch numerals and the return mark of the embossing press."""
+from atlasgen import ink
+from PIL import Image,ImageDraw
+import math,numpy as np
+F='/System/Library/Fonts/'
+def punched(img,depth=4):
+ im=img.copy()
+ d=ImageDraw.Draw(im)
+ for i in range(0,img.width,17):
+  j=round(img.height*.5)
+  d.rectangle((i,j,i+9,j+depth),0)
+ return im
+def number(n):
+ # Tall timecards. Octagonal outer shoulders rhyme with the bevels in the rails.
+ im=Image.new('L',(358,511));d=ImageDraw.Draw(im)
+ def poly(pts):d.polygon(pts,fill=255)
+ def frame(box,b,fill):
+  x,y,X,Y=box
+  d.polygon([(x+b,y),(X-b,y),(X,y+b),(X,Y-b),(X-b,Y),(x+b,Y),(x,Y-b),(x,y+b)],fill=fill)
+ if n==1:
+  poly([(20,93),(153,0),(241,0),(241,414),(320,414),(320,510),(29,510),(29,414),(129,414),(129,142),(20,196)])
+ if n==7:
+  poly([(3,0),(352,0),(352,94),(179,510),(54,510),(231,103),(105,103),(105,169),(3,169)])
+ if n==8:
+  for y,y1 in [(1,265),(215,509)]:frame((14 if y==1 else 0,y,341 if y==1 else 356,y1),57,255)
+  frame((124,91,229,210),22,0);frame((114,297,241,415),22,0)
+ d.rectangle((0,248,357,258),0)
+ return im.crop(im.getbbox())
+def tiles():
+ ans={}
+ def word(k,txt,sz=144,w=4,track=6,cut=False):
+  im=ink(txt,sz=sz,k=track,sw=w)
+  ans['ST_'+k]=punched(im) if cut else im
+ for k,t in {'TONE':'调色','MORE':'越','STRONG':'越强','WE':'我们','NOW':'今天','OLD':'昨天','TECH':'今天的技术','LOAD':'昨天的工作量','WHEN':'能省多少时间','TIME':'小时','EDIT':'剪一期视频','SPARE':'自由时间','SAME':'同一个标准','DONE':'剪完了','LAST':'半年后','WAIT':'剪辑中','OUT':'导出','PART':'这一期','PLUS':'加分','MINUS':'扣分','WITH':'加了动画','NONE':'没加动画','ANI':'动画','BEFORE':'过去','NEW':'现在','IN':'新要求','REVIEW':'审片','SUB':'字幕','SOUND':'音效','FX':'特效','VOICE':'口播','WORK':'剪辑','MUSIC':'配乐','LIGHT':'灯光','NO':'做不到','CAN':'能做','WANT':'想做','MUST':'不得不做','DAILY':'今天的任务','FULL':'已完成','HIDE':'删口误','END':'终点','MOREA':'剪辑要求','NEXT':'再加一段动画','ACCEPT':'交片','GRADE':'评分','FREE':'休息'}.items():
+  heavy=k in ['MORE','STRONG','PLUS','MINUS','NO','CAN','WANT','MUST']
+  word(k,t,235 if heavy else 144,(3 if k in ('MORE','STRONG') else 6) if heavy else 4,9 if heavy else 7,k in ('PLUS','MINUS'))
+ for k,t in {'HRS':'HOURS','CUT':'CUT  /  01','REC':'REC','FPS':'60','EST':'00. 00','NUM':'01','AM':'AM','DARK':'ON AIR','EXTRA':'EXTRA','CHECK':'AI','OUTPUT':'OUTPUT','QT':'?','ONE':'01','TWO':'02','THREE':'03','DIV':'×','WHAT':'???','PC':'%','A':'A','I':'I'}.items():
+  ans['ST_'+k]=ink(t,F+'Avenir Next.ttc',162,2,6,2)
+ for n in range(10):
+  ans['ST_D'+str(n)]=ink(str(n),F+'Supplemental/Andale Mono.ttf',168,0,3,4)
+ for n in (1,7,8):ans['ST_H'+str(n)]=number(n)
+ # Native pointer constructed as a single folded arrow.
+ pts=[(11,10),(15,232),(73,185),(115,266),(155,246),(114,163),(188,154)]
+ import PIL.ImageDraw
+ for name,bg,fg in [('ARROW',0,255),('EDGE',0,255)]:
+  im=Image.new('L',(201,280),bg);d=ImageDraw.Draw(im)
+  if name=='EDGE':
+   d.line(pts+[pts[0]],fill=fg,width=19,joint='curve')
+  d.polygon(pts,fill=fg);ans['ST_'+name]=im
+ return ans

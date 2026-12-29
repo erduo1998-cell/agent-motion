@@ -1,0 +1,179 @@
+"""Moonlit snowfields, a winding road and the homes along it."""
+from paint import *
+from trees import tree,curve
+from cottages import house,church
+
+@lru_cache(maxsize=96)
+def lodge_sprite(seed,width):
+    base=house(seed,2 if width<620 else max(2,math.ceil(width/320)))
+    return base.resize((width,round(width*300/320)),Image.Resampling.LANCZOS)
+
+def home(layer,x,y,width,seed,veil=0):
+    m=lodge_sprite(seed,round(width))
+    if veil>0:
+        ar=np.array(m,F)
+        # Atmospheric scattering subdues dark wood; the glowing glass persists.
+        amount=clamp(1-(ar[:,:,0:1]-125)/160)*veil
+        ar[:,:,:3]=mix(ar[:,:,:3],a('65669e'),amount)
+        m=img(ar)
+    layer.alpha_composite(m,(round(x-m.width/2),round(y-m.height*268/300)))
+
+def hills():
+    rng=np.random.default_rng(426)
+    r=random.Random(3213)
+    h0=830
+    y=(np.arange(h0,H,dtype=F))[:,None]
+    x=np.arange(W,dtype=F)[None,:]
+    top=curve([(0,1010),(360,1070),(858,1140),(1463,1110),(1738,1114),(2224,1080),(2516,1084),(2880,934)])+fbm(W,1,123,rng,6,.53)[0]*11
+    offset=fbm(W,H-h0,173,rng,6,.52,41)
+    n=fbm(W,H-h0,636,rng,7,.44,94)
+    snow=clamp(.42+.24*n+offset*.05+.25*(y-1130)/480)
+    arr=mix(a('30416e'),a('94aadc'),snow[:,:,None])
+    arr+=offset[:,:,None]*a('040305')
+    arr+=rng.normal(0,2.1,(H-h0,W,1)).astype(F)
+    arr=mix(arr,a('354b78'),smooth((top-y+125)/192)[:,:,None])
+    # Long shadows of the hills around the valley.
+    shade=clamp(.46-.47*np.sin(.0012*x)+.43*smooth((y-1430)/190)+.06*n)
+    arr*=.86-.32*shade[:,:,None]
+    ry=np.arange(1080,H,dtype=F)
+    xk=[(1080,1676),(1107,1557),(1122,1751),(1160,1578),(1199,1340),(1242,1520),(1290,1431),(1382,995),(1425,963),(1497,1157),(1562,1090),(1620,756)]
+    xx=curve(xk,ry)
+    # Project closest road-centre points. Trails are warm on the uphill side.
+    yy=(np.arange(h0,H,dtype=F))[:,None]
+    m=Image.new('L',(W,H-h0))
+    d=ImageDraw.Draw(m)
+    for i,(cx,cy) in enumerate(zip(xx,ry)):
+        f=(cy-1075)/545
+        s=3+f**1.45*65
+        d.ellipse((cx-s,cy-h0-s*.31,cx+s,cy-h0+s*.31),fill=255)
+    road=np.array(m,F)/255
+    blurroad=blur(road,8)[:,:,None]
+    arr=mix(arr,a('a08d9d'),blurroad*.35)
+    arr=mix(arr,a('565b86'),road[:,:,None]*.72)
+    arr+=np.maximum(0,blurroad-road[:,:,None])*a('272539')
+    linebase=Image.new('L',(W,H-h0))
+    d=ImageDraw.Draw(linebase)
+    for sh,bright in [(-.6,157),(-.3,157),(.26,200),(.44,170)]:
+        pf=[(xx[i],ry[i]-h0+sh*(3+(i/540)**1.25*17)) for i in range(len(xx))]
+        d.line(pf,fill=bright,width=1)
+    arr-=blur(np.array(linebase,F),.9)[:,:,None]*.072
+    # Isolated lamps at almost even distances in world space.
+    length=0
+    lamps=[]
+    for i in range(6,len(xx)):
+        length+=math.hypot(xx[i]-xx[i-1],(ry[i]-ry[i-1])*3)
+        f=i/len(xx)
+        if length>20+f*190:
+            length=0
+            sx=xx[i]+(-1 if (i>367 and i<425) else 1)*r.uniform(5,10)
+            sy=ry[i]-h0+3+f*14
+            rad=5+f*37
+            softlight(arr,sx,sy,rad*1.8,rad*.5,'ffa344',.26)
+            softlight(arr,sx,sy,rad*.75,rad*.33,'ffc679',.28)
+            lamps.append((sx,sy+h0,rad))
+    alpha=255*smooth((y-top+22)/54)
+    layer=Image.new('RGBA',(W,H))
+    layer.paste(img(np.dstack((arr,alpha))),(0,h0))
+    return layer,lamps,xx,ry,top
+
+def lamp(layer,x,y,r):
+    d=ImageDraw.Draw(layer)
+    h=r*1.47
+    d.line((x,y,x,y-h),'#252235',max(1,int(h*.053)))
+    d.ellipse((x-h*.048,y-h*.06,x+h*.048,y+h*.016),'#252235')
+    d.polygon([(x-h*.11,y-h*1.01),(x+h*.11,y-h*1.01),(x+h*.06,y-h*.81),(x-h*.06,y-h*.81)],'#2b2132')
+    d.polygon([(x-h*.08,y-h),(x+h*.08,y-h),(x+h*.04,y-h*.85),(x-h*.04,y-h*.85)],'#ffe89c')
+    d.polygon([(x-h*.11,y-h),(x,y-h*1.10),(x+h*.11,y-h)],'#544253')
+    d.ellipse((x-h*.06,y-h*1.02,x+h*.06,y-h*.91),'#fff3ac')
+
+def village():
+    layer,lamps,xx,ry,top=hills()
+    r=random.Random(733)
+    base=Image.open(LAY/'range.png')
+    base=over(base,layer)
+    arr=np.array(base,F)
+    # Distant settlements dotted along the mountain road.
+    for k in range(37):
+        cx=r.uniform(0,W)
+        cy=top[round(min(cx,W-1))]+r.uniform(-80,41)
+        rad=r.uniform(27,77)
+        softlight(arr,cx,cy,rad*1.2,rad*.45,'cf5460',r.uniform(.02,.10))
+        for j in range(r.randrange(7,37)):
+            x=r.gauss(cx,rad*.76)
+            y=r.gauss(cy,rad*.21)
+            b=r.uniform(.14,.61)
+            col0=r.choice(['ff993c','ffa44e','ffd495','ffc262'])
+            softlight(arr,x,y,r.uniform(.69,1.8),r.uniform(.65,1.2),col0,b)
+            softlight(arr,x,y,4,3,'e8883b',b*.16)
+    cards=[]
+    for x,y,rad in lamps:cards.append((y,'lamp',x,rad,0))
+    # Conifers and cabins grow in groups. Keep the winding road visible.
+    for j in range(99):
+        cx=r.uniform(-150,W+150)
+        cy=top[int(np.clip(cx,0,W-1))]+r.random()**1.44*483
+        rad=r.uniform(45,184)
+        for i in range(r.randint(11,34)):
+            x=r.gauss(cx,rad*.64)
+            y=r.gauss(cy,rad*.31)
+            if x<-100 or x>W+100: continue
+            v=(y-1090)/536
+            if y>1053 and y<H+50 and abs(x-xx[int(np.clip(y-1080,0,len(xx)-1))])<40+v*164:continue
+            hh=(30+max(0,v)*123)*r.uniform(.50,1.61)
+            if y<1092: hh=min(hh,41)
+            cards.append((y,'fir',x,hh,50 if y<1100 else 29 if y<1300 else 9))
+    # Groups of pitched roofs stepping down into the valley.
+    for j in range(125):
+        x=r.uniform(-160,W+160)
+        y=top[int(np.clip(x,0,W-1))]+r.uniform(24,260)
+        v=max(0,(y-1110)/510)
+        wd=(36+v**1.44*281)*r.uniform(.58,1.35)
+        if y>1080 and abs(x-xx[min(round(y-1080),len(xx)-1)])<44+v*160:continue
+        if any(ty=='house' and abs(x-tx)<(wd+tw)*.43 and abs(y-tyy)<wd*.19 for tyy,ty,tx,tw,tj in cards):continue
+        cards.append((y,'house',x,wd,r.randrange(16)))
+    for x,y,wd,seed in [(1955,1303,221,1),(1790,1335,134,6),(2138,1335,143,10),(2388,1337,185,11),(641,1344,150,12),(819,1416,142,5),(436,1451,257,4),(224,1432,177,2),(1560,1493,231,1),(1790,1453,143,3),(2088,1511,279,7),(2552,1460,277,6),(205,1677,398,4),(627,1633,321,8),(1334,1705,292,12),(1820,1720,392,6),(2362,1660,429,3),(2722,1590,282,2)]:
+        cards.append((y,'house',x,wd,seed))
+    cards.append((1324,'steeple',1899,365,0))
+    for x,y,h in [(1322,1377,171),(1375,1371,112),(1061,1379,96),(2004,1370,126),(2018,1374,73),(2300,1331,119),(2123,1590,237),(1970,1599,179),(1844,1581,150),(995,1692,182),(1453,1555,208),(2355,1480,235),(198,1401,253),(520,1591,312),(385,1602,229),(723,1491,147),(2700,1281,240)]:
+        cards.append((y,'fir',x,h,8))
+    for y,kind,x,w,j in cards:
+        if kind=='house':
+            softlight(arr,x,y-w*.07,w*.53,w*.112,'121933',-.8)
+            softlight(arr,x+w*.06,y,w*.51,w*.13,'ffa653',.22)
+            softlight(arr,x,y-w*.10,w*.70,w*.33,'dc6826',.092)
+        if kind=='fir' and w>69:
+            softlight(arr,x-w*.13,y,w*.22,w*.048,'111735',-.47)
+    guide=Image.new('RGBA',(W,H))
+    for y,kind,x,w,j in sorted(cards):
+        if kind=='fir':
+            tree(guide,x,y,w,r,j,shade=(72 if j<20 else 95))
+        elif kind=='house':
+            home(guide,x,y,w,j,max(.03,.51-(y-1036)*.0014))
+        elif kind=='steeple':
+            hh=round(w)
+            tower=church(3).resize((round(hh*130/388),hh),Image.Resampling.LANCZOS)
+            guide.alpha_composite(tower,(int(x-tower.width*.5),int(y-hh)))
+        elif kind=='lamp':lamp(guide,x,y,w)
+    mid=over(img(arr),guide)
+    arr=np.array(mid,F)
+    for x,y,w in lamps:
+        softlight(arr,x,y-w*1.47*.94,w*.26,w*.28,'f5741a',.59)
+        softlight(arr,x,y-w*1.47*.94,w*.61,w*.62,'eb7e36',.24)
+    for y,kind,x,w,j in cards:
+        if kind=='house':
+            softlight(arr,x,y-w*.12,w*.42,w*.31,'ff8322',.037)
+    # Atmospheric veiling between the layers.
+    for x,y,rx,ry in [(683,1046,510,90),(2095,1090,740,86),(1446,1177,504,80)]:
+        softlight(arr,x,y,rx,ry,'725379',.18)
+    mid=bloom(img(arr),levels=((2,.21),(10,.26),(29,.22),(77,.19)),threshold=130)
+    save(guide,'village_cards')
+    save(mid,'village_mid')
+    # Deep blue framing trees act as a soft foreground.
+    near=Image.new('RGBA',(W,H))
+    for x,y,h,j in [(2672,1600,496,5),(63,1427,620,3),(431,1690,321,0),(275,1680,523,0),(110,1690,778,0),(2825,1590,798,4),(2601,1697,322,0),(-23,1718,925,0),(2890,1699,974,0),(3038,1720,930,0)]:
+        tree(near,x,y,h,r,j,shade=85 if j else 72)
+    near=near.filter(ImageFilter.GaussianBlur(1.1))
+    save(near,'pines_near')
+    full=over(mid,near)
+    save(full,'village')
+    preview(full,'03_village',1440)
+if __name__=='__main__':village()

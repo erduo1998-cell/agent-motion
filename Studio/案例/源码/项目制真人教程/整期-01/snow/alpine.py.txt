@@ -1,0 +1,128 @@
+"""An atmospheric sky and relief-shaded, self-shadowing alpine escarpments."""
+from paint import *
+
+def sky(seed=2533,stars=1250,moon=False):
+    rng=np.random.default_rng(seed)
+    x=(np.arange(W,dtype=F)/W)[None,:]
+    y=(np.arange(H,dtype=F)/H)[:,None]
+    space=y+.03*np.sin(3.6*x-1.3)+fbm(W,H,1100,rng,4,.40)*.006
+    arr=grad(space,[(0,'09112c'),(.15,'122047'),(.32,'1f3266'),(.42,'384e89'),(.495,'796eab'),(.56,'ca90ae'),(.625,'f6b6a2'),(.8,'939ada'),(1,'6060aa')])
+    arr+=np.exp(-((x-.06)**2/.12+(y-.32)**2/.1))[:,:,None]*a('282344')
+    arr-=np.exp(-((x-.76)**2/.05+(y-.24)**2/.06))[:,:,None]*a('081126')
+    cloud=fbm(W,H,480,rng,7,.55,117)
+    wisps=fbm(W,H,210,rng,5,.54,19)
+    air=.4*cloud+.3*wisps+.3*fbm(W,H,320,rng,6,.54,55)
+    air*=.09+.91*smooth((y-.37)/.20)+.15*(1-x)
+    arr+=air[:,:,None]*a('1b1320')
+    band=fbm(W,H,895,rng,7,.50,31)
+    arr+=smooth((band+.5)*.9)[:,:,None]*np.exp(-((y-.537)/.069)**2)[:,:,None]*a('39251b')
+    grain=rng.normal(0,1.04,(H,W,1)).astype(F)
+    arr+=grain
+    for i in range(stars):
+        sx=rng.uniform(0,W)
+        sy=rng.uniform(0,H*.555)
+        size= .38+1.05*rng.random()**6
+        f=rng.uniform(.14,.91)*(.48 if .55*W<sx<.96*W and .09*H<sy<.43*H else 1)
+        c='a2c9ec' if rng.random()<.7 else 'f7b9a7'
+        softlight(arr,sx,sy,size,size,c,f)
+        if size>1.12: softlight(arr,sx,sy,size*3,size*3,c,f*.1)
+    if moon:
+        mx,my,mr=358,291,40
+        softlight(arr,mx,my,197,197,'5983aa',.33)
+        softlight(arr,mx,my,65,65,'a3cfed',.50)
+        d=np.sqrt((x*W-mx)**2+(y*H-my)**2)
+        arr=mix(arr,a('fbebd9')+grain,clamp(mr+.5-d)[:,:,None])
+    return img(arr)
+
+def ridge(peaks,seed=158,depth=1480,base=1050,grit=1,air=.0,light=-.62,storm=0,haze=0):
+    """Build a displaced DEM and rasterize back to front from a low camera."""
+    rng=np.random.default_rng(seed)
+    x=(np.arange(W,dtype=F))[None,:]
+    z=(np.arange(depth,dtype=F))[:,None]
+    xx=x+fbm(W,depth,170,rng,7,.48)*15*grit
+    zz=z+fbm(W,depth,178,rng,7,.50)*27*grit
+    elev=np.zeros((depth,W),F)+base+560
+    for cx,cy,cz,slope,r in peaks:
+        X=xx-cx*W
+        Z=(zz-cz*depth)*r
+        dist=(abs(X)**1.5+abs(Z)**1.5)**(1/1.5)
+        m=cy*H+dist*slope
+        elev=np.minimum(m,elev)
+    # Creased rock faces, with increasingly sharp ridges at small scales
+    for j in range(8):
+        period=254/(2**j)
+        n=noise(W,depth,period,rng,period*1.26)
+        n2=noise(W,depth,period*.85,rng,period*1.73)
+        elev+=(abs(n)*.93+n2*.55)* (.52**j)*27*grit
+    # A low-resolution slope controls snow accumulation, local ridges cast blue shade.
+    elev+=fbm(W,depth,30,rng,5,.53)*4.5*grit
+    vz,vx=np.gradient(elev)
+    coarse=blur(elev,5)
+    hz,hx=np.gradient(coarse)
+    norm=np.sqrt(1+vx*vx+vz*vz)
+    side=np.sign(light)
+    shade=vx*light+vz*(-.08)+.51
+    shade/=norm
+    lit=smooth((shade-.15)/.5)
+    cast=np.zeros_like(elev)
+    for dist,rad in ((4,0),(12,1),(30,3),(60,6),(120,14),(220,22),(350,42)):
+        sl=np.roll(elev if not rad else blur(elev,rad),-round(side*dist),axis=1)
+        if side<0: sl[:,:dist]=1e4
+        else: sl[:,-dist:]=1e4
+        cast=np.maximum(cast,smooth((elev-sl-.54*dist)/(dist*.18+2)))
+    lit*=1-cast
+    wind=fbm(W,depth,89,rng,7,.64)
+    ice=smooth(1.55-.69*np.hypot(hx,hz)-.25*np.hypot(vx,vz)+.17*wind+.11*rng.standard_normal(elev.shape,dtype=F))
+    ice=clamp(ice+.08)
+    # Late sunset alpenglow skims the highest faces.
+    tint=smooth((.62-elev/H)/.36)
+    low=clamp(.44+.29*(hx*light+.3)+.14*wind)
+    c=mix(a('18244c'),a('43558b'),clamp(.65*low+.53*lit)[:,:,None])
+    snow=mix(a('405689'),a('9ca7d5'),clamp(.70*low+.30*shade)[:,:,None])
+    snow+=lit[:,:,None]*mix(a('3c3858'),a('986c44'),tint[:,:,None])
+    c=mix(c,snow,ice[:,:,None])
+    c+=lit[:,:,None]*tint[:,:,None]*a('351514')
+    veil=clamp(air+.52*smooth((elev/H-.4)/.26)-.08*wind)
+    c=mix(c,a('a28ec1') if not storm else a('6b82c7'),veil[:,:,None])
+    # Orthographic visibility by projecting nearest available height sample.
+    h=int(min(base,H))
+    yi=np.arange(h,dtype=F)[:,None]
+    nearest=np.minimum.accumulate(elev[::-1],axis=0)[::-1]
+    idx=np.empty((h,W),np.int32)
+    # Entries are monotone in camera depth.
+    for xi in range(W):
+        idx[:,xi]=np.searchsorted(nearest[:,xi],yi[:,0],side='right').astype(np.int32)-1
+    alpha=clamp(yi-nearest[0,:]+.92)
+    idx=np.maximum(idx,0)
+    ix=np.arange(W)[None,:]
+    prev=idx
+    nxt=np.minimum(depth-1,idx+1)
+    y0=elev[prev,ix]
+    y1=elev[nxt,ix]
+    s=clamp((yi-y0)/np.maximum(y1-y0,1))
+    out=mix(c[prev,ix],c[nxt,ix],s[:,:,None])
+    # Thin striations of illuminated mist caught among the buttresses.
+    fog=fbm(W,h,530,rng,6,.55,58)
+    fog2=fbm(W,h,170,rng,6,.55,18)
+    hazelev=(yi-740-.035*x)
+    fog*=.7
+    fog+=.33*fog2
+    f=clamp(smooth((fog+1.1)*.55)*(.08+.37*smooth(hazelev/132))+.60*smooth((yi-800)/280)+haze)
+    out=mix(out,a('928ccc') if storm else a('bc9abe'),f[:,:,None])
+    out+=rng.normal(0,1.45,(h,W,1)).astype(F)
+    im=img(np.dstack((out,alpha*255)))
+    full=Image.new('RGBA',(W,H))
+    full.paste(im)
+    return full
+
+def mountain02():
+    skyim=sky(moon=False)
+    save(skyim,'sky')
+    p=[(-.01,.322,.31,.56,.90),(.077,.37,.54,.98,.97),(.061,.383,.45,.87,.97),(.164,.438,.4,.69,.95),(.143,.422,.4,.73,.95),(.218,.452,.31,.88,.85),(.29,.4,.53,.66,.84),(.354,.349,.53,.7,1.14),(.38,.352,.49,.84,1),(.44,.304,.34,1.34,.89),(.452,.239,.47,1.47,.81),(.461,.264,.35,1.48,.85),(.469,.266,.37,1.57,.81),(.436,.263,.38,1.33,.81),(.483,.293,.40,1.29,1.08),(.503,.35,.47,.83,.96),(.542,.392,.46,.77,.92),(.63,.503,.54,.67,.95),(.69,.485,.42,.73,.87),(.73,.494,.34,.71,1),(.814,.51,.53,.65,1),(.833,.515,.48,.67,1),(.91,.474,.52,.84,.9),(1.012,.339,.36,1.12,.93)]
+    peaks=ridge(p,seed=346,base=1152,grit=.88,light=.8,air=.099)
+    save(peaks,'peaks')
+    comb=over(skyim,peaks)
+    save(comb,'sky_peaks')
+    preview(comb,'01_range',1440)
+if __name__=='__main__':
+    mountain02()

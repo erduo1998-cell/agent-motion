@@ -1,0 +1,26 @@
+#!/opt/homebrew/bin/python3
+from pathlib import Path
+import subprocess as sp
+import numpy as np
+C=Path(__file__).parent
+shots={'A':(8385,9681,[8649,8739,8811,8963,9141,9375]),'B':(10140,11076,[10282,10319,10444,10596,10692,10788]),'C':(11376,12036,[11532,11675,11880,11978])}
+out=[]
+for seq,(a,b,cuts) in shots.items():
+ name=next(C.glob('影院'+seq+'*.mp4'))
+ frames=sp.check_output(['ffmpeg','-v','error','-nostdin','-i',str(name),'-vf','scale=240:180,format=gray','-f','rawvideo','pipe:1'])
+ pix=np.frombuffer(frames,dtype=np.uint8).reshape((-1,180,240))
+ assert len(pix)==b-a, (len(pix),b-a)
+ center=pix[:,30:150,40:200]
+ aa=np.arange(a,b)
+ lum=pix.mean(axis=(1,2));score=np.diff(pix.astype(np.int16),axis=0)
+ delta=np.r_[0,abs(score).mean(axis=(1,2))]
+ mid=center.mean(axis=(1,2));rng=pix.std(axis=(1,2))
+ jump=np.abs(np.diff(lum,prepend=lum[0]))
+ def top(g,n=8):
+  valid=np.ones_like(g,dtype=bool);valid[0]=False
+  for c in cuts:valid[np.abs(aa-c)<2]=False
+  return ', '.join(f'{x+a}({x/60+a/60:.3f})={g[x]:.1f}' for x in np.argsort(-np.where(valid,g,-1000))[:n])
+ print(f'{seq} {len(pix)} frames, luminance {lum.min():.1f}..{lum.max():.1f}. Center {mid.min():.1f}..{mid.max():.1f}')
+ print('motion',top(delta));print('jump',top(jump,4));print('dim',top(-mid,3));print('low detail',top(-rng,3))
+ out.extend(zip(aa,lum,delta,mid,rng,jump))
+np.savetxt(C/'all_frames.tsv',out,fmt=['%d','%.3f','%.3f','%.3f','%.3f','%.3f'],delimiter='\t',header='frame luminance motion center range jump')

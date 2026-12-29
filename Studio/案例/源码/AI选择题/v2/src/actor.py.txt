@@ -1,0 +1,552 @@
+"""打字间。手做毛衣小人、可动镜框、眼睛和眼泪。"""
+from objects import *
+from minnow import goldie
+SET='art/工作间.png'
+HONEY='#FA9A29';WOOL='#DD551E';SKIN='#F59B68';NOSE='#D76043';MID='#362320';JET='#241824'; HAIR='#251A22';BRASS='#BD7433'
+def deskback(p,t,push=1,pan=0,dim=.21,warm=.34):
+ flat(p,'#12202C')
+ cover(p,SET,800,600,1600,1200,0,1,pan=(.5+pan,.49),zoom=push,lod=1.08+.81*(push-1))
+ flat(p,'#081428',dim)
+ p.glow(196,343,471,536,'#FF9228',warm*(.942+.036*sin(p.t*6.12)))
+ p.glow(1490,405,485,575,'#3880B2',.168)
+ dust(p,130,.57,107,800,550,1550,1050,6,-36,'#ECC172')
+def setup(p,im=CAT,paper=CAT):
+ return world(p,f=2850,ao=.625,amb=.467,key=(-.78,-.99,.61),direct=(1.21,.882,.63),sky=(.683,.805,1.0),edge=(.47,.76,1.0),images=(paper,SET,im,SET))
+def lower(p,a=.91):
+ p.box(800,1076,1620,260,opa('#061118',0),0,a,to='#061118')
+def ringfront(w,x,y,z,r,c,thickness=.086,**kw):
+ w.shape(('rim',thickness),lambda:torus(thickness,96,18),38,c,x,y,z,r,r,r,**kw)
+def puff(w,pos,scale,rz,ry=0):
+ x,y,z=pos;a,b,c=scale
+ w.orb(x,y,z,a,b,c,HAIR,32,rz=rz,ry=ry,skew=.18,n=40)
+def halfsmile(w,open,smile,tilt):
+ yy=126+6*smile;ww=31+14*smile+15*open if smile>-.93 else max(32+8*open,31+14*smile+15*open)
+ x=np.linspace(-1,1,30);y=yy+smile*(1-x*x)*19-tilt*x*15
+ z=225*np.sqrt(np.clip(1-(x*ww/282)**2-(y/245)**2,.1,1))+6
+ w.rod('lips',xyz(ww*x,y,z),np.maximum(1,(4.3+16*open)*(1-x*x)**.34),'#511F1A',2,dynamic=True)
+ if open>.74:
+  w.orb(0,yy+5,190,ww*.82,open*21.1,11,'#531919',2)
+def pen(w):
+ with w.group(-230,-25,86,rx=26,rz=-33,ry=23):
+  w.shape('pencil',lambda:lathe([(0,-198),(12,-165),(12,117),(11,142),(0,142)],6),0,'#F6AD23')
+  w.shape('eraser',lambda:lathe([(1,132),(12,132),(12,147),(9,151),(0,151)],18),0,'#C64D39')
+  w.shape('goldring',lambda:lathe([(11,112),(13,112),(13,134),(10,136)],20),38,'#CCB58B')
+  w.shape('tip',lambda:lathe([(0,-200),(12.2,-164),(12,-163)],12),2,'#F9CC98')
+  w.shape('nib',lambda:lathe([(0,-202),(4,-190),(4,-186)],10),2,'#241E1C')
+def curls(w,lag):
+ w.orb(0,-101,-78,283,224,234,HAIR,32,n=64)
+ for side in (-1,1):
+  puff(w,(226*side,-58,27),(58,124,80),19*side)
+  puff(w,(223*side,-29,89),(34,102,31),9*side)
+  puff(w,(204*side,-121,103),(59,106,62),-44*side)
+  puff(w,(242*side,-164,2),(57,86,80),-18*side)
+  puff(w,(191*side,-191,29),(82,100,84),-23*side)
+  puff(w,(115*side,-251,28),(92,90,113),-37*side)
+  puff(w,(68*side,-276,-25),(69,62,94),-41*side)
+ for j,(x,y,z,u,v,h,rot) in enumerate([(-129,-171,159,71,137,63,48),(-47,-195,171,67,147,55,53),(37,-190,164,49,124,61,53),(141,-180,146,54,111,61,-41),(55,-264,74,68,122,77,60),(-108,-258,52,76,114,73,52),(-214,-154,88,35,86,52,6),(131,-231,44,74,114,92,-57),(-149,-214,157,48,132,40,64)]):
+  puff(w,(x,y+(lag*4 if j%2 else 0),z),(u,v,h),rot+lag*(1+j%3))
+ # 一撮不听话的头发。
+ with w.group(91,-259,2,rz=lag*4):
+  w.rod('forelock',curve3([(0,0,0),(74,-110,15),(163,-126,48),(168,-71,53)]),np.linspace(21,1,32),HAIR,32)
+  w.rod('forelock2',curve3([(0,0,0),(-46,-101,15),(-66,-148,48),(-151,-103,55)]),np.linspace(18,.8,32),HAIR,32)
+def eyebrows(w,side,raiseb,angle):
+ with w.group(105*side,-77-raiseb*21,184,rz=side*angle,ry=16*side):
+  a=np.linspace(-1,1,20);w.rod('brow',xyz(48*a,13*a**2,23-10*a**2),3.2+8.9*(1-a*a)**.63,MID,32)
+def specs(w,reflection,slide,popout=0,skew=0):
+ with w.group(-14*popout,25+slide-83*popout,253+136*popout,rx=-2-7*popout,rz=skew):
+  for s in (1,-1):
+   x=103*s
+   with w.group(x,0,0,ry=5*s):
+    ringfront(w,0,0,0,93.4,'#251A21',.097)
+    ringfront(w,0,0,6.4,89.3,'#874623',.016)
+    w.orb(0,0,1,87.7,87.7,15,'#B6E6EF',34,a=1,ghost=True,p=(reflection,s,0,0),n=66)
+    w.box(100*s,-6,-3,31,24,16,6,'#2A1818',1)
+    w.orb(104*s,-6,6,4,4,3,'#DC9A44',38,n=16)
+   w.rod('stem'+str(s),curve3([(s*204,-6,-8),(s*213,-16,-90),(s*257,-82,-186),(s*254,-21,-238)]),7,'#322028',1)
+  w.rod('bridge',curve3([(-15,-14,1),(-9,-27,1),(9,-27,1),(15,-14,1)],13),6.44,'#442528',38)
+def face(w,t,look=(0,0),blink=0,raised=(.2,.2),frown=0,mouth=(0,.15,0),lag=0,reflection=0,tears=(0,0),slide=0,specjump=0,crooked=0,wide=(1.,1.),pupil=1.):
+ w.orb(0,0,0,262,245,225,SKIN,31,skew=.095,n=102,p=(1.,0,0,0))
+ for side in (-1,1):
+  w.orb(247*side,56,23,47,63,39,'#E18054',31,rz=10*side)
+  w.orb(259*side,60,42,28,34,26,'#BF543C',31,rz=11*side)
+  w.orb(249*side,69,59,20,24,21,'#F99066',31,rz=4*side)
+ curls(w,lag);pen(w)
+ for no,side in enumerate((-1,1)):
+  eyebrows(w,side,raised[no],frown+2)
+  x=side*97;y=21
+  b=blink[no] if isinstance(blink,tuple) else blink
+  sy=max(.028,1-b)
+  with w.group(x,y+5*b,207,s=wide[no],sy=sy,ry=10*side):
+   if b<.994:
+    w.orb(0,0,0,54,59,34,'#FFF4DD',0,n=64)
+    lx=look[no] if isinstance(look[0],tuple) else look
+    px=lx[0]-side*4;py=lx[1]
+    z=28-4*(abs(px)/18)**2-3.5*(abs(py)/18)**2
+    w.orb(px,py,z,30*pupil,35*pupil,13,'#231619',36,n=48)
+  if b>.18:
+   with w.group(x,y-50*sy,237,ry=14*side,rz=side*4*mouth[1]):
+    w.rod('shut',curve3([(-45,1,-5),(-21,15,1),(21,15,2),(45,1,-5)],22),5.27,MID,2,a=sm(b,.19,.59))
+  if tears[no]>.0001:
+   q=tears[no]
+   with w.group(x+side*22,67+34*min(1,q)+4*sin(t*2.14),282,rz=-4*side):
+    w.orb(0,0,0,21*q,28*q+6*sm(q,.6,1.1),18*q,'#BDE2FF',35,skew=.48,ghost=True,n=54)
+ w.orb(0,64,232,40,30,38,'#ED754C',31,rx=-14,k=.9,skew=.18)
+ w.orb(-8,54,267,9,4.8,2,'#F9BF86',0,rz=-7)
+ halfsmile(w,*mouth)
+ specs(w,reflection,slide,specjump,crooked)
+def sweater(w,t,breath=0):
+ with w.group(0,340-4*breath,-61):
+  w.orb(0,138,0,259,314,188,WOOL,33,skew=.39,n=60,p=(.48,0,0,0))
+  w.orb(0,-73,45,106,152,94,SKIN,31,skew=.24)
+  w.orb(0,-91,51,154,83,150,HONEY,33,k=.71,p=(.53,0,0,0))
+  w.orb(0,-68,47,178,61,169,'#E49432',33,k=.81,p=(.51,0,0,0))
+  for sx in (-1,1):
+   with w.group(sx*146,95,125,rz=-8*sx):
+    w.box(0,0,0,67,298,20,9,'#205358',2,rx=8)
+    w.box(0,32,11,62,50,10,4,'#CF894C',38,rx=8)
+    w.orb(0,36,18,15,15,5,'#59361D',1)
+  w.box(0,161,198,349,257,38,16,'#235158',2)
+def hands(w,t,reach=0):
+ for j,s in enumerate((-1,1)):
+  k=reach[j] if isinstance(reach,tuple) else reach
+  with w.group(278*s,472,-33,rz=-15*s,rx=14):
+   w.orb(0,0,0,96,171,110,WOOL,33,p=(.31,0,0,0))
+  with w.group(279*s,523-109*k,123+23*k,rz=s*14,rx=7+21*k):
+   w.orb(0,0,0,91,89,239,WOOL,33,p=(.32,0,0,0))
+   w.orb(-18*s,-6,128,89,95,70,HONEY,33,p=(.32,0,0,0))
+   with w.group(-39*s,-2,211,rx=10-38*k,rz=s*(7+20*k)):
+    w.orb(0,-5,0,63,46,80,SKIN,31)
+    w.orb(-56*s,-7,18,26,28,43,'#E39160',31,ry=-33*s)
+    for ii in range(4):
+     w.orb((ii-1.5)*27*s,ii*1.5-4-10*k*(ii==0),48-7*ii,17,20,64-6*ii,'#F19B6B',31,rx=(-26*k if ii==0 else -5*k))
+
+def director(p,t,zoom=1,angle=0,dy=0,x=0,y=0,rotation=(0,0,0),look=(0,0),blink=0,raised=(0,0),frown=0,mouth=(0,.2,0),lag=0,reflection=0,tears=(0,0),slide=0,reach=0,head=(0,0),press=0,paper=0,device=True,im=EYE):
+ deskback(p,t,push=1.0+.101*zoom+.006*sin(t),pan=x/1600,dim=.236)
+ w=setup(p,im)
+ with w.group(800+x,454+y+dy,0,s=zoom,ry=angle):
+  sweater(w,t,cos(t*3))
+  hands(w,t,reach)
+  with w.group(head[0],head[1]+4*sin(t*2.7),0,rx=rotation[0],ry=rotation[1],rz=rotation[2]):
+   face(w,t,look,blink,raised,frown,mouth,lag,reflection,tears,slide)
+  if device:machine(w,t,press,paper)
+ p.img(w.end('puppet'),800,600,1600,1200)
+ p.glow(60,90,746,793,'#FF9834',.076)
+ lower(p)
+def trial(p,t):
+ director(p,t,zoom=1.07+.93*sm(t,1,1.9),dy=48,angle=4*sin(t*4.6),rotation=(-4+5*sin(t*3),6*cos(t*2),-5*cos(t)),look=(12*sin(t*4),9*cos(t*5)),blink=bump(t,1.,.13),raised=(.55*sin(t*.83),1),frown=-13*cos(t*4.2),mouth=(.27,.88*sin(t*3),.28),tears=(sm(t,1.8,3.),0.),lag=cos(t*9),reflection=1-sm(t,0,.548),reach=(.75,.43),device=False)
+def machine(w,t,press=0,paper=0):
+ # 反打机位能看到打字机背壳、卷筒和回车杆
+ with w.group(0,504,490,rx=-3):
+  w.box(0,74,-50,806,213,558,56,'#123A42',38)
+  w.box(0,98,-43,858,177,522,36,'#2C6261',0)
+  w.box(0,11,-39,810,96,446,30,'#275159',1)
+  w.box(0,-11,64,766,80,296,23,'#376568',1)
+  w.box(0,10,212,753,109,74,23,'#368079',0)
+  w.box(0,43,249,693,8,3,1.2,'#C78539',38)
+  w.box(0,120,237,745,24,8,3,'#122931',38)
+  for side in (-1,1):
+   w.box(397*side,-55,57,57,151,176,18,'#144348',1)
+   for j in range(6):
+    w.box((side*(190+25*j)),11,251,8,37,4,1.8,'#10353A',2)
+  # 前方一组镀镍钮与装饰
+  w.box(0,0,256,226,67,12,6,'#CF9046',38)
+  w.box(0,0,262,212,55,9,4,'#102630',1)
+  w.orb(0,0,267,21,17,6,'#FFD980',38)
+  for s in (-1,1):
+   for j in range(3):
+    w.box(s*(51-6*j),-11+10*j,268,43-8*j,3.8,4,1.8,'#F4BC78',38)
+   w.orb(s*89,1,268,3.31,3.31,3.31,'#EDC794',1)
+  with w.group(38*press,-108+2*press,32):
+   w.shape('roller',lambda:lathe([(0,-405),(56,-405),(59,-401),(59,401),(57,405),(0,405)]),2,'#201B24',rz=90)
+   w.box(0,-15,51,862,13,14,4,'#D1B796',38)
+   for j in (-1,1):
+    w.shape('rollerpin',lambda:lathe([(1,-67),(15,-67),(15,67),(1,67)]),38,'#DEB586',x=j*423,rz=90)
+    w.shape('rollerdial',lambda:lathe([(1,-28),(42,-28),(43,-23),(43,22),(40,27),(0,27)]),1,'#211921',x=j*479,rz=90)
+    w.box(j*340,-29,56,27,97,31,8,'#B5A084',38)
+    w.orb(j*340,-54,74,7,7,3,'#FFE5AF',38)
+   w.box(430,-80,-7,201,16,21,7,'#BAA08B',38,rz=-9)
+   w.box(513,-109,-7,104,31,34,10,'#39292A',1,rz=-8)
+   if paper>.001:
+    d=239*paper
+    w.box(0,-d*.5,17,521,d,5,1.8,'#FFE5B3',2,rx=6,rz=-1.)
+   for i in range(21):w.box((i-10)*28,-5,67,2.5,9+6*(i%5==0),3,1.,'#EBC87C',38)
+ with w.group(0,716,210):
+  w.box(0,0,0,2640,153,1590,57,'#945128',39)
+  for j in range(4):
+   with w.group(-625,-97-51*j,73-13*j,ry=10*cos(2*j)):
+    c=['#973F1B','#1C333D','#867438','#503335'][j]
+    w.box(0,0,0,352,42,327,7,'#CFB68D',2)
+    for s in (-1,1):w.box(0,s*21,0,367,8,338,4,c,2)
+    w.box(0,0,167,359,47,19,9,c,2)
+    for i in (-1,1):w.box(i*123,0,179,4,42,3,1.,BRASS,38)
+  with w.group(574,-173,160):
+   w.shape('cup',lambda:lathe([(91,-132),(94,-136),(102,-134),(98,86),(89,96),(1,97)],60),1,'#E1B774')
+   w.shape('rimcup',lambda:lathe([(90,-134),(92,-138),(101,-139),(104,-132),(102,-124)],60),38,'#382E31')
+   for i in range(9):
+    with w.group(58*cos(i*4.35),-147,54*sin(i*4.35),rz=18*sin(i*1.67),rx=9*cos(i*2.083)):
+     w.shape('colorpencil',lambda:lathe([(0,-136),(11,-126),(11,105),(2,106)],8),0,['#C06036','#327177','#D59232'][i%3],y=-15*(i%3))
+def bl(t,*at,d=.077):
+ return min(1.,sum(1.17*bump(t,u,d) for u in at))
+def hindsight(p,t):
+ # 先见镜片里的倒影。眨眼时褪去反光，回到人的眼神。
+ t0=max(0,t);s=sm(t0,.12,1.39)
+ k=sm(t0,1.79,2.78);k1=swell(t0,.52,1.09,2.02,2.72)
+ ref=inter(t0,0,.835,.475,.75,1,.1,1.805,.079,2.23,.63,2.81,.94)
+ angle=inter(t0,.02,0.,.765,5.31,1.53,-2.46,1.97,-.44,2.58,0)
+ blink=bl(t0,.75,1.939,d=.082)
+ z=mix(2.49,1.36,s)+.38*k
+ director(p,t0,zoom=z,angle=0,dy=67-43*k,x=16*sin(3.4*t0)-9,y=0,rotation=(3.44*k1,angle,-4.83*k1),look=(inter(t,.17,1,.82,-15,1.16,-14,1.3,17,1.66,17,1.78,-4),5*sin(t*3)),blink=blink,raised=(.1+1.26*k1,-.54*k1),frown=6*k1,mouth=(.41*k1,-.539*k1,.4*k1),lag=sin(t*7),reflection=ref,slide=3*k1,reach=(.31*k1,.21),device=True)
+ if t0>2.18:
+  from first import interest
+  k=sm(t0,2.18,2.755)
+  # 镜片的弧线变为可以否决的结果。
+  room(p,0,sm(k,.09,.87))
+  with p.group(800+192*(1-k),530,s=.28+.72*k,anchor=(800,530),a=sm(k,.06,.83)):
+   interest(p,t0,False)
+def block(p,t):
+ a=sm(t,11.88,12.26);b=sm(t,12.62,12.994);c=sm(t,13.12,13.94);d=sm(t,14.54,15.409)
+ eyex=inter(t,11.9,6,12.33,1,12.83,0,13.27,-15,13.61,-15,13.74,13,14.43,14,14.554,0,14.7,0,14.81,-5,15.51,1)
+ eyey=inter(t,11.92,0,12.35,14,12.98,14,13.134,-12,13.82,-11,14.136,15,15.56,11)
+ director(p,t,zoom=.937+.246*b+.17*d,angle=-7+5*c,x=-62+53*b,y=-29+18*b,rotation=(-9*a+14*c-17*d,9-17*c+9*d,3.72-14*c+13*d),look=(eyex,eyey),blink=bl(t,12.954,14.05,14.743,d=.067),raised=(.62+c,-.48+b-d),frown=12-21*c,mouth=(.15+.3*d,-.42-.45*c,.24-.57*c),lag=sin(t*5.93),reflection=.026,slide=b*4,reach=(.88*a-.72*b+.92*d,.61*a+.17*b-.56*c+.54*d),press=sm(t,12.559,12.84)-sm(t,13.39,13.59),paper=.39+.259*b)
+ if a<1:
+  from gag import query
+  with p.group(800,600-811*a,rx=-16*a,anchor=(800,600),a=1-a):query(p,t)
+
+def inkpaper(p,t,typed=True):
+ # 打字机反打，纸张后移一个字格，字头留在相同的落点。
+ q=sm(t,15.54,16.104)
+ k=sm(t,17.813,18.443)
+ jitter=sum(bump(t,u,.041) for u in (16.53,16.84,17.27,17.47))
+ with p.group(800-14*jitter,548+161*(1-q)+6*jitter,rz=4*(1-q)-.81*sm(t,16.23,17.823),rx=-25*(1-q),s=.85+.15*q+.54*k):
+  w=1486;h=1022
+  shadow(p,0,0,w,h,14)
+  p.box(0,0,w,h,'#FFF4CF',12,to='#E4BC88',ang=65)
+  p.box(0,0,w,h,'#F1D8B6',12,.17,mode=20,to='#B59972',aux=(.76,.62,.35,.26),params=(.26,.14,.09,0))
+  for i in range(6):p.box(0,119+i*233-699,w-139,1.7,'#634529',1,.26)
+  p.box(-613,-25,2,h-92,'#BE5130',1,.52)
+  p.txt('01',-522,-367,61,'#A35830','monob',.87)
+  p.line(-446,-366,529,-366,2,'#9E6744',.72)
+  mark(p,'?',513,-275,87,'#AB734C',.87)
+  if typed:
+   for j,when in enumerate([16.52,16.793,17.239,17.447]):
+    x=(j-1.5)*255
+    b=bump(t,when+.064,.07)
+    prog=sm(t,when-.02,when+.13)
+    mark(p,'高级一点'[j],x,-9+5*b,200+4*b,'#1C2830' if j<2 else '#AC331E',prog,1.,10*(1-prog),(-.65+.43*j),accent='#B74424')
+    p.box(x,113,183,5.6,'#813828',3,.44*sm(q,.35,.78)*(1-sm(t,when,when+.06)))
+   for j in (-1,1):
+    p.circle(j*623,357,22,'#BB8765')
+    p.circle(j*623,357,16,'#7E6654')
+  # 压纸辊和两条金属导尺
+  for j in (-1,1):
+   p.box(699*j,260,72,433,'#473C37',8,to='#BD9F6C',ang=21)
+   p.box(699*j,186,59,94,'#27252D',12,to='#775647',ang=53)
+   p.circle(699*j,189,26,'#BCA173')
+  p.box(0,479,2018,352,'#123C41',32,to='#13252B')
+  p.box(0,334,2048,94,'#261D22',36,to='#0B1518')
+  p.box(0,267,2018,35,'#79502F',7,to='#E6CD96',ang=81)
+  for i in range(47):
+   a=18 if i%5 else 34
+   p.box(-730+i*32,237-a/2,3.1,a,'#393027',1)
+  if typed:
+   for j,when in enumerate([16.52,16.793,17.239,17.447]):
+    x=(j-1.5)*255
+    u=swell(t,when-.107,when+.036,when+.045,when+.179)
+    if u<.01:continue
+    with p.group(x,403-411*u,z=15,rx=46*(1-u),rz=(j-1.5)*12*(1-u)):
+     p.box(0,230,26,469,'#231C1E',4,to='#AA824D',ang=7)
+     p.box(0,0,185,163,'#1A2330',15,to='#56453F',rim=5)
+     p.box(0,0,157,143,'#CCA361',9,.83,stroke=3)
+     mark(p,'高级一点'[j],0,0,103,'#EED59D',1)
+ if k>0:room(p,1,k)
+def typeit(p,t):
+ flat(p,'#131B1C')
+ inkpaper(p,t)
+def tears(p,t):
+ from chat import result
+ if t<115.75:
+  result(p,t)
+  return
+ a=sm(t,115.75,116.05);q=sm(t,116.,117.04);b=sm(t,117.68,119.17)
+ rr=swell(t,116,116.37,117.262,117.604)
+ blink=bl(t,115.841,117.312,118.73,d=.098)
+ z=1.69+.26*q-.23*b
+ director(p,t,zoom=z,dy=-34-39*rr,x=16-3*b,rotation=(-.44+6.*rr-3*b,3.-5*b,-6.31+3.*q),look=(-4+5*b,13-6*rr+2*b),blink=blink,raised=(.46+rr*.77,.26+rr*.61),frown=13+8.9*rr,mouth=(.41+.13*rr,-.98,.18),lag=sin(t*7),slide=4*rr,tears=(0.,.48*rr),reach=.44,device=False)
+ if a<1:
+  with p.group(800-1090*a,600,anchor=(800,600),a=1-a,ry=-14*a):result(p,t)
+ # 把沿镜框长出的水滴接到窗外的镇子上。
+ if t>116.26:
+  drop=sm(t,116.26,116.958);fall1=lin(t,117.09,117.659)
+  land=sm(t,117.642,117.987)
+  x=539+32*drop+11*sin(fall1*pi)-53*land
+  y=564+89*drop+352*fall1**2
+  sc=drop*(1-land)
+  if sc>.01:
+   w=world(p,amb=.68,images=(SET,SET,SET,SET))
+   w.orb(x,y,0,46*sc,60*sc+19*fall1,62*sc,'#A4E9F7',35,skew=.46,rz=-4,ghost=True,n=57)
+   p.img(w.end('tear'),800,600,1600,1200)
+  if t>117.616:
+   progress=lin(t,117.616,118.41)
+   u=sm(progress,.074,.735)
+   p.glow(571,999,170+u*842,135+u*651,'#93CDE6',sin(pi*progress)*.26)
+   with p.group(571+229*u,997-397*u,rx=33*(1-u),anchor=(800,600),s=.36+.64*u,a=sm(u,.23,.96)):
+    result(p,t)
+   for i in range(3):
+    v=lin(progress,.10*i,.822+.086*i)
+    if v>0 and v<1:
+     with p.group(571,997,rx=63*(1-v)):p.circle(0,0,22+v**1.38*1780,'#B5E8F4',(1-v)**1.3*.88,stroke=6.5-3.1*v)
+
+
+
+def segment(w,a,b,r,color,kind=33,round=.23):
+ a=np.array(a,dtype='f');b=np.array(b,dtype='f')
+ dir=norm(b-a);z=norm(np.cross([0.,1.,0.],dir))
+ rot=np.eye(4);rot[:3,:3]=np.stack([z,dir,np.cross(z,dir)],axis=1)
+ with w.group(*(.5*(a+b)),extra=rot):
+  w.orb(0,0,0,r,np.linalg.norm(b-a)*.5+r*round,r,color,kind,p=(.33,0.,0.,0.),k=.87,n=40)
+def photoPlane():
+ u,v=plane(15,15)
+ return grid(xyz(u-.5,v-.5,0))
+def holder(w,t,shape,pose=(0,355,492,-5,0,-4),filled=True,withdraw=0):
+ """两只手捏着纸框。关节跟随卡纸，手指则在纸框自己的坐标内展开。"""
+ wid,hei=shape
+ tx,ty,tz,rx,ry,rz=pose;mt=mat(*pose)
+ px,py=wid*.5-8,hei*.5-71
+ for s in (-1,1):
+  hand=(LOCAL_CONTACT([s*(px+44),py+10,-2,1]))[:3]
+  shoulder=(s*222,394,-33)
+  down=(s*359,517-.56*(437-hand[1]),167)
+  segment(w,shoulder,down,95,WOOL,33,.71)
+  segment(w,down,hand,73,WOOL,33,.33)
+  segment(w,.767*hand+.233*np.array(down),.926*hand+.074*np.array(down),75,HONEY,33,.37)
+ with w.group(*pose):
+  for s in (-1,1):
+   w.box(s*(wid*.5-15),0,0,30,hei,9.5,2.1,'#FDDDB3',2)
+   w.box(0,s*(hei*.5-14.94),0,wid-58,30,9.5,1.3,'#FDDDB3',2)
+   for i in range(6):
+    w.box(s*(wid*.5-14),i*31-95,5,11,18,1.8,.76,'#5E3C23',1)
+   with w.group(s*px,py,0):
+    w.orb(49*s,0,-13,52,52,34,SKIN,31,rz=s*8,n=40)
+    for j in range(4):
+     w.orb(27*s,-36+j*21.9,-27,45-2*j,14.6,19,SKIN,31,rz=1.*j,n=25)
+    w.orb(17*s,-12,18,48,24,25,SKIN,31,rz=s*28,n=40)
+    w.orb(-3*s,-26,39,12,9,4,'#F4C191',31,rz=s*26,n=16)
+  if filled and withdraw<.999:
+   with w.group(946*withdraw,-462*withdraw-151*sin(pi*withdraw),-6+40*withdraw,ry=45*withdraw,rz=49*withdraw):
+    w.box(0,0,-5,wid-53,hei-53,6,2,'#F6D6B2',2)
+    w.shape('paperSurface',photoPlane,37,1.,0,0,0,wid-55,hei-55,1)
+def nothing(p,t):
+ from reference import second
+ intro=sm(t,188.62,189.334)
+ if intro<1:second(p,t)
+ if intro<=0:return
+ q=sm(t,189.871,191.117);v=sm(t,191.77,192.732)
+ lost=ease(t,193.996,194.918);lookup=sm(t,194.69,195.515);end=sm(t,196.414,197.099)
+ f=inter(t,189.47,0.,190.06,1.,190.47,0,191.4,1.,192.82,.77,193.68,.5,194.269,1.,194.79,.1,195.73,1.,196.74,.04)
+ x=inter(t,188.81,0.,190.186,-106.,191.793,117.,193.449,-63.,194.719,62.,195.634,0.,196.97,-46.)
+ lift=sm(t,195.112,196.19);wobble=sin(12*t)*swell(t,195.097,195.42,196.36,196.958)
+ with p.group(800,600+617*(1-intro),a=intro,anchor=(800,600)):
+  deskback(p,t,1.192+.15*v,.003,.33)
+  w=setup(p,EYE,SNOWPIC)
+  with w.group(803+x,413+21*f+75*lift+60*end,0,s=.97+.091*q-.226*v+.171*lift,ry=-4+12*v-8*lift):
+   sweater(w,t,sin(t*4.1))
+   with w.group(11*sin(t*3),24*(1-f)+28*lift,1,rx=-8+10*f,ry=2-6*v+20*sin(pi*lost)-4*lift,rz=4.-7*f+4.6*lift):
+    gaze=inter(t,189.29,-3.,190.55,14.,191.96,-13,192.629,4,194.131,2,194.52,18,194.964,18,195.42,-5,196.74,2)
+    face(w,t,(gaze,11-22*lost+8*lift),bl(t,189.438,190.09,192.26,194.81,195.42,196.63),(.43+.86*q-.85*f,.46+1.12*lost),-5.2+19*lost,(.23+.21*f,.51+.18*f-1.197*lost,-.34+f*.47),sin(6*t),.044,(0,0),3*lift)
+   holder(w,t,(520,354),(64-103*v+103*lift-45*lift,433+465*(1-q)-80*v-331*lift+34*end+14*wobble,475+233*v+45*lift,-4+7*lift,-7.1+5*v-3*lift,8-15*v+7.5*lift+4*wobble),True,lost)
+  w.box(800,1117,243,2132,347,162,21,'#4C3032',39)
+  w.box(800,946,324,2144,13,6,2,'#A3754E',38)
+  p.img(w.end('holding'),800,600,1600,1200)
+  lower(p)
+def imagine(p,t):
+ from polar import PHOTO
+ a=sm(t,261.22,261.876);s=sm(t,261.822,263.63);v=sm(t,263.503,264.79);q=sm(t,264.59,265.863);back=ease(t,266.539,267.511);r=sm(t,268.392,269.59);fade=sm(t,270.45,270.913)
+ deskback(p,t,1.37-.24*v,.137,.37)
+ w=setup(p,'cat/记住的画面.png',CAT)
+ with w.group(800+61*sin(t*1.97)*(1-v),491-92*v+83*back,-36,s=1.79-.98*v+.542*back+.426*r,ry=-9+16*s-7*v):
+  sweater(w,t,sin(t*1.8))
+  with w.group(17*sin(3.13*t),5+7*sin(t*3.1),-1,ry=8-18*s+8*v-4*r,rx=2-11*v+15*back,rz=-3+8*q-9*back):
+   gaze=inter(t,261.33,-5.,262.379,-17,262.675,-14,262.832,15,263.64,12,264.951,1.,266.061,-5.,266.437,2.,267.654,-13.5,268.56,10.,269.11,0.)
+   face(w,t,(gaze,-2+15*v-25*back+11*r),bl(t,261.525,262.719,263.899,266.42,268.027,269.725),(.4+1.1*v-.65*back,.1-.732*v+1.9*back),-7.+13*v+4*back-18*r,(.205+.11*v+.11*r,-.38-.31*back+.995*r,.18*v),sin(t*8),(.73*(1-a)+.89*r)*(1-fade),(0,0),5.57*back)
+  holder(w,t,(384,391),(53-72*q,772-343*v+146*back,439+276*q-247*back,-5.-13*back,13-24*q+9*back,7.7-14*q+15.9*back))
+ w.box(800,1126+400*(1-v+back),307,2126,291,96,15,'#4C3032',39)
+ p.img(w.end('holding'),800,600,1600,1200)
+ lower(p)
+ if not a:
+  p.glow(812,451,761,538,'#19537D',.19)
+
+
+ORBIT='cat/星海倒影.png'
+def wish(p,x,y,k,degree,amount=1):
+ if k<.008 or amount<.006:return
+ with p.group(x,y,s=k,rz=degree,a=amount):
+  p.glow(0,0,296,261,'#FF8027',.46)
+  p.glow(0,0,162,151,'#FFC22D',.44)
+  for i in range(5):
+   with p.group(rz=i*72):
+    p.line(0,-81,0,-7,25,'#FFE588')
+    for j in range(11):
+     s=j/11
+     p.line(0,-80+69*s,-36*s,-27+28*s,6.+s*10,'#FFD656')
+     p.line(0,-80+69*s,36*s,-27+28*s,6.+s*10,'#FFB742')
+    p.line(0,-85,-28,-23,4.9,'#FFF3B8')
+  p.glow(0,0,121,132,'#FFEFB5',.93)
+  for s in (-1,1):
+   p.box(s*17,-6,8.5,17,'#562E24',4.25)
+  p.arc(0,5,24,4.5,'#672A0F',.306,.388)
+def thought(p,f):
+ # 手写的一团乱线，松开时尾巴连向一颗许愿星。
+ ink='#FFF4C8'
+ start=sm(f,16784,16833);k=sm(f,16912,16978)
+ if start<.008:return
+ if k<1:
+  v=[]
+  length=start*(1-k)
+  for j in range(191):
+   u=j/190;t=u*7.15*tau
+   x=469+289*sin(t+.12*sin(f*.16)+u*.31)+61*cos(t*1.634)
+   y=286+128*sin(t*1.333+f*.012)+58*cos(t*1.654)+26*sin(t*2.37)
+   v+=[(x,y)]
+  with p.group(476,288,s=1.-.706*k,anchor=(476,288),a=1-k,rz=14*k):
+   drawpath(p,v,length,6.9,ink,.804)
+   for j in (0,1,2):
+    v=sm(f,16791+5*j,16807+5*j)
+    p.circle(885-j*73,517-j*54,13+11*j,ink,.93*v,stroke=4.2)
+ if k>.01:
+  from wander import needle
+  h=pop(f,16929,16984,1.67)
+  fly=ease(f,17056,17149)
+  x=474+449*fly+16*sin(f*.106)
+  y=318-122*sin(pi*fly)+14.8*sin(.113*f)+117*fly
+  g=sm(h)
+  wish(p,x,y,.41+.79*h,-8+7*sin(f*.095)+117*fly,g)
+  for j in range(8):
+   with p.group(x,y,a=g,rz=j*45):
+    q=.72+.25*sin(f*.17+1.39*j)
+    needle(p,3,-132-63*q+26*cos(f*.092),35*q,7.86*j,.77)
+def returning(p,t):
+ from pulse import atf
+ f=atf(p);ts=p.t
+ # 画面和镜片用同一个取景点，露出镜框后，才让人物反应。
+ if f<16785:
+  q=sm(f,16646,16748);look=sm(f,16680,16708);pull=sm(f,16730,16784)
+  z=inter(f,16646,6.027,16678,3.19,16715,1.63,16746,1.232,16785,1.149)
+  shift=102*z-376*(1-z*253./2850.)
+  x=mix(shift,139+114*pull,sm(f,16678,16742))
+  y=mix(600-25*z-38*(1-z*253./2850.),488+9*pull,sm(f,16678,16725))
+  deskback(p,ts,1+.101*min(z,3.47)+.006*sin(ts),.033+(.158-.033)*pull,.284-.048*pull)
+  w=setup(p,ORBIT)
+  match=sm(f,16730,16784)
+  with w.group(800+x,y,0,s=z,ry=-7.5*pull):
+   if z<2.06:
+    sweater(w,t,sin(t*3.1))
+    hands(w,t,(.39,.13))
+    machine(w,t,paper=.31)
+   with w.group(y=mix(5*q*sin(4.15*t),4*sin(ts*2.7),match),rz=-7.*pull,ry=7.*look-15*pull,rx=-6.3*look+5.3*pull):
+    face(w,t,(-6-7*q+2*match,2-12*look-1.*pull),bl(f,16714,16767,d=3.14),(.687+.66*look-1.077*pull,.65-.54*look+.86*pull),-11+20*pull,(.27+.38*look-.379*pull,.414-.604*pull,-.27+.27*pull),q*sin(ts*5.47)*(1.-match),(2.+sm(f,16653,16677)) if f<16677 else (1.-sm(f,16677,16708)))
+  p.img(w.end('horizon'),800,600,1600,1200)
+  if f<16654:
+   fade=sm(f,16646,16654)
+   if fade<1:
+    with p.group(a=1-fade):
+     p.img(ORBIT,800,600,1600,1200)
+  lower(p,q*.91)
+  return
+ g=sm(f,16785,16834);n=sm(f,16845,16879);eye=sm(f,16913,16969);take=sm(f,17030,17092)
+ d=inter(f,16785,0,16816,.81,16828,.23,16848,-.8,16889,.95,16932,-.5,16990,.35,17042,.88,17070,.0,17104,1.)
+ gaze=inter(f,16785,-11,16834,-16.,16861,2,16875,-15,16917,6,16934,-8,16951,-17,17017,-16,17055,-10,17102,-3)
+ z=1.149-.155*g+.093*n-.161*eye+.064*take
+ x=253+79*g-53*eye+88*take
+ y=497+4*d+27*n+21*eye+57*take
+ director(p,ts,zoom=z,x=x,y=y-454,angle=-7.5-4*n-11*eye,rotation=((-1+5*d-10*eye),-8-9*g+4*eye,-7.+6*g+8*d+9*n-19*eye),look=(gaze,-11+4*d-4*eye),blink=bl(f,16843,16914,16993,17068,d=3.1),raised=(.27+.53*n+.62*eye,.97+.36*g-.57*n+.42*eye),frown=9+6*n-27*eye,mouth=(.271+.129*g-.166*n+.142*eye,-.19-.56*g-.23*n+1.7*eye,-.16*g+.25*d),lag=d,reach=(.39+.21*d,.13+.67*eye),paper=.31)
+ thought(p,f)
+
+
+def sees(w,t,x,y,z,d,appear,f):
+ from gag import kitty,SNOWBODY,PAW
+ # 当初那只「猫头鱼」在最后分开，猫眼追着真正的鱼。
+ with w.group(x,y+88*(1-appear),z,s=max(.004,d*appear),ry=-4.,rz=-6.8*(1-appear)):
+  w.orb(-6,5,1,36,47,32,SNOWBODY,2,skew=.19)
+  w.orb(-21,30,12,31,23,28,SNOWBODY,2,rx=-8)
+  for s in (-1,1):
+   with w.group(6+19*s,20,21,rz=1-3*s,rx=5):
+    w.orb(0,3,0,11,31,11.5,SNOWBODY,2)
+    w.orb(0,25,7,14.7,8.5,12.,PAW,2)
+    for j in (-1,0,1):
+     w.orb(j*6,26,15,5.,6.33,6.,PAW,31)
+  tt=sin(t*4.29)
+  pts=curve3([(-23,36,-8),(-61,39,2),(-74,-18+20*tt,6),(-71-4*tt,-37+13*tt,10)],49)
+  w.rod('whitecatTail',pts,np.linspace(9.7,6.8,len(pts)),SNOWBODY,2,18,dynamic=True)
+  w.orb(*pts[-1],6.79,6.79,6.79,SNOWBODY,2)
+  tilt=sm(f,18279,18347)
+  with w.group(4,-30-7.7*tilt+1.8*tt,19,rx=3+7*tilt,rz=-3-13*tilt,s=.89):
+   with w.group(-63,9,0):
+    kitty(w,t,(2.77,-2.18),23+8*tilt,bl(f,18327,d=3.08),-1.15*tilt)
+def send(p,t):
+ from pulse import atf
+ from gag import table,mascot,automaton,pushbutton,pressHand,sparks
+ from studio import before
+ f=atf(p);ts=p.t
+ arrive=sm(f,18022,18060);turn=sm(f,18068,18131)
+ hope=sm(f,18111,18177);motion=sm(f,18150,18217)
+ press=swell(f,18225,18232,18237,18249)
+ open=sm(f,18231,18266)
+ bravo=pop(f,18252,18322,1.147);exit=sm(f,18249,18308)
+ smile=sm(f,18223,18298)
+ bounce=sin(pi*open)
+ lean=inter(f,18022,0.,18062,-2.,18125,3.,18176,-6.,18220,2.,18244,3.,18303,-6.,18365,4.,18418,2.)
+ gaze=inter(f,18022,-15.,18096,-13.,18126,3.,18149,-4.,18191,-15.,18239,-13.,18263,-17.,18346,-11.,18389,-8.,18411,-7.)
+ gy=inter(f,18022,4.,18057,14.,18087,14.,18122,-15.,18154,-9.,18199,14.,18240,15.,18268,7.,18301,-7.,18349,-14.,18387,-13.,18420,-11.)
+ deskback(p,ts,1.26-.064*turn+.115*exit,-.013,.39-.145*smile)
+ table(p,925)
+ p.glow(521,893,632,137,'#210F16',.73)
+ w=setup(p)
+ with w.group(394-1042*ease(f,18263,18329),716+122*(1-arrive)+53*exit,-155-190*exit,s=.544+.029*hope-.102*exit,rz=-7+5*arrive+3.7*bounce,ry=10+4*turn):
+  automaton(w,ts,f,open,.22+.77*open,bl(f,18053,18137,18234,18324,d=3),-5*open,.93-.73*open,True,.2+.38*press)
+ x=1162-23*turn+46*open-36*press
+ y=452+47*(1-arrive)-14*motion+36*press+13*exit
+ mascot(w,p,x,y,1.05+.134*arrive-.05*exit,-14.-4*turn+8*hope-9*smile,lean,(gaze,gy),(.27+.66*hope-.44*motion+1.12*smile,1.16-.55*turn+.38*hope+.23*smile),4-16*smile,(.21+.31*motion-.131*smile,-.29-.36*hope+.47*motion+1.13*smile,.33-.38*smile),bl(f,18064,18152,18235,18366,d=3.06),handsUp=None,wide=(1+.112*open,1+.11*open),pitch=2.-10*hope+9*motion-6*exit,pupil=1.+.068*exit)
+ if f>18277:
+  rest=sm(f,18277,18332)
+  with w.group(x+14,y-19+209*(1-rest),-346+335*rest,s=1.036,ry=-12.,rx=-4,sx=.93):
+   hands(w,ts,(.76*rest,.621*rest))
+ # 反转盖帽，和开头压下的同一把手一致。食指正好在发送箭头落下时压平。
+ with w.group(719,748+589*exit+167*(1-arrive),409,ry=-180*turn if turn<.5 else 180*(1-turn),rz=11*sin(turn*pi)):
+  pushbutton(w,ts,0,0,0,press,turn>.5)
+ if exit<.999:
+  lift=inter(f,18022,309,18126,311,18154,314,18212,346,18225,355,18232,362,18237,366,18249,377,18304,376)
+  with w.group(383*exit,783*exit-24,-57*exit):pressHand(w,lift)
+ else:
+  with w.group(383,759,-57):pressHand(w,376)
+ with w.group(800,1086,142):
+  w.box(0,0,0,2033,284,287,11,'#57332B',39)
+  w.box(0,-130,146,2063,8,5,2,'#D6A85F',38)
+ if bravo>0:
+  sees(w,ts,533-39*bravo,675+31*bravo,474+85*bravo,3.418,bravo,f)
+ if open>.01:
+  pct=sm(f,18252,18316)
+  xx=549+111*pct-102*sm(f,18296,18344)+lean*1.86
+  yy=639-341*pct-41*sin(pi*pct)+14*cos(f*.063)*pct
+  goldie(w,ts,xx,yy,636+64*pct,289*max(.001,pct),-58+65*sm(f,18267,18329)-13*sin(ts*2.822),-24.-156*sm(f,18296,18357),0,1.,1.231)
+ p.img(w.end('post'),800,600,1600,1200)
+ if hope and motion<1:
+  # 想法尚未成形，手已经悬在按键上。
+  with p.group(651,306-115*hope,s=.43+.57*pop(hope),a=hope*(1-motion),rz=11+4*cos(ts*5.)):
+   mark(p,'?',0,0,159,GOLD,hope)
+   for i in (-1,1):
+    p.line(25*i,-86,43*i,-127,5,CIT,.68)
+ if 18224<f<18264:
+  sparks(p,655,928,lin(f,18227,18253),219)
+  p.glow(632,872,257,153,'#76FFD6',.427*press)
+ if exit:
+  sparks(p,457,532,lin(f,18261,18319),191)
+  p.glow(697,353,271,173,'#FF9814',.073*exit)
+ if arrive<1:
+  from studio import slat,bench
+  if arrive<.21:
+   with p.group(a=1-sm(arrive,.0,.17)):deskback(p,p.t,1.21,-.11,.355)
+  with p.group(800+1905*arrive,600+566*arrive,s=1.062-.47*arrive,rz=22*arrive,anchor=(800,600)):
+   bench(p)
+   for j in [1,0]:slat(p,18021,j,1,1)
+ lower(p)
+

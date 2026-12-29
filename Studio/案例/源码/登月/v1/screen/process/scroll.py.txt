@@ -1,0 +1,53 @@
+from grab import *
+import cv2,numpy as np
+cv2.setNumThreads(1)
+def projected(im):
+ a=np.array(im.convert('L'))[:,72:620]
+ return (cv2.resize(np.minimum(a,100), (160,1500),interpolation=cv2.INTER_AREA)).astype('float32')
+def dy(a,b):
+ r=cv2.matchTemplate(a,b[50:500],cv2.TM_CCOEFF_NORMED)
+ return np.argmax(r)-50,round(float(np.max(r)),4)
+key=json.load(open('thumbs/3_key.json'))
+frames=sorted(Path('thumbs').glob('log_*.png'))
+images=[Image.open(p).crop((8,0,704,1500)) for p in frames]
+a=projected(images[5]); hist=[]
+for j in range(5,46):
+ b=projected(images[j]);d,score=dy(a,b)
+ offset=int((hist[-1]['offset'] if hist else 0)+d)
+ hist.append(dict(j=j,time=key[j],offset=offset,match=score));a=b
+ print(j,key[j],d,score,offset)
+p=Path('frames/4_228.700.png')
+finalim=Image.open(p).crop((602,114,1298,1614))
+b=projected(finalim)
+d,score=dy(a,b)
+images.append(finalim)
+hist.append(dict(j=len(images)-1,time=228.70,offset=int(hist[-1]['offset']+d),match=score))
+assert min(r['match'] for r in hist[1:-1])>.99 and hist[-1]['match']>.9
+print(hist[-1])
+canvas=Image.new('RGB',(696,hist[-1]['offset']+1500),'#000')
+pasted=[]
+def add(z,y0,y1):
+ i=z['j'];a=z['offset']
+ assert 0<=y0-a<y1-a<=1500
+ canvas.paste(images[i].crop((0,y0-a,696,y1-a)),(0,y0))
+ pasted.append(dict(recording=3 if i<65 else 4,t=z['time'],source_xywh=[602,114+(y0-a),696,y1-y0],strip_ystart=y0,strip_yend=y1))
+add(hist[0],0,182)
+for y in range(182,canvas.height,58):
+ ey=min(y+58,canvas.height)
+ valid=[z for z in hist if z['offset']<=y and ey<=z['offset']+1500]
+ z=min(valid,key=lambda z:abs(z['offset']+646-y))
+ if y>=14772:z=hist[-1]
+ add(z,y,ey)
+canvas.save('cut/log_strip.png',compress_level=3)
+Path('cut/log_sources.json').write_text(json.dumps(dict(matching=hist,rows=pasted,join='Source pixel rows with no retouch. 3rd and 4th recordings of same job overlap. First line is current status, not a work count.'),ensure_ascii=False,indent=1))
+a=np.asarray(canvas)
+assert a[182:,680:,:].max()<20
+z=(a[:,30:68,:].max(axis=(1,2))>22).astype('int32')
+regions=[(int(u),int(v)) for u,v in np.diff(np.r_[0,z,0]).nonzero()[0].reshape(-1,2) if v-u>4]
+centers=np.array([int((u+v)/2) for u,v in regions])
+print(canvas.size,len(centers),centers[:10],centers[-10:],np.unique(np.diff(centers),return_counts=True))
+for i,(u,v) in enumerate(zip(centers,centers[1:])):
+ if i>0: assert abs(v-u-58)<=1, (i,u,v)
+im=Image.new('RGB',(696,700))
+for i,y in enumerate([0,14540,14830,15294,15724]):im.paste(canvas.crop((0,y,696,y+140)),(0,i*140))
+im.save('thumbs/check_strip.png')

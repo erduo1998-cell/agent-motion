@@ -1,0 +1,11 @@
+from objects import *
+if __name__=='__main__':
+ p=Pen(800,600);p.begin(.01)
+ W=world(p,ao=.9)
+ room(p)
+ W.orb(800,590,0,371,380,336,'#FFB952',0)
+ W.orb(620,531,322,88,96,65,'#222020',3)
+ W.orb(937,531,322,88,96,65,'#222020',3)
+ W.box(800,908,200,722,130,319,52,'#82B9DF',1,rx=5)
+ p.img(W.end(),800,600,1600,1200)
+ Image.fromarray(p.flush()).save('review/threeproof.png')

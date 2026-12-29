@@ -21,3 +21,7 @@ for (const args of commands) {
 const matching = runPython(path.join(testRoot, 'template_match_test.py'));
 if (matching.error) console.error(matching.error.message);
 if (matching.status !== 0) process.exitCode = matching.status ?? 1;
+
+const studio = runPython(path.join(testRoot, 'studio_install.py'));
+if (studio.error) console.error(studio.error.message);
+if (studio.status !== 0) process.exitCode = studio.status ?? 1;

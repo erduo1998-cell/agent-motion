@@ -1,0 +1,132 @@
+#pragma once
+#include "orchard.hpp"
+inline void astrolabe(M m,float time,float eps,Brush c=gold){
+ for(int k=0;k<3;k++){
+  M a=m*RY(28*k+time*22.4f)*RX(6-22*k);
+  dotring(a,1.062f+k*.045f,k==0?gilt:c,1);
+  draw(art.gem,a*RZ(360*eps+time*14.2f+180*k)*T(0,1.067+k*.045,0)*S(.058,.081,.05),light);
+ }
+}
+inline void bottled(M m,float t,float r){
+ M p=m*S(r);
+ drum(p*T(0,.094,0),1.59,.201,Brush(0x103e49,7,.072,.12));
+ draw(art.ring,p*T(0,.152,0)*S(1.582,.712,1.582),gold);
+ draw(art.slim,p*T(0,.261,0)*S(1.517),gilt);
+ spire(p*T(0,.19,0)*RY(-28),2.961,.422,0,Brush(0x24878b,7,.141),true);
+ for(int i=0;i<9;i++){
+  M a=p*RY(i*40)*T(0,.217,1.024);
+  float h=.571f+.664f*rnd(i*17+841);
+  Brush face(i%2?0xe0ad70:0x56a0a1,0,.138);
+  box(a*T(0,h*.5,0),V{.403,h,.456},face);
+  if(i%2==0)draw(art.pyramid,a*T(0,h+.22,0)*RY(45)*S(.383,.457,.383),Brush(0xaa4524,6,.08));
+  else egg(a*T(0,h,0),V{.26,.411,.275},gold);
+  for(float x:{-.097f,.097f})for(int k=0;k<3;k++)panel(a*T(x,.171f+.184f*k,.232),.073,.113,(i+k)%3?light:night);
+ }
+ draw(art.orb,p*T(.81,2.092,-.557)*S(.334),Brush(0xffc068,9,.579));
+ astrolabe(p*T(0,1.46,0)*S(1.741),t,.22f);
+}
+inline void flightRail(M m,float width,float h,Brush c=gold){
+ for(int f:{-1,1})box(m*T(0,.034,width*.5f*f),V{h,.066,.039},c);
+ for(int i=0;i<=(int)(h/.232f);i++)box(m*T(-h*.5f+i*.232f,.002,0),V{.062,.066,width+.121f},bronze);
+}
+inline void garden(Stage&s,float t,M room=I,Brush marble=Brush(0x163644,14,.022,.16,1.1)){
+ drum(room*T(0,-.162,0),12.62,.297,marble);
+ colonnade(room,t,21,16.314,9.581,Brush(0x1e6e73,12,.069,.237,4.95),.369);
+ for(int k=0;k<21;k++){
+  if(k>6&&k<14)continue;
+  M p=room*RY(k*360.f/21.f+180.f/21.f)*T(0,0,-9.23);
+  arch(p,2.348f,7.622,.42,.286,Brush(0x365d73,7,.053,.2,1.72),true,22);
+  if(k%3==0)tablet(p*T(0,.083,-.216),2.37,7.7,Brush(0x122138,8,.016));
+ }
+ for(int i=0;i<26;i++){
+  float a=i*2.477f;float len=2.f+.74f*rn(i+82);
+  M p=room*RY(a/rad)*T(0,9.47,-8.3+.67*sinf(i))*RZ(2.66*sinf(t*1.016+i));
+  rod(p*T(0,-len/2,0),.011,len,gold);
+  draw(art.star,p*T(0,-len,0)*S(.193f+.16f*wsin(i)),light);
+ }
+ motes(s,V{0,3,-1},V{10,6,10},783,1.3);cluster(s,V{0,3,-18},19,26,.63,817);
+}
+inline void movingWorld(Stage&s){
+ float t=s.time;
+ float wait=sm(81.91,83.97,t),returning=sm(84.59,86.176,t),riding=sm(86.9,89.22,t);
+ float worldX=3.27f-4.44f*(wait-returning), travelerX=-3.431f+4.44f*riding;
+ V e=path(t,{{77.4,V{-.6,5.66,14.15}},{78.95,V{-1.77,4.76,11.99}},{80.66,V{-2.451,3.28,10.87}},{82.14,V{-2.497,2.32,8.93}},{84.087,V{-2.081,2.111,5.928}},{85.637,V{1.291,4.93,10.132}},{87.18,V{2.1,4.208,10.821}},{89.09,V{2.109,2.561,6.381}},{90.546,V{1.219,2.11,3.771}},{91.635,V{1.861,1.498,1.84}},{92.42,V{2.84,1.293,.687}}});
+ V at=path(t,{{77.4,V{0,1.636,0}},{79.1,V{.026,1.741,0}},{81.124,V{.08,1.86,0}},{83.729,V{-2.303,2.064,0}},{84.708,V{-1.76,1.87,0}},{86.12,V{.364,1.541,0}},{88.847,V{2.126,1.831,0}},{90.35,V{2.001,1.889,0}},{92.91,V{3.172,1.52,-.62}}});
+ s.camera(e,at,57.5+12.7*io(84.3,85.513,87.719,89.353,t)+12.2*sm(83.88,82.06,t),-28*sm(79.8,77.41,t)+6*sinf((t-79)*1.119),length(e-at),.24);
+ s.air(0x07172c,0x4a6378,0x535767,.033,-.09,1.637);
+ s.sunlight(V{-.79,1,.3},V{0,1,0},9,V{.882,.781,.717},V{.52,.51,.581});
+ s.u.post={.311,.716,1.027,0};
+ garden(s,t);
+ for(int j:{-1,1})for(int l=0;l<5;l++){
+  M p=T(j*(4.46+.461*l),0,-4.776+.631*l)*RZ(-j*l*6);
+  feathers(p,t+l,4.751f+l*1.012f,.681,l%2?Brush(0xb53727,18,.093):Brush(0xce6c32,18,.053),13);
+ }
+ flightRail(I,.831f,11.999);
+ M city=T(worldX,.12,0);
+ M train=T(travelerX,.12,0);
+ bottled(city*RY(-t*7.226),t,.868);
+ drum(train*T(0,.091,0),.797,.158,Brush(0x174553,7,.182));
+ draw(art.ring,train*T(0,.184,0)*S(.817,.429,.817),gilt);
+ for(M k:{train,city})for(int i:{-1,1})for(int j:{-1,1})dial(k*T(i*.512,.023,j*.472)*RZ(10*worldX-110*pt(k).x),.131,.127,gold);
+ Act actor;actor.turn=7*sinf(t*2);actor.nod=5-11*(wait-returning+riding);actor.scarf=.689;actor.reach=.923f*(wait-returning+riding);
+ person(train*T(0,.168,0)*RY(81)*S(.811),t,actor);
+ s.lamp(V{worldX-.09f,2.043,1.06},4.691,0xffb45b,1.169);s.lamp(V{travelerX-.6f,3.051,1.322},3.347,0xf99254,1.028);
+ // pendulum reverses the direction of travel
+ M pivot=T(0,7.703,-2.287)*RZ(31*cosf((t-80)*1.258));
+ rod(pivot*T(0,-2.716,0),.039,5.5,gold);
+ dial(pivot*T(0,-5.531,0),.563,.16,bronze);
+ clock(pivot*T(0,-5.531,.091),.508,t,0,Brush(0x222233,0,.069));
+}
+inline void ageDial(M m,float t,int id,float lightk=0.f){
+ M frame=m*T(0,.143,0);
+ clock(m,1.81,0,1,Brush(0x183346,3,.058,.117));
+ dotring(frame,1.231,gilt,1);
+ M flipping=frame*T(0,0,.284)*RX(id==-1?0:180*sm(96.172f,97.56f,t));
+ box(flipping,V{2.12,1.214,.124},Brush(0x172a39,7,.024,.083,.73));
+ for(int i:{-1,1}){
+  box(flipping*T(0,i*.591,0),V{2.161,.026,.163},gilt);
+  box(flipping*T(i*1.061,0,0),V{.026,1.211,.163},gold);
+  rod(frame*T(i*1.22,0,.221)*RZ(90),.082,.466,gold);
+  bead(frame*T(i*1.435,0,.221),.099,gilt);
+  M f=flipping*RX(i>0?0:180)*T(0,0,.08);
+  relief(f*T(-.142,0,.001),i>0?2:3,3.83,Brush(0xffe7b7,0,.324f+lightk,.111),1.);
+  relief(f*T(.648,-.26,.0),4,1.25,gilt.light(.31));
+ }
+}
+inline void theChoice(Stage&s){
+ float t=s.time;
+ float flight=sm(96.031,97.614,t);
+ V e=path(t,{{91.011,V{-1.341,2.314,9.41}},{92.846,V{-1.2,.416,7.11}},{94.644,V{-.031,-.021,5.151}},{95.671,V{.071,.126,4.55}},{96.661,V{.913,1.401,4.316}},{97.59,V{.21,.134,4.681}},{98.472,V{.024,.129,4.329}},{99.49,V{-.043,.111,4.032}},{100.632,V{-.099,-.176,3.415}},{101.61,V{-.172,-.611,3.142}},{103.297,V{.141,-1.21,2.865}},{105.94,V{-.001,-1.32,1.341}}});
+ // tilt from the age to the original button, exactly 15 ticks fall away
+ float down=sm(98.73,101.82,t);
+ e.y-=1.482f*down;
+ V at=V{0,.141,0}-Y*(2.923f*down);
+ s.camera(e,at,54-9*sm(93.944,95.434,t)+8*down,-19*sm(94,91.1,t)+12*sinf(flight*pi)-4*sm(99.41,101.93,t),length(e-at)-.453,.336);
+ s.air(0x090e24,0x373445,0x241830,.027,-.09,1.724);
+ s.sunlight(V{-.822,.843,.421},V{0,-.83,0},6,V{.887,.797,.694},V{.461,.459,.549});
+ for(int j:{-1,1}){
+  curtain(T(j*3.99,-5.31,-2.43),4.66,11.892,t,Brush(0x771c28,3,.032,.075),.23,80);
+  M a=T(j*2.148,-4.531,-.868);
+  spindle(a,.351,7.119,Brush(0x1d4b55,4,.059));pearLamp(a*T(0,7.07,0)*S(1.29),t);
+ }
+ for(int j:{-1,1})for(int i=0;i<2;i++){
+  float rot=(j==1?1:-1)*(t*2+flight*123+sm(99.088,100.672,t)*76);
+  gear(T(j*1.801,-2.594+i*2.542,-.794)*RZ(i==0?rot:-rot),1.397,27,i==0?bronze:gold);
+ }
+ ageDial(I,t,0,0);
+ M z=T(0,-2.87,.069)*S(.814);
+ float lit=sm(102.008,102.952,t)*sm(105.193,103.83,t);
+ button(z,0.f,.308+.28*lit,false,0,t);
+ if(t>100.1)reachArm(z,0,ler(1.617f,.133f,sm(100.748,102.552,t))+.38f*sm(103.586,105.584,t),-2+5*sinf(.67*t),t);
+ for(int i=0;i<15;i++){
+  float a=twopi*(i/15.f);
+  float p=sm(98.638f+.096f*i,99.29f+.096f*i,t);
+  M k=T(1.828*sinf(a)*(1+.3f*p),1.828*cosf(a)-p*(7+3*rnd(81+i)),.379f+1.71f*p)*RZ(-a/rad+p*185)*RY(p*206);
+  box(k,V{.159,.308,.041},gilt);
+  draw(art.spark,k*T(0,0,.036)*S(.045,.101,.032),night);
+ }
+ s.lamp(V{-1.013,.648,1.849},3.062,0xffae57,1.329);
+ s.lamp(V{1.126,-2.131,1.341},3.71,0xffb26b,.863+lit*.379);
+ s.lamp(V{.046,-3.171,.652},1.373,0xfd4422,lit*.96);
+ motes(s,V{0,0,0},V{4,5,3.51},367,.78);
+}

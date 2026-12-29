@@ -1,0 +1,64 @@
+"""检查实际交付文件。全片解码、时码和音频码流对照 V5，检查闪帧与错位。"""
+from sheets import *
+import json,hashlib,numpy as np,os
+sys.path.insert(0,str(R.parents[2]/'工具'))
+import 闪帧 as flash
+os.chdir(R)
+def save(name,obj):
+ (R/'review'/(name+'.json')).write_text(json.dumps(obj,ensure_ascii=False,indent=2))
+def run(*cmd):return sp.check_output(list(map(str,cmd)))
+def sha(path):
+ with path.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def audioSha(path):
+ return run('ffmpeg','-xerror','-v','error','-nostdin','-i',path,'-map','0:a:0','-c','copy','-f','hash','-hash','sha256','-').decode().strip().split('=')[-1]
+def ref():
+ im,t=flash.decode(OLD)
+ assert len(t)==19080 and max(abs(t-np.arange(19080)/60))<.0006
+ np.savez('build/base.npz',im=im,t=t)
+ print('master',im.shape,flush=True)
+def check(path,unmodified=True):
+ path=path.resolve(strict=True)
+ d=json.loads(run('ffprobe','-v','error','-show_streams','-show_format','-of','json',path))
+ save('交付规格',d)
+ assert len(d['streams'])==2
+ v,a=d['streams'];size=path.stat().st_size
+ assert 0<size<1000000000 and int(d['format']['size'])==size
+ assert (v['codec_name'],v['width'],v['height'],v['pix_fmt'],v['time_base'],int(v['nb_frames']))==('h264',3840,2880,'yuv420p','1/60000',19080)
+ assert v['avg_frame_rate']==v['r_frame_rate']=='60/1' and int(v['duration_ts'])==318*60000
+ assert v['sample_aspect_ratio']=='1:1' and v['display_aspect_ratio']=='4:3'
+ assert v['color_space']==v['color_primaries']==v['color_transfer']=='bt709' and v['color_range']=='tv'
+ assert int(a['sample_rate'])==48000 and a['channels']==2 and a['codec_name']=='aac'
+ assert int(a['duration_ts'])==318*48000 and int(a['start_pts'])==int(v['start_pts'])==0
+ pts=json.loads(run('ffprobe','-v','error','-select_streams','v:0','-show_entries','packet=pts,dts,duration','-of','json',path))['packets']
+ assert len(pts)==19080
+ assert sorted(int(e['pts']) for e in pts)==list(range(0,19080000,1000))
+ assert all(int(e['duration'])==1000 for e in pts)
+ assert {int(q['dts'])-int(p['dts']) for p,q in zip(pts,pts[1:])}=={1000}
+ au=[audioSha(f) for f in [OLD,path]]
+ if unmodified:assert au[0]==au[1]
+ run('ffmpeg','-nostdin','-xerror','-v','error','-i',path,'-map','0:a:0','-f','null','-')
+ with path.open('rb') as fp:
+  start=fp.read(1048576)
+  assert 0<start.find(b'moov')<start.find(b'mdat')
+ refsha=Path('review/master.sha256').read_text().split()[0]
+ assert sha(OLD)==refsha
+ out=dict(bytes=size,duration=318,frames=len(pts),video_bps=int(v['bit_rate']),audio_bps=int(a['bit_rate']),sha256=sha(path),master=refsha,audio_sha256=au,faststart=True)
+ print(out,flush=True)
+ save('交付核验',out)
+ return out
+def scan(path):
+ im,t=flash.decode(path);assert len(im)==19080
+ ev=flash.inspect(im,t);stats=dict(video=path.name,frames=len(t),review=len(ev),events=ev)
+ save('闪帧快检',stats);print(stats,flush=True)
+ m=np.load('build/base.npz')
+ assert np.max(abs(m['t']-t))<.0006 and im.shape==m['im'].shape
+ err=np.abs(im.astype('i2')-m['im']).mean(axis=(1,2))
+ idx=err.argsort()[::-1][:15]
+ r={'frames':len(t),'median_mean_absolute_diff':round(float(np.median(err)),4),'p99':round(float(np.percentile(err,99)),4),'peaks':[[int(i),round(float(err[i]),3)] for i in idx]}
+ save('全片色块对照',r);print(r,flush=True)
+if __name__=='__main__':
+ if 'ref' in sys.argv:ref()
+ if 'output' in sys.argv:
+  check(TEMP,not (R/'edit/revision.json').exists())
+  scan(TEMP)
+ if 'desktop' in sys.argv:check(NEW,not (R/'edit/revision.json').exists())

@@ -1,0 +1,48 @@
+#include "../../src/engine.h"
+#include "../../src/scenes.h"
+using namespace Craft;
+int main(){
+ initGeo();initAssets();
+ std::ofstream marks("review/craft/glyph.tsv"),cam("review/craft/camera.tsv");
+ marks<<"f\tlabel\tx0\ty0\tx1\ty1\tfront\n";
+ cam<<"f\tox\toy\toz\ttx\tty\ttz\tfov\troll\tfocus\tobjects\n";
+ for(int f=1932;f<5880;f++){
+  frameIndex=f;t=f/60.f;
+  for(auto &s:shapes)s.instances.clear();C=Config{};
+  Craft::draw(t);
+  auto g=globals(3840,2880,t);M view=g.VP;
+  for(auto z:{C.eye,C.target,C.cameraUp,C.lp[0],C.lp[1],C.keyP,C.keyAt,C.ambient,C.rim,C.sky,C.haze})assert(isfinite(z.x)&&isfinite(z.y)&&isfinite(z.z));
+  assert(C.lens>10&&C.lens<90&&C.near>0&&C.focus>=0);
+  int n=0;
+  for(auto &shape:shapes){
+   n+=shape.instances.size();
+   for(auto &d:shape.instances){
+    for(int row=0;row<4;row++)for(int col=0;col<4;col++)assert(std::isfinite(d.model.columns[col][row]));
+    if(d.shape.x!=3&&d.shape.x!=4)continue;
+    float x0=1e7,y0=1e7,x1=-1e7,y1=-1e7;
+    int id=-1;
+    if(d.shape.x==3){
+     for(int k=0;k<L::NAMES;k++){
+      V4 del=d.region-L::box[k];
+      if(simd_length_squared(del)<1.e-11){id=k;break;}
+     }
+    }
+    M h=view*d.model;
+    bool clip=false;
+    for(float x:{-.5f,.5f})for(float y:{-.5f,.5f}){
+      V4 a=h*w(v(x,y,0),1);
+      if(a.w<C.near){clip=true;continue;}
+      V4 q=a/a.w;
+      float ix=.5+.5*q.x,iy=.5-.5*q.y;
+      x0=min(x0,ix);x1=max(x1,ix);y0=min(y0,iy);y1=max(y1,iy);
+    }
+    if(clip||x0>=1||y0>=1||x1<=0||y1<=0)continue;
+    V facing=norm(vec(d.model,Z));
+    float a=dot(facing,norm(C.eye-pt(d.model)));
+    if(a<.001)continue;
+    marks<<f<<'\t'<<id<<'\t'<<x0<<'\t'<<y0<<'\t'<<x1<<'\t'<<y1<<'\t'<<a<<'\n';
+   }
+  }
+  cam<<f<<'\t'<<C.eye.x<<'\t'<<C.eye.y<<'\t'<<C.eye.z<<'\t'<<C.target.x<<'\t'<<C.target.y<<'\t'<<C.target.z<<'\t'<<C.lens<<'\t'<<C.roll<<'\t'<<g.eye.w<<'\t'<<n<<'\n';
+ }
+}

@@ -1,0 +1,87 @@
+// Projection check for the two foreground occlusions.
+// Render the union of the actor's projected triangles at full-size pixel centres.
+// Only triangles entirely in front of the near plane are considered.
+#include "form.hpp"
+#include "city.hpp"
+#include "tram.hpp"
+#include "rain.hpp"
+#include "flypast.hpp"
+#include <cstdio>
+#include <cstring>
+constexpr int W=3840,H=2880;
+std::vector<unsigned char> mask(W*H);
+struct Point {
+ double x,y;bool valid;
+ Point(V p,float clip){
+  V d=p-cam.eyeTime.xyz;
+  float D=dot(d,cam.fwdShot.xyz);
+  valid=D>=clip;
+  x=(.5+.5*dot(d,cam.rxTan.xyz)/double(cam.rxTan.w*D))*W-.5;
+  y=(.5-.5*dot(d,cam.uyTan.xyz)/double(cam.uyTan.w*D))*H-.5;
+ }
+};
+void raster(Point a,Point b,Point c){
+ if(!(a.valid&&b.valid&&c.valid))return;
+ if(a.y>b.y)swap(a,b);if(a.y>c.y)swap(a,c);if(b.y>c.y)swap(b,c);
+ if(a.y>=H||c.y<0||c.y==a.y)return;
+ int start=max(0,int(ceil(a.y))),end=min(H-1,int(floor(c.y)));
+ for(int y=start;y<=end;y++){
+  auto edge=[&](Point l,Point r){
+   if(l.y==r.y)return r.x;
+   return l.x+(r.x-l.x)*((y-l.y)/(r.y-l.y));
+  };
+  double u=edge(a,c),v=(y<b.y?edge(a,b):edge(b,c));
+  if(u>v)swap(u,v);
+  int left=max(0,int(ceil(u))),right=min(W-1,int(floor(v)));
+  if(right>=left)memset(mask.data()+y*W+left,1,1+right-left);
+ }
+}
+void beginFrame(int frame,float s){
+ globalTime=frame/60.f;shot=min(3,int(frame*.01f+.00004f));
+ frameTime=frame+s;localTime=speedTime(frameTime)-shot*2;onRoad=ease(268,296,frameTime);
+ verts.clear();cam={};pose=Tform();rng.seed(8422);
+ if(shot==0)dawn();
+ if(shot==1)tram();
+ if(shot>=2)rainScene();
+ cam.relay=q(frameTime,onRoad,0,0);
+ if(shot<=1)flypast();
+ if(shot==1)fromBridge();
+}
+int main(){
+ auto out=fopen("review/master/coverage.csv","w");
+ fprintf(out,"frame,shutter_sample,actor,uncovered_pixels,total_pixel_centres\n");
+ int missing=0;
+ for(int frame:{99,100,199,200}){
+  bool wing=frame<150;
+  int count=wing?13:12;
+  float shutter=wing?.274f:.412f;
+  int worst=0;
+  for(int k=0;k<count;k++){
+   beginFrame(frame,shutter*((k+.5f)/count-.5f));
+   fill(mask.begin(),mask.end(),0);
+   float clip=shot==0?.88f:shot==1?.34f:.039f;
+   for(size_t i=0;i+2<verts.size();i+=3){
+    int mat=round(verts[i].colour.w);
+    if(!(wing?(mat>=40&&mat<=43):(mat>=50)))continue;
+    raster(Point(verts[i].pos.xyz,clip),Point(verts[i+1].pos.xyz,clip),Point(verts[i+2].pos.xyz,clip));
+   }
+   int n=std::count(mask.begin(),mask.end(),0);
+   worst=max(worst,n);
+   fprintf(out,"%d,%d,%s,%d,%d\n",frame,k,wing?"wing":"canopy",n,W*H);
+  }
+  cout<<"frame "<<frame<<" exposures "<<count<<", max uncovered "<<worst<<" / "<<W*H<<endl;
+  missing+=worst;
+ }
+ fclose(out);
+ auto dolly=fopen("review/master/rail.csv","w");
+ fprintf(dolly,"frame,camera_x,camera_y,camera_z,fwd_x,fwd_y,fwd_z,focus,simulation_seconds,step\n");
+ V end=z0;
+ for(int frame=248;frame<=340;frame++){
+  beginFrame(frame,0);
+  V p=cam.eyeTime.xyz,n=cam.fwdShot.xyz;
+  fprintf(dolly,"%d,%.8f,%.8f,%.8f,%.8f,%.8f,%.8f,%.8f,%.8f,%.8f\n",frame,p.x,p.y,p.z,n.x,n.y,n.z,cam.glowFocus.x,cam.eyeTime.w,(frame==248?0:len(p-end)));
+  end=p;
+ }
+ fclose(dolly);
+ return missing>0?1:0;
+}

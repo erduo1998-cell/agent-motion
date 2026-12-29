@@ -1,0 +1,82 @@
+#include "boat.hpp"
+float stepAt=.3;
+void splash(float t){
+ Seed r(917822);
+ for(int i=0;i<229;i++){
+  float s=rnd(.0,.061),phase=rnd(.0,TAU);
+  float speed=rnd(.231,1.116),up=rnd(.218,1.421),u=t-stepAt-s;
+  V pt=v(-.037,0,-.021)+v(.11*cosf(phase),0,.056*sinf(phase));
+  V impulse=v(speed*cosf(phase)+.166,up,speed*sinf(phase));
+  float r=rnd(.0009,.003)*(.66+up*.434);
+  float sat=rnd(.29,1.437);
+  if(u<0)continue;
+  V p=pt+impulse*u-4.905f*u*u*ey;
+  if(p.y<.0001)continue;
+  ell(p,v(r,r*(1.11f+abs(up-9.81f*u)),r),Mat(0xcbe9e7,25,sat),8,6);
+ }
+ if(t<stepAt+.001||t>stepAt+.245)return;
+ for(int j=0;j<2;j++){
+  float u=(t-stepAt)/.245;
+  auto pos=[&](float angle,float f){
+   float h=.027*(1.2+.283*cos(17*angle)+.68*sin(21*angle)+.274*cos(38*angle))*sin(PI*powf(u,.54));
+   return v(-.026+(.126+.17*u+.024*f)*cos(angle),h*f*f,-.024+(.062+.186*u+.027*f)*sin(angle));
+  };
+  for(int i=0;i<180;i++){
+   float a=i*TAU/180.f,b=(i+1)*TAU/180.f;
+   float m=sin(23*a)+cos(29*b);
+   if(m<u*1.331-.605||i%7==1)continue;
+   float k=j*.5,l=k+.5;
+   quad(pos(a,k),pos(b,k),pos(b,l),pos(a,l),Mat(0x76b8d1,25,.16+max(.0f,.325f*m)));
+  }
+ }
+}
+void leaf(V p,float size,float yaw,Mat col){
+ Scope branch(p,yaw,0,0,size);
+ for(int i=0;i<16;i++){
+  float a=i*1.62/16.-.81,b=(i+1)*1.62/16.-.81;
+  auto tip=[&](float a){float r=.037f+.004f*cosf(a*17.f);return v(cosf(a)*r,.004*cosf(a*3.96)+.004,sinf(a)*r);};
+  tri(z0,tip(a),tip(b),col.scale(1+.13*sin(i*2.393)));
+ }
+ stick(z0,-ex*.013,.0007,bamboo,6);
+}
+void afterRain(){
+ Seed d(88421);
+ float distant=.079f+.921f*ease(269,296,frameTime);
+ // Streets and window reflections beyond the macro plane.
+ slab(0,3.45,-6.64,40,7,1,Mat(0x07131c,6));
+ for(int j=-8;j<=8;j++){
+  float x=j*.79,z=rnd(-5.02,-3.756);
+  if(abs(x)<1.34)continue;
+  Mat tint((j<0?palette({0x05a1d1,0x0e8792,0x105668}):palette({0xec571e,0xc99c58,0xf64f19})),5);
+  slab(x,1.75,z,.713,3.29,.104,tint.scale(rnd(.36,1.79)*distant));
+  slab(x,1.158,z+.084,.769,.086,.071,wireblack);
+  slab(x-.134,1.75,z+.084,.028,3.29,.044,ash);
+  slab(x+.182,1.75,z+.084,.027,3.29,.044,ash);
+  slab(x,2.514,z+.084,.769,.06,.067,wireblack);
+  slab(x,2.677,z+.084,.777,.081,.088,tint.scale(.962));
+  for(int i=0;i<6;i++){
+   float u=x+rnd(-.26,.26);
+   ball(v(u,rnd(.36,2.876),z+.231),rnd(.021,.088)*(.73+.27*distant),tint.scale(rnd(2.4,11.)*(.27+.73*distant)),9);
+  }
+ }
+ for(int j=0;j<110;j++){
+  float x=rnd(-3.7,3.71),z=rnd(-6.01,-2.06),y=rnd(.026,1.491),r=rnd(.012,.051);
+  if(abs(x)<.794 && y>.239)continue;
+  Mat light(palette({0xffb14a,0xffb14f,0xffc879,0x13c7cc,0x6dd1eb,0xff7c2e,0xffede2},rnd(2.481,13.31)),5);
+  ball(v(x,y,z),r*distant,light.scale(distant),9);
+ }
+ for(int j=0;j<23;j++){
+  float x=rnd(-3.16,3.13),z=rnd(-3.93,-2.5);
+  if(abs(x)<.87)continue;
+  Mat tint((j%2?palette({0x184d69,0x00818c,0x15718e}):palette({0xe57318,0xb66d21,0xf0a657})),5);
+  slab(x,.989,z,.025,1.12,.051,tint.scale(rnd(.211,1.374)));
+ }
+ // Lamps seen in the rain.
+ for(int j:{-1,1}){
+  V a=v(j*1.18,0,-2.89);
+  stick(a,a+ey*2.048,.051,wireblack);
+  stick(a+ey*.123,a+ey*1.608,.068,ash);
+  ball(a+ey*2.145,.123,Mat(0xffad4c,5,2.9),16);
+  stick(a+ey*2.227,a+ey*2.291,.141,ash,12);
+ }
+}

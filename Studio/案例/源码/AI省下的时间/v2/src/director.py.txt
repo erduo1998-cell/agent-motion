@@ -1,0 +1,156 @@
+"""《今天下午干嘛去？》第二剪。所有镜头由成片曝光时刻驱动。"""
+from stage import *
+import beat,prologue,opening,choices,memory,rain,receipts,ending,intervals
+from cinematography import focuslamp
+import cv2
+from PIL import Image
+# Centre frame, handle before/after, shutter, synchronised movement, direction, axis and pick-up point
+# Optical connections bridge unrelated sets. In-room changes move the camera itself.
+SEAMS=[
+ (42,5,5,1,.774,1,(.0,1.),(.5,.64),'眼神向下，手指接住'),
+ (60,4,4,1,.337,1,(1.,0.),(.5,.521),'左右手匹配'),
+ (89,6,6,1,.715,1,(0.,1.),(.49,.548),'金属按键接机械工时格'),
+ (267,11,11,6,1.,1,(0.,1.),(.5,.45),'计时器翻向双灯'),
+ (376,10,12,3,.81,1,(0.,1.),(.5,.5),'日历披下'),
+ (435,14,11,9,.87,-1,(0.,1.),(.5,.4),'揭开纸页'),
+ (679,16,15,2,.97,1,(1.,0.),(.5,.5),'穿过木柱，进入隔壁'),
+ (1215,10,10,5,.93,-1,(.232,.624),(.65,.364),'窗外的光落进六格'),
+ (1315,13,13,6,.86,-1,(0.,1.),(.5,.5),'百叶下翻到人物'),
+ (2094,18,15,7,.87,-1,(.5,.45),(.5,.63),'从座椅移向目光'),
+ (2518,24,28,5,.81,1,(.48,.392),(.491,.566),'掌上奖章接天平'),
+ (2906,19,21,4,.85,1,(.5,.41),(.5,.271),'天平转轴进入相机'),
+ (3225,14,15,5,1.08,-1,(.481,.55),(.526,.514),'映在镜片里的童年'),
+ (3442,9,11,10,.98,-1,(0.,1.),(.5,.5),'文件从上方掉下来'),
+ (3791,8,8,1,1.,1,(.6,.8),(.439,.478),'掠过桌面'),
+ (3854,12,15,5,1.14,1,(.469,.404),(.5,.5),'指尖带出天光'),
+ (7382,14,13,9,.83,1,(0.,1.),(.5,.5),'成绩单翻过桌沿'),
+ (7534,13,11,1,.88,1,(0.,1.),(.479,.566),'顺摇看印章'),
+ (7864,16,17,11,.95,1,(1.,0.),(.5,.5),'从第一份推到第二份'),
+ (8121,10,9,8,.81,-1,(0.,1.),(.48,.564),'从悬住的间隙接进纸口'),
+ (8360,15,14,9,1.,-1,(0.,1.),(.5,.5),'揭起长纸'),
+ (8827,8,7,1,1.02,1,(.98,-.12),(.56,.531),'铜点接工时条'),
+ (8949,9,8,1,.81,1,(.079,-1.),(.37,.46),'看手'),
+ (9027,9,9,1,.81,1,(-.046,-1.),(.392,.47),'手到眼'),
+ (9079,11,12,6,.76,1,(0.,1.),(.5,.466),'计时器翻上'),
+ (9326,12,13,7,.86,-1,(.453,.41),(.351,.554),'从刻度到念头'),
+ (9586,11,10,1,1.07,1,(.989,.15),(.643,.47),'手指落纸'),
+ (10013,16,16,3,.84,-1,(0.,1.),(.483,.652),'信纸展开'),
+ (10529,14,13,12,.86,1,(.48,.462),(.483,.427),'表盘匹配'),
+ (10625,6,8,1,.81,1,(.17,.98),(.48,.49),'落针接手指'),
+ (10698,12,12,8,.73,1,(.54,.49),(.469,.567),'机盖缝合压印缝'),
+ (10811,12,16,5,.842,1,(.562,.422),(.482,.6),'纸面反射正午的光')]
+def bridge(p,a,b,k,mode,amp,ori,axis,center):
+ # Samples in a are previous camera, b next. The centre has its own projected perspective.
+ params=np.zeros_like(p.g);params[16]=[mode,k,amp,ori];params[17]=[*center,*axis]
+ a=np.ascontiguousarray(a);b=np.ascontiguousarray(b)
+ assert a.shape==b.shape==(p.h,p.w,4) and a.dtype==b.dtype==np.uint8
+ p.dll.bridge(data(params),data(a),data(b),data(p.pixels))
+ return p.pixels
+def poseAt(p,fn,t):
+ # Only used to read the camera position at the opposite end of a dolly.
+ p.begin(t);fn(p,t)
+ return p.camera_log
+def cammix(p,first,last,u):
+ out=[]
+ for a,b in zip(first,last):
+  if isinstance(a,(tuple,list,np.ndarray)) or isinstance(b,(tuple,list,np.ndarray)):a,b=vec(a),vec(b)
+  out.append(mix(a,b,u))
+ p.camera(*out)
+def roomquestion(p,s):
+ # Two separate light cues retire in the order the two questions were asked.
+ q0=gate(s,26.386,26.838,27.274,28.443)
+ q1=gate(s,32.821,33.297,34.416,35.117)
+ if q0:
+  focuslamp(p,(.878,2.315,.091),1.572,(-.42,9.639,2.464),.76*q0,.768*q0,.0148*q0,4.174)
+ if q1:
+  focuslamp(p,(0.,1.796,10.794),1.326,(.492,9.762,12.118),.876*q1,1.412*q1,.0243*q1,1.862)
+  v=sm(s,32.841,33.592)*(1-sm(s,34.654,35.324))
+  eye,tar,fov,focus,dof,roll=p.camera_log
+  p.camera(eye+vec((0.,-.527*v,1.51*v)),tar+vec((0.,-1.054*v,3.68*v)),fov,mix(vec(focus),vec((0.,1.832,10.83)),v),dof+.024*v,roll)
+def cardgate(p,s,r):
+ # The beam contracts into his little picture on the page. It is the frame we just left.
+ a=None
+ if s<94.85 or 'lightshot' not in p.ti:
+  ts=min(94.8375,s)
+  p.begin(beat.clock(ts));p.film_time=ts
+  rain.draw(p,beat.clock(ts));a=p.flush().copy()
+  p.texture('lightshot',a,update=True,mip=True)
+ p.begin(r);p.film_time=s;p.show_card=True
+ receipts.evidence(p,r)
+ if s<94.041:
+  w=sm(s,93.953,94.041)
+  return cv2.addWeighted(a,1-w,p.flush(),w,0.)
+def raw(p,s):
+ p.film_time=s;p.show_card=False
+ r=beat.clock(s)
+ p.begin(r)
+ # A real camera arc, sampled from the same live set, crosses each of these composition changes.
+ for at,fn,before,after in [(10.57,opening.salary,.461,.422),(15.98,opening.salary,.397,.361),(21.52,opening.salary,.218,.493),(63.58,memory.childhood,.337,.336),(76.584,memory.exterior,.333,.397)]:
+  if at-before<r<at+after:
+   # Ease both camera tracks together. The physical set is still sampled once at r.
+   # End speeds equal the adjacent camera and neither track jumps at the centre of the move.
+   k=(r-at+before)/(before+after)
+   t0=at-before*(1.-k)**(1.+after/before)
+   t1=at+after*k**(1.+before/after)
+   from_pose=poseAt(p,fn,min(t0,at-.00000001))
+   to_pose=poseAt(p,fn,max(t1,at+.00000001))
+   p.begin(r);fn(p,r)
+   cammix(p,from_pose,to_pose,sm(k))
+   return
+ if s<4.45:return prologue.draw(p,s)
+ if r<5.26:r=5.26
+ if s<20.25:
+  return opening.draw(p,r)
+ if s<1315/60:return intervals.six(p,s)
+ if r<54.2:
+  if r<=24.32:r=24.32+.0001
+  out=opening.draw(p,r)
+  if 26.<s<35.17:roomquestion(p,s)
+  return out
+ if r<78.5:return memory.draw(p,r)
+ if s<93.95:return rain.draw(p,r)
+ if r<121.11:return cardgate(p,s,r)
+ if 121.11<=r<122.62 or 151.31<=r<156.37 or 205.18<=r<207.39:
+  if 'lightshot' not in p.ti:
+   p.begin(beat.clock(94.8375));p.film_time=94.8375
+   rain.draw(p,beat.clock(94.8375));still=p.flush().copy()
+   p.texture('lightshot',still,update=True,mip=True)
+   p.begin(r);p.film_time=s
+ if r<169.83:
+  receipts.draw(p,r)
+  if r>=161.:intervals.echo(p,r)
+  return
+ return ending.draw(p,r)
+def sample(p,s):
+ pic=raw(p,s)
+ if pic is None:pic=p.flush()
+ if pic.shape[:2]!=(p.h,p.w):pic=cv2.resize(pic,(p.w,p.h),interpolation=cv2.INTER_AREA)
+ return pic
+def draw(p,s):
+ f=round(s*60)
+ if 2494<=f<=2546:
+  from swap import touch
+  return touch(p,s)
+ for at,l,r,m,amp,orient,axis,center,name in SEAMS:
+  if at-l<f<at+r:
+   # Each side remains in motion through the join. A decelerating outgoing head and an
+   # accelerating incoming tail meet at 1:1 velocity with the surrounding animation.
+   k=(f-at+l)/(l+r)
+   a=max(.033,((l+r)/l-1.))
+   b=max(.033,((l+r)/r-1.))
+   # The virtual position is a monotonically decreasing distance to the camera limit.
+   left=(at-l*(1.-k)**(1+a)-.001)/60.
+   right=(at+r*k**(1+b)+.001)/60.
+   oldS=beat.sec({376:7.397,435:8.56,679:13.36,1315:24.32,2094:38.782,2518:47.118,2906:54.2,3225:60.47,3442:64.73,3791:71.61,3854:72.832,7382:141.83,7534:144.827,7864:151.31,8121:156.37,8360:161.,8827:169.83,8949:172.237,9027:173.769,9079:174.79,9326:179.65,9586:182.761,10013:191.69,10529:201.84,10625:203.736,10698:205.18,10811:207.39}.get(at,0))
+   if at==89:oldS=1.475
+   if oldS>0 and at!=1315:
+    left=min(left,oldS-.00003)
+    right=max(right,oldS+.00003)
+   u=sample(p,left).copy()
+   v=sample(p,right)
+   return bridge(p,u,v,k,m,amp,orient,axis,center)
+ return sample(p,s)
+if __name__=='__main__':
+ out=[dict(frame=a,seconds=round(a/60,6),in_frame=a-u,out_frame=a+v,transition=n) for a,u,v,m,z,s,axis,c,n in SEAMS]
+ (ROOT/'plan/衔接曝光.json').write_text(json.dumps(out,ensure_ascii=False,indent=2))
+

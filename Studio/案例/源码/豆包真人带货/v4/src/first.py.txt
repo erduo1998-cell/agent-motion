@@ -1,0 +1,154 @@
+from opening import *
+def lens(p,x,y,t,s=1,a=1):
+ with p.group(x,y,s=s,a=a):
+  p.glow(0,27,282,226,'#091a34',.28)
+  p.circle(0,0,205,'#a1aec1',mode=19)
+  for d,col in [(185,'#141621'),(180,'#41474f'),(171,'#111520'),(161,'#2f394d'),(154,'#080d1a')]:p.circle(0,0,d,col)
+  p.arc(0,0,173,6,'#858fa1',ticks=70)
+  p.arc(0,0,193,6,'#c3c7d4',start=.83,amount=.13)
+  p.circle(0,0,147,'#00103a',mode=6,to='#553398')
+  p.circle(0,0,107+14*sin(t*4),'#0a1123',to='#35468c')
+  p.circle(-22,-25,19,W,.78)
+  p.arc(0,0,121,7,'#6eceff',.34,.16,.84)
+  p.arc(0,0,139,9,W,.79,.17,.29)
+def sun(p,x,y,t,a=1):
+ with p.group(x,y,rz=14*t,a=a):
+  p.glow(0,0,369,369,'#ffc14b',.22)
+  p.circle(0,0,123,'#ffd04e',mode=6,to='#ff7b23')
+  for j in range(9):
+   with p.group(rz=j*40):p.box(0,-98,17,37,'#ffb328',8.5,to='#f6862a')
+def photoicon(p,x,y,a,rz=0):
+ with p.group(x,y,a=a,rz=rz):
+  p.shade(0,0,158,142,31,.49,.44)
+  p.box(0,0,158,142,'#ECF5FF',31,to='#d6ebff')
+  p.circle(32,-25,29,'#fcb846')
+  p.box(0,35,130,45,'#61a4fc',19)
+  p.line(-51,36,-15,-6,22,'#2264f5');p.line(-15,-6,14,34,22,'#2264f5')
+  p.line(16,36,43,12,20,'#5494fc')
+def copyglyph(p,x,y,q,a=1):
+ with p.group(x,y,a=a,s=1-.15*bump(q,.27,.21)):
+  p.box(-7,6,44,55,SAPPHIRE,9,stroke=5)
+  p.box(6,-6,44,55,'#f2f7ff',9)
+  p.box(6,-6,44,55,SAPPHIRE,9,stroke=5)
+  tick(p,6,-6,31,sm(q,.4,.56),SAPPHIRE)
+def doubt(p,t):
+ light(p)
+ ex=accent(t,29.52,30.38)
+ if ex<1:
+  with p.group(800,590-500*ex,rz=6*ex,a=1-ex,s=1-.31*ex,anchor=(800,590)):
+   p.txt('豆包工作',444,330,51,DARK,'pm')
+   for j in range(3):p.img('art/letter%d.png'%j,444+(j-1)*221,541,221,221,mask=True,c=DARK if j!=1 else SAPPHIRE)
+   p.txt('服装带货视频',444,744,62,DARK,'pm',track=.08)
+  pic(p,raw(p,6,min(360,332+round(24*(t-29.5)))),1163+850*ex,541-56*ex,556,908,58,v=.5,rz=12*ex)
+ v=accent(t,29.62,30.68);jettison=accent(t,34.99,35.66);minus=accent(t,35.53,36.25)
+ with p.group(800,515+480*(1-v),ry=-18*(1-v),s=.82+.18*v,a=v,rz=3*(1-v)):
+  u=accent(t,30.35,31.07)
+  y=-16-u*282
+  p.txt('做广告，得先学什么',-54,y,74*(1-.29*u),DARK,'pm',1-jettison)
+  p.txt('？',mix(321,220,u),y,91-21*u,SAPPHIRE,'pb',1-jettison)
+  for j,title in enumerate(['摄影','布光','审美']):
+   start=[30.89,31.91,32.86][j]
+   f=rise(t,start,start+.69);out=accent(t,34.91+j*.087,35.56+j*.087)
+   if f<=0 or out>=1:continue
+   col=[SAPPHIRE,'#fe9513','#7148fa'][j]
+   with p.group(mix((j-1)*411,0,out),73+128*(1-f)-out*79-18*bump(t,start+.43,.22),a=f*(1-out),s=(.79+.21*f)*(1-.81*out),ry=19*(1-f),rz=-10*(1-f)+out*28):
+    glass(p,0,0,367,467,68,.55*bump(t,start+.38,.19),t+j*.17)
+    if j==0:lens(p,0,-55,t)
+    if j==1:sun(p,0,-55,t)
+    if j==2:eyes(p,0,-52,1.89+.75*(t-33),.379)
+    p.txt(title,0,125,61,DARK,'pm')
+  if t>34.1 and t<35.65:
+   h=accent(t,34.33,34.98)
+   pointer(p,683-h*134,492-h*221,101,sm(t,34.23,34.57)*(1-sm(t,35.14,35.39)),-10, bump(t,34.97,.077))
+  if t>35:
+   u=pop(t,35.15,35.72,.91);q=accent(t,36.02,36.65)
+   with p.group(0,11,s=.3+.7*u,a=sm(t,35.07,35.3)):
+    w=mix(846,159,q)
+    glass(p,0,0,w,244-85*q,(244-85*q)*.5,.97,t)
+    if q<.8:
+     p.txt('都不用',0,-2,142,SAPPHIRE,'pb',1-sm(t,36.01,36.35),track=.035)
+    with p.group(0,0,s=q,rz=90*(1-q),a=sm(q,.22,.58)):
+     for j in (0,90):p.box(0,0,71,9,SAPPHIRE,4,rz=j)
+def product(p,t):
+ light(p)
+ # The + becomes the corners of a product photograph, then two pages come out of it.
+ q=accent(t,36.6,37.66);u=accent(t,39.75,40.76);wide=accent(t,42.02,43.26);widen=accent(t,44.08,45.33)
+ close=accent(t,46.17,46.98)
+ if q<1:
+  with p.group(800,526,s=1+1.87*q,ry=-47*q,rz=-8*q,a=1-q):
+   glass(p,0,0,159+20*q,159+50*q,80,.85,t)
+   for j in (0,90):p.box(0,0,71,9,SAPPHIRE,4,rz=j+180*q)
+ if q<=0:return
+ if widen<1:
+  with p.group(800-466*u,532,ry=27*(1-q)-11*(1-u),rx=-9*(1-q),rz=-7*(1-u),a=q*(1-sm(widen,0,.68))):
+   w=mix(280,592,q)-148*u;h=w*1.25
+   for j,k in [(1,'scene'),(-1,'model')]:
+    a=accent(t,37.35,38.45)*(1-sm(u,0,.76))
+    if a:soft(p,k,j*289*a,-27+73*a,w*.91,h*.94,44,a,rz=j*16*a)
+   soft(p,'product',0,0,w,h,42,q)
+  if u:
+   v=accent(t,40.81,41.74)
+   for i,title in enumerate(['产品图','人物','视频']):
+    x=334+i*466;move=[u,v,wide][i]
+    if i==0:
+     x=334
+    if i==1 and move:
+     with p.group(334+466*move,532-107*sin(move*pi),s=.6+.4*move,ry=-33*(1-move),a=move*(1-sm(widen,0,.68))):
+      soft(p,'model',0,0,382,586,37)
+    if i<2:p.txt(title,x,894,44,MIST,'pm',move*(1-widen))
+    if i==2 and move:p.txt(title,x,894,44,MIST,'pm',move*(1-widen))
+ if wide or widen:
+  with p.group(800+466*wide-466*widen,532-98*sin(pi*wide),a=wide,ry=-29*(1-wide),rz=2.3*sin(widen*pi)):
+   w=382+987*widen;h=586+295*widen
+   tx=raw(p,6,min(100,26+int((t-42.02)*16)))
+   soft(p,tx,0,0,w,h,43,v=mix(.5,.342,widen))
+   if widen>.8:bracket(p,0,0,w-116,h-121,W,(widen-.8)*3.6,3,46)
+def hints(p,t):
+ light(p)
+ intro=accent(t,46.68,47.4)
+ if intro<1:
+  with p.group(800,532,rx=-24*intro,s=1-.58*intro,rz=-8*intro,a=1-intro):
+   soft(p,still(p,6,100),0,0,1369,881,43,v=.342)
+   bracket(p,0,0,1253,760,W,.72,3,46)
+ typing=accent(t,52.84,53.58)
+ esc=accent(t,56.83,57.52);toapp=accent(t,59.2,60.58)
+ if t<53.58:
+  from pages import prompts
+  prompts(p,t,intro,typing)
+ if typing and esc<1:
+  for j,(label,tx,tc) in enumerate(zip(['拍谁','在哪拍','怎么拍'],['f07','place','f02'],[53.12,53.59,54.07])):
+   m=accent(t,tc,tc+.69)
+   if m<=0:continue
+   f=accent(t,55.14+j*.14,55.98+j*.14)
+   x=800+(j-1)*(356+74*f)
+   with p.group(x,539-85*f+75*(1-m)-447*esc,a=m*(1-esc),s=.75+.25*m,ry=29*(1-m)):
+    if f:
+     soft(p,tx,0,-67,350*f,440*f,46,f,v=.334)
+    by=245*f
+    glass(p,0,by,316+27*f,140-26*f,74,.27+.57*sin(pi*m),t)
+    p.txt(label,0,by,59-13*f,SAPPHIRE if j==1 else DARK,'pm')
+ if esc:
+  for i,k in enumerate([(0,291),(1,38),(4,17),(3,61),(6,33),(5,197),(0,179)]):
+   j=i-2-2.0*accent(t,57.37,59.21)
+   out=toapp
+   x=800+387*j
+   y=539+14*j*j+(1-esc)*672
+   with p.group(x,y,z=-50*j*j,ry=-24*j,rx=-3,rz=-1.6*j,s=1-.6*out,a=esc*(1-out)):
+    soft(p,still(p,*k),0,0,366,614,53,lod=max(0,abs(j)-.58)*1.35)
+  if toapp:work_title(p,t)
+def work_title(p,t,d=0,f=0):
+ # The same lettering carries across the gallery and the desktop launch.
+ intro=sm(t,59.62,60.101)
+ if not intro or f>=.79:return
+ scale=(.71+.29*pop(t,59.54,60.37,1.52))*(1+.046*bump(t,60.70,.104))*(1-.72*f)
+ with p.group(800,539,s=scale,a=intro*(1-sm(f,0,.79)),ry=79*f):
+  def word(c,**opts):p.txt('豆包工作',0,0,101,c,'pb',cut='headline',track=.029,**opts)
+  r=1120*d/scale
+  if r<234:word(DARK)
+  if r>=234:word(W)
+  elif r>.1:word(W,clip=(0,0,2*r,2*r),cr=r)
+def first(p,t,k):
+ if k<36.54:doubt(p,t)
+ elif k<46.72:product(p,t)
+ else:hints(p,t)
+

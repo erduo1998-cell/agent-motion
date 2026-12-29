@@ -1,0 +1,22 @@
+ if(k==25){
+  float t=m.p.x;
+  float2 xy=q.xz;float peak=0.,foam=0.,slope=0.;
+  float2 slopeXY=float2(0.);
+  float growth=m.p.y;
+  for(int j=0;j<9;j++){
+   float ii=float(j);float s=cos(ii*11.65)*.72;
+   float2 dir=normalize(float2(s,1.));
+   float f=.0074*pow(1.685,ii);
+   float phase=dot(dir,xy)*f+14.5*s-sqrt(1088.*f)*t;
+   float amp=84.*pow(.482,ii)*growth;
+   float sn=sin(phase);float cs=cos(phase);
+   float crest=sn+.217*sin(2.*phase-.5*PI);
+   peak+=amp*crest;
+   foam+=pow(saturate(sn),4.)*pow(.61,ii);
+   slopeXY+=dir*(amp*f)*(cs+.434*cos(2.*phase-.5*PI));
+   q.xz+=dir*amp*.573*cs;
+  }
+  q.y-=peak;
+  n=normalize(float3(-slopeXY.x,-1.,-slopeXY.y));
+  w=float4(peak,foam,slopeXY.x,slopeXY.y);
+ }

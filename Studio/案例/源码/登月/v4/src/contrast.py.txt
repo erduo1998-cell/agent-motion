@@ -1,0 +1,65 @@
+"""Inspect the clean image behind the actual two lines at every frame, with light/dark split at fast transitions."""
+from common import *
+from finish import CLEAN
+from PIL import Image
+import cv2
+cv2.setNumThreads(1)
+states=read('captions/Alpha/画面状态与测宽.json')['states']
+tiles=read('captions/贴片表.json')
+rows=[];log=[]
+refresh='--refresh' in sys.argv
+if refresh:
+ old=np.loadtxt('review/字幕底图亮度差.csv',delimiter=',')
+ lut={int(t[0]):t.tolist() for t in old}
+ changes=[]
+ for a,b,p,rect,n in tiles:
+  if p:
+   s=next(v for v in states if v[0]==a)
+   for k in range(a,b):
+    assert k in lut and n==lut[k][1]
+    if int(s[3]=='white')!=int(lut[k][2]) or ('--join' in sys.argv and 4941<=k<4966):changes.append(k)
+ print('refresh',changes,flush=True)
+cmd=['ffmpeg','-nostdin','-v','error','-xerror','-threads','5','-i',str(CLEAN),'-an','-vf','crop=3840:288:0:2592,scale=960:72:flags=area,format=gray','-fps_mode','passthrough','-threads','2','-f','rawvideo','-']
+from contextlib import nullcontext
+with (nullcontext() if refresh else subprocess.Popen(cmd,stdout=subprocess.PIPE,bufsize=3*960*72))as proc:
+ for (start,end,p,rect,n),state in zip(tiles,states):
+  white=state[3]=='white'
+  if p:
+   x,y,u,v=rect
+   patch=np.zeros((288,3840),np.uint8)
+   img=np.asarray(Image.open(p).convert('RGBA'))
+   ink=img[:,:,3].copy()
+   if white:ink[img[:,:,1]<140]=0
+   patch[y-2592:v-2592,x:u]=ink
+   low=cv2.resize(patch,(960,72),interpolation=cv2.INTER_AREA)
+   mask=low>145
+   yset=np.flatnonzero(mask.any(axis=1))
+   gap=yset[np.diff(yset).argmax()]
+   zh,eng=mask.copy(),mask.copy()
+   zh[gap+1:]=False;eng[:gap+1]=False
+   assert zh.sum()>10 and eng.sum()>10
+  for i in range(start,end):
+   if refresh:
+    if not p:continue
+    if i not in changes:rows.append(lut[i]);continue
+    raw=subprocess.check_output(cmd[:cmd.index('-i')]+['-ss',f'{i/30:.9f}']+cmd[cmd.index('-i'):cmd.index('-f')]+['-frames:v','1','-f','rawvideo','-'])
+   else:raw=proc.stdout.read(960*72)
+   assert len(raw)==960*72
+   if p:
+    y=np.frombuffer(raw,np.uint8).reshape(72,960)
+    c=(252-y.astype('i2')) if white else (y.astype('i2')-39)
+    sub=[c[zh],c[eng]]
+    vals=[float(z.mean())for z in sub];p10=[float(np.percentile(z,10))for z in sub]
+    rows.append([i,n,int(white),*vals,*p10]);log.append(float(min(vals)))
+ if not refresh:assert proc.stdout.read(1)==b'' and proc.wait()==0
+m=np.array(rows);worst=m[:,3:5].min(axis=1)
+np.savetxt('review/字幕底图亮度差.csv',m,fmt=['%d','%d','%d','%.2f','%.2f','%.2f','%.2f'],delimiter=',',header='f,pair,white,zh_delta,en_delta,zh_delta_p10,en_delta_p10')
+ix=np.flatnonzero(worst<70)
+ranges=np.split(ix,np.flatnonzero(np.diff(m[ix,0])!=1)+1) if len(ix) else []
+print('levels',np.percentile(worst,[0,.1,1,5,50,99]),'sub 70',len(ix))
+issues=[]
+for q in ranges:
+ i=int(q[np.argmin(worst[q])])
+ record=dict(first=int(m[q[0],0]),end=int(m[q[-1],0])+1,weakest=int(m[i,0]),cue=int(m[i,1]),white=bool(m[i,2]),delta=round(float(worst[i]),2))
+ print(record);issues.append(record)
+save('review/字幕底图亮度.json',dict(frames=len(rows),under70=issues))

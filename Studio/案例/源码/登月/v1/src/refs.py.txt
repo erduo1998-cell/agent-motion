@@ -1,0 +1,29 @@
+from PIL import Image, ImageDraw,ImageFont
+import json,subprocess,os,glob,pathlib
+from concurrent.futures import ThreadPoolExecutor
+idx=json.load(open('../交接-1216/素材索引.json'))
+def sample(path,points,w,cols,out,box=None):
+ def proc(t):
+  import io
+  b=subprocess.check_output(['ffmpeg','-loglevel','error','-noautorotate','-threads','3','-ss',str(t),'-i',path,'-map','0:v:0','-an','-frames:v','1','-vf',(box+',' if box else '')+f'scale={w}:-2','-c:v','mjpeg','-q:v','2','-f','image2pipe','-'])
+  return Image.open(io.BytesIO(b))
+ with ThreadPoolExecutor(3) as ex:
+  L=list(ex.map(proc,points))
+ h=L[0].height+20;res=Image.new('RGB',(cols*w,h*((len(L)+cols-1)//cols)),'#191c24');d=ImageDraw.Draw(res)
+ for i,(t,im) in enumerate(zip(points,L)):
+  x,y=(i%cols)*w,(i//cols)*h;res.paste(im,(x,y));d.text((x+4,y+h-19),str(t),fill='white',font_size=14)
+ res.save('preview/'+out+'.jpg',quality=92)
+if __name__=='__main__':
+ f=idx['插片原始工程'][0]['path']
+ sample(f,[.8,3,6,8,12,15,18,20,21.98,22.5,22.9,23.2,23.6,24.1,24.7,25.5,26.5,27.9,29,31,34,36,39,41],410,4,'film')
+ a=idx['插片原始工程'][-2]['directory']
+ imgs=sorted(glob.glob(a+'/*.png'));print([(os.path.basename(i),Image.open(i).size,Image.open(i).mode) for i in imgs])
+ res=Image.new('RGB',(6*258,4*254),'#adbbce');d=ImageDraw.Draw(res)
+ for i,p in enumerate(imgs):
+  im=Image.open(p).convert('RGBA');im.thumbnail((248,228));x,y=i%6*258,i//6*254;res.paste(im,(x+(258-im.width)//2,y+(224-im.height)//2),im);d.text((x+5,y+230),os.path.basename(p),fill='black',font_size=16)
+ res.save('preview/art.jpg',quality=94)
+ p1,p2=[r['path'] for r in idx['风格参考']]
+ sample(p1,[1,7,8,12,35,65,90,110],205,8,'ref1')
+ sample(p2,[2,4,8,12,14,16,22,26],205,8,'ref2')
+ b=glob.glob(idx['过往项目参考'][0]['directory']+'/output/*mp4')[0]
+ sample(b,[.5,2,5,11,22,29,36,38,39.5,41,42.4,43.8],368,4,'birth')

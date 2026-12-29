@@ -1,0 +1,48 @@
+from director.stage import *
+from collections import Counter
+cv2.setNumThreads(1)
+def getrgb(c):
+ ok,image=c.read()
+ assert ok
+ return image
+def cropgray(v):
+ return cv2.cvtColor(v[246:403,356:621],cv2.COLOR_BGR2GRAY)
+cap=cv2.VideoCapture('stage/native/proof.mkv')
+cap.set(cv2.CAP_PROP_POS_FRAMES,24100-21748-4)
+proof=[getrgb(cap) for i in range(4)];cap.release()
+cap=cv2.VideoCapture('stage/native/close.mkv')
+joined=proof+[getrgb(cap) for i in range(4)]
+print('Boundary MAE',[(24097+i,round(float(cv2.absdiff(j,k).mean()),4)) for i,(j,k) in enumerate(zip(joined,joined[1:]))])
+cv2.imwrite('reviews/close/boundary.jpg',cv2.resize(np.vstack([np.hstack(joined[2:4]),np.hstack(joined[4:6])]),(960,720),interpolation=cv2.INTER_AREA))
+for first,last,cont in [(24210,24551,20502-24100),(24625,24809,20973-24625)]:
+ cap.set(cv2.CAP_PROP_POS_FRAMES,first-24100)
+ ref=cv2.VideoCapture('director/raw720.mp4')
+ src0=round((first+cont)*1.18)-2
+ ref.set(cv2.CAP_PROP_POS_FRAMES,src0)
+ rx={}
+ diffs=[]
+ for f in range(first,last+1):
+  t=round((f+cont)*1.18)
+  while src0<=t+2:
+   rx[src0]=getrgb(ref)
+   if src0-6 in rx:del rx[src0-6]
+   src0+=1
+  if first==24210:
+   z=ramp(f,(24210,1.),(24285,1.035),(24370,1.025),(24433,1.064),(24534,1.0))
+   ox,oy=477,320
+  else:z=1+.062*u(f,24643,24772);ox,oy=490,300
+  src=cropgray(getrgb(cap))
+  mm=np.float32([[z,0,(1-z)*ox-356],[0,z,(1-z)*oy-246]])
+  err=[]
+  for delta in range(-2,3):
+   frame=cv2.warpAffine(rx[t+delta],mm,(265,157),flags=cv2.INTER_CUBIC)
+   e=cv2.absdiff(src,cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY))
+   e=1-float(cv2.matchTemplate(src,cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY),cv2.TM_CCOEFF_NORMED)[0][0])
+   err.append((float(e),delta))
+  diffs.append((f,min(err)[1],round(err[2][0],6),round(min(err)[0],6)))
+ ref.release()
+ print(first,last,Counter(d[1] for d in diffs),'mean 1-NCC',np.mean([d[2] for d in diffs]),'max',max([d[2] for d in diffs]),'nonzero', [d for d in diffs if d[1]!=0][:10])
+cap.release()
+for s,e in [(24569,24574),(24622,24629),(25066,25079),(25208,25218)]:
+ data=np.frombuffer(subprocess.check_output(['ffmpeg','-v','error','-ss',str(s/30),'-i','mix/rough.wav','-t',str((e-s)/30),'-c:a','pcm_f32le','-f','f32le','-']),dtype=np.float32).reshape(-1,2)
+ print('f',s,e,'dBFS per frame', [round(float(20*np.log10(1e-10+np.mean(q*q)**0.5)),2) for q in np.array_split(data,e-s)],'last',data[-1,:])

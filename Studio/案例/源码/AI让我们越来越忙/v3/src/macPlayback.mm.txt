@@ -1,0 +1,42 @@
+// Local playback and exact seeking through the native media framework.
+#import <Foundation/Foundation.h>
+#import <AVFoundation/AVFoundation.h>
+#import <CoreGraphics/CoreGraphics.h>
+#include <cstdio>
+int main(int argc,char** argv){
+ @autoreleasepool {
+  if(argc!=2)return 1;
+  NSURL *file=[NSURL fileURLWithPath:[NSString stringWithUTF8String:argv[1]]];
+  AVURLAsset* film=[AVURLAsset URLAssetWithURL:file options:@{AVURLAssetPreferPreciseDurationAndTimingKey:@YES}];
+  NSArray *video=[film tracksWithMediaType:AVMediaTypeVideo],*audio=[film tracksWithMediaType:AVMediaTypeAudio];
+  AVAssetTrack* v=video.firstObject;
+  bool compact=[file.lastPathComponent containsString:@"审片"];
+  bool master=compact||[file.lastPathComponent containsString:@"4K60"];
+  int vw=compact?1440:3840,vh=compact?1080:2880;
+  printf("playable %d protected %d videos %lu audio %lu size %d by %d rate %.5f seconds %.8f\n",film.playable,film.hasProtectedContent,(unsigned long)video.count,(unsigned long)audio.count,(int)v.naturalSize.width,(int)v.naturalSize.height,v.nominalFrameRate,CMTimeGetSeconds(film.duration));fflush(stdout);
+  if(!film.playable||film.hasProtectedContent||video.count!=1||audio.count!=(master?1:0))return 2;
+  if((int)v.naturalSize.width!=vw||(int)v.naturalSize.height!=vh||fabs(v.nominalFrameRate-60)>.005||fabs(CMTimeGetSeconds(film.duration)-16200/60.)>.0005)return 3;
+  if(master){
+    AVAssetTrack *a=audio.firstObject;
+    printf("native audio starts %.8f duration %.8f\n",CMTimeGetSeconds(a.timeRange.start),CMTimeGetSeconds(a.timeRange.duration));
+    if(CMTimeCompare(a.timeRange.start,kCMTimeZero)!=0||fabs(CMTimeGetSeconds(a.timeRange.duration)-16200/60.)>.0005)return 4;
+  }
+  AVAssetImageGenerator *read=[AVAssetImageGenerator assetImageGeneratorWithAsset:film];
+  read.appliesPreferredTrackTransform=YES;
+  read.requestedTimeToleranceBefore=kCMTimeZero;
+  read.requestedTimeToleranceAfter=kCMTimeZero;
+  int frames[]={0,10,28,102,158,226,227,1128,1200,1290,1870,1932,2200,2450,2556,2760,2877,3190,3374,3898,3916,4155,4195,4240,4267,4318,4342,4366,4390,4414,4438,4460,4462,4485,4486,4510,4534,4558,4737,5222,5556,5887,6126,6127,6164,6246,6330,6412,6510,6590,6665,6679,6725,6726,6802,7072,7726,8385,9608,10109,10458,10582,10623,10644,10668,10684,11075,11103,11266,11747,11989,12444,13060,13242,13618,13953,14185,14665,14810,14941,14960,14984,15004,15043,15056,15091,15098,15120,15169,15184,15255,15330,15335,15336,15354,15440,15609,15698,15729,15750,15757,15785,15828,15868,15884,15888,15910,15932,15954,15955,15967,16042,16110,16199};
+  for(int f:frames)@autoreleasepool{
+    if(!master && f!=10623) continue;
+    CMTime actual=kCMTimeInvalid,expected=CMTimeMake(f,60);
+    NSError *err=nil;CGImageRef img=[read copyCGImageAtTime:expected actualTime:&actual error:&err];
+    if(!img){fprintf(stderr,"frame %d: %s\n",f,err.description.UTF8String);return 5;}
+    size_t w=CGImageGetWidth(img),h=CGImageGetHeight(img);
+    printf("requested %d received %.5f at %zu x %zu\n",f,CMTimeGetSeconds(actual)*60,w,h);fflush(stdout);
+    CGImageRelease(img);
+    if(w!=vw||h!=vh||CMTimeCompare(expected,actual)!=0)return 6;
+  }
+  printf("All requested frames decoded in AVFoundation\n");
+ }
+ return 0;
+}

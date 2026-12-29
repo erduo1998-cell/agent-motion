@@ -1,0 +1,39 @@
+"""Only this line. Original delivery from v4 stays sample-identical beyond the cut."""
+from punch import *
+import os
+os.umask(0o077)
+def make(variant):
+ # Coordinates are V4 source seconds.
+ a,b=61.225,64.648
+ x=m(a,b)*0
+ def put(t,w,inms=5,outms=10):
+  n=s(t)-s(a)
+  assert n>=0 and len(w)+n<=len(x),(n,len(w),len(x))
+  x[n:n+len(w)] += fade(w.copy(),inms/1000,outms/1000)
+ # Match the gap after the original “首先”. Leave all preceding audio in place.
+ if variant in [1,2,3,4,6,7,8,9]:
+  put(61.246,m(61.34,61.899),10,18)
+  if variant==2:put(61.798,color('C13',.907,2.103,1.61,1.44,.23),10,18)
+  elif variant==8:put(61.799,color('C13',.907,2.103,1.92,1.63,.23),10,18)
+  elif variant==9:put(61.799,tempo(color('C12',.906,2.154,1.74,1.07,.22),1.055),10,18)
+  elif variant==3:put(61.797,color('C33',.935,2.08,2,1.25,.24),10,20)
+  else:put(61.792,color('C12',.906,2.154,1.83,1.23,.22),10,18)
+ if variant==5:put(61.312,color('C13',.461,2.076,1.75,1.39,.25),12,18)
+ if variant in (8,9):put(62.942,color('C13',2.237,3.917,1.65,1.04,.20),11,22)
+ if variant in (1,2,5):put(62.978,color('C13',2.237,3.889,1.63,1.06,.25),11,19)
+ if variant==3:put(62.870,color('C11',2.125,3.875,.93,.93,.23),11,25)
+ if variant==4:put(62.991,color('C32',2.105,3.72,2.18,1.30,.21),14,29)
+ if variant==6:put(62.989,tempo(color('C12',2.32,4.075,1.30,.98,.25),1.073),12,22)
+ if variant==7:put(63.015,tempo(color('C11',2.115,3.84,1.13,.97,.19),1.074),10,18)
+ return a,b,x
+def take(variant):
+ a,b,x=make(variant)
+ spoken=m(59,67.11);spoken[s(a)-s(59):s(b)-s(59)]=x
+ dump('voice/line%d.wav'%variant,spoken,'PCM_24')
+ mix=clip('O',59,67.11)
+ mix[s(a)-s(59):s(b)-s(59)]+=x-m(a,b)
+ dump('voice/mix%d.wav'%variant,mix,'PCM_24')
+ print(variant,desc(x))
+if __name__=='__main__':
+ for i in [8,9]:take(i)
+

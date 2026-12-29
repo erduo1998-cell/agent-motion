@@ -1,0 +1,118 @@
+"""出现本人和朋友时尽量从原记录取字。高亮仅代表本期解说。"""
+import chat,options,reference,prompts
+from actor import *
+from chat import wx,wxbar,PAPER,speech
+def friends(p,t):
+ options.friends(p,t)
+def manual(p,t):
+ if t<69.926:options.friends(p,t)
+ if t<69.19:return
+ if t>71.945:chat.handover(p,t);return
+ if t>=69.926:options.friends(p,69.925)
+ # 录屏中的朋友自己说的“刷了半天教程”。几张手册向上翻过，末张落回到原来的微信。
+ u=sm(t,69.19,69.95);v=ease(t,71.03,71.813)
+ if u<1:
+  flat(p,'#081322',u*.82)
+ if u>0 and v<1:
+  for j in range(7):
+   a=rise(t,69.203+j*.102,69.89+j*.102)
+   b=sm(t,69.793+j*.122,70.184+j*.122)
+   if not a or b>.997:continue
+   with p.group(800+46*(j-3)+1125*(1-a),574+19*j-960*b,rz=8.2-2*j+18*b-22*(1-a),rx=(1-a)*41-71*b,ry=5*(j-3),a=a*(1-b)):
+    p.box(0,14,959,657,'#100E16',8,.61,soft=22)
+    p.box(0,0,936,645,'#F9DEAB' if j%2 else '#FFF2D4',7)
+    p.img('source/回复1.png' if not j%2 else 'source/回复2.png',0,-12,869,530,3,crop=(0,340+j*82,1296,787) if not j%2 else (0,0,956,580))
+    p.line(-422,272,420,272,3,BRASS,.41)
+    tx(p,'0'+str(j+1),395,298,29,'#271A1B','monob')
+  flat(p,PAPER,sm(t,70.74,71.04))
+ if v:chat.handover(p,t)
+ a=sm(t,69.71,70.174)
+ if a and v<1:
+  with p.group(800,549-448*v+203*(1-a),rz=-3.74+3.74*a,rx=19*(1-a),s=.77+.23*a,a=a*(1-v)):
+   shadow(p,0,0,1339,299,37)
+   p.box(0,0,1339,299,'#292929',37,rim=2.7)
+   p.img('media/wx/blender.png',0,-7,1216,154,7,crop=(193,22,317,41))
+   prompts.penstroke(p,-67,72,616,sm(t,70.185,70.977),GOLD)
+def words(p,t):
+ chat.talk(p,t)
+def verbatim(p,t):
+ chat.origin(p,t)
+def origin_zoom(p,t):
+ # 原件保留重复的「根据」。在其下方只重排被朗读的提示词，用人的发言而非模型答复入画。
+ show=sm(t,98.05,98.472)
+ hero=sm(t,100.15,100.606)
+ flat_a=sm(t,105.87,106.598)
+ x=-631
+ with p.group(0,-106*show,rx=-5.3*show):
+  chat.promptbar(p,0,-70,1417,1,48)
+  photo(p,548+66*show,-332+42*show,232-68*show,1,-2+3.3*show)
+  with p.group(-597,-271,a=show):
+   tx(p,'朋友',0,0,48,MILK,'nb',align='l')
+   p.line(129,0,211,0,4,GOLD)
+   for k in (-1,1):p.line(195,14*k,211,0,4,GOLD)
+   tx(p,'AI',249,0,51,GOLD,'eb',align='l')
+  for i,(a,b,x0,x1,yy) in enumerate([(98.21,100.62,785,1094,376),(100.37,102.72,1121,1234,376),(101.40,102.79,1262,1375,376),(102.51,104.89,1401,1681,376),(104.47,106.09,785,942,420)]):
+   k=swell(t,a,a+.33,b-.31,b)
+   if k>0:
+    h=1.374
+    p.box((.5*(x0+x1)-1213.5)*h,-70+(yy-397.5)*h,(x1-x0)*h+6,53,GOLD,9,k*.93,stroke=2.87)
+    p.box((.5*(x0+x1)-1213.5)*h,-70+(yy-397.5)*h,(x1-x0)*h+6,53,GOLD,9,k*.135)
+ if show<.001:return
+ # 对白保持原速，重点不限主题和场景同时留住，其后再让六秒接出样片。
+ data=[(98.236,100.382,'根据你模型/强大的想象力/，',98.98,86),
+       (100.29,102.563,'/不限主题/、/不限场景/，',100.405,104),
+       (102.486,104.558,'为这只小猫/设计一条视频/，',103.38,94),
+       (104.487,106.22,'时长/六秒钟/。',104.816,102)]
+ for j,(start,stop,txt,h,e) in enumerate(data):
+  u=sm(t,start,start+.315);d=sm(t,stop-.241,stop+.095)
+  k=u*(1-d)
+  if not k:continue
+  with p.group(0,125+(1-u)*164-161*d,rx=21*(1-u)-29*d,a=k,rz=(1-u)*1.5):
+   if j==1:
+    prompts.line(p,t,-537,0,'/不限主题/、',e,start,h,c=MILK,ink=GOLD)
+    prompts.line(p,t,0,0,'/不限场景/，',e,101.27,101.51,c=MILK,ink=GOLD)
+   else:
+    prompts.line(p,t,0,0,txt,e,start,h,c=MILK,ink=GOLD,ctr=True)
+ speech(p,2,0,311,swell(t,98.28,98.62,105.8,106.124),435)
+def anything(p,t):
+ if t<135.74:
+  reference.anything(p,t);return
+ # 两根小字先失重，雪景一放上去，指针猛地翻向另一端。
+ u=sm(t,135.74,136.36);v=ease(t,136.465,137.14);r=sm(t,139.18,139.727)
+ if u<1:reference.anything(p,t)
+ if u<=0:return
+ with p.group(800,600,anchor=(800,600),a=u*(1-r)):
+  deskback(p,t,1.37,.08,.54)
+  p.glow(776,463,827,520,'#FFB546',.13)
+  ang=-4+21*pop(t,137.038,137.71,1.79)+1.9*sin(t*16.)*swell(t,137.66,137.76,138,138.581)
+  camx=788
+  # 台秤下方铸铁底座和橡木支点。
+  p.glow(789,981,503,78,'#031021',.83)
+  p.box(789,937,498,86,'#5B321E',23,to='#CDA669',ang=25,rim=3)
+  p.box(789,882,327,46,'#533321',12,to='#B47744',ang=91,rim=5)
+  p.box(789,766,81,219,'#9A612D',10,to='#F0C274',ang=12,rim=6)
+  with p.group(camx,635,rz=ang):
+   p.box(0,2,1150,31,'#F0CE86',11,to='#804920',rim=3)
+   for i in range(39):p.box(-514+27*i,-9,1.83,15 if i%4==3 else 8,'#391C15',1)
+  for s in (-1,1):
+   cx=camx+531*s*cos(radians(ang))
+   cy=635+531*s*sin(radians(ang))
+   p.box(cx,cy-21,16,53,'#C8813F',6,to='#F7E5A6',ang=36)
+   p.box(cx,cy-58,491,34,'#946037',14,to='#EAA852',rim=5)
+   if s<0:
+    tx(p,'“随便”',cx+20,cy-171,93,MILK,'sbk',rz=-7.26+6.98*v)
+   else:
+    with p.group(cx+12*sin(t*13)*swell(t,137.06,137.29,137.48,138.12),cy-231-727*(1-v)-16*bump(t,137.321,.082),rz=18*(1-v)+1.27*sin(t*9.5),s=.93+.07*v):
+     shadow(p,0,0,448,293,8)
+     p.box(0,0,460,311,MILK,6)
+     cover(p,SNOWPIC,0,0,441,290,4)
+  p.circle(789,637,139,'#482615',rim=6)
+  p.circle(789,637,118,'#E3A34C',rim=5)
+  p.circle(789,637,85,'#352324',rim=3)
+  tx(p,'?',789,629,69,LAMP,'pbk')
+  lower(p)
+LAMP='#FFC86A'
+def send(p,t):
+ if t<168.55:prompts.texture(p,t)
+ else:reference.send(p,t)
+

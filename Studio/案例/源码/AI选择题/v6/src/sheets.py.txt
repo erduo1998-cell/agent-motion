@@ -1,0 +1,35 @@
+from pathlib import Path
+import subprocess as sp,sys,math
+from PIL import Image,ImageDraw
+from concurrent.futures import ThreadPoolExecutor
+R=Path(__file__).resolve().parents[1]
+OLD=Path('LOCAL_ROOT/Desktop/视频/12.21/AI选择题-v5-4K60-中英字幕.mp4')
+NEW=Path('LOCAL_ROOT/Desktop/视频/12.21/AI选择题-小红书版-4K60-中英字幕.mp4')
+TEMP=R/'build'/NEW.name
+def grab(f,w=640,file=OLD,crop=None):
+ h=int(w*3/4 if crop is None else w*crop[1]/crop[0])
+ vf=('crop='+':'.join(map(str,crop))+',' if crop else '')+f'scale={w}:{h}:in_color_matrix=bt709:flags=area,format=rgb24'
+ b=sp.check_output(['ffmpeg','-loglevel','error','-xerror','-nostdin','-ss',f'{f/60:.9f}','-threads','3','-i',str(file),'-frames:v','1','-vf',vf,'-threads','2','-f','rawvideo','-'])
+ return Image.frombytes('RGB',(w,h),b)
+def sheet(name,frames,cols=3,w=500,file=OLD,crop=None):
+ h=int(w*3/4 if crop is None else w*crop[1]/crop[0])
+ out=Image.new('RGB',(cols*(w+2),(h+21)*math.ceil(len(frames)/cols)),'#191f1c')
+ d=ImageDraw.Draw(out)
+ with ThreadPoolExecutor(max_workers=3) as ex:
+  for i,im in enumerate(ex.map(lambda f:grab(f,w,file,crop),frames)):
+   f=frames[i];x,y=i%cols*(w+2),i//cols*(h+21)
+   out.paste(im,(x,y));d.text((x+6,y+h+2),f'{f:05d}     {int(f/3600):02d}:{f/60%60:06.3f}',font_size=14,fill='#ffd594')
+ out.save(R/'review'/(name+'.jpg'),quality=95,subsampling=0)
+def chat():
+ out=Image.new('RGB',(1300,12*115),'#111111')
+ d=ImageDraw.Draw(out)
+ for i,p in enumerate(sorted((R.parent/'v5'/'media'/'wx').glob('*.png'))):
+  im=Image.open(p).convert('RGB')
+  im.thumbnail((631,88));x,y=i%2*650+8,i//2*115
+  out.paste(im,(x,y));d.text((x,y+89),p.stem,font_size=15,fill='#ffd594')
+ out.save(R/'review'/'chat.jpg',quality=95,subsampling=0)
+if __name__=='__main__':
+ chat()
+ sheet('before',[4220,4280,4310,4335,4360,4385,4410,4440,4485,4550,4600,4700],3,550)
+ sheet('other',[5820,5870,5930,6000,6200,6400,6910,7050,7135,7820,10958,11050],3,456)
+

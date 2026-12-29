@@ -1,0 +1,103 @@
+"""Produce TL01 frame-indexed timeline, cue transport, cut map and VO stem.
+Authentic sources only. 'after' in voice is the last included source SRT cue.
+"""
+import csv,json,math
+from pathlib import Path
+import numpy as np
+import soundfile as sf
+from analyze_tl01 import BASE,CONT,RATE,FPS,SR,SAMPLES,load_subs,build_audio,candidates
+ROUTE=BASE.parent/'director/rests.json'
+ALL=BASE/'TL01_cuts_all.tsv'
+# Local adjustments after listening, in continuous 1.18x frame units.
+# #3 breath belongs on return. #71 and #253 preserve the decay into the frame.
+CUT_FRAME={3:125,71:3884,196:9876,253:12418}
+# First six cues split on actual releases/onsets. Some SRT times lag/lead the voice.
+# Each replacement uses continuous 1.18x frames. None = retain source timestamp.
+ADJUST={1:(2,31),2:(37,64),3:(64,122),4:(148,176),5:(180,244),6:(250,308),7:(323,369),8:(369,407),9:(407,461),
+        196:(None,9872),197:(9880,None),253:(None,12417),254:(12418,None),
+        294:(14491,14545),295:(14907,None),409:(None,21421)}
+def generate():
+ build_audio()
+ if not ALL.exists():candidates()
+ cuts={r['after']:int(r['continuous_f']) for r in csv.DictReader(ALL.open(),delimiter='\t')}
+ sub=load_subs()
+ rests={int(k):v for k,v in json.loads(ROUTE.read_text()).items()}
+ assert all(0<=i<=409 and int(v[0])>0 for i,v in rests.items())
+ vo,sr=sf.read(CONT,dtype='float32')
+ assert sr==SR
+ endpoint=math.ceil(len(vo)/SAMPLES)
+ vo=np.pad(vo,(0,endpoint*SAMPLES-len(vo)))
+ gain_db=-3.0
+ vo*=np.float32(10**(gain_db/20))
+ d0,d1=cuts['294'],cuts['294r']
+ out_f=endpoint-(d1-d0)+sum(x[0] for x in rests.values())
+ stem=np.zeros(out_f*SAMPLES,dtype=np.float32)
+ segs=[];cues=[]
+ play=0;src=0;first=1
+ # Gap #294 replaces the removed reset. Gaps 0 and 409 are optional head/tail.
+ for after in sorted(set(rests)|{0,294,409}):
+  if after:
+   limit=endpoint if after==409 else CUT_FRAME.get(after,cuts[str(after)])
+   assert src<limit
+   end=play+limit-src
+   begin_src=src*RATE/FPS; stop_src=min(842.5,limit*RATE/FPS)
+   segs.append(dict(id=len(segs)+1,kind='voice',start=play,end=end,src_start=round(begin_src,9),src_end=round(stop_src,9),after=after,
+                    first_cue=first,last_cue=after,continuous_start=src,continuous_end=limit))
+   # A raised-cosine edge is entirely within the measured low-energy portion.
+   dst=stem[play*SAMPLES:end*SAMPLES]
+   dst[:]=vo[src*SAMPLES:limit*SAMPLES]
+   nin=round(.006*SR);nout=round(.008*SR)
+   dst[:nin]*=np.sin(np.linspace(0,np.pi/2,nin))**2
+   dst[-nout:]*=np.cos(np.linspace(0,np.pi/2,nout))**2
+   for ci in range(first,after+1):
+    a,b,t=sub[ci];ad,bd=ADJUST.get(ci,(None,None))
+    a=round(a/RATE*FPS) if ad is None else ad
+    b=round(b/RATE*FPS) if bd is None else bd
+    a=max(a,src);b=min(b,limit)
+    a+=play-src;b+=play-src
+    if cues and cues[-1]['end']>a:cues[-1]['end']=a
+    assert b>a,(ci,a,b)
+    cues.append(dict(id=ci,start=a,end=b,text=t))
+   src=limit if after!=294 else d1
+   play=end;first=after+1
+  if after in rests:
+   n,desc=rests[after]
+   segs.append(dict(id=len(segs)+1,kind='gap',start=play,end=play+n,src_start=None,src_end=None,after=after,action=desc))
+   play+=n
+ assert play==out_f
+ assert [q['id'] for q in cues]==list(range(1,410))
+ assert all(q['end']>q['start'] for q in cues)
+ assert all(b['start']>=a['end'] for a,b in zip(cues,cues[1:]))
+ assert all(a['end']==b['start'] for a,b in zip(segs,segs[1:]))
+ assert segs[0]['start']==0 and segs[-1]['end']==out_f
+ sf.write(BASE/'voice.wav',stem,SR,subtype='PCM_24')
+ plan=dict(version='TL01',fps=FPS,total_frames=out_f,sample_rate=SR,samples_per_frame=SAMPLES,voice_gain_db=gain_db,rate=RATE,
+           source_video_frames=25275,source_video_seconds=842.5,source_audio_samples_48k=40442846,continuous_audio_samples=sf.info(CONT).frames,
+           continuous_frames=endpoint,removed_continuous=[d0,d1],removed_source_seconds=[d0*RATE/FPS,d1*RATE/FPS],
+           src_time_note='Use min(25274, round(continuous_frame * 1.18)) for picture. The last two frames carry audio decay beyond picture.',
+           segments=segs,cues=cues)
+ (BASE/'timeline.json').write_text(json.dumps(plan,indent=2,ensure_ascii=False)+'\n')
+ print('Frames',out_f,'Duration',out_f/FPS,'Samples',len(stem),'Peak',20*np.log10(np.max(abs(stem))))
+ print('Voice',endpoint+d0-d1,'Gap',sum(x[0] for x in rests.values()),'N.gaps',len(rests))
+ print('Head',cues[:10]);print('Tail',cues[-2:])
+ return plan
+def map_proxy(plan):
+ data=BASE/'proxy_candidates.json'
+ if not data.exists():return
+ cuts=json.loads(data.read_text())
+ mapped=[]
+ for c in cuts:
+  # nearest-frame retime reaches frame k at ceil((k-.5)/1.18)
+  cf=math.ceil((c['source_f']-.5)/RATE)
+  for s in plan['segments']:
+   if s['kind']!='voice' or not (s['continuous_start']<=cf<s['continuous_end']): continue
+   f=s['start']+cf-s['continuous_start']
+   confidence='visible' if c['source_f']>1 and c['strength']>3.1 and c['overall']>4.5 else 'candidate'
+   mapped.append(dict(final_f=f,final_s=round(f/FPS,6),segment_id=s['id'],prev_gap_dist_f=f-s['start'],next_gap_dist_f=s['end']-f,classification=confidence,**c))
+   break
+ if mapped:
+  with (BASE/'source_cuts.tsv').open('w',newline='') as h:
+   w=csv.DictWriter(h,fieldnames=list(mapped[0]),delimiter='\t',lineterminator='\n')
+   w.writeheader();w.writerows(mapped)
+  print('Picture jumps',len(mapped),'likely visible',sum(x['classification']=='visible' for x in mapped))
+if __name__=='__main__':map_proxy(generate())

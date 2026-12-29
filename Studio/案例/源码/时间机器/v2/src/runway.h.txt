@@ -1,0 +1,179 @@
+// Each close insert is one planted step; no cyclic skeleton translation.
+void plantedBoot(M m,int side,float angle){
+ Mat sole=Mat(0xffe6bb,.59,0,LEATHER),trim=Mat(0x532739,.46,0,LEATHER);
+ Mat sock=cloth(0xf0d39d),pant=cloth(0x393046);
+ M cuff=m*Rx(angle*.73);
+ softly(cuff,Y*.056,Y*.84,.119,.121,pant,pantsID,.15);
+ cyl(cuff,Y*.116,.123,.061,pant);cyl(cuff,Y*.089,.12,.029,sock);
+ M boot=m*Rx(angle*.433);
+ ell(boot,v(0,-.032,.047),v(.123,.11,.181),trim,loaferID);
+ ell(boot,v(0,-.108,.047),v(.128,.033,.188),sole,loaferID);
+ ell(boot,v(0,-.051,.17),v(.115,.069,.074),cream,loaferID);
+ block(boot,v(0,-.027,-.131),v(.065,.059,.019),Mat(0xe39127,.41,.27),.009);
+ for(int n=0;n<2;n++)rod(boot,v(-.068,.068-.014*n,.047+.044*n),v(.068,.068-.014*n,.048+.044*n),.009,floss);
+ for(int j:{-1,1}){
+  ell(boot,v(j*.123,-.028,.017),v(.006,.037,.037),brass);
+  ell(boot,v(j*.128,-.028,.017),v(.003,.025,.025),cream);
+ }
+}
+void stepLens(float s){
+ int n=int(floor((s-StepFirst+.238)/StepBeat+.0001f));
+ float impact=StepFirst+StepBeat*n;
+ int side=n%2==0?-1:1;
+ float d=s-impact,hit=out(-.244,0,d),load=pulse(-.031,.17,.066,d);
+ float z=.117*side,cx=(n+.53)*StepLength,shake=.0043*sin(d*133)*load;
+ V root=v(cx-.052-.374*sq(1-hit),.147+.234*(1-hit)+.047*sin(PI*hit),z);
+ plantedBoot(T(root)*Ry(PI*.5),side,-.63*(1-hit)+.12*load);
+ plantedBoot(T(cx-.052-StepLength+.277*in(.08,.332,d),.147+.181*e(.067,.304,d),-z)*Ry(PI*.5),-side,.574*e(.061,.297,d));
+ if(d>=-.013){
+  float x=out(-.013,.296,d);
+  for(int j=0;j<19;j++){
+   float angle=j*2.4004;
+   V ax=v(sin(angle),0,cos(angle));float dist=.174+(.257+.16*rnd(j)) *x;
+   M p=T(cx,.015,0)*T(ax*dist+v(0,(.07+.093*rnd(74+j))*sinf(PI*x),0))*Rx(j*4.15)*Ry(x*4.12);
+   ell(p,O,v(.005,.012,.005)*(1-x),lamp(0xffcc68,2.166),tinyID);
+  }
+  C.bulb(1,v(cx,.099,z+.127),0xffb336,.91+2.11*(1-x),.443);
+ }
+ C.beam=.067;C.dust=.351;C.keyAt=v(cx,.139,z);C.keyP=v(cx-.438,1.672,.344);
+ float pan=drift(-.245,.313,d);
+ V aim=v(cx-.09+.141*pan,.159+shake,.051*side);
+ if(n==1){
+  camera(v(cx+.686-.344*pan,.387-.131*pan,.814),aim,33,.015,0,-.049-.03*pan);
+ }else{
+  camera(v(cx-.403+.534*pan,.219+.139*pan,1.014-.219*pan),aim,33+.6*n,.013,0,.054-.046*pan);
+ }
+ focus(root);C.lower=.41;
+}
+void forward(int k,float s){
+ if(k==41){
+  float rise=out(249.693,251.994,s);
+  if(s<251.81){
+   camera(bez(v(.788,1.414,1.821),v(-.322,1.311,2.212),v(-.781,1.596,2.974),rise),v(.024,1.177+.154*rise,-.02),37,.016,0,-.059+.083*rise);
+   focus(v(0,1.272+.139*rise,.246));
+  }else{
+   float move=drift(251.81,255.666,s);
+   camera(bez(v(-.33,1.344,3.427),v(1.942,1.141,3.216),v(2.51,1.375,1.423),move),v(.121,1.163+.199*move,-.129),38,.016,0,.027-.053*move);
+   V p=v(0,1.241,-.162);focus(p);
+   for(int i=0;i<7;i++){
+    float u=e(252.975+i*.301,253.36+i*.301,s);
+    M slab=T(.621+.526*i,-.012-.62*(1-u),-.164)*Rz((1-u)*.3);
+    block(slab,O,v(.513,.033,.922),wood(0x664332),.012);
+    for(float side:{-1.f,1.f})block(slab,v(0,.016,side*.461),v(.47,.011,.017),lamp(0xffbe4a,.66*u));
+   }
+  }
+ }
+ if(k==42||k==43){
+  float walk=(s-StepFirst)/StepBeat;
+  float x=walk*StepLength,finish=8.366f;
+  float hero=s<261.232?-.942:finish;
+  float hit=expf(-sq((walk-roundf(walk))/.136f));
+  if(s<261.232){
+   float a=drift(255.44,261.19,s);
+   C.keyP=v(hero-.878+1.083*a,3.979,1.837);
+   C.keyAt=v(hero,1.16,0);C.angle=17+5*a;
+   C.bulb(0,v(hero+.427,1.362,.35),0xffb25a,1.547,.713);
+   C.bulb(1,v(hero-.734,.835,.143),0x75a8ee,.553+.26*cosf(s*tau),1.019);
+   C.beam=.14;C.rim*=1.12f;
+   if(s<257.476){
+    float q=out(255.53,257.49,s);
+    camera(v(hero+1.63-.871*q,1.667-.321*q,1.008+.76*q),v(hero+.091,1.368,0),35,.021,0,-.037+.061*q);
+    focus(v(hero+.21,1.393,.137));
+   }else if(s<259.286){
+    float q=drift(257.473,259.294,s);
+    camera(bez(v(hero+1.558,1.263,3.569),v(hero-.026,1.77,3.452),v(hero-2.368,2.068,2.996),q),v(hero+.252,1.132,0),38,.014,0,.043-.089*q);
+   }else{
+    float q=drift(259.28,261.207,s);
+    camera(bez(v(hero-1.297,1.813,1.707),v(hero-2.915,2.816,.109),v(hero-1.55,2.186,.153),q),v(hero+.579+2.117*q,1.173-.909*q,0),41,.017,0,-.043*(1-q));
+    C.keyP.x+=1.356*q;C.keyAt.x+=1.156*q;
+    C.eye+=v(-.894,.886,1.251)*q;C.rim=rgb(0xffbd5e)*2.08;C.ambient*=1.91;
+    C.bulb(1,v(hero+.567,.397,.192),0xff9b39,1.818,.887);
+    focus(v(hero,1.349,.0));
+   }
+   // The obstacles are shutters which part and rise, exposing the light on the path.
+   for(int i=0;i<5;i++){
+    float open=e(257.789+i*.391,258.565+i*.391,s);
+    float amount=pulse(255.741+i*.25,259.036+i*.392,.42,s);
+    if(amount<.002)continue;
+    for(int j:{-1,1}){
+     M panel=T(hero+1.343+i*.824,1.41+open*.814,j*(.768+.582*open))*Ry(.319*j*open);
+     block(panel,O,v(.069,2.82*amount,1.265),Mat(0x27303d,.56,.29),.021);
+     block(panel,v(-.037,0,-j*.629),v(.014,2.81*amount,.023),lamp(i%2?0x7ca7cc:0xdca568,.238+.87*open));
+    }
+   }
+   return;
+  }
+  if(s<263.308){stepLens(s);return;}
+  if(s<264.482){
+   float f=drift(263.312,264.51,s);
+   camera(v(x-1.445,.161+.757*f,.33-.627*f),v(x+.721,.073+.191*f,0),44,.014,0,.078-.088*f);
+   C.bulb(1,v(x+.116,.137,.146),0xffb85b,1.86+.641*hit,.596);
+   C.keyAt=v(x,.104,0);
+  }else if(s<268.457){
+   // Sideways ride. Instead of watching a walking cycle, see each day turn on.
+   float angle=drift(264.48,268.46,s);
+   float base=x+.143;
+   if(s<266.324){
+    float u=drift(264.481,266.337,s);
+    camera(v(base-1.483+.536*u,1.641-.41*u,1.931-.517*u),v(base+.571,1.252,-1.55),42,.012,0,.06-.081*u);
+   }else{
+    float u=drift(266.312,268.45,s);
+    camera(v(base+.32-.71*u,1.19+.517*u,1.353-.503*u),v(base,1.288,-1.538),45,.014,0,-.058+.122*u);
+   }
+   C.keyAt=v(base,1.115,-1.438);C.keyP=v(base-1.097,3.157,.578);C.beam=.043;C.bulb(1,v(base,1.431,-1.026),0xffb85b,1.227+.821*hit,.751);
+   C.rim=rgb(0xfccc66)*1.21;
+  }else if(s<270.796){
+   float u=out(268.443,270.799,s);
+   camera(bez(v(5.973,1.544,3.739),v(8.893,1.86,2.946),v(9.411,1.524,2.263),u),v(finish-.41*(1-u),1.167+.17*u,0),36,.015,0,-.03+.054*u);
+   C.keyAt=v(finish,1.119,0);C.keyP=v(finish-.384,3.756,1.374);C.angle=23;
+   C.bulb(0,v(finish+.519,1.56,.606),0xffbd58,1.095,.899);
+   focus(v(finish+.094,1.309,.106));
+  }else if(s<272.314){
+   float u=drift(270.79,272.32,s);
+   camera(bez(v(9.38,1.436,1.492),v(8.345,1.529,1.864),v(7.613,1.326,1.946),u),v(finish-.19*u,1.347,.034),35,.021,0,-.058+.062*u);
+   focus(v(finish,1.379,.28));
+  }else if(s<275.464){
+   float u=e(272.305,275.642,s);
+   camera(bez(v(9.57,1.456,2.19),v(11.48,2.52,5.83),v(5.643,2.462,12.972),u),v(8.131-5.442*u,1.22,-.37),40,.013-.009*u,0,.042-.059*u);
+   C.beam=.081-.059*u;
+  }else{
+   float u=out(275.445,277.769,s);
+   camera(bez(v(5.194,2.826,13.526),v(2.116,3.627,21.67),v(-.611,4.615,25.337),u),v(2.204-4.997*u,1.284+2.344*u,-.458),41,.007,0,.036-.036*u);
+   C.beam=.051;
+  }
+  if(s>=264.48)C.ambient+=rgb(0xffcb97)*(.197f+.141f*e(270.566,275.658,s));
+  if(s>269.8){
+   C.keyAt=v(finish,1.253,0);C.keyP=v(finish-.546,4.057,1.319);
+   C.glow=.158;C.rim*=1.23f;
+   C.density=.036-.021*e(271.306,276.25,s);
+   float arc=e(271.838,275.723,s);
+   C.ambient*=1-.317*arc;
+   C.rimDir=v(.41,.314-.443*arc,-.877);
+   C.haze=mix(rgb(0x1e2833),rgb(0x0b1a25),arc);
+   C.bulb(0,v(-2.792+11.16*(1-arc),2.054,-2.45),0xf7aa52,2.27,3.34);
+   C.density-=.009*arc;
+   C.vignette+=.075*arc;
+  }
+ }
+ if(k==44){
+  if(s<280.377){
+   // The pivot and both hands continue through the cut into the clock at the desk.
+   float u=e(277.77,280.133,s),pull=e5(278.114,280.177,s);
+   V pos=bez(v(.436,1.927,-.972),v(.547,2.012,-.719),v(1.213,1.984,.392),v(.651,1.449,2.462),u);
+   V aim=mix(v(.436,1.923,-1.621),v(.026,1.257,.106),pull);
+   camera(pos,aim,35+.72*u,.009+.007*u,0,-.036*sinf(PI*u));
+   focus(aim);
+  }else if(s>=280.377&&s<282.294){
+   float u=drift(280.373,282.306,s);
+   camera(v(-.231+.306*u,1.234-.217*u,1.229-.183*u),v(-.048,.86,.531),40,.013,0,.057-.057*u);
+   focus(v(-.034,.837,.486));
+  }else if(s>=282.294&&s<285.434){
+   float u=drift(282.29,285.44,s);
+   camera(bez(v(.271,1.446,1.927),v(1.092,.837,1.814),v(.912,1.137,1.757),u),v(.268+.207*u,.961,.927),38,.022,0,.03-.036*u);
+   focus(v(.315+.214*u,.953,1.04));
+  }else if(s>=285.434){
+   float u=out(285.431,286.979,s);
+   camera(v(.18-.779*u,1.512-.112*u,1.83+.203*u),v(.017,1.266,.12),36,.017,0,.017-.031*u);focus(v(0,1.29,.361));
+  }
+ }
+}

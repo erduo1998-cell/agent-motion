@@ -1,0 +1,33 @@
+"""只给真实接触和视觉转折添声音。快门从画面到达之前开始开闸。"""
+from cut import *
+from reply import read,ramp,room,fil,pan,sec,place,db,sigdb,names
+from scipy import signal as sg
+import numpy as np,math
+def play(track):
+    events=[]
+    def act(f,key,id,span,pivot,dbfs,rate=1,left=0,space=.1,hp=120,lp=13000,att=.003,tail=.055):
+        a,title=read(id)
+        a=a[sec(span[0]):sec(span[1])]
+        k=round(rate*1000)
+        x=sg.resample_poly(a,1000,k,axis=0)
+        x=fil(fil(x,hp,'highpass'),lp)
+        x=ramp(pan(x,left),att,tail)
+        x=room(x,.255,space,seed=f+id)
+        peak=abs(x).max()
+        pos=f/F-(pivot-span[0])/rate
+        g=dbfs-sigdb(peak)
+        place(track,x*db(g),pos)
+        events.append(dict(event=key,id=id,title=title,frame=f,ms=round(f/60*1000,3),cue=pivot,sec=span,peak_db=dbfs,pitch=rate,pan=left,start=pos,end=pos+len(x)/S))
+    act(934,'亮相的快门',302,(.0,.347),.188,-22.8,.93,-.135,.11,116,11900)
+    act(952,'金属框落在鼻梁',334,(0,.388),.008,-24.7,1.47,.075,.11,350)
+    act(988,'幕布甩向右侧',516,(.12,.624),.305,-25.6,1.42,.12,.13,188,8500,.009)
+    act(1006,'王冠落在头顶',325,(.0,.397),.006,-25.78,1.17,-.067,.065,96,7211)
+    act(1024,'宝石闪一下',334,(.0,.544),.021,-28.11,1.786,-.09,.24,778)
+    act(1042,'舱门外的空气',511,(.188,1.455),.429,-23.46,.905,.039,.057,46,6350,.039,.24)
+    act(1086,'小鱼掠过面罩',510,(.477,1.504),.926,-25.9,1.35,.191,.119,174,6492,.027,.167)
+    act(1132,'光圈收住',302,(.024,.334),.181,-22.13,1.23,-.04,.057,140,8939)
+    act(11304,'纸框向前递',367,(.0,.354),.119,-26.81,.839,-.12,.06,161,7600,.004,.08)
+    act(11314,'机芯提前转起',380,(.0,1.418),.116,-27.2,1.33,.056,.08,112,7867,.009,.35)
+    act(11352,'穿框的气流',462,(.122,.982),.389,-24.25,1.11,.048,.082,88,9609,.045,.223)
+    save('mix/间奏与穿框.json',events)
+

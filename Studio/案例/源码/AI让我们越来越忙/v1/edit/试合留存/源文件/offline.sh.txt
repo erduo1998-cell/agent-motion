@@ -1,0 +1,12 @@
+#!/bin/zsh
+set -euo pipefail
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+cd "${0:a:h:h}"
+id=$1
+mkdir -p preview/$id
+dir=preview/$id
+if [[ -e "$dir/初合.mp4" ]];then exit 1;fi
+build/film 1024 2 - range 0 15840 1 2>"$dir/初合进度.txt" | ffmpeg -hide_banner -nostdin -n -v error -f rawvideo -pix_fmt bgra -s 1024x768 -framerate 60 -i pipe:0 -i mix/终混.wav -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=lanczos,format=yuv420p' -c:v libx264 -preset veryfast -crf 15 -threads 8 -g 60 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -ar 48000 -b:a 256k -movie_timescale 240000 -video_track_timescale 60000 -movflags +faststart "$dir/初合.mp4"
+ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames,r_frame_rate -of csv=p=0 "$dir/初合.mp4"
+ffmpeg -v error -nostdin -n -xerror -threads 4 -i "$dir/初合.mp4" -threads 2 -i 'captions/合字缓存.mov' -filter_complex_threads 3 -filter_complex '[1:v]crop=3840:360:0:2520,scale=1024:96:flags=lanczos,format=yuva420p[sub];[0:v][sub]overlay=x=0:y=672:format=yuv420:alpha=straight:repeatlast=1[v]' -map '[v]' -map 0:a:0 -map_metadata -1 -c:v libx264 -threads 8 -preset veryfast -crf 15 -g 60 -pix_fmt yuv420p -colorspace bt709 -color_trc bt709 -color_primaries bt709 -video_track_timescale 60000 -movie_timescale 240000 -movflags +faststart -c:a copy "$dir/字幕初合.mp4"
+ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames,r_frame_rate -of csv=p=0 "$dir/字幕初合.mp4"

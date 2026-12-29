@@ -1,0 +1,153 @@
+from custom import word,letter
+from reframe import detective
+"""从画面倒查输入。剧本、任务、来源和剪纸都取自本次工程。"""
+from pen import *
+from objects_ import *
+from lessons import SRT
+RECORD=json.load(open('screen/process/artemis-source.json'))['value']
+NAMES=re.search(r'四名乘员为(.+?)；',RECORD['observation']).group(1).split('、')
+assert len(NAMES)==4
+def people(p,t):
+ # The seam at 108.575 is a single match to the centre film contact.
+ m=ease(t,108.921,110.53)
+ k=sm(t,109.91,110.46)
+ ratio=10/9*4.40**m
+ if k<1:
+
+  xx=800-305*ratio*m;yy=600-170*ratio*m-42*m
+  p.img('art/thumb-03.png',xx,yy,1920*ratio,lod=1.28*k)
+ if k<=0:return
+ yshift=ease(t,112.21,113.58)
+ p.back('#F9FAFA','#E3EBFA','#CCDDFE','#FFC9B4',.41,.40,phase=t*.38,grain=.028,a=k)
+ away=ease(t,115.62,116.86)
+ center=844-316*yshift-900*away
+ w=264-106*yshift
+ with p.group(800,center,a=k*(1-away)):
+  for j in range(4):
+   # Break the original alpha sheet on the transparent gutters between the four paper figures.
+   a=110.67+j*.199; f=pop(t,a,a+.49,.78)
+   sig=j-1.5
+   x=sig*(w+38*sm(t,110.48,111.77)-14*yshift)
+   h=mix(125.9*ratio,601-265*yshift,k)
+   pulse=bump(t,a+.205,.138)
+   crop=(92+j*424,131,424,1006);img=p.art('artemisCrew4')
+   y=(-8*sig)*(1-yshift)
+   x=mix((([1184,1237,1291,1346][j]-960)-305*m)*ratio,x,k**3)
+   y=mix(600+([711,710,708.5,707][j]-540-170*m)*ratio-42*m+.503*h-center,y,k**3)
+   with p.group(x,y,ry=(-7.8*sig+2*sin(2*t+j))*sm(t,110.13,111.32)):
+    p.glow(0,-11,208-yshift*68,23,'#132541',.49)
+    p.glow(14,0,350-yshift*105,65,'#072040',.17)
+    with p.group(0,-13,rx=81,rz=-3.8):
+     p.matrix[:,1]+=p.matrix[:,0]*.38
+     p.img(img,0,-h*.401,h=h*.822,crop=crop,mask=True,c='#35435B',a=.29,lod=4.9)
+    p.img(img,0,-h/2-15*pulse,h=h,crop=crop,lit=.25)
+   if f:
+    disappear=sm(t,112.18,112.94)
+    with p.group(x,126+23*(1-f),a=f*(1-disappear),s=.62+.38*f):
+     p.circle(0,0,77,'#2560F6',to='#0047D7',ang=68,rim=1.8)
+     word(p,str(j+1),0,-1,[23,33,33,36][j],'#FFFFFF')
+def transcript(p,t):
+ risein=ease(t,112.26,113.59)
+ wide=ease(t,115.53,116.95)
+ cross=ease(t,116.91,119.4)
+ tight=ease(t,119.08,120.31)
+ sweep=ease(t,120.21,121.51)
+ lower=sm(t,116.72,117.43)
+ distance=180
+ y=797+(1-risein)*988-192*wide-214*tight-1390*sweep
+ with p.group(800+32*sin(cross*pi),y,rx=-25*(1-risein)-7*sin(pi*cross),ry=-11*sin(pi*cross)+8*(1-risein),rz=4*(1-risein)+2*sin(pi*cross),s=.98+.08*wide+.14*tight,a=risein):
+  # Offset is deliberately measured in whole caption rows. Only actual text is used.
+  p.shade(0,1104-640*wide,1340,2680+1280*wide,44,.87,lift=.99)
+  p.box(0,1104-640*wide,1340,2680+1280*wide,'#FFFFFF',44,to='#F5F9FF',ang=47,rim=4)
+  h=sm(t,113.20,114.27)*(1-lower)
+  p.txt('SRT',-505,-118,43,'#F05739','eb',1-sm(wide,.0,.47),res=124)
+  p.txt('00:22.240  –  00:24.400',520,-118,34,'#7A8598','mono',1-sm(wide,.0,.47),align='r',res=120)
+  if h:
+   p.box(-282-233*(1-h)/2,0,233*h,111,'#FFDFD3',10,h)
+  for n,time,words in SRT:
+   off=(n-11-cross*5)*distance
+   if abs(off)>1300 or (n<11 and wide<.001):continue
+   # Move through earlier lines as the sheet is opened.
+   breadth=1-sm(abs(off),0.,360)
+   al=(1-sm(abs(off),470+310*wide,810+330*wide))*(1. if n>=11 else sm(wide,.39,1.))
+   if n!=11:al*=wide
+   now=sm(t,118.70,119.53) if n==16 else 0.
+   active=now*(1-sweep)
+   if active:
+    p.box(-12,off,478,106,BLUE,13,active,to='#5859FA',ang=-8)
+   size=min(72,929/max(1,tw(words,1)))*(.9+.1*breadth)
+   p.txt(f'{n:02d}',-536,off,39,tint('#8994A7',BLUE,breadth),'mono',al,res=123)
+   if n==11:
+    word(p,'新一批',-390,off,3.*size,tint(tint('#64718C',INK,breadth),RED,h),al,align='l')
+    word(p,'宇航员',-390+size*3.06,off,3.*size,tint('#64718C',INK,breadth),al,align='l')
+    word(p,'踏上征程',-390+size*6.15,off,4.*size,tint('#64718C',INK,breadth),al,align='l')
+   else:
+    p.txt(words,-390,off,size,tint('#64718C',INK,breadth),'pm',al,align='l',res=194)
+    if active:p.txt(words[2:],-390+size*2,off,size,'#FFFFFF','pm',al*active,align='l',res=194)
+   p.box(20,off+distance/2,1070,1.8,'#DFE6EF',.9,al*wide)
+ # Fade title and rules at the edges before cutting to actual screen recordings.
+ if wide:
+  v=wide*(1-sweep)
+  p.box(800,154,1600,309,'#E6EDF9',a=.99*v,to='#E6EDF900')
+  p.box(800,1045,1600,311,'#E6EDF900',a=.99*v,to='#E6EDF9')
+ if tight:
+  # The selection on row 16 grows into the dark blue field of the next shot.
+  q=ease(t,119.42,120.31)
+  u=sm(t,119.43,119.63)
+  if not u:return
+  y2=797+(1-risein)*988-192*wide-214*tight
+  yy=mix(y2,635,q)
+  size=72*(.98+.08*wide+.14*tight)
+  p.box(800-12*(1-q),yy,509+1905*q,115+1800*q,BLUE,12+135*q,u,to='#5859FA',ang=-8)
+  p.dark(phase=.21*t,la=.36,ra=.14,a=sm(q,.32,1.))
+  word(p,'ARTEMIS II',800,458+(1-q)*64,354,'#84ADFF',sm(q,.62,1.))
+  y3=mix(y2,633,q)
+  word(p,'阿尔忒弥斯2号',800-14*(1-q),y3,mix(520,1108,q),'#FFFFFF',u,to='#DDE8FF',ang=51)
+def crew(p,t):
+ if p.now<142.008:
+  from desk import through_player,room
+  room(p,p.now);through_player(p);return
+ people(p,t)
+ if t>112.25:transcript(p,t)
+def evidence(p,t):
+ if t<120.38:
+  people(p,t);transcript(p,t);return
+ p.dark(phase=.21*t,la=.36,ra=.14)
+ if t<121.16:
+  pull=ease(t,120.38,121.095)
+  with p.group(800,595-1033*pull,s=1-.18*pull,a=1-pull):
+   word(p,'ARTEMIS II',0,-137,354,'#84ADFF')
+   word(p,'阿尔忒弥斯2号',0,38,1108,'#FFFFFF',1.,to='#DDE8FF',ang=51)
+ if t<125.7:detective(p,t)
+ show=ease(t,124.56,125.64)
+ wipe=ease(t,129.19,130.39)
+ # The following is an editorial layout of story.sources[2] in that file, not a reconstruction of the site.
+ if show<=0:return
+ p.paper(phase=.15*t,a=wipe)
+ pivot=sm(t,125.14,126.75)
+ with p.group(800+156*wipe,600+912*(1-show)-1470*wipe,rx=-21*(1-show)-18*wipe,ry=7*(1-show)-9*wipe,rz=3.3*(1-show)+7*wipe,s=1+.055*pivot+.019*sm(t,126.58,129.235),a=show):
+  p.shade(0,0,1361,962,27,1,lift=1.24,c='#010613')
+  p.box(0,0,1361,962,'#FFFEFC',27,to='#F0F3F9',ang=38,rim=5)
+  p.box(-586,-390,60,13,BLUE,4)
+  p.txt('资料摘录',-521,-391,39,'#4A617A','pm',align='l')
+  p.txt('content.json',600,-391,36,'#506481','mono',align='r')
+  p.box(0,-329,1210,2,'#BAC6DB')
+  p.txt(RECORD['publisher'],-598,-177,135,'#123378','eb',align='l',track=-.044,res=346)
+  p.txt('NASA Welcomes Record-Setting',-122,-212,47,'#1E2D47','em',align='l',res=130,track=-.018)
+  p.txt('Artemis II Moonfarers Back to Earth',-122,-147,47,'#1E2D47','em',align='l',res=130,track=-.018)
+  p.box(0,-45,1210,2,'#B0C0D3')
+  ln=sm(t,124.49,125.54)
+  p.txt('阿尔忒弥斯二号',-596,47,48,'#273B55','pm',ln,align='l')
+  p.txt('乘员名单',596,47,46,'#566C88','pf',ln,align='r')
+  for i,name in enumerate(NAMES):
+   n=125.36+.334*i
+   f=pop(t,n,n+.69,.58)
+   if f<=0:continue
+   x=-598+628*(i%2);y=198+149*(i//2)
+   with p.group(x,y+42*(1-f),a=f):
+    p.txt(name,91,-1,90,'#161F36','em',align='l',track=-.025,res=210)
+    p.circle(30,0,55,BLUE)
+    mark(p,30,0,28,'#FFFFFF',1,sm(t,n+.20,n+.64))
+def pageTransition(p,t):
+ if t<128.92:return 0
+ return ease(t,128.92,130.22)

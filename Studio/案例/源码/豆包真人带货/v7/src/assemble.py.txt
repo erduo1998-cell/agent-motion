@@ -1,0 +1,47 @@
+"""Conform native V7 replacement intervals against the released V6, preserving timestamps."""
+from v7 import *
+from fractions import Fraction
+def assemble():
+ assert not MASTER.exists()
+ v=load('edit/窗口重绘.json')
+ y=load('edit/音频保留.json')
+ s,t=y['packet_guard']
+ assert digest(CC)==load('../v6/review/4K/规格核验.json')['sha256']
+ assert AAC.name=='配音-锁定.m4a'
+ ps=probe(CC)
+ assert len(ps)==N
+ assert all(x['end']<=z['start'] for x,z in zip(v,v[1:]))
+ m=dict(mp4=str(MASTER),reference=str(CC),reference_sha=digest(CC),aac=str(AAC),audio_sha=digest(AAC),audio=[dict(start=s,end=t)],catalog=digest(catalog),video=v)
+ lines=[f'{len(v)} 1'];shots=[]
+ for window in v:
+  a,b,f=window['start'],window['end'],Path(window['path'])
+  assert 'K' in ps[a]['flags'] and ps[a]['pts']==a*1000 and 'K' in ps[b]['flags'] and ps[b]['pts']==b*1000
+  assert sorted(w['pts'] for w in ps[a:b])==list(range(a*1000,b*1000,1000))
+  check_part(f,a,b)
+  report=load(f.with_suffix('.json'))
+  assert digest(f)==report['sha']
+  shots+=report['rail']
+  lines.append(f'{a} {b} {f}')
+ lines.append(f'{s} {t}')
+ save(PLAN,m)
+ group={}
+ for k,i in shots:group.setdefault(i,[]).append(k)
+ spans={}
+ for i,ks in group.items():
+  ranges=[]
+  for k in ks:
+   if ranges and ranges[-1][1]==k:ranges[-1][1]=k+1
+   else:ranges.append([k,k+1])
+  spans['desk'+str(i)]=ranges
+ save('edit/关联侧栏.json',dict(source='ui/launch.png',source_region=[20,324,224,128],dest_region=[20,336,224,128],source_rail_screen_intervals=spans,frames=len(set(k for k,i in shots))))
+ Path('edit/windows.txt').write_text('\n'.join(lines)+'\n')
+ with tempfile.TemporaryDirectory(dir='edit')as td:
+  dest=Path(td)/'v7.mp4'
+  sp.run(['edit/remux',CC,AAC,'edit/windows.txt','豆包工作 · 活人感服装带货教程',dest],check=True)
+  vr,ar=ra.streams(dest)
+  assert ra.picture_format(vr)==((W,H),Fraction(F),N) and vr['display_aspect_ratio']=='4:3'
+  assert int(ar['duration_ts'])==13392000 and int(ar['start_pts'])==0 and audio_sha(AAC)==audio_sha(dest)
+  assert not MASTER.exists()
+  dest.rename(MASTER)
+ print(MASTER,MASTER.stat().st_size,flush=True)
+if __name__=='__main__':assemble()

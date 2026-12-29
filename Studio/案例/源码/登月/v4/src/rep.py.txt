@@ -1,0 +1,50 @@
+"""Local proof images are extracted from delivery files. Never use an earlier preview as the final."""
+from common import *
+from finish import MP4,CLEAN,probe
+from PIL import Image,ImageDraw
+from proof import extract,sheet
+import cv2
+times=[.8,13.33,28.7,43.6,55.24,61.58,88.8,123.7,150.5,163.36,181.77,187.2,223.8,226.55,230.1,235.1]
+mids=[13.33,28.7,54.76,121.5,131.04,181.63,226.55,230.24]
+def table(movie,clock,width=832):
+ result={}
+ for t in clock:
+  pos=round(t*30)
+  result.update(extract(movie,pos/30,(pos+1)/30,width))
+ return result
+def run(which='both'):
+ for m,name,q in [(CLEAN,'无字幕','clean'),(MP4,'双语字幕','sub')]:
+  if which not in ('both',q):continue
+  allshots=table(m,sorted(set(times+mids)))
+  sheet(allshots,times,'review/'+name+'版实帧.jpg',362,4)
+  sheet(allshots,sorted(set(mids[3:5]+[123.7])),'review/'+name+'语音演示.jpg',480,3)
+  z='preview/small-'+q+'.npz'
+  np.savez(z,**{str(k):allshots[k] for k in (round(t*30)for t in mids)})
+ if which=='clean':return
+ pictures=[np.load('preview/small-'+q+'.npz')for q in ['sub','clean']]
+ w,h=544,408
+ page=Image.new('RGB',((w*2+6)*2,(h+27)*4),'#0B1020')
+ d=ImageDraw.Draw(page)
+ for k,t in enumerate(mids):
+  f=round(t*30);x=(2*w+6)*(k%2);y=(h+27)*(k//2)
+  for j,source in enumerate(pictures):
+   im=Image.fromarray(source[str(f)])
+   page.paste(im.resize((w,h),Image.Resampling.LANCZOS),(x+j*(w+1),y))
+   d.text((x+6+j*(w+1),y+h+4),f'{f//1800:02}:{f/30%60:06.3f}    '+('CC' if j==0 else 'CLEAN'),font_size=15,fill='#EAF2FF')
+ page.save('review/双版实帧.jpg',quality=96,subsampling=0)
+ ref=Path('../v3/render/21_offer.mp4');start=6647
+ cleaned=np.load('preview/small-clean.npz')
+ # The removed note had its own band in v3. Compare the underlying art at the same points.
+ report=[]
+ for t in [226.55,230.24]:
+  i=round(t*30);idx=i-start
+  old=extract(ref,idx/30,(idx+1)/30,832)[idx]
+  new=cleaned[str(i)]
+  stats=[]
+  for sample in [old,new]:
+   strip=cv2.cvtColor(sample[561:595,252:580],cv2.COLOR_RGB2GRAY)
+   stats.append(dict(dark_pixels=int(np.sum(strip<165)),min_y=int(strip.min())))
+  report.append(dict(frame=i,v3=stats[0],v4=stats[1]))
+  assert stats[0]['dark_pixels']>30 and stats[1]['dark_pixels']==0,report
+ save('review/福利段底图.json',report)
+if __name__=='__main__':run(sys.argv[1] if len(sys.argv)>1 else 'both')

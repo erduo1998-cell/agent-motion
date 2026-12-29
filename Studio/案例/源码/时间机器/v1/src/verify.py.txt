@@ -1,0 +1,151 @@
+"""Local checks of both muxes, the light player file, linked assets, captions and final stereo."""
+from base import *
+import subprocess as sp, hashlib, re, json, csv, os
+from fractions import Fraction
+import cv2
+from mix import getLoud
+from itertools import chain
+report={}
+primary,clean,lite=(Path('delivery/时间机器-v1-中英字幕.mp4'),Path('delivery/时间机器-v1-无字幕.mp4'),Path('delivery/预览/时间机器-v1-看片.mp4'))
+def digest(path):
+ with open(path,'rb') as fp:return hashlib.file_digest(fp,'sha256').hexdigest()
+def run(*args):return sp.check_output(args)
+def media():
+ leaves=[]
+ for i,p in enumerate((primary,clean,lite)):
+  r=json.loads(run('ffprobe','-v','error','-show_streams','-of','json',p))
+  assert len(r['streams'])==2
+  v,a=r['streams']
+  assert v['codec_name']==('h264' if i==2 else 'hevc') and v['codec_tag_string']==('avc1' if i==2 else 'hvc1')
+  assert (v['width'],v['height'])==((1440,1080) if i==2 else (3840,2880))
+  assert v['pix_fmt']=='yuv420p' and v['color_space']=='bt709' and v['color_range']=='tv'
+  assert v['r_frame_rate']==v['avg_frame_rate']=='60/1'
+  assert int(v['nb_frames'])==18715 and int(a['sample_rate'])==SR and a['codec_name']=='aac' and int(a['channels'])==2
+  assert a['start_pts']==v['start_pts']==0 and a['duration_ts']==N
+  assert Fraction(v['time_base'])*int(v['duration_ts'])==Fraction(a['time_base'])*int(a['duration_ts'])==Fraction(N,SR)
+  ah=run('ffmpeg','-nostdin','-v','error','-i',p,'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-').decode().strip()
+  assert not i or ah==leaves[0]['audio_payload_sha256']
+  info=dict(file=str(p),size=p.stat().st_size,sha256=digest(p),audio_payload_sha256=ah,streams=r['streams'])
+  leaves.append(info)
+  print(p,p.stat().st_size,'audio',ah,'pts validated',flush=True)
+ report['video']=leaves
+ report['flash_check']=json.load(open('qa/闪帧.json'))
+ assert report['flash_check']['frames']==18715 and not report['flash_check']['review']
+def captions():
+ c=json.load(open('captions/cues.json'))
+ l=json.load(open('captions/layout.json'))
+ state=json.load(open('captions/轨道/画面状态与测宽.json'))['states']
+ assert len(c)==153 and len(state)==202
+ assert sum(j[1]-j[0] for j in state)==18715 and len([s for s in state if s[2]])==len(c)
+ assert all(b[0]==a[1] for a,b in zip(state,state[1:]))
+ assert not any(q['end']>w['start'] for q,w in zip(c,c[1:]))
+ assert all(any(x<=d['start']<d['end']<=y for x,y in l['narration_ranges']) for d in c)
+ assert all(d['end']-d['start']>=20 and d['zh'] and d['en'] and not re.search('[，。？！“”：“,.:!?]',d['zh']) for d in c)
+ valid=lambda x:re.sub('[^0-9A-Za-z一-龥]','',x)
+ z=valid(''.join(d['zh'] for d in c))
+ assert valid(Path('source/实读文字.txt').read_text())==z
+ for a in Path('delivery/字幕').glob('*.srt'):
+  assert digest(a)==digest(Path('captions/轨道')/a.name) and a.read_text().count(' --> ')==153
+ assert len(list(Path('delivery/字幕').glob('*.srt')))==3
+ start_tail=[(a,b,b-a) for a,b in l['narration_ranges'] if b<=a]
+ assert not start_tail
+ uncovered=[]
+ for a,b in l['narration_ranges']:
+  v=[d for d in c if d['start']>=a and d['end']<=b]
+  assert v and v[0]['start']-a<=7 and b-v[-1]['end']<=5,(a,b,v[:1])
+  assert all(q['end']==w['start'] for q,w in zip(v,v[1:]))
+  uncovered.extend([v[0]['start']-a,b-v[-1]['end']])
+ report['subtitle']=dict(cues=len(c),states=len(state),characters=len(z),silent_gaps=len(l['blank_ranges']),min_frames=min(d['end']-d['start'] for d in c),largest_edge_margin=max(uncovered))
+ print(report['subtitle'],flush=True)
+def assets():
+ source=json.loads(Path('source/交付.json').read_text())['files']
+ for name in ['02-播客版.wav','实读文字.txt','段落切点.csv']:
+  assert digest('source/'+name)==source[name]
+ events=json.load(open('plan/动作与声音.json'))
+ sfx=list(csv.DictReader(open('plan/实录来源.tsv'),delimiter='\t'))
+ instruments=list(csv.reader(open('plan/乐器来源.tsv'),delimiter='\t'))
+ score=json.load(open('plan/配乐事件.json'))
+ for m in sfx:
+  assert digest(m['本地工程路径'])==m['SHA256']
+  if m['编号'].startswith('FS-'):
+   assert 'CC0' in m['许可证或类型']
+   assert 'creativecommons.org/publicdomain/zero/1.0/' in Path(m['本地工程路径']).with_suffix('.html').read_text()
+  else:assert '已获商业授权' in m['许可证或类型']
+ for row in instruments:assert row[1]=='CC0-1.0' and digest(row[0])==row[3]
+ assert set(Path(row[0]).name for row in instruments)==set(x['file'] for x in score)
+ assert set(int(m['键']) for m in sfx)==set(ev['source'] for ev in events)
+ assert all(ev['event_sample_loss']==0 for ev in events)
+ # Hard contacts, e.g. actual recorded transient vs. the film contact, not just the insert point.
+ marks=[r for r in events if any(k in r['name'] for k in ['翻牌定位','胶击球','球落到桌面','门框','键帽到底','开关卡榫','低频余震','鞋跟接地'])]
+ diff=[(e['name'],e['t'],round((e['local_peak']-e['t'])*1000,3)) for e in marks]
+ maxdif=max(abs(v[-1]) for v in diff)
+ assert maxdif<16.67,[d for d in diff if abs(d[-1])>=16.67]
+ assert sum(1 for r in events if r['name']=='键帽到底')==1 and not any(r['track']=='时光机械' and 244<r['t']<248.2 for r in events)
+ assert np.allclose([r['t'] for r in marks if '翻牌定位' in r['name']],[221.25,222+44/60,224+16/60,226+5/60])
+ # The sleeve trim includes its lead-in. Assess what is audible across the two spoken words.
+ def windowRms(path,t,u):
+  return float(power(sf.read(path,start=frame(t),stop=frame(u),dtype='float32')[0]))
+ response={}
+ for path in sorted(Path('mix/分轨').glob('*.wav')):
+  response[path.name]=round(windowRms(path,246.70,246.95),3)
+  if path.name[:2] in ['02','03','04','05','06','07','09','10']:assert response[path.name]<-110
+  if path.name[:2]=='08':assert response[path.name]<-52
+  if path.name[:2]=='01':assert response[path.name]>-24
+ assert min(e['local_peak'] for e in events if 246.6<e['t']<248.25)>247.04
+ report['answer_rms_db']=response
+ report['assets']=dict(source=source['02-播客版.wav'],actual_sfx=len(sfx),local=sum(not m['编号'].startswith('FS-') for m in sfx),actual_notes=len(instruments),fx_events=len(events),music_events=len(score),hard_contacts=diff,max_peak_delta_ms=maxdif)
+ print('asset check',len(sfx),len(instruments),'measured contacts',len(diff),'max transient discrepancy (ms)',maxdif,flush=True)
+def audioCheck():
+ stems=sorted(Path('mix/分轨').glob('*.wav'))
+ assert len(stems)==12
+ master,rate=sf.read('mix/总混.wav',dtype='float32',always_2d=True)
+ assert rate==SR and len(master)==N and master.shape[1]==2
+ total=np.zeros_like(master)
+ for f in stems:
+  v,rate=sf.read(f,dtype='float32',always_2d=True)
+  assert rate==SR and v.shape==total.shape
+  total+=v
+ assert np.array_equal(master,total)
+ assert np.isfinite(master).all() and np.max(abs(master))<.93
+ lu,tp=getLoud(str(primary),'中英字幕成片')
+ assert abs(lu+16)<.22 and tp< -1.53
+ cues=[]
+ for i in [0,7.2,98.46,149.56,163.09,218.5,243.0,260.1,302.091,308.18]:
+  y=np.frombuffer(run('ffmpeg','-v','error','-nostdin','-ss',str(i),'-t','2.87','-i',primary,'-map','0:a','-f','f32le','-ac','2','-ar','48000','-'),dtype='float32').reshape(-1,2)
+  x=master[frame(i):frame(i)+len(y)]
+  assert x.shape==y.shape
+  w=signal.correlate(y.mean(1),x.mean(1),'full',method='fft')
+  offset=int(np.argmax(w))-len(x)+1
+  corr=float(np.corrcoef(y.ravel(),x.ravel())[0,1])
+  print('decoded audio at',i,'offset samples',offset,'corr',round(corr,6),flush=True)
+  assert not offset and corr>.956
+  cues.append((i,offset,corr))
+ report['sound']=dict(lufs=lu,dbtp=tp,sum_matches=True,stems=len(stems),decode_offsets=cues)
+def spotCheck():
+ # Compare the decoded masters on either side of a caption transition and at important pauses.
+ f=[0,6,7,105,109,459,460,485,678,1885,4189,6020,6108,6472,9380,9904,11317,13568,14791,14809,14823,18450,18451,18613,18714]
+ rows=[]
+ c=json.load(open('captions/cues.json'))
+ a,b=[cv2.VideoCapture(str(p)) for p in (primary,clean)]
+ for i in f:
+  pix=[]
+  for cap in [a,b]:
+   if i-int(cap.get(cv2.CAP_PROP_POS_FRAMES))>80:cap.set(cv2.CAP_PROP_POS_FRAMES,i)
+   while int(cap.get(cv2.CAP_PROP_POS_FRAMES))<i:assert cap.grab()
+   ok,img=cap.read();assert ok and int(cap.get(cv2.CAP_PROP_POS_FRAMES))==i+1
+   pix.append(cv2.cvtColor(img,cv2.COLOR_BGR2GRAY))
+  diff=cv2.absdiff(*pix)
+  above=float(diff[:2500].mean())
+  changed=int(np.count_nonzero(diff[2560:]>67))
+  zh=any(q['start']<=i<q['end'] for q in c)
+  print(i,round(above,3),changed,zh,flush=True)
+  rows.append([i,round(above,4),changed,zh])
+  assert above<4.1 and (changed>400 if zh else changed<400),(i,above,changed,zh)
+ a.release();b.release()
+ report['paired_samples']=rows
+def main():
+ for test in (captions,assets,audioCheck,media,spotCheck):
+  test()
+  Path('qa/验收明细.json').write_text(json.dumps(report,ensure_ascii=False,indent=1))
+ print('Verified both masters & review file')
+if __name__=='__main__': main()

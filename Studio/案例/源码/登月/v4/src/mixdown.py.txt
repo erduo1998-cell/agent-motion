@@ -1,0 +1,110 @@
+"""《登月》v4。48 kHz，四倍重建检查，统一限峰包络回写每一轨，保护原声不经过处理。"""
+from common import *
+from timebase import M,T
+import scorecut,foleycut
+import argparse
+L=M['samples'];D=M['duration']
+OUT=R/'mix'
+MASTER=OUT/'登月-全混-v4.wav'
+REF='media/clock/剪辑参考.wav'
+GAPS=[q['output'] for q in M['intervals'] if q['kind'] in ('black','replay','leaf')]
+def info(x):return dict(samples=len(x),dbfs=round(float(lvl(np.max(abs(x)))),4),rms=round(float(lvl(np.std(x))),4))
+def upauto(y,x=None):
+ return np.interp(np.arange(L),np.arange(len(y))*48 if x is None else x,y).astype('f')
+def headroom(master):
+ m=48;h=int(np.ceil(L/m))
+ shape=np.zeros(h,'f')
+ for j in range(0,h,3300):
+  i=j*m;end=min((j+3300)*m,L)
+  a=max(i-432,0);b=min(end+432,L)
+  up=signal.resample_poly(master[a:b],4,1,axis=0,window=('kaiser',7.5))
+  sub=up[(i-a)*4:(end-a)*4]
+  if len(sub)%(4*m):sub=np.vstack([sub,np.zeros((4*m-len(sub)%(4*m),2))])
+  p=np.abs(sub).reshape(-1,4*m*2).max(axis=1)
+  shape[j:j+len(p)]=p
+ peakdb=lvl(shape)
+ need=np.maximum(0.,peakdb+1.96)
+ smooth=ndimage.maximum_filter1d(need,size=15,origin=0,mode='nearest')
+ for j in range(1,len(smooth)):smooth[j]=max(smooth[j],smooth[j-1]*.978)
+ smooth=ndimage.gaussian_filter1d(smooth,1.79,mode='nearest')
+ a=upauto(smooth,np.arange(h)*m+m*.5)
+ for i,j in GAPS:a[i:j]=0.
+ return db(-a),dict(before_dbtp=round(float(peakdb.max()),4),max_reduction_db=round(float(a.max()),4),reduced_over_0_1_db_s=round(float((a>.1).sum()/S),4))
+def voices():
+ voice=np.zeros(L,'f');film=np.zeros(L,'f');cmd=np.zeros(L,'f')
+ x=load(REF)
+ for q in M['intervals']:
+  i,j=q['output'];k=q['kind'];w=x[i:j]
+  if k in ('voice','benefit'):
+   voice[i:j]=w*db(-.57 if k=='voice' else -.89)
+  if k in ('black','replay','leaf'):film[i:j]=w
+  if k=='demo':
+   # Same take throughout. Tuck the tiny tail of the pre-existing musical run in the pause.
+   film[i:j]=w*curves(w,[(0,2.58),(4.66,2.32),(5.12,2.76),(7.16,2.99),(9.69,2.68),(14.61,2.36),(16.28,3.12),(18.41,3.11),(18.89,2.23),(20,2.66),(21.21,2.78),(21.34,-16.53),(21.91,-15.1),(22.017,1.83),(23.08,1.61),(23.69,1.61),(24.12,2.22),(24.28,1.18)])
+  if k=='dictation':
+   cmd[i:j]=w*curves(w,[(0,5.27),(2.33,5.31),(3.14,5.61),(3.52,6.44),(4.23,6.51),(4.65,5.28),(7.08,5.68),(7.62,5.08),(8.31,5.89),(10.13,5.71),(10.51,6.81),(11.31,6.7),(11.637,6.93)])
+ return x,voice,film,cmd
+def sidechain(speech):
+ # Measure in 10 ms windows, bridge short syllable breaks, smooth into phrases.
+ y=np.pad(speech,(0,(-L)%480)).reshape(-1,480)
+ a=lvl(np.sqrt(np.mean(y*y,axis=1)+1.e-9))
+ e=np.clip((a+33)/17,0,1)
+ g=ndimage.maximum_filter1d(e,size=22)
+ g=ndimage.gaussian_filter1d(g,12.75)
+ return upauto(g,np.arange(len(g))*480-1656)
+def render(draft):
+ ref,vox,film,cmd=voices()
+ f,cues=foleycut.arrange();music,cuts=scorecut.arrange()
+ save(OUT/'拟音落点.json',cues);save(OUT/'音乐剪辑.json',cuts)
+ raw=vox+film+cmd
+ side=sidechain(raw)
+ # Room in the middle for consonants. The music also breathes back up between sentences.
+ for key,v in music.items():
+  if key=='moon':v*=db(-.95*side)[:,None]
+  if key=='club':v*=db(-1.45*side)[:,None]
+  if key=='lift':v*=db(-1.12*side)[:,None]
+ f*=db(-.58*side)[:,None]
+ score=sum(music.values())
+ for i,j in GAPS:
+  assert np.all(f[i:j]==0) and np.all(score[i:j]==0)
+ y=raw[:,None]+f+score
+ if draft:
+  y=np.tanh(y*.749)/.763
+  for i,j in GAPS:y[i:j]=ref[i:j,None]
+  dump('preview/混音核听.wav',y,'PCM_16')
+  return
+ gain,stats=headroom(y)
+ rep=dict(samples=L,rate=S,duration=D,reference=REF,sha_input=sha(REF),protected=[],tracks={},peaks=stats,events=len(cues))
+ # Restore the approved limiter's release after the last send, including its quiet PCM tail.
+ f=f.copy()
+ oldfx,_=foleycut.arrange(previous=True)
+ oldfx*=db(-.58*side)[:,None]
+ oldgain,_=headroom(raw[:,None]+oldfx+score)
+ a,b=s(89.410),s(89.512)
+ fader=(.5-.5*np.cos(np.linspace(0,np.pi,b-a))).astype('f')
+ gain[a:b]=gain[a:b]*(1-fader)+oldgain[a:b]*fader
+ gain[b:]=oldgain[b:]
+ rep['gain_return']=[a,b]
+ print(stats,flush=True)
+ final=np.zeros((L,2),'f')
+ for path,t in [('01-口播',vox),('02-原片同期',film),('03-配乐',score),('04-拟音',f),('05-语音指令',cmd)]:
+  p=OUT/(path+'.wav')
+  tmp=t*gain if t.ndim==1 else t*gain[:,None]
+  final+=tmp[:,None] if t.ndim==1 else tmp
+  dump(p,tmp,'PCM_24')
+  rep['tracks'][path]=dict(**info(tmp),sha256=sha(p),channels=(1 if t.ndim==1 else 2))
+ (OUT/'乐段').mkdir(exist_ok=True)
+ for key,t in music.items():
+  dump(OUT/'乐段'/({'moon':'弦乐','club':'切纸拍','lift':'背面'}[key]+'.wav'),t*gain[:,None],'PCM_24')
+ dump(MASTER,final,'PCM_24')
+ z=load(MASTER)
+ for i,j in GAPS:
+  assert (final[i:j]==ref[i:j,None]).all()
+  err=np.abs(z[i:j]-ref[i:j,None]).max()
+  assert err<1.25e-7
+  rep['protected'].append(dict(out=[i,j],pcm_error=float(err)))
+ rep['pcm']=dict(**info(z),sha256=sha(MASTER),error_vs_float=round(float(lvl(abs(z-final).max())),4))
+ save(OUT/'report.json',rep)
+ print(rep['pcm'])
+if __name__=='__main__':
+ p=argparse.ArgumentParser();p.add_argument('--draft',action='store_true');render(p.parse_args().draft)

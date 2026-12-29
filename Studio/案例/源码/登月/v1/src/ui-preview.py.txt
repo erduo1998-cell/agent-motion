@@ -1,0 +1,11 @@
+from PIL import Image,ImageDraw
+from pathlib import Path
+import sys
+def grid(files,out='ui',w=420,h=280,col=4):
+ res=Image.new('RGB',(w*col,(h+26)*((len(files)+col-1)//col)),'#333e4d');d=ImageDraw.Draw(res)
+ for n,p in enumerate(files):
+  im=Image.open(p);txt=f'{p.stem}   {im.width}x{im.height}';im.thumbnail((w-3,h));x=n%col*w;y=n//col*(h+26);res.paste(im,(x+(w-im.width)//2,y+(h-im.height)//2));d.text((x+10,y+h+3),txt,font_size=15)
+ res.save('preview/'+out+'.jpg',quality=94)
+if __name__=='__main__':
+ P=Path('screen/entry/ui')
+ grid([P/(p+'.png') for p in 'chat work auto menu_top menu_m4 menu_hover selected_input install_command installed srt_request srt_success requirements attach_audio attach_both_bar sent generation_crew'.split()],h=315)

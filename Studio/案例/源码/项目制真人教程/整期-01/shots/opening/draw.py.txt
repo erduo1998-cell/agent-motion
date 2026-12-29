@@ -1,0 +1,180 @@
+"""Opening TL01. Reusable camera, illuminated paths, engraving, the three collaborators."""
+from director.stage import *
+from art.kit import *
+from art.kit import _put,_round,_rgbmix,_fade
+from snow import scene as snow
+from math import sqrt,exp,log
+cv2.setNumThreads(1)
+COLD=(138,211,255)
+PAPER=(239,244,255)
+PERI=(153,160,255)
+APRICOT=(255,172,121)
+PLUM=(163,134,241)
+EMBER=(255,141,118)
+ACCENTS=(GOLD,ICE,LILAC)
+DARK=(25,28,50)
+def at(f,a,b):return out(phase(f,a,b))
+def arc(p):return sin(pi*clamp(p))
+def lerp(a,b,p):return tuple(mix(x,y,p) for x,y in zip(a,b))
+def cubic(points,t):
+ pts=points
+ while len(pts)>1:pts=[lerp(a,b,t) for a,b in zip(pts,pts[1:])]
+ return pts[0]
+def line(k,im,pts,col=WHITE,lw=2,a=1):
+ if a<=0 or len(pts)<2:return
+ s=k.s
+ coords=np.asarray(pts,dtype='f')*s
+ left,top=np.floor(np.min(coords,axis=0)-lw*s-2).astype(int)
+ right,bottom=np.ceil(np.max(coords,axis=0)+lw*s+2).astype(int)
+ x,y=max(0,left),max(0,top)
+ w,h=min(im.width,right)-x,min(im.height,bottom)-y
+ if w<=0 or h<=0:return
+ m=np.zeros((h,w),'uint8')
+ cv2.polylines(m,[np.round((coords-[x,y])*16).astype('int32')],False,255,max(1,round(lw*s)),cv2.LINE_AA,4)
+ _put(im,col,x,y,a,Image.fromarray(m))
+def dot(k,im,x,y,r,col=WHITE,a=1):
+ if a<=0 or r<.1:return
+ k.rect(im,(x-r,y-r,x+r,y+r),r,col,a)
+def spark(k,im,x,y,s=1,col=ICE,a=1):
+ if s<=0 or a<=0:return
+ k.glow(im,x,y,60*s,col,.36*a)
+ k.glow(im,x,y,17*s,col,.67*a)
+ dot(k,im,x,y,3.4*s,WHITE,a)
+def path(k,im,pts,col=WHITE,lw=1.4,a=1,t0=0,t1=1):
+ if a<=0 or t1<=t0:return
+ n=max(1,round(44*(t1-t0)))
+ ps=[cubic(pts,mix(t0,t1,i/n)) for i in range(n+1)]
+ line(k,im,ps,col,lw,a)
+def beam(k,im,pts,p,col=ICE,a=1,tail=.3):
+ if a<=0 or p<=0 or p>=1+tail:return
+ for i in range(6):
+  t1,t0=clamp(p-i*tail/6),clamp(p-(i+1)*tail/6)
+  path(k,im,pts,col,2*i/8+1.8,a*(1-i/6),t0,t1)
+ if p<=1:spark(k,im,*cubic(pts,p),.82,col,a)
+def soft(im,r):
+ if r<.38:return im
+ n=max(1,int(r/2.4))
+ sm=im.resize((max(1,im.width//n),max(1,im.height//n)),RES.BILINEAR) if n>1 else im
+ return sm.filter(ImageFilter.GaussianBlur(r/n)).resize(im.size,RES.BILINEAR)
+def box(cx,cy,w,h):return (cx-w/2,cy-h/2,cx+w/2,cy+h/2)
+def bevel(k,im,b,r,a=1):
+ k.rect(im,b,r,None,a,outline=(248,249,255,108),width=1)
+def title(k,im,txt,x,y,size,fg=WHITE,alpha=1):
+ k.text(im,txt,x+1,y+2,size,INK,'bold','mm',alpha*.43)
+ k.text(im,txt,x,y,size,fg,'bold','mm',alpha)
+def bracket(k,im,b,col=ICE,a=1,p=1,w=2):
+ if a<=0:return
+ x0,y0,x1,y1=b
+ n=min(26,(x1-x0)*.1)*p
+ for x,sx in [(x0,1),(x1,-1)]:
+  for y,sy in [(y0,1),(y1,-1)]:
+   line(k,im,[(x+sx*n,y),(x,y),(x,y+sy*n)],col,w,a)
+def rulebook(k,im,x,y,w,a=1,heading='AGENTS.md',progress=1):
+ if a<=0 or w<4:return
+ h=w*1.18
+ k.paper(im,x,y,w,h,0,a)
+ k.text(im,heading,x-w*.37,y-h*.33,w*.125,INK,'bold','lm',a)
+ for i,width in enumerate((.75,.68,.59,.71,.41)):
+  p=clamp(6*progress-i)
+  if not p:continue
+  X=x-w*.37
+  Y=y+(-.17+i*.12)*h
+  k.rect(im,(X,Y,X+w*width*p,Y+w*.033),w*.02,(101,119,172) if i in (0,3) else (159,172,208),a)
+def thumb(k,im,src,x,y,w,a=1,letters=True):
+ if a<=0 or w<4:return
+ b=box(x,y,w,w*9/16)
+ k.shadow(im,b,w*.037,12,8,.49*a)
+ k.fit(im,src,b,w*.037,a)
+ bevel(k,im,b,w*.037,a)
+ if letters:snowtype(k,im,b,a=a)
+def stamp(k,im,x,y,w,i,a=1):
+ if a<=0 or w<2:return
+ # One optical material in three spectral arrangements, all drawn locally.
+ n=min(round(460*k.s),max(32,round(w*k.s)))
+ ts=_glass(i,min(880,max(336,round(304*k.s))))
+ chip=ts.resize((n,n),RES.LANCZOS)
+ k.paste(im,chip,x,y,a,'mm')
+@lru_cache(9)
+def _glass(i,size):
+ # Half sphere with a curved bevel, internal spun-glass loops and two specular ribbons.
+ y,x=np.mgrid[0:size,0:size].astype('f')/(size/2)-1
+ r=np.hypot(x,y)
+ theta=np.arctan2(y,x)
+ mixc=lambda c,d,u:np.asarray(c,dtype='f')+(np.asarray(d,dtype='f')-np.asarray(c,dtype='f'))*u[...,None]
+ col=[(255,145,77),(75,172,255),(180,118,255)][i]
+ back=[(91,31,50),(22,49,120),(57,22,111)][i]
+ z=np.sqrt(np.clip(1-r*r,0,1))
+ v=np.clip((1-x*.44-y*.82)/2,0,1)
+ c=mixc(back,col,v)
+ def add(cc,p):
+  nonlocal c
+  c+=np.array(cc,dtype='f')*p[...,None]
+ def g(x,b):return np.exp(-(x/b)**2)
+ add(WHITE,g(r-.89,.136)*.29)
+ add(WHITE,g(r-.968,.015)*(.59+.35*np.cos(theta*3)))
+ add(back,-.63*g(r-.786,.11))
+ add(col,.19*g(r-.575,.15))
+ add(WHITE,.45*g(r-.56+.06*np.sin(theta*3),.028))
+ add(col,.16*g(x-.2,.6)*g(y-.55,.22))
+ add(WHITE,.22*g(r-.82,.03)*g(y+.84,.44))
+ # Reflecting lines travel a different length on each facet.
+ for j in range(3):
+  a=2*pi*j/3+i*.31
+  X=x*cos(a)-y*sin(a);Y=x*sin(a)+y*cos(a)
+  d=np.hypot(X/.66,(Y+.17)/.5)
+  shine=.23+.18*np.cos(theta+a)
+  add(WHITE,g(d-1,.028)*shine)
+  add(WHITE,g(d-.87,.11)*(.02+shine*.16))
+ add(WHITE,.11*g(r-.38,.28))
+ add(WHITE,.46*g(r,.24))
+ add(WHITE,.37*g(x+.4,.36)*g(y+.55,.14))
+ add(WHITE,.4*g(x-.56,.26)*g(y-.52,.065))
+ add(WHITE,.42*g(x+.51,.09)*g(y+.7,.072))
+ add(WHITE,.6*g(r-.985,.006))
+ alpha=np.clip((1-r)*size/3,0,1)
+ return Image.fromarray(np.uint8(np.clip(np.dstack([c,alpha*255]),0,255)))
+def chip(k,im,x,y,w,i=1,a=1,glow=.45):
+ if a<=0 or w<2:return
+ col=ACCENTS[i]
+ k.glow(im,x,y,w*1.02,col,a*glow*.47)
+ k.shadow(im,box(x,y,w,w),w/2,max(1,w*.12),w*.11,a*.52)
+ stamp(k,im,x,y,w,i,a)
+def chatmark(k,im,x,y,w,col=ICE,a=1):
+ if a<=0:return
+ k.rect(im,box(x,y,w,.72*w),w*.245,col,a)
+ line(k,im,[(x-w*.25,y+w*.25),(x-w*.29,y+w*.464),(x-w*.08,y+w*.3)],col,w*.108,a)
+ for j in (-1,0,1):dot(k,im,x+w*j*.221,y,w*.058,INK,a*.85)
+def glyph(k,im,x,y,txt,c=WHITE,a=1):
+ k.text(im,txt,x,y,22,c,'medium','mm',a)
+def outline_circle(k,im,x,y,r,col=ICE,a=1,w=1):
+ if r<.5 or a<=0:return
+ k.rect(im,box(x,y,2*r,2*r),r,None,a,outline=col,width=w)
+def cabin_frame(k,im,b,f,p=0,text=1,behind=True,r=14):
+ # The painted gondola physically passes in front of the white letters.
+ x,y,right,bot=b
+ w=round(right*k.s)-round(x*k.s)
+ if w<6:return
+ src=snow.frame(w,p,(f-1000)/30)
+ k.fit(im,src,b,r)
+ bevel(k,im,b,r,.5)
+ if text:
+  snowtype(k,im,b,a=text)
+  if behind and p<.69:
+   X=.745-.44*p
+   Y=.36575-.44772727*X+.055*(X-.305)*(X-.745)
+   sc=w/2880
+   sprite=snow._load('car_lit',w)
+   dx=round(X*w-452*sc);dy=round(Y*src.height-142*sc)
+   patch=src.crop((dx,dy,dx+sprite.width,dy+sprite.height))
+   # Preserve actual snow reflections over the lettering.
+   _put(im,patch,round(x*k.s)+dx,round(y*k.s)+dy,1,sprite.getchannel('A'))
+   snowtype(k,im,b,a=text*.22*(1-u(p,.18,.51)))
+def snowmask_x(factor):
+ return .745-.44*factor
+def focusbox(b):
+ x,y,r,t=b
+ return (mix(x,r,.575),mix(y,t,.10),mix(x,r,.95),mix(y,t,.42))
+def bullet(k,im,x,y,txt,col=ICE,a=1,size=24):
+ dot(k,im,x,y,4,col,a)
+ k.text(im,txt,x+16,y,size,WHITE,'medium','lm',a)
+

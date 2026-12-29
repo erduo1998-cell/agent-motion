@@ -1,0 +1,2 @@
+set -eu
+clang++ -O3 -fobjc-arc -fno-math-errno -std=c++20 -Wno-narrowing -Wno-deprecated-declarations -framework Metal -framework Foundation src/stage.mm -o cache/flight

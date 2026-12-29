@@ -1,0 +1,289 @@
+// The 17:30 tram: open clerestory, maple window frames, trolley poles and conductor.
+Mat carpaint(0xd33822,1),darkred(0x761e19,1),vanilla(0xffdf9b,1),bronze(0xcb8d46,12),rail(0x454853,2),carbon(0x141e27,1),amber(0xffb460,5,3.11),bulb(0xffdd72,5,11.1),tungsten(0xff9a3a,5,2.62),shell(0x295354,1),oak(0xad552c,1),matte(0x2c2325,6);
+void lip(V a,V b,float r,Mat m){stick(a,b,r,m,8);}
+void trimRing(V p,float radius,float gap,Mat m,int count=22){
+ V prev=p+ex*radius;
+ for(int i=1;i<=count;i++){V end=p+rz(ex*radius,i*TAU/count);lip(prev,end,gap,m);prev=end;}
+}
+void rim(float x,float angle,float z){
+ Scope wheel(v(x,.353,z),0,angle);
+ stick(-ez*.112,ez*.13,.367,ash,30);stick(ez*.128,ez*.161,.322,rail,30);
+ stick(ez*.156,ez*.174,.275,matte,24);stick(ez*.168,ez*.208,.133,bronze);
+ trimRing(ez*.21,.099,.019,tin,12);
+ for(int j=0;j<8;j++){
+  Scope rail(z0,0,j*TAU/8);
+  slab(0,.183,.192,.044,.221,.02,ash);ball(v(0,.099,.217),.025,tin,6);
+ }
+}
+void hinge(float x,float y,float z){
+ Scope ho(v(x,y,z));slab(0,0,0,.151,.053,.027,bronze);
+ stick(-ey*.044+ez*.018,ey*.044+ez*.018,.016,bronze,8);
+ for(int i:{-1,1})ball(v(.051*i,0,.016),.012,wireblack,6);
+}
+void seats(float X,float Z,float height,bool driver=false){
+ Scope man(v(X,height,Z),driver?PI/2:rnd(-.48,.71));
+ Mat vest(palette({0x14343d,0x592733,0x2b191d,0x233036,0x3d3034,0x283843}),6),face(palette({0xb4764f,0xc38653,0xd69562},.47),6),hair(0x201e21,6);
+ bool hat=rnd()<.42||driver;
+ ell(ey*.104,v(.197,.28,.126),vest,14,8);
+ cyl(ey*.178,ey*.339,.211,.127,vest,12);
+ stick(ey*.248,ey*.421,.061,face);
+ ell(ey*.464,v(.112,.145,.123),face,14,8);
+ ell(v(0,.531,-.034),v(.122,.121,.119),hair,12,8);
+ ell(v(0,.467,-.071),v(.116,.143,.063),hair,12,8);
+ ell(v(0,.45,.127),v(.019,.024,.037),face,8,6);
+ if(hat){
+  stick(ey*.566,ey*.643,.132,vest,16);
+  ell(v(0,.557,.068),v(.148,.019,.135),carbon,18,5);
+  if(driver)stick(ey*.589,ey*.615,.136,bronze,20);
+ }
+ for(int s:{-1,1}){
+  stick(v(s*.159,.204,0),v(s*.217,.03,.046),.06,vest);
+  if(driver){
+   V a=v(s*.22,.051,.042),b=v(s*.178,.151,.303);
+   stick(a,b,.048,vest);ball(b,.051,face);
+  }
+ }
+}
+void carCab(){
+ // Shell below beltline. The rounded end visible from the right of travel.
+ slab(0,.545,0,11.2,.255,2.51,carbon);slab(0,.782,0,10.96,.308,2.392,matte);
+ slab(0,1.04,0,9.11,.962,2.584,carpaint);
+ slab(0,1.534,0,9.13,.063,2.621,bronze);
+ slab(0,.551,0,8.98,.116,2.68,darkred);
+ slab(0,.487,0,8.94,.026,2.713,bronze);
+ slab(0,2.724,0,11.25,.253,2.58,vanilla);
+ slab(0,2.84,0,11.37,.124,2.697,bronze);
+ slab(0,2.94,0,11.59,.128,2.832,shell);
+ slab(0,2.81,0,10.83,.244,2.18,Mat(0xd75a21,5,1.41));
+ for(int x=-5;x<=5;x++){
+  slab(x,2.703,0,.078,.087,2.26,oak);ell(v(x,2.595,0),v(.169,.082,.169),bulb,12,6);
+ }
+ for(int s:{-1,1}){
+  Scope side(z0,s==1?0:PI);
+  // Inside, benches and grab loops
+  slab(0,1.172,.664,8.04,.21,.55,matte);
+  for(int i=-4;i<=4;i++){
+   float x=.904*i;
+   if(i==2&&s==1){
+     seats(x+.068,.845,1.452);
+     V shoulder=v(x+.182,1.587,.869),wrist=v(x+.25,1.979,1.028),palm=v(x+.27+.051f*sin(9*localTime),2.078,1.072);
+     stick(shoulder,wrist,.041,Mat(0xca532a,1));stick(wrist,palm,.025,Mat(0xad6c44,6));ell(palm,v(.042,.058,.022),Mat(0xdb8d57,6),10,6);
+     for(int j=-2;j<=2;j++)stick(palm+v(.016*j,.016,.005),palm+v(.021*j,.083-.011*abs(j),0),.008,Mat(0xbf7c57,6),5);
+    }else if(i!=-1&&rnd()>.245)seats(x+.134,.702,rnd(1.44,1.721));
+   lip(v(x,2.611,.813),v(x,2.388,.813),.011,matte);
+   trimRing(v(x,2.316,.813),.068,.013,vanilla,9);
+  }
+  for(int i=-4;i<=4;i++){
+   float x=i*.91;
+   Scope pane(ex*x+ez*1.281);
+   // Two part hopper windows with slide-up pane.
+   slab(0,1.563,0,.914,.127,.101,vanilla);
+   slab(0,1.629,0,.916,.047,.177,bronze);
+   slab(0,2.401,0,.916,.063,.116,oak);
+   slab(0,2.642,0,.936,.091,.102,vanilla);
+   for(int a:{-1,1}){
+    slab(a*.428,2.107,0,.082,1.02,.096,oak);
+    slab(a*.452,2.105,.043,.051,1.1,.09,vanilla);
+    slab(a*.371,2.104,.017,.026,.99,.043,bronze);
+   }
+   // Glass reflects the twilight, silhouettes remain in open centre.
+   sq(v(0,2.521,-.019),ex*.387,ey*.081,Mat(0x8e4e38,4));
+   slab(0,2.515,0,.029,.166,.068,oak);
+   sq(v(0,1.76,-.019),ex*.363,ey*.11,Mat(0x283741,3));
+   lip(v(-.374,1.867,.018),v(.374,1.867,.018),.019,bronze);
+   if(i==-4||i==4)sq(v(0,2.182,-.014),ex*.377,ey*.183,Mat(0xe48134,4));
+   slab(0,.638,.025,.911,.018,.022,vanilla);
+   slab(.414,1.062,.021,.018,.805,.017,darkred);
+   for(int j:{-1,1})ball(v(.411,1.043+j*.341,.037),.0128,bronze,6);
+  }
+  slab(0,1.441,1.313,9.11,.036,.012,vanilla);
+  slab(0,1.383,1.314,9.11,.012,.015,vanilla);
+  // Lower central marque and wayfinding sign
+  mark(v(0,1.01,1.338),2.421,.48,Mat(0xffffff,15,1.23),1440,2048,1536,288);
+  for(int a:{-1,1}){
+   mark(v(2.677*a,1.029,1.316),.486,.486,Mat(0xffffff,15,1.21),1536,2496,640,640);
+   for(int i=0;i<3;i++)slab(3.16*a,1.116-.078*i,1.329,.681-.13*i,.039-.004*i,.02,vanilla);
+  }
+  slab(-.51,2.617,1.369,2.115,.411,.051,shell);
+  mark(v(-.51,2.617,1.406),2.07,.39,Mat(0xffffff,15,1.91),0,2352,1300,288);
+  // Sliding doors at opposite ends
+  for(int a:{-1,1}){
+   Scope vestibule(ex*(4.688*a));
+   slab(0,.743,1.04,1.247,.858,.41,matte);
+   slab(0,1.63,1.238,1.141,2.082,.046,darkred);
+   for(int j:{-1,1}){
+    Scope leaf(ex*(.261*j));
+    slab(0,1.35,1.281,.491,1.73,.052,oak);
+    slab(0,1.071,1.306,.421,.899,.031,carpaint);
+    slab(0,1.066,1.328,.348,.81,.022,darkred);
+    slab(0,2.069,1.283,.442,.917,.04,carbon);
+    slab(0,2.056,1.313,.402,.886,.019,Mat(0x613a2f,4));
+    for(int k:{-1,0,1})slab(0,1.969+.244*k,1.33,.431,.015,.025,bronze);
+    lip(v(-j*.13,1.42,1.374),v(-j*.13,1.222,1.374),.016,bronze);
+    hinge(j*.224,1.31,1.341);hinge(j*.224,.727,1.341);
+   }
+   for(int j:{-1,1}){
+    slab(.568*j,1.645,1.281,.121,2.15,.09,vanilla);
+    lip(v(.55*j,1.882,1.41),v(.55*j,.68,1.41),.026,bronze);
+   }
+   slab(0,.443,1.278,1.202,.105,.481,rail);
+   slab(0,.26,1.371,1.26,.095,.419,carbon);
+   slab(0,.297,1.581,1.263,.027,.027,bronze);
+  }
+ }
+ for(int s:{-1,1}){
+  Scope face(z0,s*PI/2);
+  // Curved nose with two flanking windows
+  slab(0,1.034,5.495,1.795,1.011,.485,carpaint);
+  slab(0,1.513,5.727,1.879,.122,.112,bronze);
+  slab(0,1.412,5.747,1.849,.028,.058,vanilla);
+  slab(0,.655,5.74,1.84,.038,.051,vanilla);
+  slab(0,.48,5.718,2.037,.204,.337,carbon);
+  slab(0,.57,5.777,2.104,.037,.27,rail);
+  for(int j:{-1,1}){
+   Scope bevel(v(j*1.102,0,5.524),.779*j);
+   slab(0,1.048,0,.612,1.043,.083,carpaint);
+   slab(0,1.521,.051,.659,.128,.097,bronze);
+   slab(0,1.408,.053,.649,.032,.029,vanilla);
+   slab(0,2.114,.038,.512,1.043,.062,Mat(0x894029,4));
+   slab(0,2.644,.019,.713,.122,.133,vanilla);
+   for(int k:{-1,1})slab(k*.274,2.014,.048,.101,1.32,.122,vanilla);
+   stick(v(0,.854,.017),v(0,.854,.126),.084,bronze,12);
+   ball(v(0,.854,.121),.064,Mat(s==1?0xffcd73:0xff2c1b,5,6.81));
+  }
+  slab(0,2.702,5.528,1.919,.311,.451,vanilla);
+  // Driver console
+  if(s==1){
+   seats(.391,5.147,1.652,true);
+   slab(0,1.462,5.443,1.609,.326,.273,matte);
+   stick(v(-.388,1.566,5.413),v(-.388,1.807,5.413),.053,bronze);
+   stick(v(-.515,1.815,5.413),v(-.256,1.815,5.413),.019,rail);
+  }
+  for(int j:{-1,1}){
+   slab(.858*j,2.09,5.698,.121,1.079,.144,vanilla);
+   slab(.762*j,2.093,5.711,.055,1.063,.04,bronze);
+   slab(.434*j,2.454,5.705,.736,.125,.021,Mat(0x6e4b36,4));
+   slab(.434*j,2.377,5.715,.769,.041,.064,oak);
+   lip(v(.121*j,1.622,5.781),v(.561*j,2.142,5.801),.017,wireblack);
+   lip(v(.147*j,1.756,5.807),v(.716*j,2.246,5.807),.018,wireblack);
+   slab(.837*j,1.614,5.793,.112,.062,.065,bronze);
+   for(int a=0;a<6;a++)slab(.573*j,.849+.067*a,5.747,.296,.032,.025,darkred);
+   stick(v(j*1.23,2.41,5.35),v(j*1.612,2.41,5.51),.019,wireblack);
+   slab(1.593*j,2.329,5.512,.137,.289,.047,wireblack);
+  }
+  slab(0,2.09,5.73,.076,1.068,.091,vanilla);
+  slab(0,2.777,5.77,1.66,.442,.101,forest);
+  mark(v(0,2.774,5.83),1.574,.389,Mat(0xffffff,15,2.21),0,2048,1024,256);
+  // Fresnel lamp, lacquered stripes and works number.
+  stick(v(0,1.044,5.672),v(0,1.044,5.89),.247,carbon,30);
+  stick(v(0,1.044,5.885),v(0,1.044,5.933),.201,bronze,30);
+  ell(v(0,1.044,5.936),v(.166,.166,.062),bulb,32,13);
+  trimRing(v(0,1.044,5.946),.184,.012,bronze,24);
+  for(int j=0;j<7;j++)slab(0,.939+.035*j,5.996,.231,.005,.008,Mat(0xffba52,5,3));
+  mark(v(0,.726,5.78),.252,.117,Mat(0xffffff,15,1.02),3072,2048,640,320);
+  stick(v(0,.354,5.638),v(0,.354,6.089),.071,rail,14);
+  slab(0,.352,6.092,.302,.126,.14,carbon);
+ }
+}
+void undercar(){
+ slab(0,.437,0,8.31,.24,1.57,carbon);
+ for(int x=-4;x<=4;x++)slab(x,.36,0,.731,.32,1.719,ash);
+ for(int s:{-1,1}){
+  Scope axle(z0,s==1?0:PI);
+  for(int side:{-1,1}){
+   float u=3.041*side;
+   for(int j:{-1,1})rim(u+j*.76,localTime*-21.,.768);
+   slab(u,.326,1.009,2.233,.163,.152,carbon);
+   for(int j:{-1,1}){
+    slab(u+.771*j,.334,1.09,.399,.33,.18,rail);
+    ball(v(u+.771*j,.334,1.15),.087,tin,9);
+    for(int i=0;i<5;i++)stick(v(u+.342*j,.191+i*.051,1.1),v(u+.342*j,.215+i*.051,1.1),.094,rail);
+   }
+  }
+ }
+}
+void trolley(){
+ // barrel roof
+ for(int j=0;j<18;j++){
+  float a=(j/18.f-.5f)*1.3f,b=((j+1)/18.f-.5f)*1.3f;
+  V A=v(0,.0,0)+ey*(1.132+2.111*cosf(a))+ez*(2.28*sinf(a));
+  V B=ey*(1.132+2.111*cosf(b))+ez*(2.28*sinf(b));
+  quad(A-ex*5.734,B-ex*5.734,B+ex*5.734,A+ex*5.734,shell);
+  for(int s:{-1,1})quad(v(5.734*s,2.918,A.z),v(5.734*s,2.918,B.z),B+ex*(5.734*s),A+ex*(5.734*s),shell);
+ }
+ slab(0,3.145,0,7.424,.38,1.254,oak);
+ slab(0,3.37,0,7.768,.138,1.49,tin);
+ for(int k=0;k<12;k++){
+  for(int s:{-1,1})slab(k*.591-3.241,3.184,s*.637,.453,.182,.019,Mat(0xa9562a,5,2.2));
+ }
+ for(int i:{-1,1}){
+  slab(i*2.57,3.51,0,1.1,.284,.897,tin);
+  for(int j=0;j<10;j++)slab(i*2.57-.49+j*.101,3.574,.458,.048,.239,.046,rail);
+  stick(v(i*.51,3.429,.307),v(i*.51,3.717,.307),.113,matte,9);
+  lip(v(1.32*i,3.543,.071),v(.12*i,3.674,.022),.04,rail);
+ }
+ V contact=v(-3.673,5.39,0);
+ stick(v(.41,3.641,.093),contact,.036,carbon,9);stick(v(.42,3.623,-.31),contact,.037,rail,9);
+ lip(v(.318,3.71,.143),v(-1.27,4.341,.082),.016,tin);ball(contact,.074,wireblack);
+ wire(contact,v(-5.36,2.83,0),.36,.014,wireblack);
+}
+void viaduct(){
+ for(int j=-3;j<=3;j++){
+  float u=j*15.691;
+  Scope section(ex*u);
+  slab(0,-.497,0,15.7,.378,4.78,ash);
+  slab(0,-.741,0,15.667,.117,4.901,bronze);
+  slab(0,-1.102,0,15.723,.672,4.303,Mat(0x183436,6));
+  for(int s:{-1,1}){
+   slab(0,-.11,s*.838,15.74,.194,.086,rail);slab(0,-.035,s*.837,15.739,.053,.147,tin);
+   slab(0,-.178,s*2.27,15.68,.187,.196,forest);
+   for(int i=-12;i<=12;i++){
+    float x=i*.626;
+    slab(x,-.849,s*2.32,.061,.66,.079,carbon);
+    slab(x,-1.437,s*2.246,.102,.701,.103,wireblack);
+    slab(x,-.315,0,.223,.21,3.841,matte);
+    ball(v(x,-.806,2.399),.031,bronze,6);
+   }
+   // Near running rail on top of the stonework
+   slab(0,-.213,s*2.31,15.67,.074,.199,tin);
+   for(int i=-6;i<=6;i++)slab(i*1.172,.14,s*2.268,.061,.844,.062,wireblack);
+   slab(0,.476,s*2.26,15.75,.049,.068,rail);
+   slab(0,.196,s*2.26,15.82,.022,.027,carbon);
+   {Scope wall(v(0,-1.436,s*2.053),s==1?0:PI);
+    slab(0,-4,0,15.71,8,.94,Mat(0x122d34,6));
+    {Scope stonework(-ey*4.93);arc(12.381,4.431,.618,.412,Mat(0x695a4b,6));}
+   }
+  }
+  slab(-7.849,-6,0,2.08,11.9,4.7,Mat(0x4a3c2d,6));slab(-7.849,-1.93,0,2.81,.72,5.,Mat(0x8c7366,6));
+  stick(v(-6.911,-1.,-2.289),v(-6.911,6.81,-2.289),.094,ash);
+  stick(v(-6.911,5.551,-2.289),v(-6.911,5.551,.84),.053,tin);
+  lip(v(-6.911,6.709,-2.289),v(-6.911,5.556,.71),.025,wireblack);
+  for(int i=0;i<5;i++)stick(v(-6.911,5.462+i*.08,-1.538),v(-6.911,5.49+i*.08,-1.538),.096,chalk);
+  wire(v(-6.922,6.49,-1.59),v(8.78,6.49,-1.59),.42,.016,carbon);
+  wire(v(-6.922,6.71,-2.27),v(8.78,6.71,-2.27),.721,.021,wireblack);
+ }
+ lip(v(-50,5.391,0),v(50,5.391,0),.018,ash);
+ lip(v(-50,5.819,-1.899),v(50,5.819,-1.899),.012,carbon);
+}
+void tram(){
+ float t=localTime,d=t-1;float railHeight=5.15,driverX=d*7.63-1.239;
+ V eye=v(13.11+d*4.285,6.589-.21*d,13.472-.83*d);
+ V center=v(.97+d*5.453,7.184-.119*d,.0);
+ watch(eye,center,.415,v(-.414,.113,-.916),2.66,15.9-d*2.14,.085,.0091,1.096,-.0173);
+ cam.post=q(.34,.126,.032,.749);
+ sunbox(v(driverX,7.37,0),13.);
+ V bulbWorld=v(driverX+5.992f,railHeight+1.053f,0);
+  V sight=bulbWorld-eye;
+  cam.control.y=.5f+.5f*dot(sight,cam.rxTan.xyz)/(cam.rxTan.w*dot(sight,cam.fwdShot.xyz));
+  cam.control.z=.5f-.5f*dot(sight,cam.uyTan.xyz)/(cam.uyTan.w*dot(sight,cam.fwdShot.xyz));
+ terrain();
+ sq(v(0,-.029,-288),ex*1400,ez*924,Mat(0xffffff,19));
+ village();
+ {Scope tower(v(-49.9,2.842,-99.1),.293);slab(0,-8,0,11.5,16,11.5,stoneColor());minaret();}
+ {Scope port(v(0,0,-18));mooring();}
+ {Scope pier(ey*railHeight);
+  viaduct();
+  Scope coach(v(driverX,.0082+sin(t*28.53f)*.006,0),0,.00074*sin(t*23.71f),.0015*sin(t*16.27f));
+  undercar();carCab();trolley();
+ }
+}

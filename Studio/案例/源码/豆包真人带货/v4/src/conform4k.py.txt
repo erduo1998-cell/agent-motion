@@ -1,0 +1,112 @@
+"""Closed-GOP picture inserts and sample-locked AAC repairs for the V4 master."""
+from export_4k import *
+import argparse,tempfile,shlex
+D=Path('edit/patches')
+D.mkdir(exist_ok=True)
+PLAN=Path('edit/合版.json')
+AAC=Path('edit/配音-锁定.m4a')
+if not AAC.is_file():AAC=Path('edit/配音.m4a')
+def probe(f,s='v',hashes=False):
+ return json.loads(sp.check_output(['ffprobe','-v','error','-select_streams',s+':0','-show_entries','packet=pts,dts,duration,flags'+(',data_hash' if hashes else ''),*(['-show_data_hash','sha256'] if hashes else []),'-of','json',f]))['packets']
+def extra(f):
+ return json.loads(sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=extradata','-show_data','-of','json',f]))['streams'][0]['extradata']
+def plan():
+ original=probe(CC)
+ assert len(original)==N
+ kf=[i for i,z in enumerate(original) if 'K' in z['flags']]+[N]
+ assert all(z['dts']==(i-2)*1000 and z['duration']==1000 for i,z in enumerate(original))
+ old=load('../v3/'+str(catalog))
+ new=load(catalog)
+ def states(doc):
+  v=[None]*N
+  for r in doc['states']:
+   if 'file' in r:v[r['start']:r['end']]=[(r['sha256'],tuple(r['position']))]*(r['end']-r['start'])
+  return v
+ patch=np.array([a!=b for a,b in zip(states(old),states(new))])
+ logo=load('review/图层逐帧-v3.json')['art/logo.png']
+ for a,b in logo:patch[a-2:b+2]=True
+ assert 'art/logo.png' not in load('review/图层逐帧-v4.json')
+ parts=[]
+ for a,b in zip(kf,kf[1:]):
+  assert original[a]['pts']==a*1000
+  assert sorted(z['pts'] for z in original[a:b])==[i*1000 for i in range(a,b)]
+  if patch[a:b].any():
+   if parts and parts[-1][1]==a:parts[-1][1]=b
+   else:parts.append([a,b])
+ video=[]
+ for start,end in parts:
+  path=D/f'{start:05}-{end:05}.mp4'
+  video.append(dict(start=start,end=end,path=str(path)))
+ assert len(video)>1
+ # For the audio use identical AAC packets to select join points, including the overlap window.
+ aa=probe(CC,'a',True);bb=probe(AAC,'a',True)
+ assert len(aa)==len(bb)==13830
+ for x,y in zip(aa,bb):
+  assert all(x[k]==y[k] for k in ('pts','dts','duration','flags'))
+ eq=[x['data_hash']==y['data_hash'] for x,y in zip(aa,bb)]
+ audio=[]
+ for r in load('edit/旁白替换.json'):
+  a=r['first']//1024-2;b=r['through']//1024+5
+  assert not all(eq[a:b])
+  # Each transition has identical AAC overlapped frames on both sides of the switching point.
+  while not all(eq[a-1:a+1]):a-=1
+  while not all(eq[b-1:b+1]):b+=1
+  if audio and a<=audio[-1]['end']:audio[-1]['end']=b
+  else:audio.append(dict(start=a,end=b))
+ assert min(z['start'] for z in audio)*1024>64.4*48000
+ assert max(z['end'] for z in audio)*1024<224*48000
+ spec=dict(video=video,audio=audio,v3=str(CC),aac=str(AAC),mp4=str(MASTER),voice_digest=digest(AAC),catalog=digest(catalog))
+ save(PLAN,spec)
+ print('picture',parts,'requested',patch.sum(),'render',sum(b-a for a,b in parts),'total',N)
+ print('audio',[[round((z[k]-1)*1024/48000,3)for k in ['start','end']] for z in audio])
+def check_part(path,a,b):
+ rows=probe(path)
+ assert len(rows)==b-a and rows[0]['flags'][0]=='K'
+ assert all(z['dts']==(i-2)*1000 and z['duration']==1000 for i,z in enumerate(rows))
+ assert sorted(z['pts'] for z in rows)==[i*1000 for i in range(b-a)]
+ assert extra(path)==extra(CC),(extra(path),extra(CC))
+def encode(parts):
+ assert not MASTER.exists()
+ plan=load(PLAN); assert digest(catalog)==plan['catalog']
+ p=Film();begin=time.monotonic();nf=0
+ for r in plan['video']:
+  a=r['start'];b=r['end'];dest=Path(r['path'])
+  if parts and a not in parts:continue
+  if dest.is_file():
+   check_part(dest,a,b);print('already rendered',dest);continue
+  with tempfile.TemporaryDirectory(dir=D) as tmp:
+   tmp=Path(tmp);v=tmp/'clip.mp4'
+   flag=['-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv',
+    '-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0',
+    '-video_track_timescale','48000','-movie_timescale','48000','-movflags','+faststart+write_colr']
+   ff=['ffmpeg','-v','error','-nostdin','-n','-f','rawvideo','-framerate',str(F),'-pixel_format','rgba','-video_size',f'{W}x{H}','-i','pipe:0',
+    '-an','-map_metadata','-1','-filter_threads','4','-vf','scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd,format=yuv420p,setsar=1',
+    '-fps_mode','passthrough','-c:v','libx264','-preset','veryfast','-crf','13.5','-profile:v','high','-threads','10',
+    '-g','96','-maxrate','118M','-bufsize','200M','-pix_fmt','yuv420p',*flag,str(v)]
+   w=sp.Popen(ff,stdin=sp.PIPE)
+   try:
+    for sc in SCENES:
+     aa=max(sc['first_frame'],a);bb=min(sc['end_frame'],b)
+     if aa>=bb:continue
+     for f in range(aa,bb):
+      arr=render(p,f,sc.get('samples',2))
+      assert arr.shape==(H,W,4)
+      assert w.stdin.write(arr.data)==W*H*4
+      nf+=1
+      if nf%96==0:print('frame',f,'count',nf,'fps',round(nf/(time.monotonic()-begin),2),flush=True)
+     p.purge()
+   finally:
+    w.stdin.close();rc=w.wait()
+   assert rc==0
+   if extra(v)!=extra(CC):
+    vv=tmp/'tag.mp4'
+    sp.run(['ffmpeg','-v','error','-nostdin','-n','-i',v,'-map','0:v','-c:v','copy',*flag,vv],check=True)
+    v=vv
+   check_part(v,a,b)
+   v.replace(dest)
+   print('finished',a,b,dest.stat().st_size,'elapsed',round(time.monotonic()-begin,2),flush=True)
+ print('rendered',nf,flush=True)
+if __name__=='__main__':
+ if sys.argv[1]=='plan':plan()
+ if sys.argv[1]=='encode':encode([int(k) for k in sys.argv[2:]])
+

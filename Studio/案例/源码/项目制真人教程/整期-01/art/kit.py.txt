@@ -1,0 +1,465 @@
+"""Shared drawing primitives for 项目制 01.  All public distances are 960x720 units."""
+from __future__ import annotations
+from math import cos, sin, radians, floor, ceil, pi, hypot, exp
+from functools import lru_cache
+from pathlib import Path
+import numpy as np
+import cv2
+from PIL import Image, ImageDraw, ImageColor, ImageFont, ImageFilter, ImageChops, ImageOps
+cv2.setNumThreads(1)
+
+WHITE=(249,249,253)
+INK=(24,29,51)
+MUTED=(188,193,219)
+ICE=(164,217,255)
+GOLD=(255,201,144)
+LILAC=(202,185,255)
+MINT=(150,235,208)
+CN='/Applications/VideoFusion-macOS.app/Contents/Resources/canvas_agent/resources/motion-graphic/assets/fonts/SourceHanSansCN-Medium.ttf'
+REG='/Applications/MiniMax Design.app/Contents/Resources/app-resources/fonts/NotoSansCJKsc-Regular.otf'
+LAT='/Applications/Adobe After Effects 2026/Plug-ins/Effects/mochaAE/Resources/mochaui/Mocha AE.app/Contents/Resources/fonts/Inter-UI-{}.ttf'
+RES=Image.Resampling
+
+def clamp(p,lo=0.,hi=1.): return min(hi,max(lo,p))
+def mix(a,b,p): return a+(b-a)*p
+def phase(t,start,end): return clamp((t-start)/(end-start)) if end!=start else float(t>=end)
+def ease(p):
+    p=clamp(p)
+    return p*p*(3-2*p)
+def out(p): return 1-(1-clamp(p))**4
+def _io(t,a,b): return ease(phase(t,a,b))
+def _out(t,a,b): return out(phase(t,a,b))
+def _color(c): return ImageColor.getrgb(c) if isinstance(c,str) else tuple(map(int,c))
+def _rgb(c): return _color(c)[:3]
+def _rgbmix(a,b,p): return tuple(round(mix(x,y,p)) for x,y in zip(_rgb(a),_rgb(b)))
+def _alpha(c):
+    x=_color(c)
+    return x[3]/255 if len(x)>3 else 1.
+def _fade(mask,a):
+    if a>=.9999:return mask
+    return mask.point(_lut(round(clamp(a)*255)))
+@lru_cache(256)
+def _lut(a): return [round(x*a/255) for x in range(256)]
+def _put(im,src,px,py,alpha=1,mask=None):
+    """Integer-pixel alpha-over, preserving the alpha of RGBA destinations."""
+    alpha=clamp(alpha)
+    if alpha<=0: return
+    px,py=round(px),round(py)
+    if isinstance(src,Image.Image):
+        w,h=src.size
+        if px>=im.width or py>=im.height or px+w<=0 or py+h<=0:return
+        if src.mode=='RGBA':
+            side=src.getchannel('A')
+            mask=ImageChops.multiply(side,mask) if mask is not None else side
+        if mask is None and alpha>=1:
+            im.paste(src,(px,py))
+            return
+        if mask is None:mask=Image.new('L',src.size,255)
+        mask=_fade(mask,alpha)
+        if im.mode=='RGBA':
+            obj=src.copy() if src.mode=='RGBA' else src.convert('RGBA')
+            obj.putalpha(mask)
+            im.alpha_composite(obj,(px,py))
+        else: im.paste(src,(px,py),mask)
+    else:
+        if mask is None:return
+        if px>=im.width or py>=im.height or px+mask.width<=0 or py+mask.height<=0:return
+        mask=_fade(mask,alpha*_alpha(src))
+        color=_rgb(src)
+        if im.mode=='RGBA':
+            obj=Image.new('RGBA',mask.size,color)
+            obj.putalpha(mask)
+            im.alpha_composite(obj,(px,py))
+        else:im.paste(color,(px,py,px+mask.width,py+mask.height),mask)
+def _off(a,w,h):
+    return (0 if a[0]=='l' else -w if a[0]=='r' else -w/2, 
+            0 if a[1]=='t' else -h if a[1]=='b' else -h/2)
+def _weight(w):
+    if isinstance(w,(int,float)): return 'black' if w>=850 else 'bold' if w>=600 else 'medium' if w>=450 else 'regular'
+    return str(w).lower()
+@lru_cache(75)
+def _font(size,weight,lat=False):
+    name=LAT.format(weight.capitalize()) if lat else (REG if weight=='regular' else CN)
+    if not Path(name).is_file(): name=CN if Path(CN).is_file() else REG
+    return ImageFont.truetype(name,max(2,size),layout_engine=ImageFont.Layout.BASIC)
+@lru_cache(650)
+def _type_mask(txt,px,weight,spacing):
+    """A modest oversampling grid controls stroke expansion and optical centering."""
+    aa=4 if px<=46 else 3 if px<=125 else 2 if px<=265 else 1
+    lat=txt.isascii() and Path(LAT.format('Medium')).is_file()
+    s=px*aa
+    f=_font(s,weight,lat)
+    sw=0 if lat else round(s*({'bold':.010,'black':.020,'heavy':.020}.get(weight,0)))
+    if spacing:
+        bounds=[f.getbbox(c,stroke_width=sw) for c in txt]
+        top=min(b[1] for b in bounds)
+        bot=max(b[3] for b in bounds)
+        kerning=spacing*aa
+        widths=[f.getlength(c) for c in txt]
+        w=sum(widths)+(len(txt)-1)*kerning
+        x0=min(bounds[0][0],-sw)
+        x1=max(w, w-widths[-1]+bounds[-1][2])
+    else:
+        x0,top,x1,bot=f.getbbox(txt,stroke_width=sw)
+        w=f.getlength(txt)
+    pad=max(2,aa)
+    raw=Image.new('L',(max(1,ceil(x1-x0)+2*pad),max(1,ceil(bot-top)+2*pad)))
+    d=ImageDraw.Draw(raw)
+    if spacing:
+        x=pad-x0
+        for c,advance in zip(txt,widths):
+            d.text((round(x),pad-top),c,fill=255,font=f,stroke_width=sw)
+            x+=advance+kerning
+    else:d.text((pad-x0,pad-top),txt,fill=255,font=f,stroke_width=sw)
+    bbox=raw.getbbox()
+    if not bbox:return Image.new('L',(1,1)), w/aa
+    raw=raw.crop(bbox)
+    if aa>1:raw=raw.resize((max(1,round(raw.width/aa)),max(1,round(raw.height/aa))),RES.LANCZOS)
+    return raw,w/aa
+@lru_cache(56)
+def _round(w,h,r,border=0):
+    if r<=0 and border<=0:return Image.new('L',(w,h),255)
+    aa=4 if w*h < 110000 else 2 if w*h<800000 else 1
+    raw=Image.new('L',(w*aa,h*aa))
+    d=ImageDraw.Draw(raw)
+    d.rounded_rectangle((0,0,w*aa-1,h*aa-1),radius=max(0,r*aa),fill=255 if not border else 0,outline=255,width=max(1,round(border*aa)))
+    return raw.resize((w,h),RES.LANCZOS) if aa>1 else raw
+def _gradient(w,h,colors,angle=90):
+    return _gradient_cached(w,h,tuple(_rgb(c) for c in colors),round(angle,2)) if w*h<360000 else _gradient_make(w,h,colors,angle)
+@lru_cache(16)
+def _gradient_cached(w,h,cols,a):return _gradient_make(w,h,cols,a)
+def _gradient_make(w,h,colors,angle):
+    if len(colors)==1:return Image.new('RGB',(w,h),_rgb(colors[0]))
+    a=radians(angle)
+    x,y=cos(a),sin(a)
+    cols=np.array([_rgb(c) for c in colors],dtype=np.float32)
+    if abs(x)<1.e-6 or abs(y)<1.e-6:
+        n=h if abs(x)<1.e-6 else w
+        u=np.linspace(0,len(cols)-1,n,dtype='f')
+        if x+y<0:u=u[::-1]
+        line=np.stack([np.interp(u,np.arange(len(cols)),c) for c in cols.T],-1).round().astype('uint8')
+        return Image.fromarray(line.reshape((-1,1,3) if abs(x)<1.e-6 else (1,-1,3))).resize((w,h),RES.NEAREST)
+    dw,dh=min(w,240),min(h,240)
+    ramp=(np.linspace(0,w,dw,dtype='f')[None,:]*x+np.linspace(0,h,dh,dtype='f')[:,None]*y)
+    ramp=(ramp-ramp.min())/max(1.e-6,float(np.ptp(ramp)))*(len(cols)-1)
+    table=np.stack([np.interp(ramp,np.arange(len(cols)),c) for c in cols.T],-1).round().astype('uint8')
+    return Image.fromarray(cv2.resize(table,(w,h),interpolation=cv2.INTER_LINEAR))
+@lru_cache(24)
+def _shade(w,h,r,blur):
+    p=ceil(blur*2.85)
+    factor=min(1.,6/max(1.,blur))
+    W,H=max(1,round((w+2*p)*factor)),max(1,round((h+2*p)*factor))
+    a=Image.new('L',(W,H))
+    q=round(p*factor)
+    ImageDraw.Draw(a).rounded_rectangle((q,q,max(q,W-q-1),max(q,H-q-1)),radius=round(r*factor),fill=255)
+    a=a.filter(ImageFilter.GaussianBlur(blur*factor))
+    if factor<1:a=a.resize((w+2*p,h+2*p),RES.BILINEAR)
+    return a,p
+@lru_cache(22)
+def _halo(r):
+    size=min(144,2*r)
+    xx=np.linspace(-1,1,size,dtype='f')
+    rr=xx[:,None]**2+xx[None,:]**2
+    lum=np.maximum(0,(np.exp(-rr*4.5)-.011)*258)
+    return Image.fromarray(lum.round().astype('uint8')).resize((2*r,2*r),RES.BILINEAR)
+
+class Kit:
+    def __init__(self,scale=1):
+        self.s=float(scale)
+        self.W,self.H=round(960*self.s),round(720*self.s)
+        self.size=(self.W,self.H)
+        self._room=None
+    def _box(self,box):
+        a,b,c,d=[round(float(v)*self.s) for v in box]
+        return a,b,max(1,c-a),max(1,d-b)
+    def layer(self): return Image.new('RGBA',self.size,(0,0,0,0))
+    def bg(self,t=0):
+        if self._room is None:
+            Y,X=np.mgrid[0:720:3,0:960:3].astype('f')
+            def wash(x,y,rx,ry,col,tilt=0):
+                return (np.exp(-((X-x+tilt*(Y-y))/rx)**2-((Y-y)/ry)**2)[:,:,None]*np.array(col,dtype='f'))
+            base=np.zeros((*Y.shape,3),dtype='f')+(8,8,18)
+            base+=wash(519,254,453,322,(12,14,24),.19)
+            base+=wash(136,301,207,155,(38,21,10),-.13)
+            base+=wash(109,323,75,70,(31,22,10),-.1)
+            base+=wash(83,322,32,36,(20,13,6))
+            base+=wash(928,352,175,250,(42,19,72),-.26)
+            base+=wash(874,481,191,107,(15,13,28),.76)
+            base+=wash(807,52,272,297,(20,11,40),.27)
+            base+=wash(485,530,362,95,(4,7,21),.5)
+            base+=wash(768,261,214,440,(6,7,16),-.16)
+            base+=wash(370,301,119,290,(-9,-7,-7),-.3)
+            base+=wash(602,691,634,229,(-6,-6,-11))
+            layers=[wash(69,343,249,191,(12,8,6)),wash(949,392,220,209,(13,8,21),.54),wash(597,221,276,254,(5,5,11))]
+            self._room=(base.astype('f'),layers)
+        base,(a,b,c)=self._room
+        table=base+a*sin(t*.42)+b*sin(t*.29+.6)+c*cos(t*.3+.4)
+        if not hasattr(self,'_noise'):
+            rng=np.random.default_rng(197)
+            self._noise=(rng.normal(0,.85,(self.H,self.W,1)).round().clip(-3,3)+4).astype(np.uint8)
+            self._noise=np.repeat(self._noise,3,axis=2)
+        small=(table-3.5).clip(0,255).astype('uint8')
+        arr=cv2.resize(small,self.size,interpolation=cv2.INTER_LINEAR)
+        cv2.add(arr,self._noise,dst=arr)
+        return Image.fromarray(arr)
+    def paste(self,im,src,x=0,y=0,alpha=1,anchor='lt'):
+        dx,dy=_off(anchor,*src.size)
+        _put(im,src,self.s*x+dx,self.s*y+dy,alpha)
+        return im
+    def _textmask(self,txt,size,weight,tracking=0):
+        return _type_mask(str(txt),max(1,round(size*self.s)),_weight(weight),round(tracking*self.s,3))
+    def text(self,im,txt,x,y,size,color=WHITE,weight='medium',anchor='lm',alpha=1,tracking=0):
+        if alpha<=0 or not str(txt):return im
+        m,_=self._textmask(txt,size,weight,tracking)
+        dx,dy=_off(anchor,*m.size)
+        _put(im,color,x*self.s+dx,y*self.s+dy,alpha,m)
+        return im
+    def tw(self,txt,size,weight='medium',tracking=0):
+        return self._textmask(txt,size,weight,tracking)[1]/self.s if str(txt) else 0
+    def rich(self,im,runs,x,y,size,weight='medium',anchor='lm',alpha=1):
+        runs=list(runs)
+        widths=[self.tw(txt,size,weight) for txt,color in runs]
+        x+=_off(anchor,sum(widths),0)[0]
+        for (txt,color),w in zip(runs,widths):
+            lead=str(txt)[:len(str(txt))-len(str(txt).lstrip())]
+            self.text(im,txt,x+self.tw(lead,size,weight),y,size,color,weight,'l'+anchor[1],alpha)
+            x+=w
+        return im
+    def rect(self,im,box,r,fill,alpha=1,outline=None,width=1):
+        x,y,w,h=self._box(box)
+        radius=min(round(r*self.s),min(w,h)//2)
+        if fill is not None and alpha>0:_put(im,fill,x,y,alpha,_round(w,h,radius))
+        if outline is not None and alpha>0:_put(im,outline,x,y,alpha,_round(w,h,radius,max(.25,width*self.s)))
+        return im
+    def gradient(self,im,box,colors,r=0,alpha=1,angle=90):
+        x,y,w,h=self._box(box)
+        _put(im,_gradient(w,h,colors,angle),x,y,alpha,_round(w,h,round(r*self.s)) if r else None)
+        return im
+    def shadow(self,im,box,r=24,blur=20,dy=9,alpha=.32,color=(3,5,16)):
+        if alpha<=0:return im
+        x,y,w,h=self._box(box)
+        m,pad=_shade(w,h,round(r*self.s),max(.1,round(blur*self.s,2)))
+        _put(im,color,x-pad,y+round(dy*self.s)-pad,alpha,m)
+        return im
+    def panel(self,im,box,r=24,light=True,alpha=1):
+        if alpha<=0:return im
+        x,y,w,h=self._box(box)
+        self.shadow(im,box,r,22,12,.38*alpha)
+        self.shadow(im,box,r,4,2,.15*alpha)
+        # Frost in premultiplied color, with a narrow pearl bevel.
+        if im.mode=='RGB':
+            tmp=im.crop((x,y,x+w,y+h)).resize((max(1,w//8),max(1,h//8)),RES.BILINEAR)
+            tmp=tmp.filter(ImageFilter.GaussianBlur(2.2*self.s)).resize((w,h),RES.BILINEAR)
+            _put(im,tmp,x,y,.92*alpha,_round(w,h,round(r*self.s)))
+        cols=('#fffdfb','#f6f8ff','#e7eafa') if light else ('#383b53','#25293f','#26223f')
+        self.gradient(im,box,cols,r,(.97 if light else .87)*alpha,74)
+        self.rect(im,box,r,None,alpha,outline=(255,255,255,172 if light else 42),width=.85)
+        return im
+    def fit(self,im,src,box,r=0,alpha=1,mode='cover'):
+        if alpha<=0:return im
+        x,y,w,h=self._box(box)
+        sx,sy=w/src.width,h/src.height
+        if mode=='cover':
+            z=max(sx,sy)
+            a,b=(src.width-w/z)/2,(src.height-h/z)/2
+            tile=src.resize((w,h),RES.BICUBIC,(max(0,a),max(0,b),min(src.width,src.width-a),min(src.height,src.height-b)))
+        elif mode=='contain':
+            z=min(sx,sy)
+            cw,ch=max(1,round(src.width*z)),max(1,round(src.height*z))
+            tile=src.resize((cw,ch),RES.BICUBIC)
+            x+=(w-cw)//2;y+=(h-ch)//2;w,h=cw,ch
+        else:tile=src.resize((w,h),RES.BICUBIC)
+        _put(im,tile,x,y,alpha,_round(w,h,round(r*self.s)) if r else None)
+        return im
+    def glow(self,im,x,y,r,color=ICE,alpha=.55):
+        if alpha<=0 or r<=0:return im
+        R=max(1,round(r*self.s))
+        _put(im,color,round(x*self.s)-R,round(y*self.s)-R,alpha,_halo(R))
+        return im
+    def focus(self,im,box,r=18,blur=7,dim=.35,alpha=1,feather=10):
+        """Optical rack focus: leave the subject clear and soften/darken its surroundings."""
+        if alpha<=0:return im
+        x,y,w,h=self._box(box)
+        m=Image.new('L',im.size)
+        m.paste(_round(w,h,round(r*self.s)),(x,y))
+        inv=ImageOps.invert(_blur_mask(m,feather*self.s))
+        if blur>0:
+            f=max(1,round(blur*self.s/2))
+            small=im.resize((max(1,im.width//f),max(1,im.height//f)),RES.BILINEAR)
+            soft=small.filter(ImageFilter.GaussianBlur(blur*self.s/f)).resize(im.size,RES.BILINEAR)
+            im.paste(soft,(0,0),_fade(inv,alpha))
+        if dim>0:_put(im,(8,10,23),0,0,dim*alpha,inv)
+        return im
+    def cursor(self,im,x,y,press=0,alpha=1):
+        if alpha<=0:return im
+        p=clamp(press)
+        if p>0:self.glow(im,x,y,52-19*p,ICE,p*.56*alpha)
+        self.paste(im,_pointer(round(self.s*(1-.13*p),3)),x-8*(1-.13*p),y-8*(1-.13*p),alpha)
+        return im
+    def paper(self,im,x,y,w,h,angle=0,alpha=1):
+        if alpha<=0 or min(w,h)<=0:return im
+        W,H=max(1,round(w*self.s)),max(1,round(h*self.s))
+        obj=_paper(W,H)
+        if angle:obj=obj.rotate(angle,resample=RES.BICUBIC,expand=True)
+        self.paste(im,obj,x,y,alpha,'mm')
+        return im
+    def folder(self,im,x,y,w,openness=1,label='',alpha=1):
+        if alpha<=0 or w<=0:return im
+        W=max(4,round(self.s*w))
+        p=round(clamp(openness),3)
+        obj=_poster(W,p) if p in (0.,1.) and W<=586 else _folder(W,p)
+        self.paste(im,obj,x,y,alpha,'mm')
+        if label:
+            fs=w*min(.094,.68/max(1,len(label)))
+            self.text(im,label,x,y+w*(.075+.08*clamp(openness)),fs,INK,'bold','mm',alpha*.89)
+        return im
+    def title(self,im,name,t,duration,focus=None):
+        from .titles import draw_title
+        return draw_title(self,im,name,t,duration,focus)
+    def pdsa(self,im,t,focus='S',alpha=1,cx=480,cy=308,scale=1):
+        from .titles import draw_pdsa
+        return draw_pdsa(self,im,t,focus,alpha,cx,cy,scale)
+
+@lru_cache(16)
+def _pointer(factor):
+    a=factor*4
+    obj=Image.new('RGBA',(max(1,round(49*a)),max(1,round(55*a))))
+    m=Image.new('L',obj.size)
+    poly=[(8,8),(9,38),(17.5,31),(23,43.5),(29,40.5),(23.2,28.5),(35,27)]
+    p=[(round(x*a),round(y*a)) for x,y in poly]
+    d=ImageDraw.Draw(m)
+    d.polygon(p,255);d.line(p+[p[0]],255,width=max(1,round(a*3.6)),joint='curve')
+    _put(obj,(3,5,16),0,2*a,.55,m.filter(ImageFilter.GaussianBlur(2.7*a)))
+    _put(obj,WHITE,0,0,1,m)
+    ImageDraw.Draw(obj).polygon(p,(18,21,39,255))
+    return obj.resize((max(1,round(obj.width/4)),max(1,round(obj.height/4))),RES.LANCZOS)
+
+@lru_cache(14)
+def _paper(w,h):
+    rad=max(1,round(min(w,h)*.045))
+    p=max(2,round(min(w,h)*.16))
+    im=Image.new('RGBA',(w+2*p,h+2*p))
+    m=_round(w,h,rad)
+    sh=Image.new('L',im.size)
+    sh.paste(m,(p,p+round(p*.31)))
+    _put(im,(3,7,24),0,0,.39,sh.filter(ImageFilter.GaussianBlur(.33*p)))
+    _put(im,(185,195,220),p,p+max(1,round(.011*p*10)),1,m)
+    _put(im,_gradient(w,h,('#fffefa','#fbfbfd','#f2f5ff','#dadff2'),66),p,p,1,m)
+    _put(im,WHITE,p,p,.91,_round(w,h,rad,max(1,round(p*.035))))
+    return im
+
+def _path(shape,coords,s=1,ox=0,oy=0):
+    # Absolute polyline / quadratic / cubic segments. Edges sampled before downsampling.
+    pts=[coords[0]]
+    for seg in coords[1:]:
+        x,y=pts[-1]
+        if len(seg)==2:pts.append(seg);continue
+        steps=14
+        if len(seg)==4:
+            a,b,c,d=seg
+            for i in range(1,steps+1):
+                u=i/steps;v=1-u
+                pts.append((v*v*x+2*u*v*a+u*u*c,v*v*y+2*u*v*b+u*u*d))
+        elif len(seg)==6:
+            a,b,c,d,e,f=seg
+            for i in range(1,steps+1):
+                u=i/steps;v=1-u
+                pts.append((v**3*x+3*u*v*v*a+3*v*u*u*c+u**3*e,v**3*y+3*u*v*v*b+3*v*u*u*d+u**3*f))
+    m=Image.new('L',shape)
+    ImageDraw.Draw(m).polygon([(round(ox+s*x),round(oy+s*y)) for x,y in pts],255)
+    return m
+def _border(m,px):
+    if px<.2:return Image.new('L',m.size)
+    n=max(1,round(px))
+    arr=np.asarray(m)
+    edge=cv2.subtract(arr,cv2.erode(arr,np.ones((n*2+1,n*2+1),np.uint8)))
+    return Image.fromarray(edge)
+def _blur_mask(m,sigma):
+    if sigma<=.45:return m
+    f=min(1,4/sigma)
+    if f==1:return m.filter(ImageFilter.GaussianBlur(sigma))
+    m2=m.resize((max(1,round(m.width*f)),max(1,round(m.height*f))),RES.BILINEAR)
+    return m2.filter(ImageFilter.GaussianBlur(sigma*f)).resize(m.size,RES.BILINEAR)
+def _pg(im,m,cols,ang=90,alpha=1):
+    b=m.getbbox()
+    if not b:return
+    x0,y0,x1,y1=b
+    _put(im,_gradient(x1-x0,y1-y0,cols,ang),x0,y0,alpha,m.crop(b))
+
+@lru_cache(24)
+def _poster(w,p):
+    # A cached high-detail master keeps long camera pushes from rebuilding every leaf.
+    master=_cover_master(p)
+    shape=(max(1,round(w*1.39)),max(1,round(w*1.21)))
+    return master.resize(shape,RES.BICUBIC)
+@lru_cache(2)
+def _cover_master(p):
+    return _folder(590,p)
+@lru_cache(12)
+def _folder(w,p):
+    # A single rig: tabbed back, spaced inlay, three physical leaves, prismatic front.
+    target_w=round(w*1.39)
+    target_h=round(w*1.21)
+    k=min(4,max(1,ceil(610/w)))
+    s=w*k/1000
+    size=(target_w*k,target_h*k)
+    ox,oy=size[0]/2,size[1]/2
+    obj=Image.new('RGBA',size)
+    def path(coords):return _path(size,coords,s,ox,oy)
+    def put(col,m,a=1,dy=0,dx=0,blur=0):
+        _put(obj,col,s*dx,s*dy,a,_blur_mask(m,s*blur))
+    def light(x,y,r,c,a,m):
+        R=max(2,round(r*s))
+        hl=Image.new('L',size)
+        hl.paste(_halo(R),(round(ox+x*s)-R,round(oy+y*s)-R))
+        put(c,ImageChops.multiply(m,hl),a)
+    by=-361-17*p
+    back=path([(-460,304),(-463,by+68),(-463,by,-395,by),(-166,by),(-125,by,-98,by+32),(-65,by+66),(-46,by+86,-13,by+86),(398,by+86),(460,by+86,460,by+150),(451,304),(450,360,394,360),(-393,360),(-459,360,-460,304)])
+    sh=path([(-410,280),(410,280),(410,366),(-410,366)])
+    put('#070820',sh,.38,32,0,53)
+    put('#060924',back,.50,28,0,43)
+    _pg(obj,back,['#fff4d9','#ffc48b','#c9604a','#81527a'],73)
+    _pg(obj,_border(back,7*s),['#fff9e8','#ffda99','#8f5b81'],68,.97)
+    put('#ffebcb',_border(back,2.1*s),.9)
+    light(-409,-367,336,'#fffff2',.58,back)
+    for i in range(3):
+        left=[-425,-408,-404][i]
+        right=[399,424,431][i]
+        y=[-244,-219,-196][i]+[1,5,7][i]-[97,65,30][i]*p
+        tilt=[-59,43,4][i]*p
+        leftTop=y-tilt;rightTop=y+tilt
+        if i==0:left+=p*24
+        if i==1:right-=p*19
+        m=path([(left,235),(left,leftTop+31),(left,leftTop,left+33,leftTop+tilt*.07),
+                (right-35,rightTop-tilt*.07),(right,rightTop,right,rightTop+34),
+                (right,235),(left,235)])
+        put('#45436d',m,.38,-7,-3,15)
+        cols=[['#f2f1ff','#e7e0ff','#beb0d8'],['#fffdfa','#f7f6fe','#c5cfec'],['#f9ffff','#e1eeff','#aec1e0']][i]
+        _pg(obj,m,cols,62+i*21)
+        _pg(obj,_border(m,4.5*s),['#fffefa','#f9fbff','#b5bbd1'],88)
+        if i==2:
+            light(255,-199,212,'#ffffff',.83,m)
+            # A faint edge where the document disappears under the sleeve.
+            edge=path([(-385,-129),(392,-126),(394,227),(-380,229)])
+            put('#95bfd5',edge,.16,-2,0,14)
+    l=-470-22*p;r=-l
+    t=-232+132*p
+    bottom=355+12*p
+    cover=path([(-432,bottom-48),(l,t+68),(l-6,t,l+60,t),
+                (5,t),(43,t,71,t-22),(107,t-51),(130,t-70,164,t-70),
+                (r-61,t-70),(r+8,t-70,r,t-1),(433,bottom-49),
+                (427,bottom,371,bottom),(-371,bottom),(-426,bottom,-432,bottom-48)])
+    put('#282850',cover,.19,0,0,38)
+    put('#27264a',cover,.22,-8,1,10)
+    put('#5658a5',cover,1,8)
+    _pg(obj,cover,['#dcf6ff','#a8d7fd','#98b4f5','#9e90e4'],69,.988)
+    light(-462,t-36,683,'#fff8ef',.53,cover)
+    light(482,t-79,477,'#e0fbff',.46,cover)
+    light(-339,bottom,558,'#4a98e5',.45,cover)
+    light(398,bottom+43,375,'#9764d3',.43,cover)
+    # A gently rolled lip with a 3-colour Fresnel edge.
+    _pg(obj,_border(cover,11*s),['#ffffff','#cdefff','#a7bbf6','#8268c2'],83,.65)
+    _pg(obj,_border(cover,5.5*s),['#ffffff','#eefcff','#bcdafa','#9fa3e2'],81,.94)
+    _pg(obj,_border(cover,2.3*s),['#fffffc','#d0edff','#816abb'],90,.93)
+    if k>1:obj=obj.resize((target_w,target_h),RES.LANCZOS)
+    return obj

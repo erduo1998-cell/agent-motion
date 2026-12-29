@@ -1,0 +1,32 @@
+"""Review markers use exact display frames. Thumbnails come from the clean master."""
+from pack import *
+from concurrent.futures import ThreadPoolExecutor
+chapters=[
+(0,1.68,'吃点好的','眼睛跟着衣服转，红点推开画面'),
+(288,7.43,'服装混剪','20 秒只听音乐、脚步和衣料'),
+(1248,28.73,'从成片回到商品','讲解回来，音乐收低'),
+(2903,63.57,'进入工作模式','第一组提示词与上传'),
+(4207,98.9,'拆解摄影提示词','人物、场景、拍法'),
+(5625,134.6,'镜头与光线','广角、巴士与直打闪光'),
+(7736,176.12,'挑选分镜','八张选五张，再补特写'),
+(8940,192.91,'银扣在哪一边','对照原图，回到对话修正'),
+(10335,223.93,'从分镜到运镜','第三组提示词与生成'),
+(10953,244.09,'风吹过再撩发','慢看动机，原速看动作'),
+(12566,266.13,'桥下摘镜','完整原片与同期声音'),
+(13288,282.23,'体验与收尾','配乐回到走秀主题')]
+root=Path('plan/看片');root.mkdir(exist_ok=True)
+def cap(arg):
+ i,pos,w=arg
+ out=root/('片头.jpg' if i<0 else f'{i:02}.jpg')
+ run(['-threads',3,'-ss',f'{pos:.6f}','-i',cleanfile,'-an','-frames:v','1','-vf',f'scale={w}:-2:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt601,format=yuvj444p','-q:v',2,'-threads',1,out])
+def page():
+ txt=Path('src/review-template.html').read_text()
+ movies=[str(mainfile),str(cleanfile)]
+ assert all(Path(p).is_file() for p in movies)
+ Path('审片.html').write_text(txt.replace('CHAPTER_DATA',json.dumps(chapters,ensure_ascii=False)).replace('MOVIE_PATHS',json.dumps(movies,ensure_ascii=False)))
+if __name__=='__main__':
+ page()
+ if '--html-only' in sys.argv:sys.exit(0)
+ with ThreadPoolExecutor(3) as p:list(p.map(cap,[(-1,28.73,1440)]+[(i,pos,264) for i,(frame,pos,title,line) in enumerate(chapters)]))
+ save('plan/看片/章节.json',chapters)
+

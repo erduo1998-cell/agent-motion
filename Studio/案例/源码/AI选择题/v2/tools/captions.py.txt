@@ -1,0 +1,42 @@
+"""核时码、同版画面状态和三份 SRT。"""
+import sys,re
+sys.path.insert(0,'src')
+from assemble import *
+from collections import Counter
+import numpy as np
+states=json.load(open('captions/Alpha/画面状态与测宽.json'))['states']
+cues=json.load(open('edit/双语提示点.json'))
+ranges=json.load(open('edit/画面区间.json'))
+intake=json.load(open('edit/旁白区间.json'))
+assert ranges['narration_ranges']==intake['narration_ranges']
+m=np.zeros(N,'i');r=np.zeros(N,'i');p=np.zeros(N,'i')
+for x,y in ranges['narration_ranges']:m[x:y]=1
+for a,b in ranges['ink_ranges']:p[a:b]=1
+for c in cues:r[c['start']:c['end']]+=1
+assert np.array_equal(m,r)
+pt=0;cnt=Counter()
+for a,b,c,ink,flag in states:
+ assert a==pt and b>a
+ pt=b;cnt[ink if c else 'blank']+=b-a
+ if not c:assert not m[a:b].any()
+ else:
+  assert c in cues and c['start']<=a<b<=c['end'] and m[a:b].all()
+  assert ((p[a:b]==0)==(ink=='white')).all()
+assert pt==N
+def stamp(f):
+ t=round(f*1000/60);h,v=divmod(t,3600000);m,v=divmod(v,60000);s,v=divmod(v,1000)
+ return f'{h:02}:{m:02}:{s:02},{v:03}'
+for lang in ['中文','英文','中英']:
+ sr=Path('delivery/字幕/AI选择题-v2-4K60-'+lang+'.srt').read_text(encoding='utf-8-sig')
+ blocks=sr.strip().split('\n\n');assert len(blocks)==len(cues)
+ for i,(block,c) in enumerate(zip(blocks,cues),1):
+  n,t,*text=block.splitlines()
+  expected=([c['zh']] if lang!='英文' else [])+([c['en']] if lang!='中文' else [])
+  assert int(n)==i and text==expected,(lang,i,text)
+  assert t==stamp(c['start'])+' --> '+stamp(c['end']),(i,t,stamp(c['start']))
+def probealpha():
+ v,=probe(ALPHA)['streams']
+ assert (int(v['nb_frames']),v['width'],v['height'],v['avg_frame_rate'])==(N,3840,2880,'60/1')
+ return [v['codec_name'],v['profile'],v['pix_fmt'],v['width'],v['height'],v['avg_frame_rate'],int(v['nb_frames'])]
+out={'cues':len(cues),'frames':N,'states':len(states),'srt_count':3,'duration_by_ink_frames':cnt,'vo_frames':int(m.sum()),'alpha':probealpha()}
+write('review/字幕检查.json',out);print(out)

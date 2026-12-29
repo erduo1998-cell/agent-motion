@@ -1,0 +1,50 @@
+"""Timecode is in exact 60 Hz beats throughout the second cut.
+The source rig was animated in its own seconds; 'clock' samples that rig at every new exposure.
+No rendered source frames are retimed. The miniature projected film has its own 60 Hz frame clock.
+"""
+from pathlib import Path
+import json,sys,bisect
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'edit'))
+import sync
+N=sync.N;FPS=60
+def voice(f):return sync.time(f)
+anchors=[(0,0),(23.9,voice(23.9)),(24.32,voice(24.32)),
+ (29.8,voice(29.80)),(31.036,voice(30.036)),
+ (37.2,voice(36.2)),(38.782,voice(36.782)),
+ (53.738,voice(51.738)),(54.2,voice(52.2)),
+ (77.8,voice(75.8)),(78.5,4143/60),(87.35,(4143+449)/60),
+ (87.396,voice(76.896)),(106.061,voice(95.561)),(108.,voice(96.)),
+ (157.202,voice(145.202)),(158.28,voice(145.68)),(168.50,voice(155.90)),(169.83,voice(156.33)),
+ (182.45,voice(168.95)),(182.76,159.76),(183.,160.15),(184.2,160.95),(185.26,161.35),(185.52,voice(172.02)),
+ (206.17,voice(192.67)),(207.378,voice(193.078)),(210.40,voice(196.10)),(213.,N/60)]
+assert all(a<c and b<d for (a,b),(c,d) in zip(anchors,anchors[1:]))
+def remap(t,idx):
+ j=max(0,min(len(anchors)-2,bisect.bisect_right([a[idx] for a in anchors],t)-1))
+ a,b=anchors[j],anchors[j+1];k=1-idx
+ return a[k]+(t-a[idx])*(b[k]-a[k])/(b[idx]-a[idx])
+def clock(t):return remap(t,1)
+def sec(r):return remap(r,0)
+def frame(r):return round(sec(r)*60)
+def stamp(r):return frame(r)/60
+if __name__=='__main__':
+ A=json.loads((ROOT/'plan/action_clock.json').read_text())
+ events={k:[*(round(stamp(t),6) for t in v[:-1]),v[-1]] for k,v in A.items()}
+ events.update({
+  'desks':[0,.4,'左右人物同位眼神的匹配剪辑，替代坐下'],
+  'typing1':[.8,1.2,'左右两只手各按一下键，实按时刻'],
+  'tiles':[*[round((96+i*8)/60,6) for i in range(8)],'工时格八连击，组合成一个音乐手势'],
+  'digits1':[2.8,3.2,3.6,4.0,'翻片，末次收入到位'],
+  'free':[*[round(20.45+14*i/60,6) for i in range(6)],'六格时光反照，一次向右的跳动'],
+  'bell1':[1595/60,'提示金属音一，音乐负责，两人留在光里'],
+  'bell2':[1983/60,'提示金属音二，音乐负责，光移向观众的座位'],
+  'city':[*[round((4143+f)/60,6) for f in [0,100,200,300,400]],'镜头穿过海港，电车、雨伞、雨鞋和纸船，最后是片名'],
+  'puddle':[74.3,'雨靴入水'],
+  'light':[91.08,91.48,92.39,93.95,'四周灯光熄灭，拉开至一束舞台光，雨收远，等观众'],
+  'punct':[145.8,146.2,146.566667,146.9,147.2,'句点四次分身，接到琴键/电脑'],
+  'stack':[160.15,160.55,160.95,'间奏三次文件落桌'],
+  'typing2':[147.2,150.533333,'键盘跟进'],
+  'typing3':[161.35,round(stamp(188.62),6),'键盘跟进，音乐回落']})
+ (ROOT/'plan/events.json').write_text(json.dumps(events,ensure_ascii=False,indent=1))
+ (ROOT/'plan/动画变速.json').write_text(json.dumps(anchors,indent=1))
+ for k,v in events.items():print(k,*v[:-1])

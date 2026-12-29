@@ -1,0 +1,113 @@
+"""Staging at the lectern. A matching folder lip lets each object physically tuck into it."""
+from .draw import *
+from .technical import engraved,film,pane,audio_bars
+from art.kit import _put,_path
+from art.titles import _numeral,_paste_center,_badge,_initial
+
+def with_lip(k,im,x,y,w,draw,name='',a=1):
+ # The return of the blue sleeve. Crop the shared drawing above its cover, insert the leaves, restore it.
+ k.folder(im,x,y,w,1,label=name,alpha=a)
+ x0,y0,x1,y1=box(x,y+.115*w,w,.577*w)
+ x0=max(0,round(x0*k.s));y0=max(0,round(y0*k.s))
+ x1=min(k.W,round(x1*k.s));y1=min(k.H,round(y1*k.s))
+ if x1<=x0 or y1<=y0:
+  draw()
+  return
+ patch=im.crop((x0,y0,x1,y1))
+ draw()
+ border=_path(patch.size,[(-431,306),(-490,-32),(-497,-99,-432,-99),
+                          (5,-99),(43,-99,71,-121),(107,-150),(130,-169,164,-169),
+                          (431,-169),(500,-169,491,-100),(432,308),
+                          (426,366,370,366),(-370,366),(-425,366,-431,306)],
+                        w*k.s/1000,x*k.s-x0,y*k.s-y0)
+ _put(im,patch,x0,y0,a,border)
+def chapter(k,im,x,y,num,q=1,a=1,mini=False):
+ # The same three folded numerals and bevels return at every chapter title.
+ if a<=0:return
+ name=('为什么','怎么搭','怎么改')[num-1]
+ dim=73 if mini else 107
+ size=36 if mini else 44
+ hue=ACCENTS[num-1]
+ x1=x-(64 if mini else 78)
+ k.glow(im,x1,y,87,hue,a*.10)
+ _paste_center(k,im,_numeral(num,round(dim*k.s)),x1,y+17*(1-q),(.8+.2*q),a,12*(1-q))
+ for j,ch in enumerate(name):
+  p=u(q,.07*j,.8+.1*j)
+  xx=x+(-6 if mini else -7)+(size+1)*j
+  _paste_center(k,im,_badge(ch,round(size*k.s),num if j==2 else 0),xx+18*(1-p),y+12*(1-p),.91+.09*p,p*a,0)
+def announcement(k,f,live):
+ if f<2492:
+  if f<2298:
+   im=crop(live,1+.038*u(f,2212,2298),480,225)
+   if f<2222:k.glow(im,226,315,150,GOLD,.24*(1-u(f,2212,2222)))
+  elif f<2407:
+   im=crop(live,1.166+.023*u(f,2298,2399),486,152)
+  else:im=live.copy()
+  if f>=2407:
+   # Both palms slide the last technical signifiers away, before they are fully spoken.
+   for j,(x,y,name,co) in enumerate([(166,271,'代码树',GOLD),(789,213,'Git',ICE),(789,321,'版本库',LILAC)]):
+    p=u(f,2407+j*3,2430+j*2)
+    q=u(f,2445+j*3,2479+j*3)
+    X=x+(-1 if j==0 else 1)*295*q
+    Y=y+82*(1-p)-28*q
+    engraved(k,im,X,Y,name,.95*p*(1-q),.85-.09*q,.27*(1-j)+.62*q,co)
+  if f>=2474:
+   im=transfer(k,im,k.bg(f/30),phase(f,2474,2492),mode='swipe')
+  if f<2477:return im
+ else:im=k.bg(f/30)
+ # As a real hand gestures outward, enter the portfolio. Its objects share the poster's colours.
+ enter=at(f,2477,2516)
+ settle=u(f,2552,2632)
+ chapter_drop=u(f,2612,2657)
+ fw=291+54*settle-65*chapter_drop
+ fx=480
+ fy=454+206*(1-enter)-104*settle+46*chapter_drop
+ body=u(f,2478,2507)
+ if body<=0:return im
+ k.glow(im,fx,fy,313,ICE,.11*body)
+ def leaves():
+  for j in [0,2,1]:
+   start=2487+15*j
+   p=at(f,start,start+49)
+   q=u(f,2560+11*j,2606+11*j)
+   if p<=0:continue
+   X=480+(j-1)*274*p*(1-q)
+   y0=fy-68
+   Y=mix(y0,[242,182,245][j],p)
+   Y=mix(Y,fy-55,q)-23*arc(q)
+   alpha=u(f,start,start+20)*(1-u(q,.83,1))
+   w=(197 if j!=1 else 214)*(.48+.52*p)*(1-.20*q)
+   if j==0:
+    rulebook(k,im,X,Y,w*.75,alpha,'需求',at(f,start+4,start+42))
+   elif j==1:
+    k.paper(im,X,Y,w+18,w*.5625+20,0,alpha)
+    thumb(k,im,pic('snow_02_after',round(307*k.s)),X,Y,w,alpha)
+   else:
+    film(k,im,X,Y-20,w+40,alpha)
+    audio_bars(k,im,X-w/2-18,Y+16,w+36,35,alpha,at(f,start+7,start+35))
+   if 0<p<1:
+    k.glow(im,X,Y,91,WHITE,.16*arc(p))
+ with_lip(k,im,fx,fy,fw,leaves,'项目',body)
+ if f>=2618:
+  # Three evenly spaced chapter addresses share one cable and the same central portfolio.
+  q=at(f,2618,2696)
+  ps=[(136,237),(282,209),(545,209),(826,237)]
+  path(k,im,ps,LILAC,1.4,.52,0,q)
+  beam(k,im,ps,phase(f,2619,2692)*1.23,ICE,.86)
+  for j,(x,y) in enumerate([(193,149),(480,125),(767,149)]):
+   hit=2649+16*j
+   p=at(f,hit-13,hit+9)
+   if p<=0:continue
+   a=u(f,hit-13,hit)
+   doty=(233 if j!=1 else 216)
+   dot(k,im,x,doty,5,ACCENTS[j],a)
+   k.glow(im,x,doty,54,ACCENTS[j],a*.45)
+   chapter(k,im,x,y,j+1,p,a)
+   q1=phase(f,hit-3,hit+22)
+   outline_circle(k,im,x,doty,4+19*out(q1),ACCENTS[j],arc(q1)*.57,1.5)
+ if f>=2704:
+  q=u(f,2704,2717)
+  im=soft(im,q*6*k.s)
+  k.glow(im,226,315,210,GOLD,.22*q)
+ return im
+

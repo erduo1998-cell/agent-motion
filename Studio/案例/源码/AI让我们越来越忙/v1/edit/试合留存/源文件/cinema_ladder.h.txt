@@ -1,0 +1,107 @@
+#pragma once
+// A four-rise, telescoping A-frame. Local +Z is the climbing side.
+// Base at centre of floor; a height of 1.26 in the open position.
+// "open" spreads the two halves, "extend" slides the graduated stiles.
+namespace Cinema {
+inline float ladderTop(float open=1,float extend=1){
+ const float k=.435f+.565f*clamp(extend),d=.390f*clamp(open);
+ return .060f+k*sqrtf(1.2f*1.2f+.390f*.390f-d*d);
+}
+inline V ladderStep(int index,float open=1,float extend=1){
+ float f=clamp(index*.25f),h=ladderTop(open,extend),k=.435f+.565f*clamp(extend);
+ return v(0,h*f,index==4?0:.050f+.390f*clamp(open)*k*(1.f-f));
+}
+// Legs aligned to the hinge pin. Positions are also used by the grip solver.
+inline V ladderLeg(int side,int front,float f,float open=1,float extend=1){
+ float k=.435f+.565f*clamp(extend);
+ return v(side*.315f,mix(.026f,ladderTop(open,extend)-.034f,f),front*(.050f+.390f*clamp(open)*k*(1.f-f)));
+}
+inline void aiBadge(M m,bool detailed=true){
+ // "AI" is bent from the same pair of rails that make the prop.
+ Mat ink(0x92f7f7,.31,.13,ENAMEL,1.68),jade(0x095b68,.36,.32,ENAMEL,.19);
+ block(m,O,v(.226,.108,.019),jade,.009);
+ if(!detailed){block(m,Z*.012f,v(.111,.024,.006),ink);return;}
+ for(float s:{1.f,-1.f})beam(m,v(-.03+s*.031,-.033,.011),v(-.03,.032,.011),.013,.005,ink,.002);
+ block(m,v(-.03,-.010,.011),v(.043,.010,.005),ink);
+ block(m,v(.034,0,.011),v(.014,.068,.005),ink);
+ for(int j:{-1,1})block(m,v(.034,.029*j,.011),v(.041,.010,.005),ink);
+ for(int j:{-1,1})ball(m,v(j*.093,0,.009),.0056,bright,tinyID);
+}
+// Each leaf pivots on the edge of its bottom face. The two outside edges
+// drive the small articulated AI badges, which remain upright throughout.
+inline float badgeZ(float p){
+ float angle=1.4f*(1-p);
+ return .047f*sin(angle)+.2075f*cos(angle)+.012f;
+}
+inline void ladder(M m,float open=1,float extend=1,bool detailed=true,bool showMark=true){
+ const float p=clamp(open),k=clamp(extend),h=ladderTop(p,k);
+ const Mat honey(0xf6ad3f,.32,.31,ENAMEL,.09),railYellow(0xffc460,.29,.4,ENAMEL,.124);
+ const Mat boot(0x132633,.49,.13,LEATHER),pivot(0xa17b4d,.23,.71,METAL),tread(0xf7d792,.42,.32,METAL,.07),rib(0x774429,.34,.53,METAL),stepTip(0xd57f29,.37,.44,METAL,.12);
+ for(int side:{-1,1}){
+  for(int face:{-1,1}){
+   V bottom=ladderLeg(side,face,0,p,k),top=ladderLeg(side,face,1,p,k);
+   V dir=norm(top-bottom);
+   if(detailed){
+    for(int j=0;j<4;j++){
+     V a=mix(bottom,top,float(j)*.25f),b=mix(bottom,top,(j+1.f)*.25f);
+     float rw=.062f-.004f*j;
+     beam(m,a,b+dir*.005f,rw,rw,honey,.006);
+     beam(m,a+X*side*(rw*.5f),b+X*side*(rw*.5f),.003,.015,railYellow);
+     beam(m,a-dir*.009f,a+dir*.029f,rw+.010,rw+.009,j==0?boot:pivot,.004);
+    }
+   }else{
+    beam(m,bottom,top,.058,.058,honey,.005);
+   }
+   block(m,bottom+Y*.006f,v(.083,.064,.085),boot,detailed?.008:0);
+  }
+  M cap=m*T(side*.315,h-.048,0)*Rz(PI*.5f);
+  cyl(cap,O,.083,.084,stepTip,rodID);
+  cyl(cap,Y*(-side*.047f),.051,.014,boot,rodID);
+  cyl(cap,Y*(-side*.059f),.029,.013,bright,pinID);
+  if(detailed){
+   block(cap,v(0,-side*.066,0),v(.006,.002,.032),rib);
+   V front=ladderLeg(side,1,.435,p,k)+X*(side*.033f),back=ladderLeg(side,-1,.435,p,k)+X*(side*.033f);
+   float l=.277f*(.435f+.565f*k);
+   V mid=.5f*(front+back)-Y*sqrtf(max(0.f,l*l-sq(front.z)));
+   beam(m,back,mid,.021,.033,pivot,.003,X);beam(m,front,mid,.021,.033,pivot,.003,X);
+   for(auto point:{back,mid,front})cyl(m*T(point)*Rz(PI*.5f),O,.024,.027,bright,pinID);
+  }
+ }
+ // The treads narrow as they stack. Their anti-slip leading edges stay visible.
+ for(int j=1;j<=3;j++){
+  V q=ladderStep(j,p,k);
+  float depth=mix(.081f,.131f,p);
+  block(m,q-Y*.024f,v(.615,.048,depth),tread,detailed?.008:0);
+  if(detailed){
+   block(m,q+v(0,-.025,depth*.5f),v(.555,.017,.006),stepTip,.002);
+   for(int i=-1;i<=1;i++)block(m,q+v(0,0,i*depth*.233),v(.522,.003,.011),rib,.001);
+  }
+ }
+ for(int j:{1,3}){
+  V q=ladderStep(j,p,k);q.z*=-1;
+  block(m,q-Y*.022f,v(.617,.041,.047),stepTip,detailed?.005:0);
+ }
+ // A safety platform, split along its axis and folded down when stowed.
+ for(float z:{-1.f,1.f}){
+  float tilt=1.40f*(1-p);
+  M top=m*T(0,h,z*.047f*sinf(tilt))*Rx(z*tilt);
+  block(top,v(0,-.023,z*.104),v(.718,.046,.207),honey,detailed?.008:0);
+  block(top,v(0,-.006,z*.100),v(.559,.014,.175),boot,detailed?.006:0);
+  if(detailed)for(int i=1;i<=4;i++)block(top,v(0,0,z*(.02+i*.031)),v(.501,.004,.009),steel,.001);
+ }
+ if(showMark&&(detailed||p>.1f)){
+  float offset=badgeZ(p);
+  for(int z:{1,-1}){
+   if(z<0&&!detailed)continue;
+   M panel=m*T(0,h-.065,z*offset)*Ry(z<0?PI:0);
+   if(detailed){
+    float lip=.204f*sinf(1.4f*(1-p))+.012f;
+    for(int b:{-1,1}){
+     rod(panel,v(b*.087,.036,-.009),v(b*.087,.065-lip,-.021),.006,oldBrass,pinID);
+    }
+   }
+   aiBadge(panel,detailed);
+  }
+ }
+}
+}

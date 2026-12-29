@@ -1,0 +1,16 @@
+// 从纸框内缘的四个实际投影点恢复门洞，并在移动边界做亚像素采样。
+ if(mode>=100){
+   int kind=mode/100;
+   mode=mode%100;
+   float2 q=v.pos.xy*float2(1600.,1200.)/u.dim.xy;
+   float2 pts[4]={a.crop.xy,a.crop.zw,a.mask.xy,a.mask.zw};
+   float dist=1e6;
+   for(int j=0;j<4;j++){
+     float2 d=normalize(pts[(j+1)%4]-pts[j]);
+     float2 r=q-pts[j];
+     dist=min(dist,r.y*d.x-r.x*d.y);
+   }
+   if(dist<-.85)discard_fragment();
+   weight*=smoothstep(-.48,.48,dist*u.dim.x/1600.);
+   crop=0.;mask=float4(0.,0.,float(kind-1),0.);
+ }

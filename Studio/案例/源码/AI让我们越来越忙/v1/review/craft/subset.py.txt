@@ -1,0 +1,20 @@
+from PIL import Image,ImageDraw
+from pathlib import Path
+import json,sys
+frames=list(map(int,sys.argv[2:]))
+d=Path('review/craft')
+states=json.loads(Path('captions/轨道/画面状态与测宽.json').read_text())['states']
+c=3;h=128
+sheet=Image.new('RGB',(512*c,(h+16)*((len(frames)+c-1)//c)))
+ink=ImageDraw.Draw(sheet)
+cache={}
+for i,f in enumerate(frames):
+ idx=next(i for i,(a,b,*_) in enumerate(states) if a<=f<b)
+ if idx not in cache:
+  path=Path('review/words/4K')/f'{idx:05d}.png'
+  cache[idx]=Image.open(path).convert('RGBA').resize((512,384),Image.Resampling.LANCZOS)
+ bg=Image.open(d/'move'/f'f{f:05d}.jpg').convert('RGBA')
+ bg.alpha_composite(cache[idx])
+ x=i%c*512;y=i//c*(h+16)
+ sheet.paste(bg.crop((0,384-h,512,384)),(x,y));ink.text((x+3,y+h),str(f),fill='white')
+sheet.save(d/(sys.argv[1]+'.jpg'),quality=96)

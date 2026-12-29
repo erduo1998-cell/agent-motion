@@ -1,0 +1,6 @@
+#!/bin/zsh
+set -euo pipefail
+# Each repeated frame in 中英字幕 Alpha.mov was checked for byte equality in states.py.
+# Restrict compositing to the strip containing every pixel of all 153 letters, plus a wide margin.
+ffmpeg -nostdin -v error -stats_period 6 -progress qa/合字进度.txt -hwaccel videotoolbox -i 'edit/时间机器·底片.mp4' -threads 4 -i 'edit/合字缓存.mov' -filter_complex '[1:v]crop=2496:320:672:2560,format=yuva420p[sub];[0:v][sub]overlay=672:2560:format=yuv420:alpha=straight:repeatlast=1[v]' -map '[v]' -an -c:v hevc_videotoolbox -b:v 94M -tag:v hvc1 -g 90 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -video_track_timescale 60000 -movflags +faststart -n 'edit/时间机器·双语画面.mp4'
+ffprobe -v error -select_streams v -show_entries stream=width,height,r_frame_rate,nb_frames,pix_fmt,duration,codec_tag_string -of json 'edit/时间机器·双语画面.mp4' | tee qa/合字.json

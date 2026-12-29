@@ -1,0 +1,43 @@
+# Local 512px timing witnesses only. The master uses Metal and the original alpha track directly.
+import subprocess as sp
+import json
+import cv2 as cv
+import numpy as np
+from pathlib import Path
+from PIL import Image
+base=Path("review/craft")
+states=json.loads(Path("captions/轨道/画面状态与测宽.json").read_text())['states']
+i=0
+show={1932,2045,2200,2283,2329,2454,2569,2694,2815,2923,3027,3341,
+      3428,3516,3588,3641,3665,3689,3751,3835,3948,4091,4155,4251,
+      4276,4414,4438,4462,4531,4649,4702,4726,4750,4774,4798,4821,
+      4860,4928,5100,5212,5267,5320,5366,5447,5674,5740,5812,5853}
+screen=base/"points";screen.mkdir(exist_ok=True)
+alpha=None
+for a,b,name in [(1932,3428,"剪辑台A-票根"),(3428,4702,"剪辑台B-停顿"),(4702,5880,"剪辑台C-片场")]:
+ assert b-a<1800
+ path=base/(name+".mp4")
+ proc=sp.Popen(["ffmpeg","-v","error","-nostdin","-f","rawvideo","-framerate","60","-video_size","512x384","-pixel_format","bgr24","-i","-","-i","mix/终混.wav",
+  "-filter_complex",f"[0:v]scale=512:384:out_color_matrix=bt709,format=yuv420p[v];[1:a]atrim=start_sample={a*800}:end_sample={b*800},asetpts=PTS-STARTPTS[a]",
+  "-map","[v]","-map","[a]","-c:v","libx264","-threads","4","-preset","fast","-crf","15","-color_primaries","bt709","-colorspace","bt709","-color_trc","bt709","-c:a","aac","-b:a","192k","-movflags","+faststart","-n",str(path)],stdin=sp.PIPE)
+ try:
+  for f in range(a,b):
+   frame=cv.imread(str(base/"move"/f"f{f:05d}.jpg"))
+   while f>=states[i][1]:
+    i+=1;alpha=None
+   if alpha is None:
+    path_overlay=Path("review/words/4K")/f"{i:05d}.png"
+    pic=Image.open(path_overlay).convert('RGBA').resize((512,384),Image.Resampling.LANCZOS)
+    rgba=np.array(pic,dtype=np.uint16)[330:]
+    alpha=rgba[:,:,3:]
+    rgb=rgba[:,:,:3][:,:,::-1]*alpha
+   frame[330:]=(frame[330:]*(255-alpha)+rgb+127)//255
+   proc.stdin.write(frame.tobytes())
+   if f in show:cv.imwrite(str(screen/f'f{f:05d}.jpg'),frame,[cv.IMWRITE_JPEG_QUALITY,96])
+ finally:
+  proc.stdin.close();assert proc.wait()==0
+ info=json.loads(sp.check_output(["ffprobe","-v","error","-show_entries","stream=codec_name,width,height,r_frame_rate,pix_fmt,duration,nb_frames","-of","json",str(path)]))
+ assert int(info["streams"][0]["nb_frames"])==b-a
+ assert abs(float(info["streams"][1]["duration"])-(b-a)/60)<1/60
+ print(name,a,b,info,flush=True)
+

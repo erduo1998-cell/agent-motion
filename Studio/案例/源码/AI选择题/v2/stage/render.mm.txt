@@ -1,0 +1,60 @@
+// 立体场景直接共用合成器的 device、queue 和纹理编号。独立深度通道和环境遮蔽。
+struct Asset3 {id<MTLBuffer> v,idx;int count;};
+static unordered_map<int,Asset3> mesh;
+static id<MTLTexture> geoColor,geoDepth;
+static id<MTLRenderPipelineState> shapes,occlude;
+static id<MTLDepthStencilState> readDepth,writeDepth;
+extern "C" int initModel(const char *code){
+ @autoreleasepool{
+ NSError *error=nil;
+ auto lib=[dev newLibraryWithSource:[NSString stringWithUTF8String:code] options:nil error:&error];
+ if(!lib){fprintf(stderr,"%s\n",error.localizedDescription.UTF8String);return 0;}
+ auto d=[[MTLRenderPipelineDescriptor alloc]init];
+ d.vertexFunction=[lib newFunctionWithName:@"vertex3d"];d.fragmentFunction=[lib newFunctionWithName:@"shade3d"];
+ auto rt=d.colorAttachments[0];rt.pixelFormat=MTLPixelFormatRGBA16Float;
+ rt.blendingEnabled=YES;rt.sourceRGBBlendFactor=rt.sourceAlphaBlendFactor=MTLBlendFactorOne;
+ rt.destinationRGBBlendFactor=rt.destinationAlphaBlendFactor=MTLBlendFactorOneMinusSourceAlpha;
+ d.depthAttachmentPixelFormat=MTLPixelFormatDepth32Float;
+ shapes=[dev newRenderPipelineStateWithDescriptor:d error:&error];if(!shapes)fatal([error description]);
+ occlude=pipeline(lib,@"project3d",@"ao3d",1);
+ auto ds=[[MTLDepthStencilDescriptor alloc]init];ds.depthCompareFunction=MTLCompareFunctionLessEqual;
+ ds.depthWriteEnabled=true;writeDepth=[dev newDepthStencilStateWithDescriptor:ds];ds.depthWriteEnabled=false;readDepth=[dev newDepthStencilStateWithDescriptor:ds];
+ geoColor=newRT(MTLPixelFormatRGBA16Float);geoDepth=newRT(MTLPixelFormatDepth32Float);return 1;
+ }}
+extern "C" void submitModel(int n,int size,const void *v,int count,const void *tri){
+ @autoreleasepool{
+ auto &a=mesh[n];
+ a.v=[dev newBufferWithBytes:v length:size*48 options:MTLResourceStorageModeShared];
+ a.idx=[dev newBufferWithBytes:tri length:count*4 options:MTLResourceStorageModeShared];
+ a.count=count;
+ }}
+extern "C" void resetMesh(){mesh.clear();}
+extern "C" void scene3(int target,int count,const float* models,const float *settings,const int *imgs){
+ @autoreleasepool{
+ if(!tex.count(target))tex[target]=newRT(MTLPixelFormatRGBA16Float);
+ auto cmd=[queue_ commandBuffer];
+ if(mips.size()){auto bl=[cmd blitCommandEncoder];for(int i:mips)if(tex.count(i))[bl generateMipmapsForTexture:tex[i]];[bl endEncoding];mips.clear();}
+ auto desc=[MTLRenderPassDescriptor renderPassDescriptor];
+ desc.colorAttachments[0].texture=geoColor;desc.colorAttachments[0].clearColor=MTLClearColorMake(0,0,0,0);desc.colorAttachments[0].loadAction=MTLLoadActionClear;desc.colorAttachments[0].storeAction=MTLStoreActionStore;
+ desc.depthAttachment.texture=geoDepth;desc.depthAttachment.loadAction=MTLLoadActionClear;desc.depthAttachment.clearDepth=1;desc.depthAttachment.storeAction=MTLStoreActionStore;
+ auto e=[cmd renderCommandEncoderWithDescriptor:desc];
+ [e setRenderPipelineState:shapes];
+ auto db=[dev newBufferWithBytes:models length:count*64*4 options:MTLResourceStorageModeShared];
+ [e setVertexBuffer:db offset:0 atIndex:1];[e setFragmentBuffer:db offset:0 atIndex:1];
+ [e setVertexBytes:settings length:32*4 atIndex:2];[e setFragmentBytes:settings length:32*4 atIndex:2];
+ for(int i=0;i<4;i++)[e setFragmentTexture:tex.at(imgs[i]) atIndex:i];
+ for(int i=0;i<count;){
+  int id_=int(models[i*64]);bool ghost=models[i*64+2]>.5;int t=i+1;
+  while(t<count && int(models[t*64])==id_ && (models[t*64+2]>.5)==ghost)t++;
+  Asset3 &a=mesh.at(id_);
+  [e setDepthStencilState:ghost?readDepth:writeDepth];[e setVertexBuffer:a.v offset:0 atIndex:0];
+  [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:a.count indexType:MTLIndexTypeUInt32 indexBuffer:a.idx indexBufferOffset:0 instanceCount:t-i baseVertex:0 baseInstance:i];
+  i=t;
+ }
+ [e endEncoding];
+ auto post3=startpass(cmd,tex[target],occlude,true);
+ [post3 setFragmentTexture:geoColor atIndex:0];[post3 setFragmentTexture:geoDepth atIndex:1];
+ [post3 setFragmentBytes:settings length:32*4 atIndex:0];[post3 drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+ [post3 endEncoding];[cmd commit];[cmd waitUntilCompleted];if(cmd.error)fatal([cmd.error description]);
+ }}
+

@@ -1,0 +1,16 @@
+from pathlib import Path
+import sys,math,glob
+from PIL import Image,ImageDraw,ImageFont
+root=Path('review')/sys.argv[1]
+files=sorted(root.glob('f*.jpg'))
+if len(sys.argv)>4:files=[root/('f%05d.jpg'%round(float(t)*60)) for t in sys.argv[4:]]
+nx,width=map(int,sys.argv[2:4]);nx=min(nx,len(files))
+h=round(width*.75); im=Image.new('RGB',(width*nx,math.ceil(len(files)/nx)*(h+24)),(5,7,9));d=ImageDraw.Draw(im)
+font=ImageFont.truetype('/System/Library/Fonts/Supplemental/AmericanTypewriter.ttc',16,index=3)
+for j,f in enumerate(files):
+ x,y=j%nx*width,j//nx*(h+24)
+ pic=Image.open(f)
+ im.paste(pic.resize((width,h),Image.Resampling.LANCZOS),(x,y))
+ m=int(f.stem[1:]);t=m/60
+ d.text((x+5,y+h+1),f'{m:05d}      {t:07.3f}',fill=(231,193,136),font=font)
+im.save(root/'sheet.jpg',quality=94)

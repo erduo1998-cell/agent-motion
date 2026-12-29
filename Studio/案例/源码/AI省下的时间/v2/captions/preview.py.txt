@@ -1,0 +1,23 @@
+"""从实际字幕透明文件试读底带。深青与暖棕仅用于检查，未覆盖成片。"""
+import json
+from pathlib import Path
+from PIL import Image,ImageDraw,ImageFont
+import numpy as np
+here=Path(__file__).resolve().parent
+ts=json.loads((here/'检查.json').read_text())['states']
+def band(f):
+    i=next(r for r in ts if r['start']<=f<r['end'])
+    buf=Image.new('RGB',(3840,384),('#143442' if f<4149 else '#483225' if f<9600 else '#1d2f37'))
+    if i['png']:
+        with Image.open(here/i['png']) as im:
+            buf.paste(im,(0,0),im.getchannel('A'))
+    return buf.resize((1120,112),Image.Resampling.LANCZOS)
+cues=json.loads((here/'cues.json').read_text())
+frames=[cues[i-1]['start'] for i in [2,7,11,15,16,23,25,31,39]]+[4149,5063,5095,5159,5187]+[cues[i-1]['start'] for i in [48,68,72,79,88,89,91]]
+board=Image.new('RGB',(1220,114*len(frames)),'#121c22')
+d=ImageDraw.Draw(board)
+for k,f in enumerate(frames):
+    v=k*114
+    d.text((7,v+32),f'F{f:05}\n{f/60:.2f}',fill='#dfbd85',font_size=18)
+    board.paste(band(f),(98,v))
+board.save(here/'白字试排.jpg',subsampling=0,quality=96)

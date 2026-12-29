@@ -1,0 +1,35 @@
+// Semitransparent rectangular projection frustum. Intersect the camera ray with
+// the projector and integrate solely in front of the first visible surface.
+inline float3 cinemaMist(float2 uv,float z,constant G& g){
+ float3 lamp=float3(-.707,6.173,-12.072);
+ float3 axis=float3(.707,-2.553,17.402);
+ float3 v=ray(uv,g),p=g.eye.xyz-lamp;
+ float3 a=float3(p.xy-p.z*(axis.xy/axis.z),p.z);
+ float3 b=float3(v.xy-v.z*(axis.xy/axis.z),v.z);
+ float2 halfScreen=float2(3.725,2.794),radius=(halfScreen-.123)/axis.z;
+ float4 da=float4(a.xy,-a.xy)-(.123+radius.xyxy*a.z);
+ float4 db=float4(b.xy,-b.xy)-radius.xyxy*b.z;
+ float4 ss=-(da)/(db+1.e-7);
+ float4 lo=select(float4(-999.),ss,db<0.);
+ float4 hi=select(float4(999.),ss,db>0.);
+ float2 cap=(float2(.021,axis.z)-a.z)/(b.z+1.e-7);
+ float low=max(max(max(lo.x,lo.y),max(lo.z,lo.w)),max(.0,min(cap.x,cap.y)));
+ float high=min(min(min(hi.x,hi.y),min(hi.z,hi.w)),min(z,max(cap.x,cap.y)));
+ if(high<=low)return float3(0.);
+ float dt=(high-low)/11.;
+ float scatter=0.;
+ float time=g.extra.y;
+ for(int i=0;i<11;i++){
+  float3 q=a+b*(low+(i+.5)*dt);
+  float2 r=q.xy/(.123+radius*q.z);
+  float e=1.-smoothstep(.83,1.,max(abs(r.x),abs(r.y)));
+  float glint=.291+.55*n2(r*4.85+float2(time*.082,0.))+.152*sin(r.x*37.-1.28*r.y+.15*time);
+  float core=1./(.352+.125*q.z);
+  scatter+=e*glint*core*core;
+ }
+ float phase=max(0.,dot(normalize(-v),normalize(axis)));
+ float gain=.029+.109*powr(phase,6.);
+ float flux=.953+.041*sin(31.*time)+.016*cos(84.3*time);
+ float energy=min(3.7,scatter*dt*gain*flux);
+ return float3(.598,.824,1.08)*energy;
+}

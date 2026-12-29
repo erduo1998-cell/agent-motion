@@ -1,0 +1,721 @@
+"""TL01 • 第二章「怎么搭」   10960 … 12790
+一根索道串起同一份画稿。渲染入口只依赖绝对帧，不跨帧取真人。
+"""
+from director.stage import *
+from art.kit import *
+from snow.scene import frame as snow_frame
+from functools import lru_cache
+import math
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+cv2.setNumThreads(1)
+CORAL=(209,57,52)
+PAPER=(249,246,237)
+PENCIL=(42,53,78)
+BRASS=(158,90,37)
+COLD=(87,98,135)
+GRAPH=(103,109,150)
+TRACK=(113,128,174)
+STATIONS=('需求','构图','出图','验收')
+LAND=(153.,371.,589.,807.)
+
+
+def vec(a,b,t):
+    return tuple(mix(x,y,t) for x,y in zip(a,b))
+
+
+def rgb(a,b,t):
+    return tuple(round(q) for q in vec(a,b,t))
+
+
+def steps(f,a,b,amount=.075):
+    """制动后带一点回弹，b 为全部落稳帧。"""
+    t=phase(f,a,b)
+    if t<.72: return (1+amount)*u(t,0,.72)
+    return 1+amount*(1-u(t,.72,1))
+
+
+def _part(points,p):
+    if p>=1: return points
+    if p<=0: return [points[0]]
+    dist=[math.dist(a,b) for a,b in zip(points,points[1:])]
+    left=sum(dist)*p
+    drawn=[points[0]]
+    for a,b,d in zip(points,points[1:],dist):
+        if d>left:
+            drawn.append(vec(a,b,left/d))
+            break
+        left-=d
+        drawn.append(b)
+    return drawn
+
+
+def bez(a,b,c,d,n=24):
+    return [(a[0]*(1-t)**3+3*b[0]*t*(1-t)**2+3*c[0]*t*t*(1-t)+d[0]*t**3,
+             a[1]*(1-t)**3+3*b[1]*t*(1-t)**2+3*c[1]*t*t*(1-t)+d[1]*t**3)
+            for t in (i/n for i in range(n+1))]
+
+
+def stroke(im,s,points,color=WHITE,width=2,a=1,p=1,fill=False):
+    """起止圆头，几何在 1/16 像素网格上绘制。"""
+    if a<.004 or p<=0 or width<=0: return
+    v=np.array(_part(points,p),np.float32)*s
+    if len(v)<2:return
+    w=round(max(1,width*s))
+    lo=np.floor(v.min(axis=0)-(w+3)).astype(int)
+    hi=np.ceil(v.max(axis=0)+(w+3)).astype(int)
+    # 画面外的长路径也保持在帧内分配蒙版。
+    x,y=np.maximum((0,0),lo); X,Y=np.minimum(im.size,hi)
+    if X<=x or Y<=y: return
+    v=np.rint((v-(x,y))*16).astype(np.int32)
+    m=np.zeros((Y-y,X-x),np.uint8)
+    c=round(255*clamp(a)*min(1,width*s))
+    if fill:
+        cv2.fillPoly(m,[v],c,lineType=cv2.LINE_AA,shift=4)
+    else:
+        cv2.polylines(m,[v],False,c,w,lineType=cv2.LINE_AA,shift=4)
+    im.paste(color,(x,y,X,Y),Image.fromarray(m))
+
+
+def spot(k,im,x,y,r,c=WHITE,a=1):
+    if a<.004 or r<.15: return
+    s=k.s
+    l=math.floor((x-r-1)*s);t=math.floor((y-r-1)*s)
+    w=math.ceil((r+1)*2*s)+2
+    m=np.zeros((w,w),np.uint8)
+    cv2.circle(m,(round((x*s-l)*16),round((y*s-t)*16)),round(r*s*16),
+               round(clamp(a)*255),-1,cv2.LINE_AA,4)
+    im.paste(c,(l,t,l+w,t+w),Image.fromarray(m))
+
+
+def spark(k,im,x,y,r=7,c=GOLD,a=1):
+    if a<.004:return
+    k.glow(im,x,y,8*r,c,.6*a)
+    spot(k,im,x,y,r*1.65,c,.21*a)
+    spot(k,im,x,y,r,c,a)
+    spot(k,im,x-.13*r,y-.13*r,r*.54,WHITE,a)
+
+
+def tick(k,im,x,y,r,p=1,a=1):
+    if p<=0 or a<.004:return
+    spot(k,im,x,y,r*1.13,INK,.68*a)
+    spot(k,im,x,y,r,MINT,a)
+    stroke(im,k.s,[(x-r*.45,y-r*.01),(x-r*.105,y+r*.325),(x+r*.468,y-r*.33)],
+           INK,r*.135,a,p)
+
+
+def _rect(cx,cy,w,h):
+    return cx-w/2,cy-h/2,cx+w/2,cy+h/2
+
+
+@lru_cache(12)
+def folder_art(k,opened):
+    im=k.layer()
+    k.folder(im,480,360,380,opened)
+    s=k.s
+    return im.crop(tuple(round(z*s) for z in (242,155,718,565)))
+
+
+def folder(k,im,x,y,w,opened=0,alpha=1):
+    if w<1 or alpha<.003:return
+    asset=folder_art(k,opened)
+    dw=max(2,round(asset.width*w/380))
+    dh=max(2,round(asset.height*w/380))
+    img=asset.resize((dw,dh),Image.Resampling.BILINEAR)
+    k.paste(im,img,x,y,alpha=alpha,anchor='mm')
+
+
+@lru_cache(2)
+def _chapter(k):
+    # 图形取邻镜真末帧，保留笔画内原有的光。
+    shape=slate(k,10959,10816,10960,'怎么搭')
+    arr=np.asarray(shape)
+    mask=np.zeros(arr.shape[:2],np.uint8)
+    right=round(355*k.s)
+    mask[:,:right]=np.clip((arr[:,:right,2].astype(np.float32)-117.)*4,0,255)
+    return arr,mask
+
+
+def chapter_in(k,f,live):
+    if f>=10978:return live
+    plate,mask=_chapter(k)
+    if f==10960:return Image.fromarray(plate)
+    p=phase(f,10960,10978)
+    z=1/(1-.975*ease(p**1.4))
+    tx,ty=226*k.s,315*k.s
+    M=np.float32([[z,0,tx*(1-z)],[0,z,ty*(1-z)]])
+    bg=Image.fromarray(cv2.warpAffine(plate,M,k.size,flags=cv2.INTER_LINEAR))
+    m=cv2.warpAffine(mask,M,k.size,flags=cv2.INTER_LINEAR)
+    m=cv2.convertScaleAbs(m,alpha=u(f,10961,10971))
+    if p>.7:
+        m=cv2.addWeighted(m,1-u(p,.73,1),m,0,u(p,.73,1)*255)
+    bg.paste(live,(0,0),Image.fromarray(m))
+    k.glow(bg,226,315,48+130*p,GOLD,.37*math.sin(math.pi*p)**2)
+    return bg
+
+
+def opening(k,f,live):
+    if f<11000:
+        return chapter_in(k,f,live)
+    if f<11190:
+        return crop(live,mix(1.175,1.117,u(f,11004,11189)),445,209)
+    if f<11235:
+        return live
+    # 先落在灯上，再把文件夹带进来。
+    im=k.bg(f/30)
+    if f<11264:
+        im=transfer(k,live,im,phase(f,11235,11264),(226,315),'lamp')
+    launch=steps(f,11243,11281,.032)
+    fan=steps(f,11282,11320,.045)
+    fold=u(f,11332,11374)
+    away=u(f,11364,11386)
+    x=mix(mix(226,480,launch),153,away)
+    y=mix(mix(315,303,launch)-65*math.sin(launch*math.pi),
+          mix(376,290,away),fold)
+    w=(1-away)*mix(mix(350,248,fan)*launch,116,fold)
+    width=fan*(1-fold)
+    if width>0:
+        for side in (-1,1):
+            depth=u(f,11282+(5 if side==1 else 0),11314+(5 if side==1 else 0))
+            val=width*depth
+            w2=mix(w*.71,215,val)
+            xx=x+side*267*val
+            yy=y+10+27*math.sin(math.pi*val)
+            k.glow(im,xx,yy,w2*.78,LILAC,.17*val)
+            folder(k,im,xx,yy,w2,0,.92*val)
+    if w>0:
+        k.glow(im,x,y,max(35,w*.63),ICE,.31)
+        folder(k,im,x,y,w)
+    if f>=11332:
+        title(k,im,f)
+        spark(k,im,x,y,9,GOLD,u(f,11373,11386))
+    return im
+
+
+def title(k,im,f):
+    a=win(f,11335,11358,11436,11458)
+    if a<=0:return
+    y=170+26*(1-steps(f,11335,11364,.05))-36*u(f,11436,11458)
+    k.rich(im,[('先理',WHITE),('流程',GOLD)],480,y,60,'bold','mm',a)
+
+
+def runpath(k,im,pts,p,c=GOLD,a=1,width=2,r=6):
+    if p<=0 or a<=0:return
+    line=_part(pts,p)
+    stroke(im,k.s,line,c,width,a)
+    x,y=line[-1]
+    spark(k,im,x,y,r,c,a)
+
+
+def _headers(k,im,f):
+    p=u(f,11458,11483)
+    if p<=0:return
+    scatter=u(f,11548,11592)
+    label(k,im,x=76,y=53,alpha=clamp(p*2))
+    x=mix(480,875,scatter)
+    y=mix(148+22*(1-p),54,scatter)
+    size=mix(35,22,scatter)
+    parts=[('生图项目',WHITE),('  /  ',GRAPH),('去看雪',WHITE),('  /  ',GRAPH),('02',GOLD)]
+    w=sum(k.tw(t,size,'bold') for t,_ in parts)
+    k.rich(im,parts,x-w*(.5+.5*scatter),y,size,'bold','lm',p)
+
+@lru_cache(4)
+def _grid(s):
+    """柔和的雪白绘图纸，留出四分之一的阴影容积。"""
+    w,h=round(768*s),round(432*s)
+    xx=(np.arange(w,dtype=np.float32)/w)[None,:]
+    yy=(np.arange(h,dtype=np.float32)/h)[:,None]
+    t=xx*.28+yy*.51+.16*xx*yy
+    a=np.stack([255-25*t,253-14*t,246+2*t],axis=-1)
+    grain=np.random.default_rng(82).normal(0,1.15,size=(h,w)).astype(np.float32)
+    grid=(np.sin((xx*32)*np.pi)**2+np.sin((yy*18)*np.pi)**2)
+    a-=np.exp(-43*grid)[:,:,None]*np.array([45.,44.,36.],np.float32)
+    a+=grain[:,:,None]
+    return Image.fromarray(np.uint8(np.clip(a,0,255)))
+
+
+def _brackets(im,s,x,y,w,h,color,a=1,p=1,stroke_width=3,l=23):
+    for sx,sy in ((1,1),(-1,1),(1,-1),(-1,-1)):
+        x0=x if sx==1 else x+w
+        y0=y if sy==1 else y+h
+        stroke(im,s,[(x0+sx*l,y0),(x0,y0),(x0,y0+sy*l)],color,stroke_width,a,p)
+
+
+def _draw_ridge(im,s,p):
+    if p<=0:return
+    ridges=[
+      [(0,163),(26,181),(53,166),(66,183),(76,189),(86,207),(108,190),
+       (125,209),(149,216),(174,238),(191,236),(208,255),(220,241),(251,219),
+       (275,184),(295,166),(319,151),(328,124),(336,130),(346,109),
+       (353,133),(362,129),(379,149),(388,176),(403,166),(426,183),
+       (451,201),(482,239),(499,252),(513,242),(528,227),(545,239),
+       (564,225),(574,229),(589,242),(616,246),(660,252),(677,232),
+       (711,209),(724,216),(737,206),(768,178)],
+      [(0,231),(49,241),(108,248),(149,264),(258,270),(307,249),(372,259),
+       (423,256),(527,273),(591,266),(661,252),(700,245),(755,232),(768,224)],
+      [(0,273),(69,290),(119,319),(242,331),(323,345),(463,348),
+       (569,336),(640,310),(693,285),(729,279),(768,266)]
+    ]
+    for i,v in enumerate(ridges):
+        fade=u(p,.13*i,.65+.15*i)
+        shape=v+[(768,432),(0,432)]
+        stroke(im,s,shape,(74,89,136),1,.087*fade,fill=True)
+        stroke(im,s,v,(66,81,122),2,.75-i*.13,fade)
+    for pts in ([(346,109),(349,139),(362,147),(374,183),(385,190)],
+               [(346,109),(341,134),(329,160),(297,179),(283,210)],
+               [(352,133),(358,163),(357,186),(368,196),(376,230)],
+               [(564,225),(575,246),(581,248)],
+               [(329,124),(321,157),(305,165)]):
+        stroke(im,s,pts,GRAPH,1,.75,u(p,.3,.63))
+    # 基于本期画稿的钟楼、屋脊和松林位置，线稿直接对位成图。
+    for x,y,w in [(69,383,44),(202,383,51),(323,347,25),(350,363,28),
+                  (427,330,18),(490,346,38),(579,374,55),(677,343,29)]:
+        pts=[(x-w,y+w*.72),(x,y),(x+w,y+w*.72),(x+w+4,y+w*1.7),
+             (x-w,y+w*1.7),(x-w,y+w*.72)]
+        stroke(im,s,pts,PENCIL,1.5,.57,u(p,.39,.77))
+    stroke(im,s,[(490,369),(494,300),(504,262),(517,300),(515,340)],
+           PENCIL,2,.59,u(p,.28,.92))
+    stroke(im,s,[(488,300),(521,300)],PENCIL,2,.61,u(p,.43,.88))
+    for j,(x,y,h) in enumerate([(23,259,160),(56,288,91),(141,315,114),
+             (239,308,64),(292,300,106),(385,281,112),(433,319,62),
+             (548,307,94),(631,290,80),(708,247,130),(757,212,175)]):
+        pts=[(x,y)]
+        for i in range(3):
+            yy=y+h*(.32+i*.29);w=h*(.085+.037*i)
+            pts.extend([(x-w,yy),(x-w*.31,yy-h*.066)])
+        pts.extend([(2*x-X,Y) for X,Y in reversed(pts)])
+        stroke(im,s,pts,PENCIL,1.45,.6,u(p,.26+.016*j,.80+.015*j))
+
+
+def _draw_car(im,s,p):
+    if p<=0:return
+    # 车身中心 (234,204)；支架与山顶同源对位。
+    cable=[(0,165),(128,131),(234,101),(364,66),(500,33),(646,0)]
+    stroke(im,s,cable,PENCIL,2.5,.93,u(p,0,.35))
+    stroke(im,s,[(x,y+5)for x,y in cable],PENCIL,1,.45,u(p,.075,.45))
+    rig=[(203,106),(206,100),(259,87),(265,93),(257,99),(205,109),
+         (228,105),(222,120),(211,145),(216,146),(230,111),(247,142)]
+    stroke(im,s,rig,PENCIL,3,.93,u(p,.08,.49))
+    body=[(151,160),(159,154),(219,146),(251,142),(266,143),(308,153),
+          (319,157),(320,165),(318,233),(312,241),(277,251),
+          (262,254),(249,255),(162,247),(154,241),(151,218),(149,167),(151,160)]
+    stroke(im,s,body,PAPER,2,u(p,.18,.58),fill=True)
+    stroke(im,s,body,CORAL,2,.15*u(p,.18,.58),fill=True)
+    stroke(im,s,body,CORAL,4,1,u(p,.16,.58))
+    for pts in [[(150,169),(257,155),(318,166)],[(151,217),(262,225),(318,215)],
+                [(261,155),(263,250)],[(157,220),(165,239),(246,248),(257,244)]]:
+        stroke(im,s,pts,CORAL,2,.94,u(p,.33,.67))
+    for j,(x,X,y,Y) in enumerate([(159,183,175,209),(191,221,172,211),
+                              (228,254,167,213),(271,291,167,208),(297,313,170,205)]):
+        v=[(x,y),(X,y-2 if j<3 else y+4),(X-1,Y),(x+1,Y-2),(x,y)]
+        stroke(im,s,v,PAPER,1,.91*u(p,.4,.78),fill=True)
+        stroke(im,s,v,PENCIL,2,.93,u(p,.38+j*.052,.73+j*.052))
+    stroke(im,s,[(162,229),(209,232),(244,234)],CORAL,3,.73,u(p,.55,.91))
+
+
+def _drawing(k,f):
+    im=_grid(k.s).copy()
+    lines=u(f,11608,11658)
+    _draw_ridge(im,k.s,u(f,11610,11654))
+    _draw_car(im,k.s,lines)
+    # “右上留片名”的框位置保持到最后验收，避免比较时换坐标。
+    p=u(f,11568,11589)
+    _brackets(im,k.s,441.6,43.2,288,138.24,BRASS,.82,p,2.5,22)
+    txtpos=1-u(f,11603,11618)
+    k.text(im,'红缆车靠左',234,204+41*(1-txtpos),37,CORAL,'bold','mm',txtpos)
+    k.text(im,'右上留片名',586,112,34,BRASS,'bold','mm',1-u(f,11620,11642))
+    n=u(f,11630,11657)
+    if n:
+        k.text(im,'去看雪',586,112,50,PENCIL,'bold','mm',n*.66,6)
+    return im
+
+
+@lru_cache(3)
+def _sketch(k):
+    return _drawing(k,11672)
+
+
+@lru_cache(3)
+def _needs(k):
+    return _drawing(k,11606-3)
+
+
+def _ink(k,f):
+    """蒙版随纸面铺开，沿缆车中心向图的两侧曝光。"""
+    if f<=11676:return _drawing(k,f)
+    photo=snow_frame(round(768*k.s),progress=1.,t=(f-11676)/30)
+    if f<11709:
+        p=u(f,11676,11709)
+        m=_reveal_mask(k,p)
+        photo=Image.composite(photo,_sketch(k),m)
+    inspect=win(f,11708,11723,11753,11776)
+    if inspect:
+        _brackets(photo,k.s,441.6,43.2,288,138.24,GOLD,inspect,1,3,24)
+    caption=steps(f,11715,11737,.027)
+    if caption:
+        d=8*(1-caption)
+        snowtype(k,photo,(0,d,768,432+d),a=clamp(caption))
+    if f>11826:
+        a=win(f,11826,11849,11921,11940)
+        if a:
+            _brackets(photo,k.s,441.6,43.2,288,138.24,GOLD,a,1,4.5,26)
+            scan=phase(f,11885,11915)
+            if 0<scan<1:
+                x=mix(443.,728.,scan)
+                k.glow(photo,x,110,87,ICE,.56*math.sin(math.pi*scan))
+                stroke(photo,k.s,[(x,43),(x,181)],ICE,3,.85*math.sin(math.pi*scan))
+    return photo
+
+
+@lru_cache(1)
+def _dist():
+    x,y=np.meshgrid(np.arange(384,dtype=np.float32)*2,np.arange(216,dtype=np.float32)*2)
+    return np.hypot(x-232,(y-202)*1.22)
+
+
+def _reveal_mask(k,p):
+    m=np.clip((663*p-_dist())/62,0,1)
+    return Image.fromarray(np.uint8(m*m*(3.-2.*m)*255)).resize(
+        (round(768*k.s),round(432*k.s)),Image.Resampling.BILINEAR)
+
+@lru_cache(4)
+def _mini(k,idx):
+    if idx==0:return _needs(k)
+    if idx==1:return _sketch(k)
+    result=snow_frame(round(768*k.s),1.,.45)
+    if idx==3:snowtype(k,result,(0,0,768,432))
+    return result
+
+
+def _plate(k,im,src,x,y,w,alpha=1,d=9):
+    if alpha<.003 or w<=2:return
+    h=w*9/16;r=min(17,w*.043)
+    b=_rect(x,y,w,h)
+    # 包边是实体画框的切口，同一张纸在各景别保持 16:9。
+    k.rect(im,_rect(x,y+d*.53,w+3,h+3),r+1,(6,8,21),.36*alpha)
+    k.rect(im,_rect(x,y,w+3,h+3),r+1,WHITE,.42*alpha)
+    k.fit(im,src,b,r,alpha)
+
+
+def _objects(k,im,f):
+    if f<11438:return
+    past=u(f,11549,11591)
+    yl=mix(292,246,u(f,11438,11482))
+    # 通过索道逐个交接。物件收起后，首张需求稿展开成为下一景。
+    for i in reversed(range(4)):
+        start=[11445,11468,11491,11512][i]
+        appear=steps(f,start,start+26,.054)
+        vanish=u(f,11548+(3-i)*4,11574+(3-i)*4) if i else 0
+        a=clamp(appear)*(1-vanish)
+        if a<=.001:continue
+        dx=LAND[i]
+        ty=yl+202+(1-appear)*39
+        x=mix(dx,480,past)
+        y=mix(ty,357,past)
+        w=mix(178*appear,768,past)
+        if i:
+            x=mix(dx,dx+87,vanish)
+            y=mix(ty,ty-134,vanish)
+            w=w*(1-.91*vanish)*(1-.6*past)
+        if w>0:
+            v=1-u(f,11546,11563)
+            if v>.001:
+                stroke(im,k.s,[(dx,yl+96),(dx,ty-85)],TRACK,2,v*a)
+                stroke(im,k.s,[(dx-19,ty-54),(dx,ty-85),(dx+19,ty-54)],TRACK,2,v*a)
+            src=_mini(k,i)
+            _plate(k,im,src,x,y,w,a,d=6+5*past)
+            if i==3:
+                p=u(f,11527,11540)
+                if p:tick(k,im,x+w*.41,y+w*.22,16,p,p*a)
+
+
+def _rail(k,im,f):
+    if f<11386 or f>=11954:return
+    show=u(f,11386,11430)
+    up=u(f,11438,11480)
+    mini=u(f,11548,11590)
+    tree=u(f,11765,11819)
+    y=mix(mix(290,246,up),mix(108,146,tree),mini)
+    ty=mix(mix(368,304,up),mix(109,146,tree),mini)
+    xx=[mix(LAND[i],mix(148+209*i,464+126*i,tree),mini) for i in range(4)]
+    size=mix(41,mix(26,20,tree),mini)
+    fade=1-u(f,11928,11954)
+    active=ramp(f,(11439,0),(11466,.86),(11484,1.1),(11510,2.11),(11532,3),
+                (11548,3),(11585,0),(11612,0),(11642,1),(11677,1),
+                (11701,2),(11713,2),(11734,3),(11955,3))
+    # 线先长到下一站，再显字。收成页眉时，从字的两侧撤出。
+    track=_part([(xx[0],y),(xx[-1],y)],show)
+    if f<11568:
+        stroke(im,k.s,track,TRACK,2.4,.88*fade*(1-u(f,11545,11568)))
+    if f<11437:
+        spark(k,im,*track[-1],9,GOLD,1-u(f,11430,11437))
+    if f>=11439:
+        hit=mix(xx[0],xx[-1],active/3)
+        if f<11555:
+            stroke(im,k.s,[(xx[0],y),(hit,y)],GOLD,2.5,.8*(1-u(f,11542,11555)))
+            spark(k,im,hit,y,8,GOLD,.87*(1-u(f,11546,11555)))
+        if f>11567:
+            for i in range(3):
+                x1=xx[i]+1.6*size;x2=xx[i+1]-1.6*size
+                stroke(im,k.s,[(x1,y),(x2,y)],TRACK,1.75,.82*fade*u(f,11567,11590))
+                if active>i:
+                    stroke(im,k.s,[(x1,y),(x2,y)],GOLD,2,fade*u(f,11574,11590),clamp(active-i))
+    for i,x in enumerate(xx):
+        dur=[11384,11399,11405,11420][i]
+        a=u(f,dur,dur+12)*fade
+        if a<=0:continue
+        power=clamp(1-abs(active-i))*u(f,11438,11462)
+        r=mix(9,12,power)
+        if f<11578:
+            al=a*(1-u(f,11546,11572))
+            if al:
+                spot(k,im,x,y,r+6,(35,36,69),al)
+                spot(k,im,x,y,r,mix_color(i,power),al)
+                spot(k,im,x,y,r*.55,INK,al)
+                spot(k,im,x,y,r*.29,WHITE,al)
+        c=rgb(rgb(WHITE,MUTED,mini),GOLD,power)
+        if i==3 and f>11729:c=rgb(c,MINT,u(f,11729,11742))
+        k.text(im,STATIONS[i],x,ty+22*(1-clamp(a/fade)),size,c,'bold','mm',a)
+        if i==3 and f>=11729:
+            progress=u(f,11729,11743)
+            tick(k,im,x+size*1.78,ty,size*.50,progress,fade*progress)
+
+
+def mix_color(i,power):
+    return rgb([GOLD,LILAC,ICE,MINT][i],GOLD,power)
+
+
+def _document(k,im,x,y,a):
+    if a<=0:return
+    k.rect(im,(x-23,y-28,x+24,y+31),8,INK,.7*a)
+    k.gradient(im,(x-23,y-31,x+23,y+28),[PAPER,(211,219,252)],7,a,65)
+    stroke(im,k.s,[(x-11,y-14),(x+4,y-14)],BRASS,3,.93*a)
+    for j,w in enumerate([24,17,21]):
+        stroke(im,k.s,[(x-11,y-4+8*j),(x-11+w,y-4+8*j)],COLD,2,.86*a)
+
+
+def _tool(k,im,x,y,a):
+    if a<=0:return
+    # 把框选视野和焦点做成一枚可取用的构图工具。
+    k.gradient(im,(x-28,y-28,x+28,y+28),[WHITE,ICE,LILAC],15,a,57)
+    _brackets(im,k.s,x-16,y-13,32,26,INK,a,1,2.4,8)
+    spot(k,im,x,y,5,INK,a)
+
+
+def _file_rows(k,im,f,source_image):
+    # 先用本期图示点出工作目录，后附开稿、草图和验收成品。
+    if f<11925:return
+    for i,y in enumerate((157,323,489)):
+        start=[11957,11991,12020][i]
+        p=u(f,start,start+25)
+        fix=[11994,12024,12054][i]
+        a=u(f,fix-15,fix-2)
+        x=552.
+        b=1-u(f,12089,12111)
+        if p>0:
+            pts=bez((333,244),(431,244),(369,y),(453,y))
+            stroke(im,k.s,_part(pts,p),TRACK,2,.86*b)
+            q=u(f,start+8,fix)
+            arrive=1-u(f,fix,fix+26)
+            if q and arrive:runpath(k,im,pts,q,GOLD,arrive*b,2,5)
+        if i<2 and a:
+            l=steps(f,fix-20,fix+6,.032)
+            src=_mini(k,i)
+            _plate(k,im,src,x-46*(1-l),y,178*l,a)
+        if i==2:
+            # 只从原来那张大图收起，不另弹一张替身。
+            sneak=u(f,11934,11981)
+            xx=mix(655,x,sneak)
+            yy=mix(347,y,sneak)
+            _plate(k,im,source_image,xx,yy,mix(460,178,sneak))
+            if a:
+                tick(k,im,xx+72,y+36,17,u(f,12042,12055),a)
+        if a:
+            tx=671+18*(1-a)
+            names=['02-需求.md','02-构图稿.png','02-成图.png']
+            k.text(im,names[i],tx,y-(13 if i==2 else 0),25,WHITE,'medium','lm',a)
+            if i==2:
+                k.text(im,'验收通过',tx,y+24,21,MINT,'bold','lm',a)
+            gl=win(f,fix-12,fix,fix+2,fix+19)
+            if gl:k.glow(im,x-78,y,66,GOLD,.47*gl)
+
+
+def _framework(k,im,f,photo):
+    leaf=u(f,11782,11817)
+    branch=u(f,11793,11833)
+    docs=u(f,11828,11860)
+    tool=u(f,11870,11906)
+    if not leaf:return
+    tree=101
+    rootx=mix(-74,101,steps(f,11782,11817,.037))
+    folder(k,im,rootx,141,94,1,leaf)
+    k.text(im,'生图项目',rootx+64,141,33,WHITE,'bold','lm',leaf)
+    levels=[244,372,492]
+    for i,p in enumerate((branch,docs,tool)):
+        if not p:continue
+        y=levels[i]
+        points=[(tree,186 if i==0 else levels[i-1]-7),(tree,y-16)]
+        points+=bez((tree,y-16),(tree,y-7),(tree+6,y),(tree+16,y),7)
+        points.append((137,y))
+        stroke(im,k.s,points,TRACK,2,.8,u(p,0,.76))
+        x=169.-28*(1-p)
+        if i==0:
+            folder(k,im,x,y,71,1,p)
+            k.text(im,'去看雪',x+51,y,28,GOLD,'bold','lm',p)
+        elif i==1:
+            _document(k,im,x,y,p)
+            k.text(im,'AGENTS.md',x+51,y-15,26,WHITE,'bold','lm',p)
+            k.text(im,'按步骤交接',x+51,y+18,21,MUTED,'medium','lm',p)
+        else:
+            _tool(k,im,x,y,p)
+            k.text(im,'Skill',x+51,y-15,27,WHITE,'bold','lm',p)
+            k.text(im,'构图检查',x+51,y+18,21,MUTED,'medium','lm',p)
+    if 11793<f<11965:
+        light=win(f,11799,11823,11925,11957)
+        pts=bez((327,244),(377,244),(379,340),(415,340))
+        if light:stroke(im,k.s,pts,TRACK,2,.88*light,u(f,11796,11821))
+    if f>=11925:_file_rows(k,im,f,photo)
+    if 12062<=f<12115:
+        p=u(f,12062,12084)
+        al=1-u(f,12088,12111)
+        for i,y in enumerate((157,323,489)):
+            pts=bez((453,y),(369,y),(431,244),(333,244))
+            runpath(k,im,pts,p,[GOLD,ICE,MINT][i],.75*al,2,4)
+        g=win(f,12070,12085,12087,12110)
+        k.glow(im,168,244,119,GOLD,.52*g)
+
+
+def chain(k,f):
+    im=k.bg(f/30)
+    title(k,im,f)
+    _headers(k,im,f)
+    _rail(k,im,f)
+    if f<11592:_objects(k,im,f)
+    else:
+        src=_ink(k,f)
+        if f<11925:
+            p=u(f,11765,11819)
+            x=mix(480,655,p); y=mix(357,347,p)
+            w=mix(768,460,p)
+            _plate(k,im,src,x,y,w)
+        _framework(k,im,f,src)
+    if f>12092:
+        # 把三份文件收入工作目录，不让图文遮住实拍面部。
+        p=u(f,12092,12113)
+        base=k.bg(f/30)
+        glow=win(f,12099,12110,12116,12127)
+        k.glow(base,226,315,160,GOLD,.47*glow)
+        zoom=mix(1,.09,p)
+        M=np.array([[zoom,0,(226-226*zoom)*k.s],[0,zoom,(315-315*zoom)*k.s]],np.float32)
+        tile=cv2.warpAffine(np.asarray(im),M,k.size,flags=cv2.INTER_LINEAR,
+                            borderMode=cv2.BORDER_REPLICATE)
+        base=blend(Image.fromarray(tile),base,u(f,12096,12111))
+        folder(k,base,226,315,157*glow,1,glow)
+        return base
+    return im
+
+def _worry(k,im,f):
+    """灯上方三种工作环境，用同一根光笔改画。"""
+    if f<12242 or f>=12427:return
+    opacity=win(f,12242,12259,12402,12427)
+    x=157.;y=172.
+    t=win(f,12242,12259,12327,12353)
+    k.glow(im,x,y,118,ICE,.18*opacity)
+    # 看片窗口逐渐成为网页布局，再折出楼宇线框。
+    w=63.;h=43.
+    frame=[(x-w+10,y-h),(x+w-10,y-h)]+bez((x+w-10,y-h),(x+w-3,y-h),(x+w,y-h+3),(x+w,y-h+10),6)
+    frame+=[(x+w,y+h-10)]+bez((x+w,y+h-10),(x+w,y+h-3),(x+w-3,y+h),(x+w-10,y+h),6)
+    frame+=[(x-w+10,y+h)]+bez((x-w+10,y+h),(x-w+3,y+h),(x-w,y+h-3),(x-w,y+h-10),6)
+    frame+=[(x-w,y-h+10)]+bez((x-w,y-h+10),(x-w,y-h+3),(x-w+3,y-h),(x-w+10,y-h),6)
+    stroke(im,k.s,frame,ICE,2.4,t*(1-u(f,12303,12317)),u(f,12242,12257))
+    play=win(f,12248,12259,12274,12286)
+    if play:
+        stroke(im,k.s,[(x-9,y-17),(x+19,y),(x-9,y+17),(x-9,y-17)],
+               GOLD,2.25,play,u(f,12248,12260))
+    web=win(f,12274,12287,12300,12314)
+    if web:
+        stroke(im,k.s,[(x-w,y-18),(x+w,y-18)],ICE,1.8,web,u(f,12275,12285))
+        for i in range(3):
+            spot(k,im,x-w+15+i*11,y-30,2.4,[GOLD,ICE,LILAC][i],web)
+        x1,y1=x-47,y-4
+        stroke(im,k.s,[(x1,y1),(x1+42,y1),(x1+42,y1+34),(x1,y1+34),(x1,y1)],
+               GOLD,1.8,web,u(f,12277,12288))
+        for j in range(3):
+            v=y1+4+j*12
+            stroke(im,k.s,[(x+10,v),(x+46-10*(j==2),v)],ICE,2,web,u(f,12279,12290))
+    house=win(f,12303,12316,12330,12346)
+    if house:
+        points=[(x-58,y+39),(x-58,y-24),(x+5,y-53),(x+55,y-30),(x+55,y+22),
+                (x-11,y+51),(x-58,y+39)]
+        stroke(im,k.s,points,ICE,2.3,house,u(f,12303,12316))
+        pts=[(x-11,y+51),(x-11,y-4),(x+55,y-30),(x-11,y-4),(x-58,y-24)]
+        stroke(im,k.s,pts,GOLD,2.3,house,u(f,12308,12318))
+        for i in range(3):
+            stroke(im,k.s,[(x+3+i*18,y-6-i*7),(x+3+i*18,y+42-i*8)],ICE,1.8,house,u(f,12311,12320))
+    # “连基础步骤都不知道”对应路径中空的一段。
+    missing=win(f,12335,12359,12402,12427)
+    if missing:
+        for sign in (-1,1):
+            stroke(im,k.s,[(x+sign*71,y),(x+sign*40,y)],ICE,2,missing)
+            spot(k,im,x+sign*75,y,5,ICE,missing)
+        k.text(im,'?',x,y,62,GOLD,'bold','mm',missing)
+
+
+def concern(k,f,live):
+    if f<12128:
+        return transfer(k,chain(k,f),live,phase(f,12113,12128),(226,315),'lamp')
+    if f<12446:
+        im=crop(live,mix(1.,1.058,u(f,12138,12423)),456,218)
+        _worry(k,im,f)
+        return im
+    if f<12532:
+        return crop(live,mix(1.238,1.198,u(f,12446,12532)),449,217)
+    if f<12617:
+        return crop(live,mix(1.016,1.052,u(f,12532,12617)),449,232)
+    if f<12697:
+        return crop(live,mix(1.18,1.,u(f,12628,12697)),441,228)
+    return live
+
+
+def routes(k,f,live):
+    # 伸出两指，沿指尖的两枚微光向左右分岔。间奏没有真人冻帧。
+    if f<12731:
+        im=live.copy()
+        if f>12717:
+            im=transfer(k,im,k.bg(f/30),phase(f,12717,12730),(266,441),'focus')
+    else:
+        im=k.bg(f/30)
+    for i,(x,c,end,txt) in enumerate(((269,GOLD,12754,'开源流程'),(691,ICE,12768,'行业资料'))):
+        start=(242,459) if i==0 else (293,416)
+        launch=12711+i*4
+        glow=u(f,launch,launch+9)
+        if not glow:continue
+        notch=(480,477)
+        lift=u(f,12719,12731)
+        if f<12731:
+            px,py=vec(start,notch,lift)
+            py+=(-1 if i else 1)*26*math.sin(math.pi*lift)
+            spark(k,im,px,py,7,c,glow)
+            continue
+        p=u(f,12731+i*4,end)
+        al=1-u(f,12766+i*7,12782+i*6)
+        pts=bez(notch,(480,383),(x,473),(x,363),40)
+        if al:
+            q=1-u(f,end,end+13)
+            stroke(im,k.s,pts,c,2.6,.8*al,p)
+            if q:spark(k,im,*_part(pts,p)[-1],7,c,q)
+        a=u(f,end-11,end+2)
+        if a:
+            amp=steps(f,end-12,end+8,.068)
+            k.text(im,txt,x,306+27*(1-amp),42,c,'bold','mm',a)
+    return im
+
+
+def render(k,f,live):
+    if f<11386:return opening(k,f,live)
+    if f<12114:return chain(k,f)
+    if f<12710:return concern(k,f,live)
+    return routes(k,f,live)
+

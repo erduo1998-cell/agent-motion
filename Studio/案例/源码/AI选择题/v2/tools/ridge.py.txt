@@ -1,0 +1,23 @@
+"""测出原片雪山之上的遮挡边界，生成一维深度遮片。"""
+from pathlib import Path
+import numpy as np,cv2
+k=[(0,588),(75,605),(124,590),(217,577),(296,536),(353,517),(381,534),(415,529),(467,509),(525,529),(583,554),(659,560),(692,545),(729,558),(767,527),(814,564),(840,550),(862,540),(902,512),(942,521),(967,513),(989,527),(1022,511),(1060,521),(1100,507),(1130,524),(1181,528),(1221,537),(1245,525),(1283,535),(1307,546),(1349,545),(1414,549),(1465,559),(1529,539),(1589,524),(1626,503),(1682,484),(1710,500),(1733,489),(1753,496),(1782,490),(1828,514),(1851,541),(1878,551),(1919,557)]
+p=cv2.imread('cat/原片锚点.png').astype(float)
+edge=np.interp(np.arange(1920),*zip(*k))
+z=p[428:665]
+sal=np.sqrt(np.sum((z[4:]-z[:-4])**2,axis=-1))
+sal=.58*sal+.42*cv2.GaussianBlur(sal,(3,3),.64)
+a=np.arange(sal.shape[0])[:,None]
+cost=(((a+430-edge[None,:])/13)**2).clip(0,80)*13-np.minimum(98,sal)
+r=np.zeros(cost.shape,'i');q=cost[:,0]
+for i in range(1,sal.shape[1]):
+ w=np.stack([np.roll(q,j)+6.3*abs(j)**1.4 for j in [-3,-2,-1,0,1,2,3]],axis=1)
+ r[:,i]=np.arange(len(w))-(w.argmin(axis=1)-3)
+ q=w.min(axis=1)+cost[:,i]
+z=q.argmin();t=[z]
+for i in range(1919,0,-1):
+ z=r[z,i];t.insert(0,z)
+edge=np.array(t)+430.
+np.savetxt('cat/山脊线.csv',np.array([np.arange(len(edge)),edge]).T,delimiter=',',fmt='%.0f')
+Path('stage/ridge.msl').write_text('constant float skyline[1920]={'+','.join(map(str,edge))+'};\n')
+print(edge[::60])

@@ -1,0 +1,69 @@
+"""Place both languages on the 60 Hz clock using the aligned voice after the single 1.18 pass."""
+from pathlib import Path
+import json,sys,re
+import numpy as np
+base=Path(__file__).resolve().parent
+top=base.parent
+sys.path.insert(0,str(base/'tools'))
+sys.dont_write_bytecode=True
+import render_alpha as engine
+j=json.load(open(top/'edit/time.json'))
+S=48000;U=800
+def norm(s):
+ for a,b in [('100','一百'),('35','三十五'),('50','五十'),('15','十五'),('10','十'),('5','五'),('摁','按')]:s=s.replace(a,b)
+ return re.sub('[^一-龥a-zA-Z]+','',s).lower()
+def clock(t):
+ return t+sum((s['movie'][1]-s['movie'][0])/S for s in j['holds'] if s['tempo']<=round(t*S))
+def dump(f,x): (base/f).write_text(json.dumps(x,ensure_ascii=False,indent=1)+'\n')
+def ranges():
+ blanks=[(qa//U,(qb+U-1)//U) for s in j['holds'] for qa,qb in [s['movie']]]
+ voice=[(a[1],b[0]) for a,b in zip(blanks,blanks[1:])]
+ return blanks,voice
+def cueList():
+ groups={};blanks,voice=ranges()
+ for l in (base/'copy.txt').read_text().splitlines():
+  if l.startswith('#'):g=int(l[1:]);groups[g]=[]
+  elif l.strip():groups[g].append(l.strip().split('|'))
+ assert set(groups)==set(range(1,41))
+ words=json.load(open(top/'analysis/words.json'))
+ raw=[]
+ for num,source,q,t in words:
+  lang=groups[num]
+  assert len(t)==len(q)
+  assert norm(''.join(l[0] for l in lang))==q,(num,lang,q)
+  ix=0
+  for k,(zh,en) in enumerate(lang):
+   assert not re.search('[^一-龥a-zA-Z0-9 ]',zh),zh
+   n=len(norm(zh))
+   fs,fe=round(clock(t[ix])*60),round(clock(t[ix+n-1])*60)
+   a,b=next(r for r in voice if r[0]<=fs<r[1])
+   assert fe<=b,(fs,fe,b,zh)
+   raw.append([num,k,zh,en,fs,fe,a,b])
+   ix+=n
+ cues=[]
+ for z,(num,k,zh,en,fs,fe,a,b) in enumerate(raw):
+  end=raw[z+1][4] if z<len(raw)-1 else b
+  end=min(b,end)
+  if end>fe+32:end=min(end,fe+19)
+  # Put the nameplate's exit in the actual 14.42 to 14.72 breath.
+  if (num,k)==(2,2):end=865
+  if (num,k)==(3,0):fs=884
+  cues.append(dict(start=fs,end=end,zh=zh,en=en))
+ return cues,raw
+def run():
+ cues,raw=cueList();blanks,voice=ranges()
+ loc=dict(narration_ranges=voice,blank_ranges=blanks,ink_ranges=[[round(60*a),round(60*b)] for a,b in [(26.88,28.15),(55.5,57.2),(69.8,77.85),(121.97,126.8),(135.3,143.68)]],scale_percent=81,english_baseline=2032)
+ dump('cues.json',cues);dump('layout.json',loc)
+ make,m=engine.load_type()
+ sizes=[]
+ with open(base/'断句.tsv','w') as f:
+  print('id\t段\t开始\t时长\t英速\t字宽\t字距\t中\t英',file=f)
+  for i,(c,r) in enumerate(zip(cues,raw),1):
+   q=c['zh'];t=c['en'];d=(c['end']-c['start'])/60;rate=len(t)/d
+   u,l,j=m(q,t);w=32+max(u[1].width,l[1].width)
+   s='%3d\t%02d.%d\t%6.2f\t%4.2f\t%4.1f\t%d\t%2d\t%s\t%s'%(i,r[0],r[1]+1,c['start']/60,d,rate,w,round(j/len(t)),q,t)
+   print(s,file=f)
+   sizes.append([d,len(q)/d,rate,w,j/len(t)])
+   if d<.86 or rate>21.9 or w>1600 or j/len(t)>24:print(s)
+ print(len(cues),'cues',np.percentile(sizes,[0,50,99,100],axis=0).round(1))
+if __name__=='__main__':run()

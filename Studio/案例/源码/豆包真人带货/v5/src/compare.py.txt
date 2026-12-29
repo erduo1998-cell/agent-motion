@@ -1,0 +1,36 @@
+import numpy as np,json,soundfile as sf, pathlib as p
+import sys
+sys.path.insert(0,'../v4/src')
+import common as cm
+import os
+os.chdir(p.Path(__file__).resolve().parents[1])
+from scipy import signal
+manual=np.memmap('review/manual.gray','uint8','r').reshape(-1,120,160)
+orig=np.load('../v4/review/4K/画面亮度.npy',mmap_mode='r')
+print(len(manual),len(orig))
+a=sf.read('review/manual.wav',dtype='float32')[0]
+b=sf.read('../v4/mix/总混.wav',dtype='float32')[0].mean(1)
+off=6*48000
+data=[]
+for t in range(0,289,4):
+ x=a[t*48000:min(len(a),(t+4)*48000)]
+ i=t*48000+off-8000
+ y=b[i:i+len(x)+16000]
+ # Keep a full search window at EOF, including the AAC padding in the manual export.
+ if len(y)<len(x)+16000:x=x[:len(y)-16000]
+ cc=signal.correlate(y,x,mode='valid',method='fft')
+ j=int(cc.argmax())
+ data.append([t,j-8000,round(float(cc[j]/(np.linalg.norm(x)*np.linalg.norm(y[j:j+len(x)]))),5)])
+print('sound',data[:2],data[-2:],min(data,key=lambda t:t[2]),np.percentile(np.asarray(data)[:,1],[0,25,50,75,100]))
+errors=np.empty((len(manual),11),'f')
+for i in range(0,len(manual),128):
+ ids=np.arange(i,min(len(manual),i+128))
+ x=manual[ids].astype('f')
+ for k,d in enumerate(range(-5,6)):
+  diff=np.abs(x-orig[np.minimum(len(orig)-1,288+np.rint(ids*1.6).astype(int)+d)])
+  errors[ids,k]=diff.mean((1,2))
+loss=errors.min(1)
+print('image min',np.percentile(loss,[0,50,95,99,100]),'frames over 6',np.sum(loss>6),'over2',np.sum(loss>2),'worst',np.argsort(loss)[-14:],'phase',np.bincount(errors.argmin(1)))
+cm.save('review/手剪版核对.json',dict(duration=len(manual)/30,offset=6,sound_matches=data,min_diff_percentiles=np.percentile(loss,[0,50,95,99,100]).tolist(),observations=(np.where(loss>4)[0]).tolist()))
+np.save('review/手剪对齐.npy',errors)
+

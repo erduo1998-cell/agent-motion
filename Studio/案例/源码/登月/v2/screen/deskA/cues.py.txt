@@ -1,0 +1,64 @@
+"""Native pixel focus boxes and verified motion cues for the director. Frame ranges are [first, end)."""
+import json
+from pathlib import Path
+def attach_cues(timing):
+ name=timing['id'];pts=timing['src_pts_600'];roi=timing['rois'];n=timing['frames']
+ states=json.loads(Path('cue_tracks.json').read_text())
+ marks=[]
+ def cue(a,b,label,desc,box=None):
+  assert 0<=a<b<=n
+  if box is None:box=roi[label]
+  x,y,w,h=box;assert 0<=x<x+w<=3024 and 0<=y<y+h<=1898
+  marks.append(dict(frames=[a,b],src_pts_600=pts[a],src_s=round(pts[a]/600,6),label=label,xywh=box,description=desc))
+ if name=='toggle':
+  cue(0,50,'chat','对话。约 f039 指针已悬停在工作。')
+  cue(50,n,'work','工作头像和标题出现，切换块自然完成滑动。')
+  cue(60,n,'work_clear','所在窗口底部空输入栏。')
+ elif name=='models':
+  cue(0,22,'auto_input','展开前输入框，自动。')
+  cue(22,68,'menu_top','菜单弹出，f027 后优惠文字稳定。')
+  cue(27,68,'menu_offer','录制当时两项限时优惠。')
+  cue(68,104,'menu_top','列表向下滚动，约 f077 见到 M4。')
+  cue(98,104,'m4_line','悬停前模型名与倍率。',[1871,1366,344,74])
+  cue(104,150,'menu_hover','指针悬停在 M4，倍率末尾被光标压住。')
+  cue(150,n,'selected_input','菜单关闭，显示 MiniMax M4 高。')
+ elif name in ['voice','sent_rest']:
+  if name=='voice':
+   roi['sent']=[1238,1012,1260,332]
+   cue(0,26,'attach_both_bar','双附件，语音界面准备中。')
+   cue(26,452,'dictate','松手发送，按 Esc 取消。可见蓝色波形。',[830,1520,1444,378])
+   cue(452,453,'attach_both_bar','原生界面短暂切回输入栏。')
+   cue(453,460,'recognizing','识别中。')
+   cue(460,465,'attach_both_bar','发送前短暂切回双附件。')
+  track=states[name]
+  for j,k in enumerate(track):
+   a=k['i'];b=track[j+1]['i'] if j<len(track)-1 else n;y=k['state']
+   cue(a,b,'sent','真实双附件和口述消息气泡。',[1238,y,1260,332])
+  timing['sent_subregions_relative_xywh']={'sent_files':[392,4,860,152],'sent_srt':[406,6,416,148],'sent_audio':[822,6,416,148],'sent_request':[6,142,1248,188]}
+ elif name=='drop':
+  cue(0,24,'attach_srt','SRT 先在，原界面已从系统窗口切回。')
+  cue(24,n,'attach_both','音频进入，双件就绪。')
+ elif name=='send_install':
+  cue(0,28,'install_draft','安装请求草稿，自动。')
+  cue(28,n,'install_command','真实原命令气泡已发出。')
+ elif name=='install_steps':
+  cue(0,45,'install_steps','安装步骤记录。')
+  cue(74,n,'installed','首个回执行已稳定。',[804,330,568,120])
+ elif name in ['artemis','search','search_result']:
+  track=states[name]
+  for j,k in enumerate(track):
+   a=k['i'];b=track[j+1]['i'] if j<len(track)-1 else n;lab=k['state']
+   if lab!='other':
+    cue(a,b,lab,dict(artemis='梳理阿尔忒弥斯 2 号相关素材。',search='正在搜索相关资料。',keyword='搜索 1 个关键词，参考 6 篇资料。')[lab])
+ elif name=='expand':
+  cue(0,19,'steps','展开第一组生成记录之前。',[614,452,510,104])
+  cue(19,33,'row','首组四张原图展开。',[614,515,504,156])
+  cue(40,98,'generation_lander','粉色背景登月舱。',[1128,527,768,768])
+  cue(99,115,'generation_rocket','火箭。',[1256,527,512,768])
+  cue(116,n,'generation_capsule','飞船。')
+ elif name in ['gallery','generation']:
+  cue(0,126 if name=='gallery' else n,'generation','工作记录与图片生成图层。',[595,139,672,1405])
+ elif name=='smoke':
+  cue(0,160,'preview','宽幅纸艺素材切换。各图比例不同，此框为包含所有图的安全范围。',[1128,655,768,512])
+ timing['cues']=marks
+ timing['cue_convention']='Zero-based, [start, end). Dynamic cues override general rois. Coordinates are native [x,y,width,height].'

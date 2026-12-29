@@ -1,0 +1,68 @@
+// The last ticket of the day, folded twice down the long edge.
+Mat washi(0xffefca,22),bamboo(0xe7b990,22),punch(0xc13726,22);
+void paperboat(float t){
+ float q=max(.0f,t-.721f);
+ float energy=sin(q*13.25)*exp(-q*1.72);
+ float push=ease(.687,1.626,t),inner=ease(.687,2.027,t);
+ float sway=.007f*cosf(3.01*t)+.005*sin(2.184*t);
+ float x=.263f+.058f*push+.0119*t+.4*sway,y=.0027+.0013*sin(3.516*t)+.006*energy,z=.106+.027*inner+.0075*cos(1.87*t);
+ cam.mirror.y=x;
+ Scope boat(v(x,y,z),-.12-.119*sin(t*1.92)-.337*ease(1,3.81,t)+.096*energy,.0197*cos(t*2.82)+.08*energy,.041*sin(t*3.74)+.098*energy,1.08);
+ auto lined=[&](V a,V b,float r,Mat m){stick(a,b,r,m,6);};
+ for(int side:{1,-1}){
+  V apex=v(-.004,.093,0),notch=v(.002,.011,.053*side),fold=v(.005,-.008,.037*side);
+  V left=v(-.123,.058,0),right=v(.123,.062,0);
+  V lp=v(-.083,-.008,0),rp=v(.079,-.008,0);
+  V mid=v(.003,.044,.058*side);
+  V l=v(-.079,.002,0),r=v(.081,.001,0);
+  tri(l,notch,apex,washi.scale(.714));tri(r,notch,apex,washi.scale(1.041));
+  lined(notch,apex,.000514,washi);
+  lined(l,apex,.000567,washi);
+  lined(r,apex,.000566,bamboo);
+  // Double-folded triangle on the sail encloses a narrow strip of orange ink.
+  V q0=mix(l,apex,.688),q1=mix(notch,apex,.684),ls=ez*(side*.00032);
+  tri(q0+ls,apex+ls,q1+ls,washi.scale(.82));
+  quad(q0+ls,q1+ls,mix(q1,notch,.043)+ls,mix(q0,l,.043)+ls,punch);
+  lined(q0+ls,q1+ls,.00029,bamboo.scale(1.22));
+  for(int j:{-1,1}){
+   V a=j==1?right:left,b=j==1?rp:lp;
+   auto stem=[&](float u,float f){
+    V rim=mix(mid,a,u),base=mix(fold,b,u);
+    float bell=4.*u*(1.-u);
+    rim-=ey*(.00131*bell);
+    V p=mix(rim,base,f);
+    // Soft expansion of wet paper. Physical seams coincide at the tips.
+    p+=ez*(side*(bell*.00234-.0017*sin(PI*4.41*u)*bell*(1.-f)));
+    return p;
+   };
+   auto corner=[&](float u,float f){
+    V point=stem(u,f);
+    V du=stem(u+.001,f)-point,df=stem(u,f+.001)-point;
+    V nn=norm(cross(du,df));if(nn.z*side<0)nn=-nn;
+    float U=1664.+(j==1?.5+.5*u:.5-.5*u)*2304.;
+    Mat ink=Mat(0xffffff,23,1.21-.09*ease(.69,.93,f)-.346*ease(.85,1.,f));
+    put(point,nn,ink,(U+1.1)/4096.f,(3329.+637.*f)/4096.f);
+   };
+   for(int i=0;i<22;i++){
+    float u0=i/22.f,u1=(i+1)/22.f;
+    for(int k=0;k<6;k++){
+     float g=k/6.f,h=(k+1)/6.f;
+     corner(u0,g);corner(u0,h);corner(u1,h);
+     corner(u0,g);corner(u1,h);corner(u1,g);
+    }
+    V l0=stem(u0,0),l1=stem(u1,0),rim=ey*.00035-ez*(side*.00092);
+    lined(l0,l1,.00058,washi);
+    quad(l0,l1,l1+rim,l0+rim,washi);
+    quad(l0+rim,l1+rim,stem(u1,.134)-ez*(side*.0014),stem(u0,.134)-ez*(side*.0014),bamboo);
+    quad(stem(u0,.134)-ez*(side*.0014),stem(u1,.134)-ez*(side*.0014),stem(u1,.943)-ez*(side*.0014),stem(u0,.943)-ez*(side*.0014),washi.scale(.682));
+    if(i%2==1){
+     Seed s(23881+31*i+j*13);
+     float u=rnd(u0,u1),r=rnd(.0002,.00069);
+     ell(stem(u,.053),v(r,r*1.36,r),Mat(0xf5bf79,26),8,4);
+    }
+   }
+   lined(a,b,.0006,bamboo);
+  }
+  lined(fold,mid,.00034,washi);
+ }
+}

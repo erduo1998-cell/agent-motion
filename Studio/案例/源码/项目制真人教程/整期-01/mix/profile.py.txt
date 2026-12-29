@@ -1,0 +1,40 @@
+"""Inspect TL01 stems in 20 s windows. These bands are descriptive, not LUFS."""
+import json, soundfile as sf, numpy as np
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent.parent
+TL=json.loads((ROOT/'edit/timeline.json').read_text())
+SR=48000
+def df(x):return 10*np.log10(np.maximum(x,1.e-14))
+def analyze(f):
+    result=[]
+    with sf.SoundFile(ROOT/f) as inp:
+        assert inp.samplerate==SR and inp.frames==40348800
+        for y in inp.blocks(blocksize=SR*20,always_2d=True,dtype='float32'):
+            x=y.reshape((-1,960,y.shape[1]))
+            z=np.fft.rfft(x,axis=1)
+            e=(z.real*z.real+z.imag*z.imag).mean(axis=2)*2/960**2
+            def band(a,b):return e[:,a//50:b//50].sum(axis=1)
+            result.append(np.column_stack([np.max(np.abs(x),axis=(1,2))**2,(x*x).mean(axis=(1,2)),band(0,80),band(100,300),band(300,850),band(850,1600),band(1600,4500),band(4500,11000),band(11000,17000)]))
+    return np.vstack(result)
+if __name__=='__main__':
+    import sys
+    v=analyze(sys.argv[1] if len(sys.argv)>1 else 'edit/v12/voice.wav')
+    m=analyze('music/TL01/music.wav')
+    real=np.zeros(len(v),bool)
+    for s in TL['segments']:
+        if s['kind']=='voice':real[round(s['start']*50/30):round(s['end']*50/30)]=1
+    for name,z in [('voice',v[real]),('music-under',m[real]),('music-solo',m[~real])]:
+        print(name,'peak/rms',df(z[:,0].max()),df(z[:,1].mean()))
+        print('rms bands', np.round(df(z.mean(axis=0)),2))
+        print('peak rms sub 100-300 300-850 850-1600 1600-4500 4500-11000 11000-17000', np.round(df(np.percentile(z,[10,25,50,75,90,95,99,99.9,100],axis=0)),1),sep='\n')
+    for i in np.argsort(v[:,7])[-5:]: print('s',i/50,df(v[i]).round(1))
+    print('loudest',[(i/50,round(float(df(v[i,0])),1)) for i in np.argsort(v[:,0])[-10:]])
+    cues=[]
+    for c in TL['cues']:
+        sel=slice(round(c['start']*50/30),round(c['end']*50/30))
+        offsets=[]
+        for z in (v,m):
+            a=z[sel]
+            offsets.extend([float(df(a[:,1].mean())),float(df(a[:,6:8].sum(axis=1).mean()))])
+        cues.append((round(offsets[0]-offsets[2],2),round(c['start']/30,2),c['text'],np.array(offsets).round(1).tolist()))
+    print('weak',sorted(cues)[:12]);print('strong',sorted(cues,reverse=True)[:5])

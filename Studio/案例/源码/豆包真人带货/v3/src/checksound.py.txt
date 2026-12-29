@@ -1,0 +1,53 @@
+"""Check from rendered stems. Inspect release energy and the actual places without VO."""
+from clockcut import *
+from collections import Counter
+def dbwin(x,start,end):
+ a=x[s(max(0,start)):s(min(D,end))]
+ return round(float(lvl(np.mean(np.square(a,dtype='float64'))**.5)),2) if len(a) else None
+def loose(amp,threshold=-67):
+  y=np.max(np.abs(amp.reshape((-1,1000,2))),axis=(1,2))
+  edge=np.flatnonzero(np.diff(np.r_[False,y<db(threshold),False].astype(int))).reshape(-1,2)
+  return [(round(a/F,4),round(b/F,4)) for a,b in edge if b-a>=5]
+meta=read('mix/观众反应.json');score=read('mix/音乐剪辑.json')
+layers=read('mix/混音表.json')['tracks'];names=list(layers)
+assert len(layers)==6
+for i,b in meta['assets'].items():
+ assert b['license']=='CC0' and b['preview_only']
+ assert sha(b['file'])==b['sha256'] and sha(b['trim_source'])==b['pcm_sha']
+ assert str(b['freesound_id'])==i
+service=[load('mix/'+key+'.wav') for key in names]
+m=service[2];crowd=service[5];v=service[0];ad=service[1]
+master=load('mix/总混.wav')
+events=read('mix/拟音落点.json')['events']
+assert all(x['picture_frame']*1000==x['anchor_sample']==x['in_out'][0]+x['source_anchor_after_trim'] for x in events)
+events0=meta['events']
+assert all(x['range_samples'][0]+x['anchor']==1000*x['visible_frame'] for x in events0)
+assert len(set(x['reply'] for x in events0))==5
+assert len(set(x['music'] for x in score))==4 and len(score)==17
+# The 361-source-frame vertical film is isolated. The bed and the release return start outside it.
+demo=s(DEMO)
+assert not any(t[demo:demo+722000].any() for idx,t in enumerate(service) if idx!=1)
+assert not v[s(6):s(26)].any() and not m[:s(6)].any()
+assert not v[11696000:11881000].any() and not crowd[s(8):s(26)].any()
+out=[]
+for k,c in enumerate(score):
+ t=c['end'];ret=c['release_design']
+ look=min(ret.get('after_s',0),score[k+1]['start']-t if k<len(score)-1 else 0)
+ z=dict(track=c['music'],start=c['start'],last=t,decay=ret.get('after_s'),out=[dbwin(m,t+y,t+y+.09) for y in [-.49,-.22,-.09,.0,.09,.28,.44]] if look else [dbwin(m,t+y,t+y+.08) for y in [-.65,-.40,-.18,-.08]],overlap_ms=0 if k==16 else round(max(0.,t+ret.get('after_s',0)-score[k+1]['start'])*1000))
+ if k<16:
+  assert z['out'][3]>-61,(k,z)
+  z['overlap_ms']=int(z['overlap_ms'])
+  z['change_at_release']=round(z['out'][3]-z['out'][2],3)
+  z['step_at_boundary']=round(float(lvl(np.max(abs(m[s(t)]-m[s(t)-1])))),2)
+ out.append(z)
+print('音乐的实际收音窗口',[(x['last'],x.get('change_at_release'),x['out'][3]) for x in out])
+breaks=[]
+for a,b in read('edit/layout.json')['blank_ranges']:
+ if a>=b:continue
+ stamps={key:dbwin(t,a/F,b/F) for key,t in zip(names,service)}
+ breaks.append(dict(start=a/F,end=b/F,layer=stamps,sum_db=dbwin(master,a/F,b/F)))
+quiet=loose(master)
+print('偏静段',quiet,'空隙',len(breaks),'静音旁白帧',sum(round((i['end']-i['start'])*F) for i in breaks))
+print('最轻停顿',sorted([(x['sum_db'],round(x['start'],2),round(x['end'],2)) for x in breaks])[:4])
+save('review/停顿与余响.json',dict(titles=sorted(set(x['music'] for x in score)),outro_windows_s=[-.49,-.22,-.09,0,.09,.28,.44],window=.09,last_windows_s=[-.65,-.40,-.18,-.08],last_length=.08,returns=out,vo_rests=breaks,below_minus67_at_least_5f=quiet,foley_cues=len(events),reply_files=len(events0),audience_moments=len(set(i['reply'] for i in events0)),demo_protected=True))
+

@@ -1,0 +1,53 @@
+"""Relative K-weighted dialogue and background scores. Never use an integrated whole-video figure as an intelligibility check."""
+from pathlib import Path
+import sys
+sys.path.insert(0,'music')
+from meter import *
+import csv
+def stats_same(v,ref,m,n=40):
+    vl,a,b=[lu(avg(q,n)) for q in [v,ref,m]]
+    mask=(vl>-25)&(a>-47)&(b>-47)
+    def record(x):
+        d=vl[mask]-x[mask]
+        return dict(frames=int(mask.sum()),voice_median=round(float(np.median(vl[mask])),2),music_median=round(float(np.median(x[mask])),2),
+                    difference=round(float(np.median(d)),2),p05=round(float(np.percentile(d,5)),2),min=round(float(d.min()),2),
+                    worst_start=round(float(np.where(mask)[0][d.argmin()]/100-.2),2),below_10_percent=round(float(np.mean(d<10)*100),2))
+    return {'v3':record(a),'v4':record(b)}
+def near(p,a,b):
+    return p[round(100*a):round(100*b)]
+def check():
+    voice=read('mix',[1,2,3])
+    v=power(voice)
+    score=read('mix',[5])
+    m=power(score)
+    old=read('../v3/mix',[5])
+    prior=power(old)
+    det=dict(window_ms=400,stride_ms=10,criterion='400 ms 双声道 K 计权响度。人声高于 −25 LUFS，且两版配乐同时高于 −47 LUFS。按同一批窗口计算各自的人声减配乐差值，再分别取中位数。1、2、3 轨为人声，第 5 轨为配乐。',common=stats_same(v,prior,m),
+             mono=stats_same(power(voice,True),power(old,True),power(score,True)),scope_v3=report(v,prior),scope_v4=report(v,m),speech_sections={},gaps={})
+    for t,name in [(10.25,'输入框'),(22.55,'电影质感'),(47.01,'讲解接回'),(114.75,'儿童画'),(138.25,'发给我'),(160.,'自己看着办'),(187.47,'怎么办'),(215.49,'拿回来给我看'),(222.18,'这个时候'),(229.8,'雨夜切回'),(246.56,'毁灭了'),(273.66,'一个 C'),(304.18,'做成什么样'),(316.08,'开始使用 AI 了')]:
+        q=round(t*100)
+        levels=[round(float(lu(avg(j,40))[q]),3) for j in [v,prior,m]]
+        det['speech_sections'][name]=dict(at=t,voice=levels[0],v3=levels[1],v4=levels[2])
+    for a,b,tag in [(31.5,43.5,'首映'),(45.804,47.024,'两次点选'),(138.645,139.285,'笑'),(160.19,161.59,'送出'),(187.693,189.493,'空相框'),(215.776,221.956,'试镜'),(234.417,235.707,'第三条'),(247.028,249.198,'闪电后'),(249.3,257.3,'喷嚏'),(274.012,275.422,'看到 C'),(304.587,305.387,'回信'),(317,318,'尾音')]:
+        def when(y):
+            seg=near(lu(avg(y,40)),a+.2,b-.2)
+            i=seg.argmax()
+            return [round(a+.2+i/100,3),round(float(seg[i]),3) if seg[i]>-90 else None]
+        det['gaps'][tag]=dict(start=a,end=b,v3_peak=when(prior),v4_peak=when(m))
+    det['stem_recovery']={}
+    for k in range(0,D,6):
+        yy=sum(sf.read(f,start=k*S,frames=S*6,dtype='float64')[0] for f in sorted(Path('music/stems').glob('*.wav')))
+        assert np.all(yy==score[k*S:(k+6)*S])
+    det['stem_recovery']['max_error']=0
+    det['ab_peak']=float(abs(score[round(31.5*S):round(43.5*S)]).max())
+    assert det['ab_peak']==0 and det['common']['v4']['min']>10
+    Path('review/人声与配乐.json').write_text(json.dumps(det,ensure_ascii=False,indent=2)+'\n')
+    print(det['common']);print(det['mono']);print(det['speech_sections']['雨夜切回'])
+    print('关键停顿',[(k,row['v4_peak']) for k,row in det['gaps'].items()])
+    with open('review/分段响度.csv','w',encoding='utf-8-sig') as f:
+        w=csv.writer(f)
+        w.writerow(['起点','终点','人声 LUFS','第三版音乐 LUFS','第四版音乐 LUFS','人声与第三版差 LU','人声与第四版差 LU'])
+        for i in range(0,len(v)-39,10):
+            ll=[float(lu(y[i:i+40].mean())) for y in [v,prior,m]]
+            w.writerow([i/100,(i+40)/100]+[round(x,2) if x>-98 else '' for x in ll]+[round(ll[0]-ll[x],2) if min(ll[x],ll[0])>-98 else '' for x in (1,2)])
+if __name__=='__main__':check()

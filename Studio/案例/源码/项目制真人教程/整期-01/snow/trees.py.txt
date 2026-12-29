@@ -1,0 +1,166 @@
+"""Snow-loaded firs, woodlots and fractured valley walls."""
+from paint import *
+
+def fir(seed=11,ss=2):
+    rng=random.Random(seed)
+    n=ss*560
+    w=n//2
+    cx=w//2
+    layer=Image.new('RGBA',(w,n))
+    d=ImageDraw.Draw(layer)
+    u=rng.uniform
+    lean=u(-.019,.019)*n
+    x0=lambda t: cx+lean*(1-t)**2
+    d.polygon([(x0(.01),0),(cx-.009*n,n),(cx+.009*n,n)],fill='#100e20')
+    for j in range(4):
+        d.line((x0(.82)+u(-5,5),n*.81,cx+u(-.008,.006)*n,n),fill=rng.choice(['#211b29','#17182b','#3b2d34']),width=ss*2)
+    tiers=23
+    cover=u(.76,1.23)
+    thickness=u(.12,.202)
+    short=u(.1,.21)
+    branches=[]
+    for j in range(tiers):
+        v=(j+1)/tiers
+        for k in range(7):
+            theta=k*(math.pi*2/7)+j*3.53+u(-.34,.34)
+            t=(j+.44+u(-.4,.43))/tiers*(1-short)+.022
+            size=thickness*(v**.75)*n*u(.53,1.13)*(.66+.34*min(1,t*6))
+            X=x0(t)
+            Y=t*n
+            dx=math.cos(theta)*size
+            dz=math.sin(theta)*size
+            dy=.21*dz+size*u(.09,.4)+n*.028
+            branches.append((dz,t,X,Y,dx,dy,size,theta))
+    for dz,t,X,Y,dx,dy,L,theta in sorted(branches):
+        front=math.sin(theta)
+        side=math.cos(theta)
+        half=1 if side>0 else -1
+        lt=max(.025,.41*front+.25*side+.39+u(-.11,.13))*(1-.25*t)
+        # Stems point down under their snow load.
+        k=5+int(L/21)
+        def p(s):
+            return X+dx*s, Y+dy*s+(.63-s)*s*L*.28+max(0,s-.59)**2*L*.35
+        pts=[p(i/k) for i in range(k+1)]
+        d.line(pts,fill='#101832',width=max(ss,round(L*.083)))
+        bs=(.008*n+.036*L)*u(.6,1.4)*(.32+.68*min(1,t*7))
+        evergreen=a('090f22')+a('101b2a')*(.24+lt)
+        snow0=a('15264c')+a('344983')*lt
+        snow1=a('35497c')+a('7f98d2')*lt
+        for i in range(k):
+            frac=(i+1)/k
+            xx,yy=p(frac)
+            b=bs*u(.7,1.23)*(1.22-.42*frac)
+            for q in range(6):
+                ox=u(-1,1)*b*1.7
+                oy=u(-.95,.75)*b
+                Xb=xx+ox+half*b*u(.12,1.9)
+                Yb=yy+oy+b*u(.9,2.8)
+                deep=col(evergreen*u(.64,1.23))
+                d.polygon([(xx-b*.54,yy-b*.25),(xx+b*.54,yy-b*.25),(Xb,Yb)],fill=deep)
+                if q<3: d.line((Xb,Yb,Xb+half*u(-.69,.81)*b,Yb+u(.21,.9)*b),fill=deep,width=ss)
+        for i in range(k+1):
+            if rng.random()>.87*cover: continue
+            frac=i/k
+            xx,yy=p(frac)
+            b=bs*u(.60,1.14)*(1.22-.42*frac)
+            if b<.5:continue
+            w0=b*u(1.2,1.75)
+            snowwt=u(.74,1.12)*cover*(.25+.75*frac**.53)
+            xx+=u(-.26,.26)*b
+            yy-=b*u(.26,.73)
+            sh=col(snow0*snowwt)
+            md=col((snow0*.45+snow1*.55)*snowwt)
+            hi=col(snow1*snowwt)
+            d.ellipse((xx-w0,yy-b*.41,xx+w0,yy+b*.95),fill=sh)
+            d.ellipse((xx-w0*.91,yy-b*.75,xx+w0*.91,yy+b*.47),fill=md)
+            d.ellipse((xx-w0*.6,yy-b*.84,xx+w0*.83,yy-b*.14),fill=hi)
+            if i>0 and lt>.50 and rng.random()<.53:
+                d.line((xx-w0*.24,yy-b*.83,xx+w0*.53,yy-b*.69),fill=col(snow1*snowwt*1.18),width=ss)
+    ar=np.array(layer,F)
+    rng2=np.random.default_rng(seed+3)
+    # Break up brush edges, giving frost and needles a finer silhouette.
+    x,y=np.meshgrid(np.arange(w,dtype=F),np.arange(n,dtype=F))
+    x+=fbm(w,n,8*ss,rng2,4,.77)*ss*.65
+    y+=fbm(w,n,7*ss,rng2,4,.72)*ss*.70
+    ar=cv2.remap(ar,x,y,interpolation=cv2.INTER_NEAREST)
+    ar[:,:,:3]+=rng2.normal(0,2.5,(n,w,1)).astype(F)
+    return img(ar)
+
+@lru_cache(maxsize=16)
+def fir_base(i):
+    return fir(5783+i)
+
+@lru_cache(maxsize=256)
+def stamp(i,height,haze=0,hue='7786b1',shade=100):
+    base=fir_base(i)
+    dim=(max(2,height//2),height)
+    m=base.resize(dim,Image.Resampling.LANCZOS)
+    ar=np.array(m,F)
+    ar[:,:,:3]=mix(ar[:,:,:3]*(shade*.01),a(hue),haze*.01)
+    return img(ar)
+
+def tree(layer,x,y,height,rng,haze=0,hue='7786b1',shade=100,sw=1):
+    hs=(5,8,11,14,18,22,28,34,41,48,58,70,85,102,122,147,182,212,248,287,327,379,431,525,653,774,927,1130,1360,1690)
+    h=min(hs,key=lambda h:abs(h-height))
+    m=stamp(rng.randrange(11),h,haze,hue,shade)
+    if sw!=1: m=m.resize((round(m.width*sw),m.height),Image.Resampling.LANCZOS)
+    layer.alpha_composite(m,(int(x-m.width*.5),int(y-h)))
+
+def curve(knots,x=None):
+    if x is None: x=np.arange(W,dtype=F)
+    xs,ys=map(lambda v:np.asarray(v,F),zip(*knots))
+    idx=np.clip(np.searchsorted(xs,x)-1,0,len(xs)-2)
+    s=clamp((x-xs[idx])/(xs[idx+1]-xs[idx]))
+    v=np.gradient(ys,xs)
+    span=xs[idx+1]-xs[idx]
+    return (1-smooth(s))*ys[idx]+smooth(s)*ys[idx+1]+s*(1-s)*span*((1-s)*v[idx]-s*v[idx+1])
+
+def wooded_slope(knots,seed,top,low,detail,treeh,veil=30,shadow=100,color='7280b5',density=1,relief=1):
+    rng=np.random.default_rng(seed)
+    r=random.Random(seed)
+    crest=curve(knots)+fbm(W,1,154,rng,7,.56)[0]*detail
+    y0=max(0,int(crest.min()-treeh*2-8))
+    h=H-y0
+    x=np.arange(W,dtype=F)[None,:]
+    y=np.arange(h,dtype=F)[:,None]+y0
+    f=smooth((y-crest)/270)
+    off=fbm(W,h,175,rng,7,.56,63)*12
+    arr=mix(a(top),a(low),f[:,:,None])
+    arr+=(off+noise(W,h,34,rng,40)*5+noise(W,h,2,rng)*1.5)[:,:,None]*relief
+    c=clamp(y-crest)
+    layer=Image.new('RGBA',(W,H))
+    layer.paste(img(np.dstack((arr,c*255))),(0,y0))
+    # Stamp stands on hill shoulders, drifting in and out of the mist.
+    nr=4 if treeh<44 else 6
+    for row in range(nr):
+        count=int(W/max(1,treeh*.16)*density)
+        if row>0: count=int(count*.64)
+        for i in range(count):
+            xx=r.randrange(W)
+            yy=crest[xx]+r.uniform(0,treeh)*.5+row*treeh*.46
+            hh=treeh*r.uniform(.44,1.43)
+            if hh<13:
+                d=ImageDraw.Draw(layer)
+                b=col(mix(a('162340'),a(color),veil*.01)*r.uniform(.90,1.07))
+                d.polygon([(xx,yy-hh),(xx-hh*.14,yy),(xx+hh*.14,yy)],fill=b)
+            else:
+                tree(layer,xx,yy,hh,r,veil,color,shadow)
+    return layer
+
+def footland():
+    far=wooded_slope([(0,698),(413,799),(736,822),(1143,887),(1483,954),(1760,967),(2098,932),(2387,962),(2628,886),(2880,770)],130,'635e96','ae96b3',7,10,74,90,'837bb0',1,.5)
+    near=wooded_slope([(0,736),(370,886),(767,911),(1074,993),(1477,1053),(1817,1047),(2137,978),(2277,959),(2584,918),(2880,792)],191,'465387','70719e',7,19,56,94,'6c72a5',1,.58)
+    far.alpha_composite(near)
+    left=wooded_slope([(0,848),(248,905),(693,1066),(1078,1119),(1807,1112),(2150,1044),(2586,971),(2880,810)],132,'2a3c6b','a1a2ca',12,37,42,93,'59679f',1.1,.72)
+    far.alpha_composite(left)
+    save(far,'foothills')
+    comb=over(Image.open(LAY/'sky_peaks.png'),far)
+    save(comb,'range')
+    preview(comb,'02_woodlands',1440)
+if __name__=='__main__':
+    footland()
+    plate=Image.new('RGBA',(W,H),'#6470a0')
+    rng=random.Random(163)
+    for j in range(6):
+        tree(plate,250+453*j,1420,rng.randint(700,1130),rng)
+    preview(plate.convert('RGB'),'fir_test',1440)

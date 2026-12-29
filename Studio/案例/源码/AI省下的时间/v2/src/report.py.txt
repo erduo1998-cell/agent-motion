@@ -1,0 +1,75 @@
+"""Create the local delivery note exclusively from records of the current cut."""
+from assemble import *
+def read(key):
+ return json.loads((ROOT/'review'/key).read_text())
+def check_caption_turn():
+ samples=read('交付字幕像素.json')['samples']
+ by={r['frame']:r for r in samples}
+ flip=read('字幕翻面.json')
+ assert flip['change']==1677 and flip['source']==str(FINAL)
+ assert all(by[f]['pass'] for f in [71,72,1600,1601,1673,1674,1991,1992,5158,5159,5175,5176,5474,5475,5560,5561])
+ assert [by[f]['active'] for f in [5158,5159,5175,5176]]==[False,True,True,False]
+ assert by[5159]['cue']==by[5175]['cue']=='alpha/045.png' and CAP[44]['zh']=='他说'
+ assert by[71]['cue']!=by[72]['cue']
+ strip=read('subtitle-track.json')
+ assert not strip['missing'] and not strip['other'] and strip['nonempty']==9423
+ results=dict(asset=FINAL.name,frame_zero_based=True,turn=flip['change'],sign_change_s=flip['change']/60,angles=[q for q in flip['frames'] if q['frame'] in [1676,1677]],subtitle_no_overlap=read('实声与字幕.json')['overlap']==0,captioned=strip['nonempty'],interruption=[by[f] for f in [5158,5159,5175,5176]],pixel_pass=True)
+ assert results['subtitle_no_overlap']
+ (ROOT/'review/字幕交接.json').write_text(json.dumps(results,indent=2,ensure_ascii=False))
+def make():
+ clip=read('交付规格.json');base=read('工程母带与分镜.json')
+ cc=read('交付字幕像素.json')['summary'];flash=read('闪帧快检.json');a=read('声音同步.json')
+ native=read('本机播放.json');vse=read('工程检查.json');bank=read('音源回查.json')
+ cuts=read('镜头接点.json');manual=[e['frame'] for e in cuts if e['review']]
+ assert len(cuts)==29
+ assert clip['bytes']==FINAL.stat().st_size and native['asset']==flash['video']==FINAL.name
+ assert flash['frames']==base['frames']==vse['frames']==native['frames']==11077
+ assert native['playable'] and native['fps']==60 and native['w']==3840 and native['h']==2880
+ assert vse['reopened'] and vse['video']==30 and vse['sound']==7 and len(vse['active_audio'])==1
+ assert len(list((ROOT/'delivery').glob('*.mp4')))==1
+ assert cc['ok'] and all(x['identical'] for x in read('原始文件对照.json'))
+ assert base['speed']==1.18 and base['subtitles']==91 and base['takes']==71
+ assert len(native['sampled_frame_indices'])==11 and all(len(i)==6 for i in native['sampled_frame_indices'])
+ assert read('色彩标签.json')['pts_dts_duration_match']
+ assert bank['mix']==digest(MIX)
+ check_caption_turn()
+ flashtext='未检出前后相似、中间一至四帧突变又恢复的情况。' if not flash['events'] else f'初筛标记 {len(flash["events"])} 处。见[逐处复核](短跳复核.md)。'
+ if flash['events']:assert (ROOT/'review/短跳复核.md').exists()
+ seamtext='核对了分段交界前后各五帧。' if not manual else f'其中 {len(manual)} 处用[相邻画面](接点复核.md)核对。'
+ if manual:assert (ROOT/'review/接点复核.md').exists()
+ report=f"""# 第二版交付检查
+
+[今天下午干嘛去？](../delivery/{FINAL.name})　·　4K 60p　·　03:04.617
+
+本轮只交带声音与中英旁白字幕的第二版。保留第一版。以下是实际文件检查与局部复核，整体效果待耳总看片。没有发布或外发。
+
+|项目|检查结果|
+|---|---|
+|[原始录音](原始文件对照.json)|同次录音无损 WAV 与指定 MP3 都有 {base['source_samples']:,} 个 48 kHz 采样，相关系数 {base['source_correlation']:.7f}。|
+|[变速](实声与字幕.json)|从同一无损源一次保调到 1.18 倍。实测 {base['measured_speed']:.6f}。重新运行相同变速处理，逐样本对照全部 {base['atempo_samples']:,} 个处理后采样在时间线的位置。71 段实声，十段留白和间奏共 {base['inserted_pauses']:.2f} 秒。|
+|[封装](交付规格.json)|3840 × 2880，方像素，4∶3，BT.709，H.264。60 帧每秒，视频 11,077 帧，展示和解码时间戳连续。音画同从 0 开始，同为 11,077/60 秒。文件 {clip['bytes']:,} 字节。|
+|[本机播放](本机播放.json)|Mac AVFoundation 从 11 个时点分别解码 6 帧，逐帧核对原始分辨率和时间戳，含片尾。|
+|[衔接](镜头接点.json)|30 段画面，29 个分段接点。{seamtext}实物遮挡、同场运镜、手中道具和光圈接力另见[导演表](../plan/导演表.md)。|
+|[闪帧](闪帧快检.json)|在交付 MP4 上解码 {flash['frames']:,} 帧。{flashtext}对小面积变化、首尾和超过四帧的异常不敏感。|
+|[字幕轨](subtitle-track.json)|{base['voiceover_count']} 段旁白共 91 组中英字幕，覆盖 {base['captioned_frames']:,} 帧，留空 {base['empty_frames']:,} 帧。四句人物对白没有叠上旁白字幕。|
+|[成片字幕](交付字幕像素.json)|在压好的视频上对照 {cc['frames']} 个时点的同帧底片、下沿与字幕。{cc['captions']} 处有字、{cc['empty']} 处留空或淡出。复核[问题牌翻面与“他说”](字幕交接.json)。|
+|[声音](声音同步.json)|AAC 48 kHz 立体声，每声道有效 {a['samples']:,} 个采样。综合 {a['LUFS_I']:.1f} LUFS，真峰值 {a['true_peak_dbtp']:.1f} dBTP，响度范围 {a['LRA']:.1f} LU。{a['windows']} 个窗口与总混对齐，最大定位偏差 {a['max_offset']} 采样。|
+|[拟音](../mix/动作推子.json)|导演时码、实物落点与变更后的动作轨核对。{base['sound_onsets']} 个可测瞬态，主峰最大偏差 {base['max_peak_ms']:.3f} 毫秒。实际混音与人声、配乐、动作、环境[逐样本核对](../foley/report/总混一致性.json)。|
+|[选材](音源回查.json)|配乐使用 {bank['music_samples']} 份乐器录音。{bank['fx']} 份音效包括本地 {bank['sources']['本地库']} 份、Mixkit {bank['sources']['Mixkit']} 份、Kenney {bank['sources']['Kenney']} 份。已核对文件摘要和[声音来源](../foley/report/素材来源与许可.tsv)。|
+|[剪辑工程](工程检查.json)|Blender {vse['version']} 工程已重开。30 段画面、独立字幕层、两段下沿渐暗、7 条音轨。{vse['marks']} 个标记，默认只开总混。|
+
+[色彩标记复核](色彩标签.json)确认补齐原色和传递特性时，编码画面、AAC 与时间戳保持一致。
+
+## 对片位置
+
+- 00:00–00:04.45　眼神、左右手、工时格和月收入。00:26.583 和 00:33.050 两次乐器提示，前短后长。
+- 01:09.050　穿镜进入海港。01:16.55 逐渐从片中片退回投影。01:21.93 卷幕结束。
+- 01:25.983–01:26.267　“他说”共 17 帧。01:31.248 开始最后一问。环境暗下来，镜头后退，01:34 左右从暗场接入成绩单。
+- 02:09.950　第一枚章压下。第二枚在半途停住。02:25.80 起标点间奏，02:40.15 起三次叠放。
+- 02:56.950　时钟到点。02:57.767 合盖。02:59.133 第二枚章补落，结尾留出午后空屋。
+
+交付文件 SHA-256 为 `{clip['sha256']}`。
+"""
+ (ROOT/'review/交付检查.md').write_text(report)
+ print('Checked',FINAL,'|',clip['sha256'])
+if __name__=='__main__':make()

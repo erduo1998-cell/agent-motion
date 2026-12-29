@@ -1,0 +1,24 @@
+from clockcut import *
+from listen import readfx
+t=lam(4.1,10.1)
+i=s(4.1);j=s(10.1)
+f=load('mix/04-拟音.wav')[i:j].copy()
+m=load('mix/03-配乐.wav')[i:j].copy()
+z=load('mix/总混.wav')[i:j].copy()
+r=z-m-f
+x=readfx('d763a0')
+mx=m.copy();fx=f.copy()
+fx[(t>5.562)&(t<5.964)]*=db(-2.65)
+for k,q in enumerate([8,8.5,9]):
+ v=np.exp(-((t-q)/.052)**2)
+ mx*=db(-1.18*v)[:,None]
+ fx*=db(1.65*v)[:,None]
+ pivot=[1.0506,2.2539,4.551][k]
+ y=clean(x[s(pivot-.055):s(pivot+.149)],159,5660)
+ where=s(q-4.1-.055)+181
+ fx[where:where+len(y)]+=fade(y,.012,.078)*db(-14.69)/abs(y).max()
+new=r+mx+fx
+print(lvl(abs(new).max()))
+out=np.concatenate([z,np.zeros((s(.42),2),'f'),new])
+dump('review/步态对听.wav',out,'PCM_16')
+

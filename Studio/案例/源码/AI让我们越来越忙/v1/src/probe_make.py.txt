@@ -1,0 +1,8 @@
+from pathlib import Path
+t=Path('../../时间机器/v4/src/near.cpp').read_text().split('int main(){')[0]
+t='#define FILM_CHECK\n'+t.replace('C.target,Y,C.roll','C.target,C.cameraUp,C.roll')
+t=t.replace('test(int k,bool control)','test(int k)').replace('if(nearest<=reach)printf("%s','if(nearest<=reach)fprintf(nearFile,"%s').replace('control?"old8527":"current"','"current"')
+t=t.replace('struct Bounds','static FILE *nearFile;\nstruct Bounds')
+a=Path('../../时间机器/v4/src/audit.cpp').read_text()
+t+=a[a.index('static long'):a.index('int main()')]
+Path('src/probe.cpp').write_text(t)

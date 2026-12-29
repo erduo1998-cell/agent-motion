@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+exec /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --app-template Video_Editing -t 4 --python-exit-code 1 --python src/spine.py -- "$@"

@@ -1,0 +1,138 @@
+#pragma once
+// A hand-built, open-cockpit biplane. Local +X is the prop shaft, +Z the starboard wing.
+// The same aircraft is a still on the editing bench, an airborne miniature and a cinema print.
+namespace Air {
+int bodyID,wingID,foilID,flagID[28];
+Mat red(0xe82d23,.34,.12,ENAMEL,.052),maroon(0x72191e,.38,.12,ENAMEL,.032),
+    vermilion(0xfb3930,.33,.08,ENAMEL,.045),pale(0xffefcb,.49,.06,ENAMEL,.064),
+    tyre(0x1c2027,.76,.02,LEATHER),glass(0x154654,.15,.47,GLAZE,.071),
+    gold(0xffbd59,.27,.61,METAL,.048),darkred(0x5d2920,.66,.02,LEATHER);
+inline int aerofoil(float z0,float z1,float thick=0) {
+  // Rounded nose, fine trailing edge, dihedral and an elliptical tip.
+  beginShape();
+  auto shell=[&](float u,float z){
+    float f=tau*u, a=cosf(f), b=sinf(f),g=fabs(z);
+    float r=sqrtf(max(0.f,1.f-sq(step(.77,1,g))));
+    float taper=1-.076*g;
+    return v(.156*r*taper*a-.032*sq(g),.0226*r*b*(1+.26*a)+.008*(1-sq(a))*r+.022*sq(g)+thick*b,z*.795);
+  };
+  grid(44,z1-z0>1?80:4,[&](float s,float t){
+    float z=mix(z0,z1,t);
+    V p=shell(s,z);
+    V n=norm(cross(shell(s+.0003,z)-shell(s-.0003,z),shell(s,z+.0006)-shell(s,z-.0006)));
+    if(fabsf(z)>.9998)n=z>0?Z:-Z;
+    return Vertex{w(p,s),w(n,t)};
+  });
+  return endShape();
+}
+inline void init(){
+ // Axial dimensions follow a barrel cowl and swept tail.
+ bodyID=lathe({V2{0,-.655},V2{.021,-.65},V2{.034,-.605},V2{.040,-.524},V2{.052,-.422},
+               V2{.079,-.297},V2{.112,-.173},V2{.133,-.052},V2{.149,.105},V2{.15,.291},V2{.147,.352},
+               V2{.142,.4},V2{.126,.448},V2{.081,.489},V2{0,.497}},72);
+ wingID=aerofoil(-1,1);foilID=aerofoil(.712,.789,.00195);
+ // Cloth bends under its own wake instead of being rotated as a flat strip.
+ for(int k=0;k<28;k++){
+   beginShape();
+   float a=k*tau/28;
+   auto f=[&](float u,float p) {
+     return v(-.26*u-.021*p*p*u,
+              (.026-.011*u)*p+.026*sinf(6.2*u-a)*u+.038*u,
+              .013*sinf(7*u+a*.5f)*u+.009*p*sinf(4*u-a)*u);
+   };
+   grid(25,3,[&](float u,float r){
+    float p=2*r-1;
+    V n=norm(cross(f(u,p+.002)-f(u,p-.002),f(u+.001,p)-f(u-.001,p)));
+    return Vertex{w(f(u,p),u),w(n,r)};
+   });
+   flagID[k]=endShape();
+ }
+}
+inline void plane(M m,float sec,float spin=1){
+ float time=sec*spin;
+ M body=m*Rz(-PI*.5f);
+ emit(bodyID,body,red);
+ // Rotary engine, cowling and fittings
+ cyl(body,Y*.375,.159,.135,maroon);
+ for(float x:{.311f,.428f,.448f})cyl(body,Y*x,.162,.009,x<.44f?gold:chrome);
+ cyl(body,Y*.455,.151,.029,steel);
+ cyl(body,Y*.478,.141,.031,carbon);
+ for(int n=0;n<9;n++){
+   M g=m*T(.474,0,0)*Rx(tau*n/9);
+   cyl(g,Y*.095,.025,.078,black,rodID);
+   for(int j=0;j<3;j++)cyl(g,Y*(.077+j*.016),.028,.004,chrome,rodID);
+   ball(g,v(-.108,.16,0),.005,chrome,tinyID);
+   ball(g,v(.02,.126,0),.012,bright,tinyID);
+ }
+ // Propeller speed safely sampled at 60 fps.
+ float angle=.186f+time*41.09f;
+ M blades=m*T(.534,0,0)*Rx(angle);
+ for(int side:{-1,1}){
+   M b=blades*Rx(side==1?0:PI)*Ry(.21);
+   ell(b*T(.0,.166,.0)*Rx(.075),O,v(.012,.16,.035),Mat(0x663922,.38,.04,OAK),softID);
+   ell(b*T(.0,.30,.01)*Rx(.075),O,v(.0125,.03,.026),gold,softID);
+ }
+ cyl(body,Y*.532,.052,.086,gold);
+ ell(m,v(.573,0,0),v(.092,.078,.078),red);
+ ball(m,v(.657,0,0),.017,bright,smallID);
+ // Two staggered lifting surfaces with matched cream wing bands and navigation lamps.
+ for(int k=0;k<2;k++){
+   M b=m*T(k?.157:.061,k?.278:-.073,0)*Rz(.043)*S(k?1:.94,1,k?1:.934);
+   emit(wingID,b,k?vermilion:red);
+   for(int side:{-1,1}){
+     emit(foilID,b*S(1,1,side),pale);
+     ell(b,v(-.027,.022,side*.791),v(.027,.011,.012),lamp(side<0?0xfa4e29:0x63dabb,.55),smallID);
+     // Inboard aileron hinges
+     rod(b,v(-.128,.001,.365*side),v(-.138,.012,.547*side),.003,maroon,pinID);
+   }
+ }
+ for(float side:{-1.f,1.f}){
+   V foot=v(.048,-.052,.448*side),front=v(.227,.268,.501*side),back=v(.043,.268,.501*side);
+   for(V x:{front,back}){
+     rod(m,foot,x,.011,maroon,rodID);
+     rod(m,mix(foot,x,.903),x,.0124,gold,rodID);
+     rod(m,foot,mix(foot,x,.085),.0137,gold,rodID);
+   }
+   for(int n:{-1,1})rod(m,v(.115+.08*n,.069,.104*side),v(.164+.093*n,.265,.18*side),.009,steel);
+   rod(m,foot,v(.11,.27,.16*side),.0028,chrome,pinID);
+   rod(m,front,v(.101,-.055,.163*side),.0028,chrome,pinID);
+   // Painted roundel on aft fuselage
+   M p=m*T(-.245,.005,.092*side)*Ry(-side*.284)*Rx(side*PI*.5);
+   cyl(p,O,.064,.008,pale);cyl(p,Y*.005,.043,.006,night);
+   cyl(p,Y*.009,.025,.005,red);
+   // Raked landing struts with rubber tyres, brass hubs and two steps.
+   V axle=v(.234,-.255,.129*side);
+   rod(m,axle,v(.299,-.108,.069*side),.0125,steel);
+   rod(m,axle,v(.006,-.096,.089*side),.0125,steel);
+   M tyreAx=m*T(axle)*Rx(PI*.5*side);
+   ring(tyreAx,O,.067,.028,tyre,ringID);
+   cyl(tyreAx,O,.052,.048,maroon,rodID);
+   cyl(tyreAx,Y*.023,.036,.006,brass,rodID);
+   ball(tyreAx,Y*.027,.014,steel,smallID);
+ }
+ rod(m,v(.234,-.255,-.141),v(.234,-.255,.141),.011,chrome);
+ // Tailplane with half-moon tip, rudder and stabiliser.
+ ell(m*T(-.502,.026,0)*Rz(.028),O,v(.129,.014,.298),red,softID);
+ ell(m*T(-.533,.086,0)*Rz(.34),O,v(.091,.159,.015),red,softID);
+ ell(m*T(-.533,.122,0)*Rz(.159),O,v(.02,.115,.016),pale,softID);
+ rod(m,v(-.545,-.016,0),v(-.578,-.088,0),.011,brass);
+ ring(m*T(-.578,-.088,0)*Rx(PI*.5),O,.026,.011,tyre,wireID);
+ // Open cockpit, aviator's cap and trailing silk scarf.
+ M p=m*T(-.123,.123,0)*Rz(.132);
+ ell(p,O,v(.138,.036,.109),darkred);
+ ell(p,v(-.011,.024,0),v(.128,.025,.095),carbon);
+ M pilot=p*T(-.026,.09,0)*Rz(-.08+.048*sinf(8*time))*Ry(-.194-.118*sinf(4*time));
+ ell(pilot,O,v(.089,.09,.088),darkred);
+ ell(pilot,v(.039,-.021,0),v(.06,.059,.075),Mat(0xffc089,.41,.0,SKIN));
+ ell(pilot,v(.025,-.065,0),v(.091,.028,.087),cloth(0xffac2d));
+ for(float side:{-1.f,1.f}){
+   ell(pilot,v(-.005,0,.081*side),v(.042,.043,.016),gold,smallID);
+   M lens=pilot*T(.079,.008,.041*side)*Ry(-.43*side)*Rz(-PI*.5);
+   cyl(lens,O,.039,.026,bright,rodID);
+   cyl(lens,Y*.013,.032,.012,glass,rodID);
+   ball(lens,v(-.014,.02,-.008),.006,pale,tinyID);
+ }
+ emit(flagID[(int)(frac(time*2.43f)*28)%28],p*T(-.09,.038,.051),cloth(0xffbd2b).hot(.12));
+ ell(p*T(.111,.047,0)*Rz(.402),O,v(.012,.059,.078),Mat(0x9ccbd2,.16,.49,GLAZE,.07));
+}
+}

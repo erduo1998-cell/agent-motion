@@ -1,0 +1,29 @@
+"""Use only V6's approved recorded track. Close the gap left by the two English letters."""
+from common import *
+ref=Path('../v6/mix')
+choices=[(47.844,48.111,0.011,0.),(47.876,48.119,0.008,.025),(47.848,48.106,.007,.026),(47.831,48.117,.005,.051),(47.854,48.117,.005,0.),(47.866,48.112,.005,.011)]
+def phrase(i):
+ end,go,ramp,gap=choices[i]
+ a=s(46.900);b=s(48.650)
+ x,rate=sf.read(ref/'01-旁白.wav',start=a,stop=b,dtype='float32')
+ assert rate==48000
+ x0=x[:s(end)-a].copy()
+ x1=x[s(go)-a:].copy()
+ fade(x0,0,.018);fade(x1,ramp,.003)
+ out=np.zeros_like(x)
+ out[:len(x0)]=x0
+ u=len(x0)+s(gap);out[u:u+len(x1)]=x1
+ keep=s(48.636)-a
+ out[keep:]=x[keep:]
+ return a,b,out
+def test():
+ t0,t1=s(46.333),s(49.30)
+ a0=sf.read(ref/'01-旁白.wav',start=t0,stop=t1,dtype='float32')[0]
+ blocks=[]
+ for k in range(len(choices)):
+  a,b,y=phrase(k)
+  z=a0.copy();z[a-t0:b-t0]=y
+  fade(z,.035,.042);blocks.append(z)
+  dump('review/audio/c%d.wav'%k,z,'PCM_24')
+ print('trials',len(blocks))
+if __name__=='__main__':test()

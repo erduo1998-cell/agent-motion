@@ -1,0 +1,25 @@
+from seek import *
+import re
+def get(k,start,stop,box,keys=False):
+ x,y,w,h=box
+ cmd=['ffmpeg','-v','info','-nostdin','-threads','3','-copyts','-ss',str(start),'-t',str(stop-start)]+(['-skip_frame','nokey'] if keys else [])+['-i',paths[k-1],'-map','0:v','-vf',f'crop={w}:{h}:{x}:{y},format=gray,showinfo','-an','-fps_mode','passthrough','-f','rawvideo','-']
+ r=subprocess.run(cmd,capture_output=True,check=True)
+ pts=np.array([int(s)/600 for s in re.findall(r'n:\s*\d+ pts:\s*(\d+) pts_time:',r.stderr.decode())])
+ frames=np.frombuffer(r.stdout,np.uint8).reshape(-1,h,w); assert len(pts)==len(frames)
+ return pts,frames
+def table(k,start,stop,box,name):
+ pts,frames=get(k,start,stop,box,keys=True)
+ filtered=[];last=None
+ for t,im in zip(pts,frames):
+  if last is None or np.count_nonzero(abs(im[:,48:].astype('f')-last[:,48:])>80) > 300:
+   filtered.append((t,im));last=im
+ l=len(filtered); n=2; ww=730; hh=45
+ cs=np.zeros((math.ceil(l/n)*hh,n*ww),np.uint8)
+ for i,(t,im) in enumerate(filtered):
+  x=i%n*ww;y=i//n*hh
+  cv2.putText(cs,'%.2f'%t,(x+5,y+30),cv2.FONT_HERSHEY_SIMPLEX,.54,255,1,cv2.LINE_AA)
+  cs[y:y+hh,x+90:x+ww]=cv2.resize(im,(ww-90,hh),interpolation=cv2.INTER_AREA)
+ print(name,len(pts),pts[0],pts[-1],l);cv2.imwrite('scouting/.scratch/'+name+'.png',cs)
+if __name__=='__main__':
+ table(1,392,610,(620,1438,780,54),'status1')
+ table(1,648,962,(620,1438,780,54),'status2')

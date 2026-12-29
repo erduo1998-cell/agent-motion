@@ -1,0 +1,113 @@
+"""核对实际音乐分轨、底片变化、说话停顿和 AAC 解码时差。帧号从 0 起。"""
+import numpy as np,soundfile as sf,scipy.signal as sig,sys,csv,json,subprocess as sp
+sys.path.insert(0,'src')
+from retime import *
+import actions as A
+from assemble import CLEAN
+def read(name):return json.load(open(name))
+def loud(a):
+ return round(20*np.log10(float(np.max(np.abs(a)))+1e-10),3)
+def offset(ref,record,center,other=None,size=.4,pad=512):
+ # 在正负 pad 样本内匹配，不使用容器给出的估计编码延迟。
+ j=round(center*S)
+ k=j if other is None else round(other*S)
+ n=round(size*S/2)
+ x=ref[j-n:j+n].mean(axis=1,dtype='float64')
+ y=record[k-n-pad:k+n+pad].mean(axis=1,dtype='float64')
+ assert len(x)==2*n and len(y)==2*n+2*pad and np.max(abs(x))>.0001
+ z=sig.correlate(y,x,mode='valid',method='fft')
+ yy=np.r_[0.,np.cumsum(y*y)]
+ scores=z/np.sqrt((x*x).sum()*(yy[2*n:]-yy[:-2*n]))
+ p=int(scores.argmax())
+ corr=scores[p]
+ return {'s':round(k/S,6),'lag_samples':p-pad,'correlation':round(float(corr),6)}
+def track(name):
+ d,s=sf.read(name,dtype='float32',always_2d=True)
+ assert s==S
+ return d
+def stem(i):
+ x=track(next(Path("mix").glob('%02d-*.wav'%i)))
+ assert len(x)==D*S
+ return x
+def speech():
+ holds=[]
+ cuts=[r for r in TABLE if not r['in']]
+ for r in cuts:
+  a,b=r['out']
+  holds.append(dict(why=r['role'],times=[round(s/S,6) for s in (a,b)],added_s=round((b-a)/S,6)))
+ for k in range(3):
+  x=track('build/voice%d.wav'%k)
+  for i,r in enumerate(cuts):
+   a,b=r['out'];peak=loud(x[a:b])
+   assert peak<=-140,(r,peak)
+   holds[i].setdefault('pre_mix_max_dbfs',[]).append(peak)
+ for r in SEG:
+  assert r['speed']==(1.15 if r['role']=='耳朵旁白' else 1)
+  assert abs((r['out'][1]-r['out'][0])-(r['in'][1]-r['in'][0])/r['speed'])<1
+  assert r['in'][0]>=round(CUT1*S) or r['in'][1]<=round(CUT0*S)
+ v=stem(1);cues=read('edit/双语提示点.json')
+ for h,r in zip(holds,cuts):
+  a,b=r['out']
+  h['vo_stem_dbfs']=loud(v[a:b])
+  h['caption_overlaps']=[q['zh'] for q in cues if min(q['end']*Z,b)-max(q['start']*Z,a)>Z]
+  # 语音门限测得的可听空隙，按 10 毫秒分块；只测旁白，不代表总混静音。
+  left=max(0,a-S);right=min(len(v),b+S)
+  u=v[left:a];w=v[b:right]
+  active=lambda y:np.where(np.max(abs(y.reshape(-1,S//100,2)),axis=(1,2))>10**(-41/20))[0]
+  p=active(u[len(u)%480:]);q=active(w[:len(w)//480*480])
+  if p.size and q.size:
+   h['gap_at_-41dBFS']=round((b-a)/S+((len(u)//480-1-int(p[-1]))+int(q[0]))*.01,3)
+ return holds
+def operations():
+ fx=read('mix/动作拟音.json');e=read('mix/反应与环境.json')
+ action=stem(6)
+ def matches(f,ix):
+  r=[v for v in fx if v['落点帧']==f and v['音效行号']==ix]
+  assert len(r)==1,(f,ix,len(r))
+  amp=loud(action[f*Z-960:f*Z+1584]);assert amp>-62,(f,amp)
+  return {'f':f,'name':r[0]['动作'],'index':ix,'peak_53ms_dbfs':amp}
+ keys=[matches(f,306) for text,fs in A.types() for f in fs]
+ presses=[matches(f,ix) for f,_,ix in A.PUSHES]
+ thought=[v['落点帧'] for v in fx if v['动作'].startswith('想一想')]
+ assert thought==[1626,1648,1670]
+ resp=[v['成片始末秒'] for v in e if v["声部"]=='回应']
+ assert len(resp)==2
+ return dict(keys=keys,presses=presses,thought=thought,responses=resp)
+def scores():
+ arr=list(csv.DictReader(open('music/节拍.tsv'),delimiter='\t'))
+ spaces={6935,14833,16440}
+ events=[r for r in arr if float(r['成片帧']) not in spaces]
+ gap=[r for r in arr if float(r['成片帧']) in spaces]
+ offsets=[abs(float(r['配乐起音帧差'])) for r in events]
+ assert max(offsets)<=1 and len(gap)==3
+ edits=read('music/选片剪辑.json')
+ assert edits['start_sample']==round(MOON*S) and edits['tempo_ratio']==1
+ score=stem(5);src=track("score/reference/弦乐.wav")
+ diff=np.load('build/diff.npy')
+ assert len(diff)==N
+ matches=[offset(src,score,sec,sec+MOON) for sec in [.3,3.81,9,15,18.8,25,30,36,38.12,38.79,39.57,40.36,41.15,41.94,47.05,50.4]]
+ # 原曲分轨经均衡与混响，容许 0.1 ms 的群延时。另查实际五个重拍。
+ assert all(abs(m['lag_samples'])<=1 for m in matches if 216.75<=m['s']<=220.85)
+ assert max(abs(m['lag_samples']) for m in matches)<=.0001*S and min(m['correlation'] for m in matches)>.94,matches
+ reel=[]
+ for j,f in enumerate(STOPS[:6]):
+  row=next(r for r in arr if float(r['成片帧'])==f)
+  # 到位前最近五帧变化明显。各图到位后帧差迅速降低。
+  if j<5:
+   arrivals=[k for k in range(f-6,f+5) if min(diff[k-3:k])>5 and np.max(diff[k+1:k+5])<1.3 and diff[k]>1.3]
+   assert arrivals and arrivals[-1]==f,(arrivals,f)
+  else:assert diff[f]>3 and max(diff[f+1:f+5])<1.3
+  reel.append(dict(name=row['动作'],arrived_frame=f,seconds=round(f/F,6),nearby_mean_abs_diff_Y=diff[f-4:f+6].round(3).tolist(),reference_attack=edits['phase'][j][0],score_grid_error_frames=float(row['配乐起音帧差'])))
+ return dict(total=len(arr),on_score=len(events),max_grid_difference_frames=max(offsets),between_attacks=gap,score_comparison=matches,plates=reel,ab_dbfs=loud(score[round(S*31.5):round(S*43.5)]))
+def verify():
+ h=speech(); print('holds',len(h),'首处',h[0],flush=True)
+ op=operations();print('keys',len(op['keys']),'presses',len(op['presses']),flush=True)
+ music=scores();print('score',music['on_score'],music['max_grid_difference_frames'],'AB score',music['ab_dbfs'],flush=True)
+ record=np.frombuffer(sp.check_output(['ffmpeg','-v','error','-i',str(CLEAN),'-vn','-ac','2','-ar',str(S),'-f','f32le','-']),'f4').reshape(-1,2)
+ assert 0<=len(record)-D*S<1024
+ wav=stem(9)
+ check=[offset(wav,record,t,size=.8) for t in [.6,6.05,13.1,27.44,31.72,38.4,56.,73.5,100.9,120.,138.95,147.6,176.,188.,194.8,213.1,216.85,217.63,218.4,219.18,219.99,220.8,247.,252.2,272.7,304.85,314.8,316.5]]
+ assert all(abs(m['lag_samples'])<=1 and m['correlation']>.96 for m in check),check
+ write('review/声画落点.json',dict(frame_rate=F,sample_rate=S,holds=h,foley=op,score=music,aac_windows=check,aac_end_padding=len(record)-D*S,scope='分镜节拍对表，逐项核对输入与按压分轨。五次试镜用编码底片帧差定位制动，原曲和总混分别关联对应解码声音。窗口之外不作逐样本推断。'))
+ print('aac',len(check),'windows',max(abs(m['lag_samples']) for m in check),min(m['correlation'] for m in check))
+if __name__=='__main__':verify()

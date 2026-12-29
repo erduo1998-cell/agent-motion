@@ -1,0 +1,47 @@
+"""Keep the pre-existing playback of untouched packets sample-accurate.
+Map interchangeable AAC noise bands by comparing the same real clip after each
+candidate. Retain the highest fidelity conform with matching decoded continuations.
+"""
+from audio_window import *
+from functools import lru_cache
+from itertools import groupby
+from math import log
+# In this session 2 * A and 3 * B have identical audible continuations.
+elements={2:base[4270],3:edited[10197]}
+assert key(elements[3]*2)==key(elements[2]*3)
+units={zero:0}
+def fill(stop):
+ for n in range(max(2,max(units.values())+1),stop+1):
+  x=n
+  q=[]
+  while x:
+   z=next(v for v in sorted(elements,reverse=True) if x>=v and x-v!=1)
+   x-=z;q.append(elements[z])
+  ident=key(q)
+  assert ident not in units
+  units[ident]=n
+  if n in (5,12,23,60):elements[n]=b''.join(q)
+fill(66)
+def cost(h):
+ if h not in units:
+  if key(hframe[h]+elements[2])==key(elements[3]):units[h]=1
+  elif max(units.values())<350:fill(350)
+ return units.get(h,-1)
+hframe={}
+@lru_cache(None)
+def measurement(f):
+ h=key(f)
+ if h==zero:return 0
+ hframe[h]=f;c=cost(h)
+ if c>3 and (c not in elements or len(elements[c])>len(f)):elements[c]=f
+ return c
+def measure(q):return [measurement(f) for f in q]
+targets=[]
+for a,b in bands:
+ t=measure(base[a:b]);ed=measure(edited[a:b]);targets.append(sum(t))
+ if __name__=='__main__':print(a,sum(t),sum(ed),'nomap',t.count(-1),ed.count(-1),'max',max(t+ed))
+def verify():
+ for k,(a,b) in enumerate(bands):
+  assert min(measure(base[a:b])+measure(edited[a:b]))>=0
+  assert key(base[a:b])==key([elements[q] for q in measure(base[a:b]) if q])
+if __name__=='__main__':verify()

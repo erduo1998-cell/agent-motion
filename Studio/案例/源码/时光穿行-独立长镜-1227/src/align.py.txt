@@ -1,0 +1,53 @@
+from pathlib import Path
+import difflib,json,numpy as np,re,soundfile as sf
+j=json.load(open('edit/time.json'));S=48000
+def norm(s):
+ for a,b in [('100','一百'),('35','三十五'),('50','五十'),('15','十五'),('10','十'),('5','五'),('摁','按')]:s=s.replace(a,b)
+ return re.sub('[^一-龥a-zA-Z]+','',s).lower()
+v=sf.SoundFile('edit/tempo.wav');tr=[];dl=[]
+for aa,bb,a,b,words in json.load(open('analysis/blocks.json')):
+ js=json.loads(Path(f'cache/trans{aa:02}.wav.dtw.json').read_bytes().decode('utf8',errors='replace'),strict=False)
+ fast=[];ts=[]
+ for line in js['transcription']:
+  for w in line['tokens']:
+   if w['t_dtw']<0:continue
+   ln=norm(w['text']);t=w['t_dtw']/100+a/S
+   if not ln:continue
+   if t>b/S+.01 or (ts and t<ts[-1]-.05):print('timestamp check',aa,t)
+   ts.append(t);fast.append(ln)
+ out=[];tm=[]
+ for s,x,y in zip(fast,ts,ts[1:]+[b/S]):
+  dt=min(.158,max(0,(y-x)/len(s)));out.extend(s);tm.extend(x+np.arange(len(s))*dt)
+ query=norm(words);txt=''.join(out)
+ ref={};rep=[]
+ for op,i,k,l,m in difflib.SequenceMatcher(None,query,txt,autojunk=False).get_opcodes():
+  if op=='equal':
+   for idx in range(k-i):ref[idx+i]=tm[idx+l]
+  else:rep.append([query[max(0,i-2):k+2],txt[max(0,l-2):m+2]])
+ if rep:print(aa,rep)
+ refT=np.interp(np.arange(len(query)),list(ref),list(ref.values()))
+ v.seek(a);x=v.read(b-a)
+ rms=20*np.log10(1e-7+np.mean(x[:len(x)//240*240].reshape(-1,240)**2,1)**.5)
+ sil=np.where(np.diff(np.r_[0,(rms<-45)*1,0]))[0].reshape(-1,2)
+ sil=[(a/S+u*.005,a/S+z*.005) for u,z in sil if z-u>12]
+ dl+=sil
+ i=0
+ for n,ma,mb,t in j['lines'][aa:bb]:
+  Q=norm(t)
+  assert query[i:i+len(Q)]==Q
+  arr=refT[i:i+len(Q)];i+=len(Q)
+  tn=[]
+  for cc,r in zip(Q,arr):
+   tt=r-.053
+   for u,z in sil:
+    if u-.01<=r<=z+.13 and r>=u+(z-u)*.42:
+     tt=z-.013
+   tn.append(round(tt,4))
+  tr.append([n,t,Q,tn])
+def clock(t):
+ return t+sum((s['movie'][1]-s['movie'][0])/S for s in j['holds'] if s['tempo']<=round(t*S))
+def fmt(q,t):return ' '.join(('%s%.2f'%(c,clock(p))) for c,p in zip(q,t))
+Path('analysis/pauses.json').write_text(json.dumps(dl))
+Path('analysis/words.json').write_text(json.dumps(tr,ensure_ascii=False))
+with open('edit/字音.txt','w') as f:
+ for n,t,q,l in tr:print(n,fmt(q,l),file=f)

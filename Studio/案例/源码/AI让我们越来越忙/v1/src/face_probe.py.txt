@@ -1,0 +1,80 @@
+"""Measure hand and clothing mesh vertices relative to the sculpted cheeks, spectacle rims, and earpads. Instruments are confined to qa/nearface."""
+import subprocess as sp,sys
+from pathlib import Path
+d=Path('qa/nearface')
+d.mkdir(exist_ok=True)
+alt=Path(sys.argv[2]) if len(sys.argv)>2 else Path('src')
+test=sys.argv[1]
+for f in Path('src').glob('*.h'):
+ src=((alt/f.name) if (alt/f.name).exists() else f).read_text()
+ if f.name=='actor.h':
+  assert src.count('if(P.observer&&P.steered>0)')==2
+  src=src.replace('if(P.observer&&P.steered>0)','if(P.observer)')
+  for part,old in [('sleeve','sleeve'),('palm','palm_head')]:
+   start=src.index('   inspectPart(j?"'+old+'_R"')
+   end=src.index('\n  }',start)
+   marks=[]
+   for tag,k in [('face',5),('lens',6),('headphone',7)]:
+    lbl=part+'_'+tag
+    marks.append('   inspectPart(j?"'+lbl+'_R":"'+lbl+'_L",A.head,O,'+str(k)+');')
+   src=src[:start]+'\n'.join(marks)+src[end:]
+  src=src.replace('A.head=A.head*S(1.073,1.07,1.065);','A.head=A.head*S(1.073,1.07,1.065); if(P.observer)checkSaved(A.head);')
+  src='void checkSaved(M head); void savePart(bool start);\n'+src
+ if f.name=='studio_hook.h':
+  src=src.replace('  V wr=p.goal[j]','  if(j==0)savePart(true); V wr=p.goal[j]').replace(' Actor a=castMember(Id,p);',' savePart(false); Actor a=castMember(Id,p);')
+ if f.name=='craft_ticket.h':
+  src=src.replace('   const Mat skin=toySkin();','   savePart(true); const Mat skin=toySkin();').replace('skin);\n }\n return castMember(earLoc,p);','skin); savePart(false);\n }\n return castMember(earLoc,p);')
+ if f.name=='studio_screen.h':
+  src=src.replace(' inspectPart("knob_grip",control',' savePart(true); inspectPart("knob_grip",control').replace(' Actor actor=castMember(Id,p);',' savePart(false); Actor actor=castMember(Id,p);')
+ if f.name=='studio_flow.h':
+  src=src.replace(' float close=e5(232.37',' savePart(true); float close=e5(232.37').replace(' Actor a=castMember(head,q);',' savePart(false); Actor a=castMember(head,q);')
+ if f.name=='studio_morning.h':
+  src=src.replace(' mouseAndHand(hand,r);',' savePart(true); mouseAndHand(hand,r); savePart(false);')
+ (d/f.name).write_text(src)
+src=Path('src/probe.cpp').read_text()
+patch="""
+   if(g.k==5){
+    V a=simd_abs(p)/v(.39,.353,.34); a.x/=1-.036*p.y/.353f-.049*e(-.4,-1,p.y/.353f);
+    r=.34f*(sqrtf(powf(a.x,2/.921f)+powf(a.y,2/.881f)+powf(a.z,2/.914f))-1);
+   }else if(g.k==6){
+    const static M gl=simd_inverse(T(.15,-.057,.346)*Ry(.168)*Rx(.069));
+    p.x=fabsf(p.x);
+    V u=pt(gl,p),b=v(.12,0,0),rod=v(.105,.011,-.222);
+    float arc=hypotf(hypotf(u.x,u.y)-.118f,u.z)-.012f;
+    float side=length(u-b-rod*clamp(dot(u-b,rod)/dot(rod,rod)))-.009f;
+    float end=length(u-X*.118)-.016;
+    r=min(arc,min(side,end));
+    if(p.x<.06){
+     V a=v(.037,-.022,-.009),x=p-v(0,-.023,.373);
+     r=min(r,length(x-a*clamp(dot(x,a)/dot(a,a)))-.01f);
+    }
+   }else if(g.k==7){
+    V a=simd_abs(p-v((p.x<0?-.408:.408),-.048,.002))/v(.067,.149,.152);
+    r=.067f*(powf(powf(a.x,2/.58f)+powf(a.y,2/.58f)+powf(a.z,2/.58f),.29f)-1);
+    r=min(r,max(fabsf(fabsf(p.x)-.466f)-.034f,hypotf(p.z-.002f,p.y+.048f)-.145f));
+   }else if(g.k==1){"""
+src=src.replace('   if(g.k==1){',patch)
+dispatch="""
+std::vector<size_t> counts;
+std::vector<std::pair<int,Draw>> saved;
+void savePart(bool start){
+ if(start){counts.clear();saved.clear(); for(auto &s:shapes)counts.push_back(s.instances.size());}
+ else if(!counts.empty()){
+  for(int i=0;i<shapes.size();i++)for(size_t j=counts[i];j<shapes[i].instances.size();j++)saved.push_back({i,shapes[i].instances[j]});
+  counts.clear();
+ }
+}
+void checkSaved(M m){
+ if(saved.empty())return;
+ inspectPart("shaped_face",m,O,5);
+ inspectPart("shaped_lens",m,O,6);
+ inspectPart("shaped_headphone",m,O,7);
+ for(auto &s:saved)samplePart(s.first,s.second);
+ saved.clear();inspectPart(nullptr);
+}
+"""
+src=src.replace('int main(int argc',dispatch+'int main(int argc')
+(d/'probe.cpp').write_text(src)
+sp.run(['clang++','-std=c++20','-O3','-ffast-math','-Wno-deprecated-anon-enum-enum-conversion',str(d/'probe.cpp'),'-o','build/nearface'],check=True)
+sp.run(['build/nearface',test],check=True)
+sp.run(['python3','src/face_spans.py',test],check=True)

@@ -1,0 +1,239 @@
+#pragma once
+#include "cinema_ladder.h"
+#include "cinema_auditorium.h"
+#include "cinema_people.h"
+
+namespace Cinema {
+void init(){roomsInit();}
+struct Anchor{float time;V pos;};
+inline V easeVelocity(const Anchor*a,const Anchor*b,const Anchor*c){
+ V l=(b->pos-a->pos)/(b->time-a->time),r=(c->pos-b->pos)/(c->time-b->time),d=O;
+ for(int k=0;k<3;k++)if(l[k]*r[k]>0)d[k]=2.f*l[k]*r[k]/(l[k]+r[k]);
+ return d;
+}
+inline V fly(float s,std::initializer_list<Anchor> keyframes){
+ auto first=keyframes.begin(),last=keyframes.end()-1;
+ if(s<=first->time)return first->pos;
+ if(s>=last->time)return last->pos;
+ auto a=first;
+ while(s>a[1].time)a++;
+ float d=a[1].time-a->time;
+ V linear=(a[1].pos-a->pos)/d;
+ V v1=(a==first?linear:easeVelocity(a-1,a,a+1));
+ V v2=(a+1==last?linear:easeVelocity(a,a+1,a+2));
+ return bez(a->pos,a->pos+v1*(d/3.f),a[1].pos-v2*(d/3.f),a[1].pos,step(a->time,a[1].time,s));
+}
+// Start near the fly-wheel, then cross the seating rake to the screen in a single move.
+inline int lens(float s){
+ if(s<144.15f){
+  float u=e(139.65,143.73,s);
+  V eye=fly(s,{{139.52,v(.115,7.28,-13.796)},{140.44,v(.326,7.018,-13.271)},{141.11,v(.549,6.47,-11.21)},{142.32,v(.18,4.58,-5.36)},{143.47,v(0,3.89,-2.84)},{144.15,v(0,3.82,-2.27)}});
+  V aim=fly(s,{{139.45,v(-.849,7.134,-12.98)},{140.18,v(-.781,6.963,-12.72)},{140.766,v(-.676,6.411,-11.26)},{141.27,v(-.227,4.216,-4.27)},{142.2,v(0,3.57,5.25)},{144.16,v(0,3.59,5.32)}});
+  camera(eye,aim,44+8*sinf(u*PI),.013,0,.077*(1-u));return 1;
+ }
+ if(s<145.648){
+  float u=drift(144.15,145.65,s);
+  V eye=mix(v(-1.312,1.12,2.031),v(-.18,1.393,1.75),u);
+  camera(eye,v(.073,1.221,.104+.144*u),43-4*u,.022,0,-.026+.04*u);return 2;
+ }
+ if(s<146.843){
+  float u=drift(145.61,146.8,s);
+  V eye=v(-.098+.142*u,1.434-.137*u,-1.567+.341*u);
+  camera(eye,v(0,3.418,5.206),46-10*u,.009,5.14-3.16*e(145.95,146.58,s),.012*u);return 3;
+ }
+ if(s<149.3667){
+  float l=e(146.9,147.47,s)-2*e(147.55,148.02,s)+e(148.17,148.72,s);
+  float p=e(148.655,149.33,s);
+  V eye=v(.261*l-.078,1.494+.427*p,-.324+.166*p);
+  V goal=v(-.098*l,1.355+.384*p,-1.894+.477*p);
+  camera(eye,goal,50+2*p,.023,length(eye-goal)-.196,-.041*l);return 4;
+ }
+ if(s<152.35){
+  float u=drift(149.366,152.55,s);
+  V eye=fly(s,{{149.36,v(2.967,2.443,1.25)},{150.12,v(3.665,3.592,.968)},{151.105,v(3.966,5.52,2.495)},{152.451,v(1.226,6.198,3.697)}});
+  V aim=fly(s,{{149.36,v(0,1.206,-3.414)},{150.27,v(-.116,1.716,-5.54)},{151.16,v(-.721,2.2,-6.68)},{152.48,v(-.36,1.62,-4.271)}});
+  camera(eye,aim,51+8*u,.007,0,.042*(1-u));return 5;
+ }
+ if(s<156.2334){
+  V eye=fly(s,{{152.34,v(1.625,4.936,-12.995)},{153.56,v(3.522,3.43,-8.297)},{154.695,v(3.575,2.165,-4.864)},{155.46,v(3.572,1.031,-2.934)},{156.32,v(3.423,.513,-1.512)}});
+  V goal=fly(s,{{152.34,v(.076,2.478,4.83)},{153.61,v(.8,2.184,3.63)},{154.512,v(1.515,1.56,-.862)},{155.42,v(2.32,.482,-1.921)},{156.3,v(2.38,.401,-1.976)}});
+  camera(eye,goal,53-.2*(s-152.34),.012,0,-.062*sinf((s-152.34)*.813));return 6;
+ }
+ if(s<166){
+  // On the floor, slip behind the ankles before gliding across the row of
+  // concealed trays. The last dolly stops clear of the left trouser cuff.
+  V eye=fly(s,{{156.2,v(3.617,.606,-.896)},{157.09,v(3.286,.522,-1.224)},{158.03,v(2.146,.438,-1.292)},{159.23,v(.573,.622,-1.292)},{159.8,v(.17,1.071,-1.187)},{161.5,v(.013,.986,-1.133)}});
+  V goal=fly(s,{{156.2,v(2.284,.504,-1.874)},{157.12,v(2.113,.396,-1.883)},{158.22,v(.672,.414,-1.859)},{159.321,v(.035,.348,-1.918)},{160.38,v(.018,.342,-1.866)},{161.54,v(.0,.357,-1.827)}});
+  camera(eye,goal,58-9*e(159.72,161.76,s),.014,0,.044*(1-e(156.32,160.2,s)));return 7;
+ }
+ if(s<171.355){
+  V eye=fly(s,{{168.76,v(.102,.515,.415)},{169.17,v(.11,.71,.357)},{169.575,v(.089,1.497,.127)},{169.798,v(.139,2.118,.184)},{170.116,v(.364,2.737,1.123)},{170.79,v(1.112,3.147,2.187)},{171.58,v(1.345,2.156,2.057)}});
+  V aim=fly(s,{{168.766,v(.0,.165,.254)},{169.242,v(.036,.193,.217)},{169.789,v(.086,.779,-.265)},{170.367,v(.034,1.28,-2.371)},{170.895,v(.007,1.465,-2.88)},{171.557,v(.018,1.015,.373)}});
+  camera(eye,aim,51+14*e(169.031,170.396,s),.009,0,.061*sin((s-169)*2.027));return 8;
+ }
+ if(s<171.983f){
+  // The first grip is framed from just above the folding seat.
+  V eye=fly(s,{{171.354,v(-.161,1.062,.023)},{171.731,v(-.211,1.248,-.068)},{172.013,v(-.184,1.541,-.283)}});
+  V goal=fly(s,{{171.354,v(.003,.364,.291)},{171.714,v(.026,.701,.394)},{172.013,v(.023,.812,.433)}});
+  camera(eye,goal,65,.012,0,-.051);return 9;
+ }
+ if(s<174.054){
+  V eye=fly(s,{{171.345,v(.727,.604,.883)},{171.76,v(.709,1.113,.841)},{172.17,v(.946,1.339,1.683)},{172.64,v(.922,1.645,2.898)},{173.28,v(-.304,1.871,3.68)},{174.09,v(-.861,1.61,3.83)}});
+  V goal=fly(s,{{171.354,v(-.026,.366,.402)},{171.769,v(.014,.767,.446)},{172.235,v(.128,1.143,.644)},{172.51,v(.381,1.121,.843)},{173.28,v(-.036,1.03,1.05)},{174.1,v(0,.887,.718)}});
+  camera(eye,goal,47+15*(1-e(171.6,172.714,s)),.012,0,.034f*cosf((s-171.49)*1.634));return 9;
+ }
+ if(s<176.6){
+  
+  V eye=fly(s,{{174.04,v(-.696,.518,1.832)},{174.896,v(-.374,1.163,2.147)},{175.65,v(.122,1.301,2.293)},{176.6,v(.882,.685,2.197)}});
+  V goal=fly(s,{{174.03,v(0,.461,1.089)},{174.968,v(.021,1.252,.883)},{175.51,v(0,1.275,.769)},{176.6,v(0,.636,.997)}});
+  camera(eye,goal,42+11*e(175.27,176.6,s),.016);return 10;
+ }
+ if(s<178.2){
+  V eye=fly(s,{{176.599,v(-.671,.232,.585)},{177.167,v(-.673,.572,.673)},{177.423,v(-.679,.838,1.234)},{177.602,v(-.727,1.116,1.951)},{177.88,v(-.715,1.623,3.176)},{178.22,v(-.309,2.188,3.346)}});
+  V goal=fly(s,{{176.592,v(.02,.265,.627)},{177.227,v(-.023,.515,.673)},{177.44,v(-.028,.826,.774)},{177.693,v(-.017,1.334,.906)},{177.897,v(-.024,1.843,1.035)},{178.22,v(.01,2.195,1.086)}});
+  camera(eye,goal,60+e(177.13,177.92,s),.006,0,-.055*e(176.6,177.34,s));return 11;
+ }
+ if(s<179.8){
+  float p=e(178.23,179.8,s);
+  V eye=fly(s,{{178.19,v(-.219,1.954,.116)},{178.69,v(-.537,2.142,.182)},{179.176,v(-.871,2.337,.197)},{179.843,v(-.826,2.884,.286)}});
+  camera(eye,v(-.146-.88*p,1.619+.899*p,-1.336),56+9*p,.008);return 12;
+ }
+ if(s<187){
+  // One crane runs beside the climbing wave then carries us to the dome.
+  V eye=fly(s,{{179.783,v(3.619,.84,2.58)},{180.6,v(3.568,1.463,-.138)},{181.39,v(3.507,1.544,-3.303)},{181.954,v(3.47,2.76,-4.536)},{182.38,v(3.572,4.74,-2.776)},{183.15,v(2.024,7.62,2.527)},{183.949,v(.112,8.116,4.437)},{184.7,v(.021,8.191,4.761)}});
+  V goal=fly(s,{{179.783,v(1.816,1.212,.95)},{180.6,v(1.909,1.767,-1.177)},{181.397,v(1.98,2.291,-5.03)},{181.951,v(1.73,2.998,-7.283)},{182.524,v(1.112,2.376,-6.978)},{183.217,v(.321,1.869,-5.013)},{184.24,v(.001,1.759,-3.542)},{184.79,v(0,1.778,-3.523)}});
+  camera(eye,goal,61+6*e(182.203,183.49,s),.005-.0029*e(182.43,183.561,s),0,(-.051-.045*sinf((s-180.27)*2.117))*(1-e(182.3,184.06,s)));return 14;
+ }
+ if(s<192.187){
+  float q=step(189.6,192.187,s);
+  V eye=v(-3.875,1.884+.991*q,4.857-10.017*q);
+  camera(eye,eye+v(1.694,.211,-1.553),69,.009,0,-.04+.045*q);return 15;
+ }
+ if(s<194.5667){
+  V eye=fly(s,{{192.18,v(-3.354,4.636,-11.19)},{193.114,v(-2.08,4.916,-8.147)},{194.62,v(-.32,4.512,-4.801)}});
+  camera(eye,v(0,2.815,2.664),56,.008,0,.04*(1-e(192.16,194.61,s)));return 16;
+ }
+ if(s<197.988){
+  V eye=fly(s,{{194.54,v(.271,1.704,.09)},{195.472,v(.101,1.428,.068)},{196.255,v(.007,1.34,.036)},{197.077,v(-.147,1.703,-.206)},{198.007,v(-.23,1.661,-.257)}});
+  V aim=fly(s,{{194.54,v(-.021,1.605,-1.314)},{195.479,v(.012,1.365,-1.113)},{196.25,v(-.032,1.168,-.849)},{197.26,v(.026,1.631,-1.25)},{197.99,v(-.042,1.656,-1.213)}});
+  camera(eye,aim,62-7*e(196.15,197.9,s),.016);return 17;
+ }
+ if(s<199.62){
+  V eye=fly(s,{{197.932,v(.003,1.684,-1.026)},{198.54,v(-.385,1.76,-.978)},{199.088,v(.419,1.694,-.943)},{199.63,v(.034,1.651,-.503)}});
+  camera(eye,v(.086,4.233,5.083),45-21*e(198.918,199.59,s),.015,2.214,.024*sinf((s-198)*7.14));return 18;
+ }
+ float p=drift(199.61,200.84,s);
+ camera(v(-.173+.21*p,1.938-.18*p,-.194-.157*p),v(0,1.647-.162*p,-1.202),56,.019);return 19;
+}
+inline void light(float s,int shot){
+ float flick=.98+.041*sin(s*15.7)+.031*sin(s*51.402);
+ C.ambient=rgb(0x81a1db)*.282;C.rim=rgb(0xffae63)*1.09f;C.rimDir=v(-.41,.521,-1.096);
+ C.density=.025f;C.haze=rgb(0x0f1830);C.dust=.265;C.exposure=1.02;C.glow=.135;C.lower=.535;C.ao=.77;
+ C.vignette=.409f;C.beam=.088;
+ key(v(-1.175,6.638,4.173),v(.484,1.314,-5.022),0xffdbac,1.742*flick,43,9.81,2.65);
+ C.bulb(0,v(-3.627,4.916,-4.91),0xde6751,1.05,4.82);
+ C.bulb(1,v(3.35,3.518,.013),0x8fefff,1.17,4.498);
+ if(shot==1||shot==3||shot==6||shot==16||shot==18){
+  key(v(-.745,6.24,-12.104),v(.03,3.75,5.249),0xaddeff,.532,17.69,10.06,1.807);
+  C.rimDir=v(1.215,.714,.721);C.rim=rgb(0xffb860)*.821;
+  C.ambient=rgb(0x7e93ae)*.103;C.beam=.16;C.dust=.414;C.glow=.115;
+  C.bulb(0,v(-.542,6.7,-12.76),0xf8c887,2.86,1.554);
+  C.bulb(1,v(.13,4.215,3.3),0x86c5ff,.876,6.016);
+  C.density=.009;
+  if(shot==1){C.glow=.127;C.beam=.09;C.bulb(1,v(0,3.418,2.584),0xffbd70,1.37,5.167);}
+ }
+ if(shot==7||shot==8){
+  V q=C.target;
+  C.rim=rgb(0xd7903e)*1.378;C.rimDir=v(-.37,.134,-.52);C.ambient=rgb(0x9ca5cc)*.176;
+  key(q+v(-.377,1.469,1.288),q,0xffc872,1.67,52,1.964,1.83);
+  C.bulb(0,q+v(.118,.171,.372),0xadeaff,.634f+1.428f*pulse(159.75,162.1,.35,s),.802);
+  C.bulb(1,q+v(-.751,.154,-.42),0xf88231,.818,.56);C.density=.063;C.beam=.015;C.dust=.182;C.place=.47;C.exposure=.817;C.lower=.62;
+ }
+ Config nearTray=C;
+ if(shot==2||shot==4||shot==9||shot==10||shot==11||shot==12||shot==17||shot==19){
+  // A narrow amber backlight and the changing image on the screen are the
+  // two principal directions on the faces. Background extras fall into shade.
+  V q=C.target;bool last=shot>15;
+  C.rim=rgb(0xffbc68)*2.32;C.rimDir=v(-.87,.403,-.829);C.ambient=rgb(0x6584a8)*.126;
+  float r=shot==9||shot==11||shot==12?1.44:1;
+  key(q+v(-1.429,1.812,-2.261)*r,q,0xffba64,6.63,20,3.713,2.47);
+  C.bulb(0,q+v(-.531,.33,.67),0xffd99f,1.97*flick,1.271*r);
+  C.bulb(1,q+v(.867,.27,.493),0x88c6ff,1.72f*flick,1.172*r);
+  C.density=.062;C.beam=.148;C.dust=.237;
+  C.glow=.097;C.exposure=.836;C.vignette=.63;C.place=.64;
+  if(last){
+   float f=e(197.02,199.87,s);
+   C.key*=1.-.49*f;C.lc[0]*=1.025-.764*f;C.lc[1]*=.911-.221*f;
+   C.rim*=.89-.167*f;C.ambient*=.807-.394*f;
+  }
+ }
+ if(shot==5||shot==8||shot==14||shot==15){
+  float up=shot==14?e(181.832,183.153,s):shot==5?1:shot==8?pulse(169.7,171.65,.412,s):0;
+  V focus=mix(C.target,v(-.11,1.367,-5.119),up);
+  key(focus+mix(v(-2.73,2.216,-2.716),v(-.696,5.831,-7.958),up),focus,0xffc272,4.783,24+8*up,5.117+5*up,2.28);
+  C.rim=rgb(0x8fcfff)*1.119;C.rimDir=v(1.42,.24,.649);
+  C.glow=.128;C.density=.021;C.beam=.032;C.ambient=rgb(0x6683a7)*.148;
+  C.bulb(0,focus+mix(v(1.526,.705,.441),v(-.24,3.75,6.9),up),0xffd1a9,2.32,2.47+3.84*up);
+  C.bulb(1,focus+mix(v(.718,.772,1.594),v(.671,4.121,.717),up),0x91d0ff,1.084,2.361+3.646*up);
+  C.place=.399;C.exposure=.824;C.vignette=.421;C.lower=.444;
+ }
+ if(shot==8){
+  float p=e(169.427,170.107,s);
+  C.ambient=mix(nearTray.ambient,C.ambient,p);C.rim=mix(nearTray.rim,C.rim,p);
+  C.rimDir=mix(nearTray.rimDir,C.rimDir,p);C.density=mix(nearTray.density,C.density,p);
+  C.key=mix(nearTray.key,C.key,p);C.keyP=mix(nearTray.keyP,C.keyP,p);C.keyAt=mix(nearTray.keyAt,C.keyAt,p);
+  C.angle=mix(nearTray.angle,C.angle,p);C.width=mix(nearTray.width,C.width,p);
+  C.soft=mix(nearTray.soft,C.soft,p);C.beam=mix(nearTray.beam,C.beam,p);
+  C.lower=mix(nearTray.lower,C.lower,p);C.vignette=mix(nearTray.vignette,C.vignette,p);
+  C.place=mix(nearTray.place,C.place,p);C.exposure=mix(nearTray.exposure,C.exposure,p);
+  for(int j:{0,1}){
+   C.lp[j]=mix(nearTray.lp[j],C.lp[j],p);
+   C.lc[j]=mix(nearTray.lc[j],C.lc[j],p);
+   C.lr[j]=mix(nearTray.lr[j],C.lr[j],p);
+  }
+ }
+ if(shot==9&&s<171.983f){
+  V q=C.target;
+  key(q+v(1.142,1.419,1.641),q,0xffbd71,4.786,22,3.107,2.47);
+  C.bulb(0,q+v(-.456,.637,-.533),0xffd294,1.582,1.409);
+  C.bulb(1,q+v(.677,.214,-.514),0x95dfff,1.362,1.113);
+  C.rimDir=v(1.195,.437,.857);C.rim*=.717;
+  C.exposure=.808;C.glow=.079;
+ }
+ if(shot==15){
+  V focus=C.eye+v(1.51,.395,-1.588);
+  key(focus+v(-2.14,2.242,-1.356),focus,0xffac5d,4.38,26,4.621,2.471);
+  C.bulb(0,focus+v(.61,.41,1.07),0xffcf92,1.78,2.083);
+  C.bulb(1,focus+v(-.917,.773,.914),0x96d5ff,1.045,2.238);
+ }
+ if(shot==14){
+  float p=e(182.69,183.88,s);
+  C.lp[0]+=v(0,-1.061,1.304)*p;
+  C.lc[0]*=1.+.121*p;
+  C.lr[0]+=.672*p;
+  C.density-=.003*p;
+ }
+ C.day=shot==1?-.83:shot==14?-.93:shot==6||shot==16?-.697:shot==5?-1.04:-.231;
+
+}
+inline void draw(float s){
+ int shot=lens(s);
+ light(s,shot);
+ room(s);
+ screen(s);
+ projector(s);
+ V front=norm(C.target-C.eye);
+ float culling=cosf(atanf(tanf(C.lens*deg*.5f)*1.71f)+.041);
+ for(int i=0;i<rows;i++)for(int j=-cols;j<=cols;j++){
+  Guest g(i,j);
+  V dir=g.at+v(0,1.426,.56)-C.eye;
+  float d=length(dir);
+  if(dot(dir,front)+2.59<d*culling)continue;
+  bool hi=(j==0&&i<=1)||(i<2&&abs(j)<3)||(shot==14&&abs(j)==2)||(shot==15&&j==-2)||(shot==5&&i<=4&&j>0);
+  auto o=play(g,s);
+  seat(g,s,hi);
+  if(!((shot==3||shot==18)&&g.lead))guest(g,o,hi);
+  gear(g,o,hi);
+ }
+}
+}

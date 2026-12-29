@@ -1,0 +1,28 @@
+#include "../../src/engine.h"
+#include "../../src/scenes.h"
+using namespace Craft;
+float minAt(float f,V target,V *low=nullptr){
+  ::t=f/60.f;frameIndex=f;
+  for(auto &h:shapes)h.instances.clear();
+  Actor a=Craft::atDesk(f,0);
+  float sep=.9;
+  for(auto &shape:shapes){
+    for(auto &z:shape.instances){
+     V mid=pt(z.model);
+     if(length(mid-pt(a.hand[0]))>.171)continue;
+     for(unsigned n=0;n<shape.count;n+=1){
+       V q=pt(z.model,vertices[indices[shape.offset+n]].p.xyz);
+       if(length((q-target).xz)<.088f&&q.y-target.y<sep){sep=q.y-target.y;if(low)*low=q;}
+     }
+    }
+  }
+  return sep;
+}
+int main(){
+ initGeo();initAssets();
+ for(int i=2188;i<=2211;i++){
+   V low=O;
+   float gap=minAt(i,pin+Y*(.0795-.019*down(i)),&low);
+   printf("%4d   gap %7.4f   low %.4f %.4f %.4f\n",i,gap,low.x,low.y,low.z);
+ }
+}

@@ -1,0 +1,245 @@
+#pragma once
+#include "hours.hpp"
+#include "origami.hpp"
+inline void clothTable(M m,float r,float h,float t,Brush col=Brush(0x9e3542,6)){
+ drum(m*T(0,h-.08,0),r,.17,wood);
+ spindle(m,.482f*r,h,wood);
+ G&g=art.dyn();
+ auto fn=[=](float a,float f){
+   float d=twopi*a,drift=(1-f)*.077f*sinf(13*d+sin(t*.88f))+.038f*cosf(33*d+f)+.014f*sinf(d*41);
+   return ground(d)*r*(1.02f+(1-f)*.18f+drift*(1.02f-.78f*f))+Y*(h*f+.13f*(1-f)*cosf(7*d+1.f)*(1-.81f*f)+.103f);
+ };
+ g.grid(196,15,fn);g.add(m,col);
+ curve(m,162,.016,gold,[&](float u){return fn(u,.056)*1.01f;});
+ drum(m*T(0,h+.077,0),1.009*r,.086,Brush(0x9b5342,3,0,.11));
+ draw(art.slim,m*T(0,h+.124,0)*S(r*.936f),gilt);
+}
+inline void seat(M m,Brush cushion=Brush(0x9f2f27,3),int tall=1){
+ for(float x:{-.374f,.374f})for(float z:{-.324f,.324f}){
+  M p=m*T(x,0,z);
+  join(p,V{x*.21f,.08f,z*.21f},V{0,.791f,0},.043,wood,art.taper);
+  bead(p*T(x*.21f,.068f,z*.21f),.056,bronze);
+  if(z<0){
+   rod(p*T(0,1.23f,0),.034,1.47f,bronze);
+   bead(p*T(0,1.98f,.0),.058,gilt);
+  }
+ }
+ box(m*T(0,.768,0),V{.893,.146,.872},wood);
+ box(m*T(0,.876,0),V{.918,.132,.896},cushion);
+ if(tall){
+  egg(m*T(0,1.65,-.31),V{.431,.529,.096},cushion);
+  dotring(m*T(0,1.65,-.302)*S(.44,.529,.5),1,gilt);
+  for(int j=-1;j<=1;j++)bead(m*T(j*.22f,1.62,-.219),.022,gilt);
+ }else for(int i=0;i<6;i++)box(m*T(0,1.27f+i*.127f,-.314),V{.741,.084,.041},wood);
+}
+inline void quill(M p,float t){
+ rod(p*T(0,.156f,0),.146,.309,Brush(0x182231,4));
+ rod(p*T(0,.287,0),.157,.048,gilt);
+ feathers(p*T(0,.21,0)*RZ(23)*RY(7),t,.84,.166,gilt,7);
+}
+inline void ear(Stage&s,M m,float t,float dir,float ask){
+ drum(m*T(0,.037,0),.402,.074,bronze);
+ drum(m*T(0,.079,0),.343,.062,ebony);dotring(m*T(0,.107,0)*RX(90),.274,gilt,1);
+ spindle(m*T(0,.08,0),.176,.677,gold);
+ M p=m*T(0,.697,0)*RY(dir)*RZ(ask*9);
+ for(int j:{-1,1}){
+  rod(p*T(j*.36,.471,0),.028,.637,gold);
+  drum(p*T(j*.366,.708,0)*RZ(90),.092,.18,gilt);
+  drum(p*T(j*.436,.708,0)*RZ(90),.066,.042,ebony);
+ }
+ rail(p*T(0,.271,0)*S(1,.68,1),.357,.033,gilt,pi*.5f,pi,25);
+ M k=p*T(0,.746,0)*RX(-17+3*sinf(t*2)+ask*14);
+ Brush metal=dir>0?gilt:Brush(0x95a79a,2,.047,.72);
+ static int id=art.cached("mica",[](G&g){
+  g.revolve({D{0,-.48},D{.14,-.474},D{.212,-.419},D{.244,-.314},D{.251,.289},D{.244,.359},D{.182,.441},D{.13,.464},D{0,.478}},36);
+ });
+ draw(id,k*S(1.109,1,.88),Brush(0x181724,7,0,.183,5.3));
+ for(int j=-7;j<=7;j++){
+  float sy=1.f-powf(fabsf(j/8.44f),6.f)*.562f;
+  draw(art.ring,k*T(0,j*.059f,0)*S(.282f*sy,.414f,.223f*sy),metal);
+ }
+ for(int j:{-1,1}){
+  box(k*T(0,0,j*.222),V{.053,.769,.031},metal);
+  egg(k*T(0,j*.412,0),V{.233,.083,.191},metal);
+ }
+ dotring(k*T(0,-.123,.238),.087,gold,2);
+ dial(k*T(0,-.123,.237),.081,.034,ebony);
+ draw(art.spark,k*T(0,-.123,.262)*S(.061),light);
+ cubic(m,V{.02,.067,.038},V{-.147,.124,-.915},V{.54,.084,-1.26},V{-.362,-.063,-1.593},.019,ink);
+}
+inline void tea(M p,float t,Brush c=ivory){
+ static int id=art.cached("teacup",[](G&g){
+  g.revolve({D{0,.002},D{.081,.004},D{.091,.029},D{.151,.115},D{.157,.192},D{.143,.192},D{.144,.124},D{.07,.031},D{0,.022}},32);
+ });
+ drum(p,.228f,.025,c);
+ draw(id,p,c);
+ drum(p*T(0,.161,0),.143,.003,Brush(0x57251b,0,.089,.33));
+ draw(art.ring,p*T(0,.192,0)*S(.154),gold);
+ dotring(p*T(.162,.105,0),.066,gold,2);
+}
+inline void bundle(M p,float h,Brush color=paper,int n=6){
+ box(p*T(0,h*.5,0),V{.55,h,.729},color);
+ for(int i=1;i<=n;i++){
+  float u=i/float(n);
+  box(p*T(0,u*h,0)*RY(rn(i*7)*6.1f),V{.57f,.009f,.78f},i==n?color:color.tint(.776f+.1f*rn(i)));
+ }
+ for(int i=0;i<8;i++)box(p*T(-.0021f*i,h+.007f,-.207f+i*.055f),V{.382f+.074f*rn(i*3),.0039f,.0072f},Brush(0x947151,0));
+}
+inline void stray(M p,float t,float s=1,Brush c=paper,int lines=0){
+ auto fn=[&](float u,float y){
+  return V{u-.5f,(y-.5f)*1.329f,.08f*sinf(5.3f*u+3*y+t*3.6f)+.058f*cosf(4*y+5*t)};
+ };
+ G&g=art.dyn();g.grid(8,8,fn);g.add(p*S(s),c);
+ if(lines)for(int j=0;j<lines;j++)curve(p*S(s),8,.005f,Brush(0x724f3a),[&](float u){return fn(.13f+u*.7f,.79f-j*.072f)+.006f*Z;});
+}
+inline void chandelier(M m,float t){
+ rod(m*T(0,3,0),.025,6,bronze);
+ draw(art.ring,m*S(1.76,.7,1.76),gilt);
+ for(int k=0;k<12;k++){
+  M a=m*RY(30*k);
+  if(k%2==0)join(a,V{0,1.97,0},V{0,.027,1.76},.009,gold);
+  M b=a*T(0,0,1.76);
+  tassel(b*T(0,-.02,0),.44+.13*sinf(k*13+t),gold);
+  pearLamp(b*RX(180)*T(0,-.47,0)*S(.71),t);
+ }
+}
+inline void brassTag(M m,float t,int j){
+ float lead=j<0?10.48:10.76;
+ float shine= j<0?io(11.26,11.81,12.61,13.12,t):io(12.58,13.04,14.08,14.63,t);
+ M p=m*T(0,.047,0)*RX(-12-81*sm(lead+.563,lead,t))*T(0,.187,0);
+ rod(m*T(0,.046,0)*RZ(90),.038,1.236,gold);
+ box(p,V{1.278,.414,.075},bronze);
+ box(p*T(0,0,.043),V{1.252,.391,.016},Brush(j<0?0x102e32:0x351322,0,.023,.032));
+ for(int h:{-1,1}){
+  box(p*T(0,.183*h,.053),V{1.232,.009,.013},gilt);
+  box(p*T(.609*h,0,.054),V{.009,.361,.013},gilt);
+  box(p*T(.314*h,.099,.058),V{.225,.004,.006},gilt);
+  draw(art.gem,p*T(.441*h,.099,.054)*S(.018,.018,.009),gilt);
+ }
+ word(p*T(0,-.047,.061),j<0?16:17,1.203,Brush(0xffe6be,0,.493+shine*.357,.01),3.72);
+ word(p*T(0,.104,.062),j<0?18:19,.521,Brush(0xffbe68,0,.513+shine*.25,.037));
+}
+inline void salon(Stage&s){
+ float t=s.time;
+ V pos=path(t,{
+ {8.75,V{.08,6.4,5.65}},{10.48,V{.04,3.26,5.22}},{11.486,V{-.171,2.88,4.76}},{12.117,V{-.625,2.364,3.294}},{12.566,V{-.741,2.273,3.157}},{13.25,V{.402,2.358,3.339}},{13.923,V{.737,2.27,3.104}},{14.73,V{.197,2.624,2.32}},{15.98,V{.14,3.085,-.084}},{17.08,V{.051,2.09,-5.4}},{19.31,V{-.19,2.334,-12.13}},{20.87,V{.18,2.552,-16.28}},{22.41,V{.27,2.75,-19.12}},{23.52,V{-.06,3.61,-21.31}},{24.81,V{-.277,4.1,-25.6}}
+ });
+ V at=path(t,{{8.75,V{-.4,2.0,0}},{10.43,V{.026,2.31,0}},{11.47,V{-.083,2.12,0}},{12.072,V{-.743,2.125,0}},{12.534,V{-.811,2.136,0}},{13.267,V{.743,2.13,0}},{13.86,V{.793,2.098,0}},{14.73,V{.347,2.63,-.487}},{15.83,V{0,2.82,-4.10}},{17.75,V{0,2.124,-15.23}},{19.57,V{.274,1.94,-17.22}},{21.3,V{0,2.116,-20.27}},{22.61,V{0,2.64,-23.92}},{24.64,V{.12,4.8,-28.21}}});
+ float move=sm(14.48,17.1,t);
+ s.camera(pos,at,54-8*sm(11.44,12.27,t)+15*move+6*sm(20,23,t),15*sm(11,9.6,t)+sinf(1.38*t)*1.886-8*sm(21.5,24,t),fmaxf(2.12f,pos.z-.31f)+2.24f*move,.285);
+ s.air(0x101d34,0x534461,0x543035,.037,.03,.66);
+ s.sunlight(V{-.77,1,.1},V{0,1,pos.z-4.6f},11,V{1.1,.89,.736},V{.54,.465,.51});
+ s.u.post={.27,.83,1.056,0};
+ box(T(0,-.073,-11),V{24,.144,40},Brush(0x263552,1,0,.17,.88));
+ if(t<17.75){
+  clothTable(T(0,0,0),1.701,1.278,t,Brush(0x71262c,4,0,.08,1.52));
+  M table=T(0,1.408,0);
+  for(int j:{-1,1}){
+   seat(T(j*2.132,0,-.254)*RY(-j*68),j<0?wool2:veil);
+   ear(s,table*T(j*.827,0,-.191),t,-j*39,(j<0?sin(8*t)*io(10.69,11.58,12.79,13.39,t):sin(7*t)*io(12.95,13.5,14.13,14.69,t)));
+   tea(table*T(j*1.307,0,-.339)*RY(j*80)*S(1.173),t,j<0?ivory:jade);
+   brassTag(table*T(j*.788,0,.524)*RY(-j*3.211),t,j);
+   s.lamp(V{j*2.19f,3.113,.203},4.23,0xffad61,1.33);
+   for(int i=0;i<4;i++){
+    M p=T(j*(2.27+i*.413),0,-3.24-i*.43)*RY(-14*j)*RZ(-j*(i*9+3));
+    feathers(p,t+.3*i,5.178+i*.64,.766,i%2?Brush(0xd2341d,18,.16):Brush(0x8b1a19,18,.093),23);
+   }
+  }
+  s.lamp(V{0,1.966,-.689},3.1,0xffbd77,1.53);
+  pearLamp(table*T(0,.91,-.75)*RX(180)*S(1.11),t);
+  spindle(table*T(0,0,-.75),.214,.45,gold);
+  bundle(table*T(-.628,.01,1.021)*RY(-23)*S(.665),.037);
+  clock(T(0,3.13,-3.33)*RZ(19-t*1.8f),2.591,0,2);
+ }
+ for(int j:{-1,1}){
+  float lift=sm(13.7,16.54,t);
+  M p=T((3.371f+3.141f*lift)*j,-.27f,-4.63f);
+  curtain(p,6.886,9.2,t,Brush(0x741523,3,.027,.11,2.8),.246,126,true,-.126*j);
+  velvetWall(T(6.1*j,-.29,-15)*RY(-90*j),8,3.81,8,t,Brush(0x104152,7,.061,.103,1.37));
+ }
+ for(int z=0;z<5;z++){
+  M m=T(0,0,-5.1-z*5.47);
+  arch(m,10.25,8.4,.46,.51,Brush(0x63222b,4));
+  chandelier(m*T(0,5.87,0)*RY(2*t+z*45),t);
+  for(int j:{-1,1})swan(m*T(3.569*j,-.12,0)*RY(j>0?180:0),t,4.21);
+ }
+ M work=T(0,0,-17.7);
+ for(int i=0;i<7;i++)for(int j:{-1,1})spindle(work*T(j*.97f,0,10.32f-3.477f*i),.192f,1.21f,wood);
+ box(work*T(0,1.22,0),V{2.62,.129,21.81},Brush(0x873523,0,0,.23,1.42));
+ box(work*T(0,1.292,0),V{.55,.022,22.07},Brush(0x1d5263,4,0,.23,8.5));
+ for(int i=0;i<12;i++){
+  float z=-7.852f-1.697f*i;
+  if(pos.z<z-2.1f)continue;
+  for(int j:{1,-1}){
+   float snap=sm(16.44+i*.244,16.927+i*.244,t);
+   M p=T(j*1.21f,0,z);
+   seat(p*T(j*(1.445-.686*snap),0,0)*RY(j*(-30-60*snap)),(i+(j>0))%2?veil:wool2);
+   M table=p*T(-.432*j,1.29,0)*RY(90*j);
+   float high=.049+.1*rnd(i*11+j)+(.55f+1.16f*rnd(i*28+80*j))*sm(18.63f+i*.267f,19.69f+i*.243f,t);
+   bundle(table,high,Brush(i%3?0xe0c798:0xead5b2),6+int(12*high));
+   if(i%2==0)tea(table*T(.491,0,.011)*S(.8),t,ivory);
+  }
+  if(i%2==0){
+   drum(T(0,1.356,z),.137,.089,bronze);
+   rod(T(0,1.419,z),.021,.187,gold);
+   egg(T(0,1.562,z),V{.095,.091,.096},light.light(.31));
+   if(fabsf(z-pos.z)<6)s.lamp(V{0,1.566f,z},2.075,0xff9c4b,.81);
+  }
+ }
+ for(int i=0;i<53;i++){
+  float u=t-(19.35f+rnd(192*i+6)*3.96f);
+  if(u<0||u>5.81f)continue;
+  float z=-18.611f-7.47f*rnd(i+54);
+  V a=V{(i%2?.86f:-.86f)+sinf(u*1.84f+i)*.946f,1.54f+u*(1.46f+rnd(i*4+3))+.49f*sin(i*2+u),z+u*.558f};
+  stray(T(a)*RZ(60*u+18*i)*RY(126*rnd(43+i)+u*37)*RX(-90+u*103),t+i,.416f+.349f*rnd(i*55+4),ivory,i%4?0:4);
+ }
+ motes(s,V{0,2,-14},V{6,5,21},1407,.888);
+}
+inline void cocktailGlass(M p,float t,float s){
+ M m=p*S(s);
+ drum(m,.46,.058,Brush(0x956c50,2,.027,.584));
+ draw(art.ring,m*T(0,.042,0)*S(.431,.536,.431),gilt);
+ rod(m*T(0,.52,0),.041,1.07,ivory);
+ draw(art.cone,m*T(0,1.48,0)*RZ(180)*S(1,.98,1),Brush(0xd76829,3,.066,.253));
+ for(int i=0;i<21;i++){
+  M l=m*RY(360.f*i/21.f);
+  join(l,V{0,1.031,.032},V{0,1.969,.993},.012f,i%2?ivory:gilt);
+ }
+ drum(m*T(0,1.953,0),.988,.025,Brush(0x903014,8,.055,.149));
+ draw(art.ring,m*T(0,1.975,0)*S(1,.446,1),gilt);
+ for(int i=0;i<3;i++){
+  M a=m*RY(t*(12+i*5)+i*127)*T(.432f+.041f*sinf(t+i),1.971+.023*sinf(5*t+i),.01)*RX(-11+i*15)*RZ(5+i*27);
+  draw(art.gem,a*RY(.19*i)*S(.169,.106,.191),Brush(0x9FC5BF,0,.18,.54));
+  draw(art.ring,a*T(0,.033,0)*S(.118,.32,.135),ivory);
+ }
+ paperboat(m*T(0,1.989,.0)*RY(31-t*2)*RZ(6*sinf(t*3))*S(.211),ivory);
+ M o=m*T(.771,2.121,0)*RY(32)*RZ(-24)*RX(9);
+ dial(o,.417,.124,Brush(0xf69c2b,3,.21,.134));
+ dotring(o*T(0,0,.07),.398,ivory);
+ for(int i=0;i<11;i++)box(o*T(0,0,.071f)*RZ(32.727f*i)*T(0,.18,0),V{.015,.395,.012},ivory);
+ M u=m*T(-.583,2.122,-.3)*RZ(24)*RY(t*14);
+ rod(u,.02,1.474,gold);
+ draw(art.cone,u*T(0,.572,0)*S(.55,.37,.55),Brush(0x227674,5,.072));
+ for(int i=0;i<16;i++)join(u*RY(i*22.5),V{0,.772,0},V{.551,.397,0},.01,gilt);
+ bead(u*T(0,.791,0),.046,gilt);
+}
+inline void afterwork(Stage&s){
+ float t=s.time;
+ s.air(0x245781,0xffbc7d,0xec8a56,.028,.012,0);
+ s.u.tilt.w=.57;
+ s.sunlight(V{-.45f,.778f,-.45f},O,10,V{1.18,.96,.75},V{.66,.54,.51});
+ V e=path(t,{{23.17,V{-.321,1.067,6.191}},{24.54,V{-1.37,1.91,4.99}},{25.67,V{-.858,2.376,3.83}},{26.76,V{.64,2.971,2.79}},{27.75,V{.713,3.78,1.181}},{28.466,V{.127,3.103,.158}},{29.06,V{.037,2.54,.061}}});
+ V a=path(t,{{23.26,V{0,2.191,0}},{25.747,V{0,1.73,0}},{26.94,V{-.03,2.009,0}},{28.82,V{.02,1.969,0}}});
+ s.camera(e,a,51,-14*sm(25.41,23.67,t)+9*sm(26.5,28.4,t),length(e-a),.42);
+ s.lamp(V{-.46f,2.35,.678},1.311,0xffc982,.33);
+ clothTable(T(0,-1.26,0),2.44,1.137,t,Brush(0x245c62,4));
+ cocktailGlass(I,t,1);
+ colonnade(T(0,-2,0),t,11,6.4,8.92,Brush(0xaf3622,12,.079,.14,3),.32);
+ for(int j:{-1,1})for(int i=0;i<5;i++){
+  M p=T(j*(2.24+.76*i),-1.5,-2.76-i*1.35)*RY(-j*36)*RZ(j*(i*7-5));
+  feathers(p,t+1.8*i,5.91+i*.813,.787,i%2?red:gold,20);
+ }
+ cloudbank(t,26,-.35,-5,16,false,.75,295,0xffe1b0);
+ nightSea(T(0,-1.65,0),t,46,53);
+ motes(s,V{0,2,-.3},V{3,3,4},247,.69);
+}

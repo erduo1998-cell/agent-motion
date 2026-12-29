@@ -1,0 +1,122 @@
+"""Blender 5.2. Project only, no interaction with the user's running Blender session."""
+import bpy,sys,os,json,hashlib
+from pathlib import Path
+R=Path(__file__).resolve().parents[1];os.chdir(R)
+rng=json.load(open(R/'edit/镜头表.json'));movie=R/'登月-v4-剪辑.blend'
+parts=rng['parts'];N=rng['frames'];f=rng['fps'];n=len(parts)
+names=['片头 · 先听再看','纸模试摆','豆包工作 × Paperstage','成片展示 · 1969','音频、字幕和开源项目','电脑端和模型','安装与回执','两份文件与 SRT','时长与附件','录屏原声指令','展开工作记录','为什么是四名','任务和 NASA 资料','纸面里的远景','听节拍','重放起飞','逐字看起飞','比以往更远','起止与口播','生成与风格','电脑转到手机','福利 1.15×','放入你的口播']
+colors=[1,3,4,2,4,9,5,3,5,7,9,4,4,2,3,2,3,2,3,4,5,6,5]
+assert len(names)==len(colors)==n==23
+tracks=[('01-口播.wav','01　真人口播',5,4),('02-原片同期.wav','02　登月同期',4,2),('03-配乐.wav','03　音乐剪辑',3,5),('04-拟音.wav','04　动作与转场',2,3),('05-语音指令.wav','05　录屏语音',1,7),('登月-全混-v4.wav','预听　完整混音',6,1)]
+def layout():
+ s=bpy.context.scene
+ s.name='登月 · 口播做纸艺动画　/　v4'
+ s.frame_start=1;s.frame_end=N;s.frame_step=1
+ r=s.render;r.resolution_x=3840;r.resolution_y=2880;r.resolution_percentage=100;r.fps=f;r.fps_base=1.0
+ r.use_sequencer=True;r.use_compositing=False
+ s.view_settings.view_transform='Standard';s.view_settings.look='None'
+ s.view_settings.exposure=0;s.view_settings.gamma=1
+ s.sequencer_colorspace_settings.name='sRGB'
+ s.sync_mode='AUDIO_SYNC'
+ try:r.image_settings.media_type='VIDEO'
+ except:pass
+ r.image_settings.file_format='FFMPEG'
+ ff=r.ffmpeg;ff.format='MPEG4';ff.codec='H264'
+ ff.constant_rate_factor='PERC_LOSSLESS';ff.audio_codec='AAC';ff.audio_bitrate=320;ff.audio_mixrate=48000;ff.audio_channels='STEREO'
+ r.filepath='//render/剪辑复看-'
+ se=s.sequence_editor_create()
+ se.use_prefetch=True
+ assert len(se.strips)==0
+ for j,q in enumerate(parts):
+  path=R/q['file']
+  a=q['first_frame']+1;b=q['end_frame']+1
+  strip=se.strips.new_movie(f'{j+1:02d}  {names[j]}',str(path),7,a)
+  strip.color_tag=f'COLOR_{colors[j]:02d}';strip.blend_type='REPLACE';strip.select=False
+  if strip.duration!=q['frames']:
+   print('duration fix',j,strip.duration,q['frames'])
+   strip.duration=q['frames']
+  assert strip.left_handle==a and strip.right_handle==b
+  print(strip.name,strip.left_handle,strip.right_handle,strip.fps)
+ alpha=se.strips.new_movie('全片 · 下沿双语',str(R/'captions/Alpha/中英字幕 Alpha.mov'),8,1)
+ alpha.color_tag='COLOR_03';alpha.blend_type='ALPHA_OVER';alpha.select=False;alpha.mute=False
+ if hasattr(alpha,'alpha_mode'):alpha.alpha_mode='STRAIGHT'
+ assert alpha.duration==N and alpha.left_handle==1 and alpha.right_handle==N+1
+ for title,name,ch,color in tracks:
+  snd=se.strips.new_sound(name,str(R/'mix'/title),ch,1)
+  # Mono pan law measured in this Blender version. The two mono channels must return to full level on each side.
+  snd.volume=2**.5 if ch in (1,4,5) else 1.;snd.mute=ch!=6;snd.select=False
+  if hasattr(snd,'show_waveform'):snd.show_waveform=True
+  snd.color_tag=f'COLOR_{color:02d}'
+  if snd.right_handle!=N+1:snd.duration=N
+ for no,lab in enumerate(['录屏语音','拟音','配乐','登月原片','真人口播','全混','画面','中英字幕'],1):
+  if len(se.channels)>no:se.channels[no].name=lab
+ for title,part in zip(names,parts):s.timeline_markers.new(title,frame=1+part['first_frame'])
+ for time,title in [(12.6,'听原声 · 黑底双语'),(86.58,'沿原位抬起空框'),(87.16,'打出地址和提示词'),(88.472,'鼠标从左向右拖选'),(89.119,'确认发送'),(61.585,'征 · 火箭已离地'),(131.9,'语音发出'),(170.71,'地球揭示'),(185.505,'征 · 回放'),(192.535,'更 · 纸牌翻起')]:
+  s.timeline_markers.new(title,frame=1+round(time*f))
+ guide=bpy.data.texts.new('先读我 · 登月 v4')
+ guide.write('''放映文件和外置字幕在同级 delivery 内。时间线有 23 段合成过的无声画面，第 1 帧对应成片的 0 秒。
+默认第 6 轨播放完整混音。重新平衡时先静音第 6 轨，再启用下方五条分轨，单声道已补偿居中声像的衰减。不要再叠加 film.mp4 同期音。配乐三首的整长轨在 mix/乐段，若换用它们，需关掉合起的配乐轨。
+第 7 轨可直接移段。标题路径和动画见 art/letters 与 src 各镜头脚本，文档图标见 art/files。画面或声音有更改须一起核对 media/clock 的剪辑时钟和同版字幕。
+第 8 轨是 4K 透明字幕，按第 1 帧对齐。有字幕 MP4 已压入字，无字幕 MP4 保留画面里的原生界面和标题。
+关闭第 8 轨可预览无字幕版。字幕全程固定下沿。12.600 秒开始 180 帧纯黑，开启第 8 轨时显示双语字幕。福利口播已经是 1.15 倍。''')
+ s.frame_set(1)
+ for win in bpy.context.window_manager.windows:
+  for a in win.screen.areas:
+   if a.type=='SEQUENCE_EDITOR':
+    space=a.spaces.active
+    try:space.render_size='PROXY_50'
+    except:pass
+ print('workspaces',[(w.name,[(a.type,getattr(a.spaces.active,'view_type','')) for a in w.screens[0].areas]) for w in bpy.data.workspaces])
+ # Convert all movie and sound references to local paths before saving this new file.
+ for strip in se.strips:
+  if strip.type=='MOVIE':strip.filepath='//'+str(Path(strip.filepath).relative_to(R))
+  elif strip.type=='SOUND':strip.sound.filepath='//'+str(Path(strip.sound.filepath).relative_to(R))
+ temp=R/'_assembly.blend'
+ bpy.ops.wm.save_as_mainfile(filepath=str(temp),compress=True,relative_remap=False)
+ os.replace(temp,movie)
+def verify():
+ bpy.ops.wm.open_mainfile(filepath=str(movie),load_ui=True,use_scripts=False)
+ s=bpy.context.scene;se=s.sequence_editor
+ assert s.frame_end==7103 and s.render.fps==30 and s.frame_start==1
+ pic=sorted([i for i in se.strips if i.type=='MOVIE' and i.channel==7],key=lambda k:k.left_handle)
+ snd=[i for i in se.strips if i.type=='SOUND']
+ assert len(pic)==23 and len(snd)==6
+ sub,=[x for x in se.strips if x.type=='MOVIE' and x.channel==8]
+ assert sub.left_handle==1 and sub.duration==N and sub.blend_type=='ALPHA_OVER' and not sub.mute
+ assert sub.filepath.startswith('//') and Path(bpy.path.abspath(sub.filepath)).is_file()
+ assert sub.elements[0].orig_width==3840 and sub.elements[0].orig_height==2880
+ assert s.render.resolution_x==3840 and s.render.resolution_y==2880 and s.render.resolution_percentage==100
+ assert sum(not x.mute for x in snd)==1
+ for j,k in enumerate(pic):
+  q=parts[j];assert k.left_handle==q['first_frame']+1 and k.duration==q['frames'] and not k.mute
+  assert k.filepath.startswith('//') and Path(bpy.path.abspath(k.filepath)).is_file()
+  assert k.elements[0].orig_width==3840 and k.elements[0].orig_height==2880
+ for a in snd:
+  assert a.left_handle==1 and a.right_handle==N+1 and a.sound.filepath.startswith('//') and Path(bpy.path.abspath(a.sound.filepath)).is_file()
+  assert (a.channel==6)==(not a.mute)
+  assert abs(a.volume-(2**.5 if a.channel in (1,4,5) else 1.))<1e-5
+ out=dict(reopened=True,version=bpy.app.version_string,scene=s.name,frames=N,frame_base=1,picture=len(pic),subtitles=dict(file=sub.filepath,frames=sub.duration,enabled=not sub.mute,mode=getattr(sub,'alpha_mode','default')),sound=len(snd),audible=[x.name for x in snd if not x.mute],markers=len(s.timeline_markers),missing=0)
+ print('VERIFY',out)
+ (R/'review/blender.json').write_text(json.dumps(out,ensure_ascii=False,indent=2))
+if not any(flag in sys.argv for flag in ('--listen','--stems','--verify-only')):layout()
+verify()
+if '--listen' in sys.argv:
+ sc=bpy.context.scene
+ sc.frame_set(1+round(88.73*30))
+ sc.render.resolution_percentage=25
+ try:sc.render.image_settings.media_type='IMAGE'
+ except:pass
+ sc.render.image_settings.file_format='PNG'
+ sc.render.filepath=str(R/'review/editor-still.png')
+ bpy.ops.render.render(write_still=True)
+ for sec,name in [(13.33,'black'),(222.98,'offer'),(28.7,'palette'),(43.65,'moon'),(181.5,'beat'),(190.76,'liftoff'),(229.7,'days'),(4942/30,'bridge'),(121.5,'speak')]:
+  sc.frame_set(1+round(sec*30))
+  sc.render.filepath=str(R/('review/editor-'+name+'.png'))
+  bpy.ops.render.render(write_still=True)
+ sys.path.insert(0,str(R/'src'))
+ from test_tracks import print_audio
+ print_audio(sc,'audio',frames=30*135)
+if '--stems' in sys.argv:
+ sys.path.insert(0,str(R/'src'))
+ from test_tracks import print_audio
+ print_audio(bpy.context.scene,'stems',frames=30*135)

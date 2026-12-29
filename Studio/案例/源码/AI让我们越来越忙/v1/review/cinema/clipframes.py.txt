@@ -1,0 +1,19 @@
+from PIL import Image,ImageDraw,ImageFont
+from pathlib import Path
+import subprocess,sys
+C=Path(__file__).parent
+ranges={'A':(8385,9681),'B':(10140,11076),'C':(11376,12036)}
+samples=list(map(int,sys.argv[4:]));n,w=map(int,sys.argv[2:4]);h=int(w*.75)
+sheet=Image.new('RGB',(n*w,(len(samples)+n-1)//n*(h+21)),(13,14,20))
+paint=ImageDraw.Draw(sheet);font=ImageFont.truetype('/System/Library/Fonts/Supplemental/DIN Alternate Bold.ttf',15)
+for key,(start,end) in ranges.items():
+ selected=[(i,x) for i,x in enumerate(samples) if start<=x<end];selected.sort(key=lambda z:z[1])
+ if not selected:continue
+ name=next(C.glob('影院'+key+'*.mp4'))
+ expr='+'.join(f'eq(n,{x-start})' for _,x in selected)
+ stream=subprocess.check_output(['ffmpeg','-v','error','-nostdin','-i',str(name),'-vf',f"select='{expr}',scale={w}:{h},format=rgb24",'-fps_mode','vfr','-f','rawvideo','pipe:1'])
+ for j,(i,num) in enumerate(selected):
+  x=i%n*w;y=i//n*(h+21)
+  fr=Image.frombytes('RGB',(w,h),stream[j*3*w*h:(j+1)*3*w*h])
+  sheet.paste(fr,(x,y));paint.text((x+7,y+h+1),f'{num:05}  /  {num/60:.3f} s',font=font,fill='#f3c584')
+sheet.save(C/sys.argv[1],quality=95)

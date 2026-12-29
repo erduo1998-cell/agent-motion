@@ -1,0 +1,102 @@
+"""Native-pixel UI crops. Run from this directory or via its absolute path.
+The cut time is a lower bound. Every actual frame PTS is logged separately.
+"""
+import os,re,hashlib,json,subprocess,concurrent.futures,sys
+from pathlib import Path
+import cv2,numpy as np
+root=Path(__file__).resolve().parent
+os.chdir(root)
+src=json.load(open('../../../交接-1216/素材索引.json'))['实操录屏'][:2]
+Path('ui').mkdir(exist_ok=True)
+items=[]
+def still(label,t,box,text,pointer=None,source=1):
+ items.append(dict(id=label,source=source,t=t,crop_xywh=box,description=text,cursor_approx_xy=pointer))
+mode=(1320,440,944,580)
+menu=(1857,810,551,960)
+bottom=(2050,1636,478,254)
+bar=(568,1640,1970,250)
+attach=(568,1510,976,164)
+both=(568,1500,1970,390)
+fn='V42 中文配音'
+still('chat',36,mode,'对话页，切换前，屏幕中心')
+still('chat_hover',36.68,mode,'鼠标悬停在工作，标签仍为对话',(2025,923))
+still('work',38,mode,'工作页，开关已落位')
+still('work_avatar',38,(1702,505,180,180),'工作页的豆包头像，黑底圆形')
+still('work_input',39,(768,1642,2048,248),'工作页空输入栏，原状态为自动，I 形光标',(1584,1722))
+still('auto',382.6,bottom,'点击前悬停于自动，当前任务正在运行',(2370,1806))
+still('menu_top',383,menu,'自动打勾，豆包 2.1 Lite 和 DeepSeek V4.1 Flash 限时优惠，原边界')
+still('menu_m4',385.05,menu,'滚动后 MiniMax M4 0.38x 可读，指针停在上一项附近',(2228,1338))
+still('menu_hover',386,menu,'MiniMax M4 悬停高亮，指针压住倍率中的 x，不遮挡名称',(2156,1402))
+still('selected',387.1,bottom,'点选落定，右下角显示 MiniMax M4 高')
+still('selected_input',387.1,bar,'点选后的完整原始输入栏，正在工作')
+still('install_draft',58,(764,1608,2056,280),'录屏中实际编辑框，右侧自动；与选型非相邻操作，不建议与 M4 连续并列')
+still('install_command',77,(1512,134,1264,256),'安装指令已发送，含源网址，未裁文字')
+still('clone',77,(810,576,430,86),'克隆 agent-motion 仓库')
+still('copy_skill',110,(810,576,548,86),'复制 paperstage 到用户技能目录')
+still('verify_skill',221,(810,576,502,86),'验证纸艺长镜头技能配置')
+still('install_steps',225,(806,156,598,585),'展开的安装步骤，上下均在安装记录内')
+still('installed',236,(804,218,568,120),'豆包原文「已装好，并做完端到端运行验证 ✅」')
+still('requirements',236,(804,982,910,230),'一分钟以内 PCM WAV 与同版 SRT，录屏中技能的实际说明')
+still('audio_file',303,(1122,138,440,152),'旧会话里上传的 MP3，仅作 SRT 生成案例')
+still('srt_request',303,(777,740,788,136),'旧会话里真实的 srt 转写请求')
+still('srt_success',303,(614,1077,942,328),'旧会话里生成 19 条 SRT 与交付结果')
+still('srt_file',303,(614,1210,844,188),'旧会话交付的 SRT，有 12-11 创建时间')
+still('srt_reveal',274,(614,930,844,188),'旧会话内鼠标悬停于 SRT 右侧文件夹按钮',(1374,1035))
+still('attach_srt',327,attach,'本次会话，只放入 SRT，鼠标在其右侧',(1095,1614))
+still('attach_audio',327.78,attach,'本次会话，第二个附件出现，手位于音频之上',(1124,1630))
+still('attach_both',328.18,attach,'本次会话，两附件均在输入栏内')
+still('attach_both_bar',328.18,both,'本次会话，双附件与输入框，底栏仍自动，画面避免与选型连用',(1187,1746))
+still('dictate',337,(900,1600,1300,298),'本次会话按住说话，显示松手发送')
+still('sent',356,(1238,904,1260,332),'本次会话，双附件与完整请求已发出')
+still('sent_files',356,(1630,908,860,152),'本次会话，SRT 在左，音频在右，原截断文件名')
+still('sent_srt',356,(1644,910,416,148),'本次会话，发送后的 SRT 气泡，保留原问号文件图标')
+still('sent_audio',356,(2060,910,416,148),'本次会话，发送后的音频气泡，保持实际截断')
+still('sent_request',356,(1244,1046,1248,188),'本次会话，实际口述转出的请求，已发送')
+for label,t,desc in [
+ ('read_rules',392.74,'阅读纸艺设计规范'),
+ ('visual',406.63,'梳理站点内容视觉设计方案'),
+ ('keyword',478.06,'搜索 1 个关键词，参考 6 篇资料'),
+ ('search',480.04,'正在搜索相关资料'),
+ ('artemis',487.97,'梳理阿尔忒弥斯 2 号相关素材'),
+ ('crew_cue',527.68,'确认宇航员出场时序规则'),
+ ('pcm',540.56,'转出 PCM 配音与字幕到项目目录'),
+ ('word',684.83,'确定词级时间戳计算方案'),
+ ('voice',690.79,'分析每句实际发声起止'),
+ ('rhythm',706.63,'语音运行节奏匹配验证'),
+ ('offset',732.34,'写入实测词点偏移并校验'),
+ ('read_skill',803,'已读取 paperstage 技能'),
+ ('generate',846,'已完成图片生成')]:
+ still(label,t,(614,1420,516,90),desc)
+still('generation',39,(595,139,672,1405),'第二条录屏中图片生成记录，含本次工程图层预览',source=2)
+still('generation_crew',1,(600,220,532,674),'第二条录屏中各批图片，含人物',source=2)
+still('generation_capsule',11,(1128,655,768,512),'第二条录屏里点开的粉底飞船，保留 AI 生成标识',source=2)
+still('auto_input',382.6,bar,'点选前完整输入栏，自动，正在工作',(2370,1806))
+still('m4_line',385.25,(1871,1366,344,74),'菜单原始单行，MiniMax M4 和倍率均无遮挡')
+still('installed_info',236,(798,218,1870,350),'安装结果及全局技能位置，主文件夹以波浪线开头，无个人用户名')
+still('uploaded_file',356,(1644,910,832,148),'实际提交的 SRT 和音频两枚文件气泡，精确等间距')
+still('work_clear',37.42,(768,1642,2048,248),'刚切换后的空输入框，无鼠标，自动')
+still('recognizing',350.05,(830,1520,1444,378),'实际识别中界面，与 dictate 序列同裁框')
+still('menu_offer',383,(1857,810,551,316),'优惠两例，含自动、豆包 2.1 Lite、豆包 2.1 Pro、DeepSeek V4.1 Flash 的原始顶部')
+def read(k,t):
+ cmd=['ffmpeg','-v','info','-nostdin','-threads','2','-copyts','-ss',str(t),'-i',src[k-1]['path'],'-map','0:v:0','-an','-vf','showinfo,scale=in_color_matrix=bt709:out_range=full,format=rgb24','-frames:v','1','-fps_mode','passthrough','-f','rawvideo','-']
+ r=subprocess.run(cmd,capture_output=True,check=True)
+ pts=int(re.search(r'n:\s*0 pts:\s*(\d+) pts_time:',r.stderr.decode())[1])
+ im=np.frombuffer(r.stdout,np.uint8).reshape((1898,3024,3))
+ return pts,im
+def build(pair):
+ k,t=pair
+ pts,im=read(k,t)
+ for a in items:
+  if (a['source'],a['t'])!=pair:continue
+  x,y,w,h=a['crop_xywh']; frame=im[y:y+h,x:x+w,::-1].copy();assert frame.shape==(h,w,3)
+  p=Path('ui')/(a['id']+'.png')
+  if not p.exists() or not np.array_equal(frame,cv2.imread(str(p))):
+   tmp=p.with_suffix('.new.png');assert cv2.imwrite(str(tmp),frame,[cv2.IMWRITE_PNG_COMPRESSION,5]);tmp.replace(p)
+  assert np.array_equal(frame,cv2.imread(str(p)))
+  a.update(pts=pts,seconds=round(pts/600,6),png=str(p),sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+def main():
+ with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:list(ex.map(build,sorted(set((a['source'],a['t']) for a in items))))
+ info=dict(version='author-video-moon-1216-v1',sources=src,size=[3024,1898],timebase='1/600',encoding='H.264 BT.709 limited → FFmpeg RGB24 full, unscaled lossless PNG',note='t 是寻址下界。seconds 是实际样本 PTS。所有 xy 坐标在原视频里，从左上角起。cursor 只列裁框内可见的鼠标，不代表点击。',assets={a['id']:a for a in items})
+ Path('index.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n')
+ for a in items:print(a['id'],a['seconds'],a['crop_xywh'])
+if __name__=='__main__':main()

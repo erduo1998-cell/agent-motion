@@ -1,0 +1,13 @@
+from motion import *
+M=json.load(open('motion.json'))['clips']
+outs=[]
+for j,(key,marks) in enumerate(dict(toggle=[0,13,28,29,30,31,32,47],open=[0,9,12,23],menu=[0,21,40,51,55,63,76,118],select=[0,9,10,22],drop=[0,29,30,44],dictate=[0,20,65,95],search=[0,15,34,56],expand=[0,10,19,25]).items()):
+ c=M[key]; scale=min(376/c['crop_xywh'][2],342/c['crop_xywh'][3])
+ h=round(scale*c['crop_xywh'][3]);w=round(scale*c['crop_xywh'][2]); cs=np.zeros(((h+22)*math.ceil(len(marks)/4),4*382,3),np.uint8)
+ for i,z in enumerate(marks):
+  f=cv2.imread(c['template']%z);x,y=i%4*382,(i//4)*(h+22)
+  cs[y:y+h,x:x+w]=cv2.resize(f,(w,h),interpolation=cv2.INTER_AREA)
+  cv2.putText(cs,f'{key} {z:03d} · {c["src_pts_600"][z]/600:.3f}',(x+5,y+h+16),cv2.FONT_HERSHEY_SIMPLEX,.42,(10,205,255),1,cv2.LINE_AA)
+ outs.append(cs)
+cv2.imwrite('scouting/motion_a.jpg',np.concatenate(outs[:4]),[cv2.IMWRITE_JPEG_QUALITY,95])
+cv2.imwrite('scouting/motion_b.jpg',np.concatenate(outs[4:]),[cv2.IMWRITE_JPEG_QUALITY,95])

@@ -1,0 +1,73 @@
+"""One full decode of the delivered image and the render cache. No re-encoding.
+Shares decoded samples with the project's flash, subtitle and join checks.
+"""
+from pathlib import Path
+import re,tempfile,sys,json,subprocess as sp
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
+from continuity import decoded
+from verify import clean,primary
+N=19039
+def run(tmp,path,name,limit=None):
+ whole=name=='print'
+ base=['ffmpeg','-nostdin','-v','error','-xerror','-n','-threads','8']
+ source=['-i',str(path.resolve())]
+ if limit:source=['-t',str(limit/60)]+source
+ graph=('' if not whole else '[0:v]split=3[flash][gray][rows];[flash]scale=32:18:flags=area,format=rgb24,metadata=mode=add:key=scan:value=1,metadata=mode=print:key=scan:file=times.txt[palette];')
+ if not whole:graph='[0:v]split=2[gray][rows];'
+ graph+='[gray]scale=160:120:flags=area,format=gray[spread];[rows]crop=3840:320:0:2560,scale=960:80:flags=area,format=gray[glyphs]'
+ out=[]
+ for track in (['palette'] if whole else [])+['spread','glyphs']:
+  out+=['-map','['+track+']','-fps_mode','passthrough','-threads','1','-f','rawvideo',name+'_'+track+'.dat']
+ print(name,'decoding',flush=True)
+ sp.run(base+source+['-filter_complex_threads','3','-filter_complex',graph,'-stats_period','3','-progress',str((Path('qa')/('读帧-'+name+'.log')).resolve())]+out,check=True,cwd=tmp)
+ n=limit or N
+ gray=np.fromfile(tmp/(name+'_spread.dat'),np.uint8).reshape(n,120,160)
+ assert (tmp/(name+'_glyphs.dat')).stat().st_size==n*960*80
+ print(name,'checked',n,flush=True)
+ return gray
+def packetInfo(path):
+ return json.loads(sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=nb_frames,time_base,start_pts,width,height','-of','json',str(path)]))['streams'][0]
+def multi(tmp,limit=None):
+ src=clean if limit else primary
+ info=packetInfo(src)
+ assert int(info['nb_frames'])==N and info['start_pts']==0
+ assert (info['width'],info['height'])==(3840,2880)
+ with ThreadPoolExecutor(2) as w:
+  a=w.submit(run,tmp,src,'print',limit)
+  b=w.submit(run,tmp,clean,'render',limit)
+  original=a.result()
+  reference=b.result()
+ n=limit or N
+ color=np.fromfile(tmp/'print_palette.dat',np.uint8).reshape(n,32*18,3)
+ stamps=(tmp/'times.txt').read_text()
+ pts=np.array([int(x) for x in re.findall(r'pts:\s*(-?\d+)',stamps)],dtype=np.int64)
+ t=np.array([float(x) for x in re.findall(r'pts_time:(\S+)',stamps)])
+ assert len(t)==len(pts)==n and (np.diff(t)>0).all()
+ num,den=map(int,info['time_base'].split('/'))
+ assert np.array_equal(pts*num*60,np.arange(n)*den)
+ dt=np.abs(t-np.arange(n)/60)
+ assert dt.max()<.0006
+ errors=[]
+ for f in range(0,n,240):
+  x=original[f:f+240,:105].astype('int16')
+  y=reference[f:f+240,:105].astype('int16')
+  errors.extend(np.mean(np.abs(x-y),axis=(1,2)))
+ res=dict(frames=n,max_difference_frame=int(np.argmax(errors)),max_mean_absolute_luma_difference=float(np.max(errors)),mean_difference=float(np.mean(errors)),time_base=info['time_base'],constant_interval=True)
+ print(res,flush=True)
+ if limit:
+  # Check the shared sampling graph against the independent RGB and glyph filters.
+  for filt,key in [('scale=32:18:flags=area,format=rgb24','palette'),('crop=3840:320:0:2560,scale=960:80:flags=area,format=gray','glyphs')]:
+   raw=sp.check_output(['ffmpeg','-nostdin','-v','error','-xerror','-t',str(limit/60),'-i',src,'-map','0:v:0','-an','-vf',filt,'-fps_mode','passthrough','-f','rawvideo','-'])
+   assert raw==(tmp/('print_'+key+'.dat')).read_bytes()
+  return
+ Path('qa/合成对照.json').write_text(json.dumps(res,indent=1))
+ with open('qa/字幕解码.log','w') as output,ThreadPoolExecutor(1) as w:
+  text=w.submit(sp.run,[sys.executable,'src/alphaCompare.py',str(primary.parent),str(tmp/'print_glyphs.dat'),str(tmp/'render_glyphs.dat')],stdout=output,stderr=sp.STDOUT,check=True)
+  decoded(str(primary),'四版成片',(color,t,original))
+  text.result()
+ assert res['max_mean_absolute_luma_difference']<4.1,res
+if __name__=='__main__':
+ with tempfile.TemporaryDirectory(prefix='validation-',dir='qa') as td:
+  multi(Path(td).resolve(),12 if 'test' in sys.argv else None)
+ print('Decode completed',flush=True)

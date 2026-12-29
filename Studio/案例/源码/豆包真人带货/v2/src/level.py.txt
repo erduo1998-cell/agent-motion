@@ -1,0 +1,24 @@
+from pack import *
+def frameL(path,outfile):
+ buf=subprocess.check_output(['ffmpeg','-v','error','-nostdin','-threads','6','-i',str(path),'-an','-vf','scale=160:120:flags=area,format=gray','-threads','3','-fps_mode','passthrough','-f','rawvideo','-'])
+ l=np.frombuffer(buf,np.uint8).reshape(-1,120,160)
+ assert len(l)==N
+ np.save(outfile,l)
+ return l
+def switches(a):
+ x=a[:,108:117,28:132].mean(axis=(1,2))
+ c=np.zeros(len(x),bool)
+ for row in read('edit/cues.json'):c[row['start']:row['end']]=True
+ black=np.zeros(len(x),bool)
+ for start,end in read('edit/layout.json')['ink_ranges']:black[start:end]=True
+ risk=(black & (x<116) | ~black & (x>136))&c
+ spans=np.flatnonzero(np.diff(np.r_[False,risk,False].astype('i'))).reshape(-1,2)
+ print('risks',len(spans),sum(risk))
+ for a,b in spans:
+  print(a,b,'%.4fs — %.4fs'%(a/F,b/F),black[a],np.round(x[max(0,a-1):min(b+1,len(x))],0)[:23].astype(int))
+ jumps=np.flatnonzero(np.diff((x>124).astype('i')))+1
+ print('inks',[round(q/F,4) for q in jumps if c[max(0,q-8):q+8].any()][:45])
+if __name__=='__main__':
+ f='review/均亮.npy'
+ a=frameL(silent,f) if not Path(f).is_file() or Path(f).stat().st_mtime<silent.stat().st_mtime else np.load(f)
+ switches(a)

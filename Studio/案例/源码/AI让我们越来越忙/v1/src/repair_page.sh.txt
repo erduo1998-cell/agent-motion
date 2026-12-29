@@ -1,0 +1,20 @@
+#!/bin/zsh
+# Re-render only the affected ranges, using exactly the original plate encoding.
+set -euo pipefail
+cd "${0:a:h:h}"
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+mkdir -p edit/校对底片 qa
+shasum -a 256 -c qa/修正版输入.sha256 >/dev/null
+test -x build/film
+for pair in 5887-6007;do
+ a=${pair%-*}
+ b=${pair#*-}
+ dst="edit/校对底片/$pair.mp4"
+ if [[ ! -f "$dst" ]];then
+  build/film 3840 4 - range "$a" "$b" 1 2>>qa/翻页衔接.txt | ffmpeg -n -hide_banner -nostdin -loglevel error -f rawvideo -pixel_format bgra -video_size 3840x2880 -framerate 60 -i pipe:0 -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=lanczos,format=yuv420p' -c:v libx264 -profile:v high -level:v 6.0 -preset veryfast -crf 12 -threads 12 -g 120 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -an -video_track_timescale 60000 -movie_timescale 240000 -movflags +faststart "$dst"
+ fi
+ frames=$(ffprobe -v error -select_streams v -show_entries stream=nb_frames -of csv=p=0 "$dst")
+ [[ "$frames" == "$((b-a))" ]] || exit 3
+ echo "verified $pair $frames"
+done
+shasum -a 256 -c qa/修正版输入.sha256 >/dev/null

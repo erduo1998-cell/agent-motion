@@ -1,0 +1,18 @@
+"""Extract local review files directly from the final: prompt excerpt plus representative frames."""
+from common import *
+from finish import MP4,probe
+from PIL import Image,ImageDraw
+from proof import extract
+out=Path('review/01分27秒-修改段.mp4')
+subprocess.run(['ffmpeg','-v','error','-nostdin','-ss','84.400','-i',str(MP4),'-t','7.800','-vf','scale=1600:1200:flags=lanczos','-map','0:v:0','-map','0:a:0','-c:v','libx264','-crf','12','-threads','5','-preset','fast','-c:a','aac','-b:a','300k','-movflags','+faststart','-y',str(out)],check=True)
+v,a=probe(out)['streams'];assert (v['width'],v['height'],int(v['nb_frames']))==(1600,1200,234) and a['channels']==2
+times=[1.667,13.567,28.622,46.34,61.783,80.433,87.067,87.933,88.967,91.237,121.27,140.17,163.13,181.467,187.82,210.9,224.3,235.24]
+w,h=792,594
+page=Image.new('RGB',((w+2)*3,(h+30)*6),'#111929')
+d=ImageDraw.Draw(page)
+for j,t in enumerate(times):
+ f=round(t*30);x=j%3*(w+2);y=j//3*(h+30)
+ img=Image.fromarray(extract(MP4,f/30,(f+1)/30,1056)[f])
+ page.paste(img.resize((w,h),Image.Resampling.LANCZOS),(x,y))
+ d.text((x+7,y+h+4),f'{f//1800:02}:{f/30%60:06.3f}  /  {f}',font_size=18,fill='#E6F5FF')
+page.save('review/双语字幕实帧.jpg',quality=95,subsampling=0)

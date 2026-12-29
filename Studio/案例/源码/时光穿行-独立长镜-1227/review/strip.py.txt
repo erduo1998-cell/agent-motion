@@ -1,0 +1,22 @@
+from pathlib import Path
+import sys,subprocess as sp
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
+from PIL import Image,ImageDraw
+def frame(path,fr,w=330):
+ h=w*4//3
+ args=['ffmpeg','-loglevel','error','-nostdin','-ss','%.8f'%(fr/60),' -threads'.strip(),'2','-i',str(path),'-an','-frames:v','1','-vf',f'scale={w}:{h}:in_color_matrix=bt709:flags=lanczos','-f','rawvideo','-pix_fmt','rgb24','-']
+ return np.frombuffer(sp.check_output(args),dtype='u1').reshape(h,w,3)
+def collect(path,times,out,w=330,n=4,bottom=1,frames=False):
+ h=round(w*4//3*bottom)
+ cont=Image.new('RGB',(w*n,((len(times)+n-1)//n)*(h+16)),(4,9,16))
+ draw=ImageDraw.Draw(cont)
+ with ThreadPoolExecutor(max_workers=3) as ex:
+  for j,(t,p) in enumerate(zip(times,ex.map(lambda z:frame(path,round(z if frames else z*60),w),times))):
+   x=j%n*w;y=(j//n)*(h+16)
+   cont.paste(Image.fromarray(p[-h:]),(x,y+16))
+   draw.text((x+4,y+1),str(t),fill='white')
+ cont.save(out,subsampling=0,quality=94)
+if __name__=='__main__':
+ path,out,w,n,bottom,*T=sys.argv[1:]
+ collect(path,list(map(float,T)),out,int(w),int(n),float(bottom))

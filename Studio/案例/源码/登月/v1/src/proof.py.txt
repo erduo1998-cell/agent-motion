@@ -1,0 +1,17 @@
+from pen import *
+print(fontfiles(),flush=True)
+p=Pen(1280,960)
+for i in range(3):
+ p.begin(i*.34)
+ p.back()
+ with p.group(800,600,0,22,-14,-5):
+  p.plate(0,0,1250,250,120,g=.94,phase=i*.3)
+  p.txt("试着描述脑海里的画面",0,0,72,'#181C27','pm')
+  p.circle(504,0,138,"#5CD2FF",mode=6,to='#2440FC')
+ p.img(p.art('slsRocket'),275,238,250,rz=-13)
+ p.img(p.ui('menu_m4'),800,936,412,crop=(0,546,551,80))
+ p.txt('看你的声音，变成画面',800,191,72,BLUE,'nb',to=RED,ang=15)
+ p.arc(1250,918,241,8,BLUE,0,.68,gradient=1)
+ p.arc(1250,918,214,21,BLUE,0,1,ticks=42)
+ p.flush()
+ Image.fromarray(p.out).save('preview/boot%d.png'%i)

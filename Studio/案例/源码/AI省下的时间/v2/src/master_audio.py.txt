@@ -1,0 +1,40 @@
+"""Mix at 48 kHz after the time edit. No additional retiming or compression on dialogue."""
+from stage import ROOT
+import soundfile as sf,numpy as np,hashlib,json,subprocess,re
+def hashfile(p):
+ with open(p,'rb') as fp:return hashlib.file_digest(fp,'sha256').hexdigest()
+def measure(p):
+ proc=subprocess.run(['ffmpeg','-hide_banner','-nostats','-nostdin','-i',str(p),'-vn','-af','ebur128=peak=true','-f','null','-'],capture_output=True,check=True)
+ tail=proc.stderr.decode().split('Summary:')[-1]
+ return [float(re.search(k+r':\s+(-?[\d.]+)',tail).group(1)) for k in ['I','LRA','Peak']]
+if __name__=='__main__':
+ sr=48000;N=11077*800;voice=sf.read('mix/voice.wav',dtype='float32')[0]
+ channels=['旁白','提问','回答']; stem=np.zeros((3,N),np.float32)
+ stem[0]=voice
+ rows=json.loads((ROOT/'edit/实声.json').read_text())
+ for entry in rows:
+  k=channels.index(entry['role'])
+  if k:
+   a,b=[round(entry[j]*sr) for j in ['start','end']]
+   stem[k,a:b]=voice[a:b];stem[0,a:b]=0
+ assert np.array_equal(voice,stem.sum(axis=0))
+ data=[]
+ for i,c in enumerate(channels):
+  name='mix/0%d-%s.wav'%(i+1,c);sf.write(name,stem[i],sr,subtype='PCM_24')
+  data.append(dict(path=name,gain='equal_power_center',source=hashfile(name)))
+ x=voice[:,None]*np.full((1,2),.5**.5,np.float32)
+ for name in ['music/score.wav','mix/05-动作.wav','mix/06-环境.wav']:
+  a,s=sf.read(name,dtype='float32');assert s==sr and a.shape==(N,2) and np.all(np.isfinite(a))
+  data.append(dict(path=name,gain=1.,source=hashfile(name)))
+  x+=a
+ assert np.max(abs(x))<.96
+ out='mix/今天下午-总混.wav'
+ sf.write(out,x,sr,subtype='PCM_24')
+ result=measure(out)
+ assert result[2]<-1.
+ ready=sf.read(out,dtype='float32')[0]
+ assert np.max(abs(x-ready))<.000001
+ report=dict(duration=N/sr,rate=sr,length=N,stems=data,master=out,sha=hashfile(out),peak=float(np.max(abs(x))),LUFS_I=result[0],LRA=result[1],dBTP=result[2])
+ (ROOT/'mix/分轨与响度.json').write_text(json.dumps(report,indent=2,ensure_ascii=False))
+ print(result,report['peak'],report['sha'])
+

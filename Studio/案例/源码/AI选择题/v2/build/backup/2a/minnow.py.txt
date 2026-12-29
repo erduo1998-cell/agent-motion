@@ -1,0 +1,61 @@
+"""流金。共用小金鱼道具，头、尾、背鳍、胸鳍分别有摆幅。"""
+from objects import *
+def carapace():
+ u,v=plane(84,60);s=np.sin((u-.5)*pi);x=77*s
+ R=np.cos((u-.5)*pi)*(1+.242*s)+.146*(1-sm_array(u,.0,.15))
+ # 腹部略向下
+ y=39*R*np.sin(v*tau)+6*np.sin(u*pi)
+ z=30*R*np.cos(v*tau)
+ return grid(xyz(x,y,z),four(u,v,0,0),sign=-1)
+def sm_array(x,a=0,b=1):
+ x=np.clip((x-a)/(b-a),0,1);return x*x*(3-2*x)
+def vane(k):
+ u,v=plane(38,32);q=(v-.5)*2
+ if k in (-1,1):
+  side=k
+  length=(83+38*np.abs(q)**1.46+5*np.sin(v*pi*6))*(1-.19*v)
+  x=-68-length*u
+  y=-2+(8+57*u**.807)*q+12*u+u*(5*np.cos((v*12+u*2)*2.2))
+  z=side*(2+23*u**.73+5*u*np.sin(10*v+4*u))
+ elif k==0:
+  x=25-u*(46+57*v)-32*v
+  y=-32+14*(1-v)**3+20*v**3-27*u*(.96-v*.52)+3*np.sin(v*26)*u
+  z=2*u
+ else:
+  x=20-u*(33+12*v)-21*v
+  y=13+13*v+u*(17+16*v)+2*np.sin(v*18)*u
+  z=np.sign(k)*(21+29*u-2*v)
+ return grid(xyz(x,y,z),four(u,v,k,0))
+def goldie(w,time,x,y,z,size,tilt=0,heading=0,roll=0,pulse=1,speed=1):
+ fl=time*10.01*speed;tail=sin(fl*.8)
+ with w.group(x+.146*size,y,z,rx=roll+5*sin(fl*.5),ry=heading+.68*tail,rz=tilt+1.4*tail,s=size/251.):
+  w.shape('carp',carapace,21,'#E87316',p=(fl,pulse,0,0))
+  for side in (1,-1):
+   w.orb(44,-5,side*26,11,11,7,'#F3CC72',1)
+   w.orb(47,-5,side*30,8,8,6.4,'#221712',3)
+   w.orb(49,-8,side*35.7,2.48,2.48,1.85,'#FFFFFF',4)
+  for k in (-1,-2,0,2,1):
+   w.shape(('fin',k),lambda:vane(k),22,'#FF9815',p=(fl,pulse,0,0),ghost=True)
+def path(u):
+ blast=rise(u,.005,.57,2.68)
+ travel=sm(u,.55,2.67);turn=sm(u,2.74,3.44)
+ x=837+64*blast+196*travel-343*sm(u,3.21,5.17)+9*sin(u*3.01)
+ y=798+31*blast+65*bump(u,.325,.18)-112*sm(u,.35,1.13)-53*travel+20*sin(u*4.14)*travel-20*sm(u,4.02,5.44)
+ angle=mix(55,-31,blast)-7*cos(3*u)+46*sm(u,.568,1.31)-9.7*travel
+ size=123*max(.0001,pop(u,.098,.626,.46))
+ return (x,y,size,angle,180*turn)
+def onefish(p,u):
+ if u<.105:return
+ x,y,d,ang,yaw=path(u)
+ if d<1:return
+ glow=sm(u,.052,.359)
+ p.glow(x,y,d*.96,d*.54,'#FF7116',.31*glow,rz=ang)
+ p.glow(x,y,d*.67,d*.41,'#FFE492',.32*glow,rz=ang)
+ w=world(p,f=2650,ao=.24,amb=.54,edge=(1,.61,.13),key=(-.32,-.89,.4),direct=(1,.93,.74))
+ goldie(w,u,x,y,0,d,ang,yaw,0,1.0,1.37)
+ p.img(w.end('fish'),800,600,1600,1200)
+ for j in range(5):
+  q=(.625*u+.243*j)%1
+  a=sin(q*pi)*sm(u,.58,1.33)*.55
+  p.circle(x+cos(radians(yaw))*d*.42+sin(11*q+j)*9,y-93*q,4+6*q,'#E1F6FF',a,stroke=1.76)
+

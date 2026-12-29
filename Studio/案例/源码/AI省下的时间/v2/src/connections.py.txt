@@ -1,0 +1,39 @@
+"""Verify visual handles on either side of assembly boundaries, independent of the render loop."""
+from rushes import *
+def grab(i,a,b):
+ entry=ROOT/f'review/s{i:02d}.json'
+ if not entry.exists():return None
+ proof=json.loads(entry.read_text())
+ ids=list(range(a,a+5))+list(range(b-5,b))
+ cache=ROOT/f'tmp/edges-{i:02d}-{proof["hash"][:15]}.npz'
+ if cache.is_file():
+  with np.load(cache) as k:r={f:v for f,v in zip(ids,k['cells'])}
+ else:
+  r=select(ids,320)
+  assert proof['hash']==json.loads(entry.read_text())['hash']
+  np.savez(cache,cells=np.stack([r[f] for f in ids]))
+ return r
+def run(indices=None):
+ inventory={};output=[]
+ for i,a,b,scene,label in ranges():
+  if indices is not None and i not in indices:continue
+  frames=grab(i,a,b)
+  if frames is None:
+   assert indices is not None,(i,label)
+   continue
+  inventory.update(frames)
+  if a-5 not in inventory:continue
+  x=np.stack([inventory[f] for f in range(a-5,a+5)]).astype(np.float32)
+  d=np.abs(np.diff(x,axis=0)).mean(axis=(1,2,3))
+  extra=float(d[4]-max(d[3],d[5]))
+  flag=bool(extra>3 and d[4]>max(d[3],d[5])*1.38)
+  print(f'{a:5d}',label, ' '.join(f'{s:.2f}' for s in d[2:7]),'review' if flag else '',flush=True)
+  output.append(dict(frame=a,incoming=label,seconds=round(a/60.,4),diff=[round(float(y),3) for y in d],step=round(extra,4),review=flag))
+ if indices is not None:return
+ assert len(output)==29
+ (ROOT/'review/镜头接点.json').write_text(json.dumps(output,indent=1,ensure_ascii=False))
+ for j in range(0,len(output),6):
+  group=output[j:j+6]
+  ids=[x['frame']+d for x in group for d in [-4,-1,0,3]]
+  sheet(inventory,ids,4,f'镜头速度/接点{j//6+1:02}',step=1.125)
+if __name__=='__main__':run([int(n) for n in sys.argv[1:]] if len(sys.argv)>1 else None)

@@ -1,0 +1,86 @@
+from ink import *
+import lunar,brand,action,product,question,deliver
+from pathlib import Path
+from collections import OrderedDict
+import hashlib,numpy as np,sys
+SECTIONS=['headline','lunar','brand','action','question','product']
+def filespec():
+ d={'design_height':1000,'units':'px','origin':'upper-left','colour':'straight white on alpha; use alpha for all tinting','glyphs':{},'words':{}}
+ for name in SECTIONS:
+  s=json.loads((DIR/(name+'.json')).read_text())
+  d['glyphs'].update(s['glyphs'])
+  d['words'].update(s['words'])
+ for name,chapter in d['words'].items():
+  lines=chapter['letters']
+  for i,m in enumerate(lines):
+   g=d['glyphs'][m['glyph']]
+   m['image']=g['image'];m['paths']=g['paths']
+   m['advance_x']=round(((lines[i+1]['origin'][0] if (i+1<len(lines) and lines[i+1]['origin'][1]==m['origin'][1]) else m['origin'][0]+m['cell_xywh'][2])-m['origin'][0]),6)
+   m['center']=[round(m['origin'][0]+.5*m['cell_xywh'][2],6),round(m['origin'][1]+.5*m['cell_xywh'][3],6)]
+  assert ''.join(x['glyph'] for x in lines)==name.replace('-','')
+ if len(d['words'])<30:raise ValueError('Required word files missing')
+ (DIR/'layout.json').write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
+ return d
+def allwords():
+ return OrderedDict([
+ ('headline',deliver.getheroes()),
+ ('lunar',lunar.whole()),
+ ('brand',brand.groups()+[brand.combined()]),
+ ('action',action.groups()),
+ ('question',question.groups()),
+ ('product',product.groups())])
+def rebuild():
+ m=allwords()
+ for s,marks in m.items():
+  chosen=list(dict.fromkeys(g.name for mark in marks for g,*_ in mark.layers))
+  deliver.wordsheet(marks,chosen,s)
+  print(s,len(marks),len(chosen))
+ deliver.hero_proof(m['headline'])
+def proof():
+ m=allwords()
+ lookup={mark.name:mark for group in m.values() for mark in group}
+ stage=[fit(lookup['AI口播动画'],120,58,1560,290,NAVY),fit(lookup['新一批宇航员踏上征程'],117,426,1566,169,BLUE)]
+ pairs=[('Paperstage','纸艺长镜头'),('看效果','口播节奏'),('火箭升空','听这一段'),('什么画面','一分钟'),('豆包工作','豆包电脑版'),('新用户','老用户')]
+ for i,(a,b) in enumerate(pairs):
+  y=685+190*i
+  for j,word in enumerate([a,b]):
+   stage.append(fit(lookup[word],82+842*j,y,782,153,NAVY if (i+j)%2==0 else BLUE))
+ jpg(DIR/'preview'/'全部字样.jpg',stage,1800,1900,DIR/'archive'/'全部字样.png')
+def check(d):
+ rep={}
+ for kind in ['glyphs','words']:
+  unique=set()
+  for k,record in d[kind].items():
+   path=DIR/record['image']
+   assert path.exists() and path.name.casefold() not in unique
+   unique.add(path.name.casefold())
+   doc=ET.parse(DIR/record['paths'])
+   assert len(doc.findall('.//{http://www.w3.org/2000/svg}path'))
+   assert not doc.findall('.//{http://www.w3.org/2000/svg}text')
+   im=Image.open(path);assert im.mode=='RGBA' and list(im.size)==record['box']
+   w,h=im.size;pixels=np.asarray(im)
+   assert pixels[:,:,3].max()==255
+   assert pixels[0,:,3].max()==pixels[-1,:,3].max()==pixels[:,0,3].max()==pixels[:,-1,3].max()==0
+   assert np.all(pixels[pixels[:,:,3]>0,:3]==255)
+   item=rep[kind+'/'+k]={'sha256':hashlib.sha256(path.read_bytes()).hexdigest()}
+   if kind=='words':
+    p=Image.open(DIR/record['white_jpg']);q=Image.open(DIR/record['white_png'])
+    assert p.mode==q.mode=='RGB' and p.getpixel((1,1))==q.getpixel((1,1))==(255,255,255)
+    assert p.size==q.size
+    if all(t['scale']==1 for t in record['letters']):
+     ref=np.zeros((h,w),np.uint8)
+     for t in record['letters']:
+      x,y=t['origin']
+      piece=np.asarray(Image.open(DIR/t['image']))[:,:,3]
+      ref[y:y+piece.shape[0],x:x+piece.shape[1]]=np.maximum(ref[y:y+piece.shape[0],x:x+piece.shape[1]],piece)
+     delta=np.abs(ref.astype(np.int16)-pixels[:,:,3])
+     item['pixel_match_fraction']=round(float(np.mean(delta==0)),8)
+     item['mean_alpha_delta']=round(float(np.mean(delta)),8)
+     item['peak_alpha_delta']=int(delta.max())
+     assert item['peak_alpha_delta']==0,(k,'unexpected compositing gap')
+ print('Layers',len(rep),'Max absolute alpha error',max(z.get('peak_alpha_delta',0) for z in rep.values()))
+ (DIR/'check.json').write_text(json.dumps(rep,ensure_ascii=False,indent=2)+'\n')
+if __name__=='__main__':
+ if '--draw' in sys.argv:rebuild()
+ d=filespec();print(len(d['glyphs']),len(d['words']))
+ proof();check(d)

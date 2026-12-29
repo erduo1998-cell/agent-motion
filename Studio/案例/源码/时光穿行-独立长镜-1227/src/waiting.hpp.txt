@@ -1,0 +1,89 @@
+#pragma once
+#include "steps.hpp"
+inline void glassTime(M p,float t,float drain){
+ for(int j:{1,-1}){
+  drum(p*T(0,1.314*j,0),.851,.162,bronze);
+  drum(p*T(0,1.392*j,0),.768,.041,gold);draw(art.slim,p*T(0,1.237*j,0)*S(.798),gilt);
+  draw(art.slim,p*T(0,.052*j,0)*S(.144),gold);
+  for(int k=0;k<16;k++)cubic(p*RY(k*22.5),V{0,0,.071},V{0,.471f*j,.062},V{0,.714f*j,.652},V{0,1.253f*j,.644},.009,ivory);
+ }
+ for(int k=0;k<4;k++){
+  M a=p*RY(90*k+45)*T(0,0,.782);
+  rod(a,.031,2.816,gold);
+  for(int j:{-1,1})bead(a*T(0,j*1.103,0),.074,gilt);
+ }
+ for(int i=0;i<16;i++){
+  float y=i/16.f;
+  float u=1.f-drain;
+  if(u>.008)drum(p*T(0,.039+y*1.102*u,0),.05+.505*y*u,.079*u,Brush(0xf5a92d,8,.328));
+  drum(p*T(0,-1.224+y*drain*.923,0),.591-.559*y,.081*drain+.004,Brush(0xf6b854,8,.344));
+ }
+ for(int k=0;k<79;k++){
+  float u=phase(k*.047-t*1.993);
+  float f=sm(1,.94,drain);
+  if(f>.003)draw(art.gem,p*T((.15-u*.13)*rn(32*k),-1.13f+u*1.261f,(.154-u*.12)*rn(73*k))*S((.017+rnd(k)*.023)*f),light);
+ }
+}
+inline void brush(M m,float r){
+ M a=m*S(r);
+ draw(art.taper,a*T(0,.333,0)*S(.02,.67,.021),Brush(0x781521,2));
+ rod(a*T(0,.681,0),.034,.142,gilt);
+ egg(a*T(0,.813,0),V{.033,.082,.037},ivory);
+ draw(art.cone,a*T(0,.88,0)*S(.028,.131,.028),red);
+}
+void myStudio(Stage&s){
+ float t=s.time;
+ V e=path(t,{{255.979,V{-.541,2.348,10.827}},{257.369,V{-.267,2.611,10.263}},{259.023,V{2.438,3.648,7.23}},{260.62,V{3.147,3.742,3.948}},{261.73,V{3.463,3.617,.897}},{262.763,V{2.641,2.66,-2.09}},{263.819,V{.724,1.736,-4.277}},{265.14,V{.092,1.798,-2.436}},{266.411,V{.039,1.522,.746}},{267.29,V{.294,1.43,3.428}},{268.419,V{.026,1.194,5.037}},{269.996,V{.087,1.247,6.67}}});
+ V a=path(t,{{256.15,V{0,2.71,5.917}},{258.642,V{.113,2.146,2.661}},{259.932,V{0,2.412,-1.377}},{261.274,V{.011,2.092,-.131}},{262.53,V{.076,2.328,1.493}},{263.881,V{-.248,1.824,1.561}},{265.262,V{-.07,1.811,2.662}},{266.934,V{-.431,1.117,5.703}},{267.839,V{-.041,1.231,7.196}},{269.855,V{.03,1.192,7.067}}});
+ float dusk=sm(260.68,265.168,t);
+ s.camera(e,a,58.131-9.4*sm(263.41,268.451,t),-5.86*sinf((t-257)*1.23)-7.1*io(261.664,262.716,264.961,266.717,t),length(e-a),.299);
+ s.air(0x143459,0xffbc71,0x864f42,.027,.027,.267+1.43*dusk);
+ s.u.low.xyz=ler(s.u.low.xyz,rgb(0x48405e),dusk);s.u.fog.xyz=ler(s.u.fog.xyz,rgb(0x3b2c40),dusk);
+ s.sunlight(V{.764,1,-.713},V{0,0,0},12,ler(V{1.211,.893,.661},V{.526,.559,.813},dusk),V{.529,.469,.521});
+ s.u.post={.299,.82,1.056,0};
+ // From the front this is the ideal city. Turning round reveals the untouched canvases.
+ box(T(0,-.226,1.171),V{18.726,.423,21.934},Brush(0x17454f,1,.041,.139,1.056));
+ skyline(T(0,-3.08,-11.131)*S(1.661),t,33,11,4.56,11,1);
+ for(int j:{-1,1})for(int i=0;i<4;i++){
+  M f=T(j*(3.196+2.041*i),0,-6.311-i);
+  spire(f,5.87+i*1.146,.914,i,j%2?Brush(0x379992,4,.232):Brush(0xa54c2e),true);
+  dotring(f*T(0,3,0)*RX(79)*RY(34*t),3.361,gilt,1);
+ }
+ sunDisk(V{.31,3.441,-18.79},5.182,t,.314);
+ cloudbank(t,28,-.73,-10.73,11,false,.773,1284,0xffc892);
+ for(int j:{-1,1}){
+  for(int k=0;k<5;k++){
+   M f=T(j*6.841,-.083,-4.17+3.224*k)*RY(-j*90);
+   arch(f,2.669,7.043,.461,.436,Brush(0x771927,4,.021));
+   curtain(f*T(.784,-.376,-.236),1.763,8.44,t+k,Brush(0x81202e,3,.06,.231),.087,27);
+   pearLamp(f*T(0,4.158,.216),t+k);
+  }
+  for(int k=0;k<8;k++){
+   float x=(1.894f+k*.214f)*j;
+   M paint=T(x,0,.103+k*1.533)*RY(180+j*(13+8*rn(k)))*S(1.086f+.151f*rn(k*35+j));
+   easel(paint,t,true);
+   brush(paint*T(.631,.742,-.321)*RZ(-41)*RX(21),.743);
+   if(k>1)feathers(paint*T(j*-3.316,0,-.242)*RZ(8*j),t+k,3.441+.157*k,.433,Brush(k%2?0x144e68:0x921f27,18,.132),14);
+  }
+ }
+ M plinth=T(0,0,-4.331);
+ drum(plinth,1.67,.118,Brush(0x245960,7,.078));
+ draw(art.slim,plinth*T(0,.074,0)*S(1.693),gold);
+ // The same traveller at a window, turning towards their unused studio.
+ Act painter;painter.scarf=.773;painter.nod=-13+27*sm(261.731,264.242,t);painter.turn=13+44*io(261.879,262.851,263.36,264.571,t);
+ person(T(-1.128f,.0,4.843)*RY(178+40*sm(261.874,264.263,t)),t,painter);
+ M desk=T(0,.0,7.331)*RY(180);
+ spindle(desk,.355,.684,bronze);drum(desk*T(0,.679,0),.479,.051,wood);
+ glassTime(desk*T(0,1.261,0)*RY(-14*t)*S(.416),t,.147f+.773f*sm(263.6,269.497,t));
+ for(int k=0;k<5;k++)brush(desk*T(-.361+k*.141,.727,.289)*RZ(89-9*rn(k))*RY(28*k)*S(.51),1.);
+ for(int k=0;k<5;k++){
+  M p=T(0,0,11.26+3.77*k);
+  arch(p,6.15,6.042,.496,.61,Brush(0x15444a,4,.028));
+  if(k==0)clock(p*T(0,3.364,.157)*RY(180),2.631,t*.4);
+ }
+ velvetWall(T(0,-1.442,14.671)*RY(180),8,2.741,12.211,t,Brush(0x6a1c23,3));
+ s.lamp(V{.421,1.712,6.423},2.817,0xf4832a,1.176);
+ s.lamp(V{-.212,3.978,3.428},3.94,0xffad41,1.197);
+ s.lamp(V{.281,2.522,-3.374},5.841,0xffab66,1.17);
+ motes(s,V{0,3,3},V{5,5,11},1457,.823);
+}

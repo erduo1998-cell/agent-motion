@@ -1,0 +1,65 @@
+"""Read real encoded pictures around a cut, spanning the separate film rolls."""
+from pathlib import Path
+import json, bisect, sys, subprocess as sp
+import numpy as np
+from PIL import Image,ImageDraw,ImageFont
+from collections import defaultdict
+from stage import ROOT,sm,E
+import beat
+from edits import ranges
+def select(ids,w=436,top=0,bottom=2880,name=None):
+ assert w%4==0
+ starts=[a for i,a,b,m,k in ranges()]
+ groups=defaultdict(list)
+ for f in sorted(set(ids)):
+  assert 0<=f<11077
+  shot=bisect.bisect_right(starts,f)-1
+  groups[(name,0) if name else (ROOT/f'render/s{shot:02}.mp4',starts[shot])].append(f)
+ result={}
+ h=round(w*(bottom-top)/3840)
+ for (path,offset),seq in groups.items():
+  branches=[]
+  for f in seq:
+   if not branches or f-branches[-1][-1]>56:branches.append([])
+   branches[-1].append(f)
+  for row in branches:
+   at=row[0];filters='+'.join('eq(n,%d)'%(f-at) for f in row)
+   scale=f"select='{filters}',crop=3840:{bottom-top}:0:{top},scale={w}:{h}:flags=area:in_color_matrix=bt709:in_range=tv,format=rgb24"
+   arr=np.frombuffer(sp.check_output(['ffmpeg','-hide_banner','-loglevel','error','-xerror','-nostdin','-ss',f'{max(0,(at-offset-.1)/60):.8f}','-threads','4','-i',str(path),'-an','-filter_threads','1','-vf',scale,'-fps_mode','passthrough','-frames:v',str(len(row)),'-pix_fmt','rgb24','-f','rawvideo','-']),dtype='uint8').reshape(len(row),h,w,3)
+   result.update(dict(zip(row,arr)))
+ return result
+def sheet(data,names,cols,out,trim=(0,1),step=1):
+ w=round(next(iter(data.values())).shape[1]/step)
+ h=round(next(iter(data.values())).shape[0]/step)
+ a,b=round(trim[0]*w),round(trim[1]*w)
+ c=b-a
+ sheet=Image.new('RGB',((c+1)*cols,(h+20)*((len(names)+cols-1)//cols)),'#101010')
+ pen=ImageDraw.Draw(sheet)
+ for i,f in enumerate(names):
+  im=Image.fromarray(data[f]).resize((w,h),Image.Resampling.LANCZOS).crop((a,0,b,h))
+  x=i%cols*(c+1);y=i//cols*(h+20)
+  sheet.paste(im,(x,y));pen.text((x+6,y+h+2),'%05d      %06.3f'%(f,f/60),'#fac585')
+ sheet.save(ROOT/f'review/{out}.jpg',quality=94,subsampling=0)
+def sign(name=None,stem="strip"):
+ frames=range(1644,1717)
+ x=select(frames,768,0,1000,name)
+ indices=[1644,1662,1668,1672,1674,1675,1676,1677,1678,1679,1681,1684,1688,1693,1704,1716]
+ sheet(x,indices,4,stem,trim=(.298,.702))
+ prev=None;values=[]
+ for f in frames:
+  t=beat.clock(f/60.)
+  v=x[f][:,209:559,:].astype('f')
+  a=180*sm(t,E['second'][0]-.106,E['second'][0]+.622)
+  diff=0 if prev is None else float(abs(v-prev).mean())
+  values.append(dict(frame=f,angle=round(a,3),visible='更成功？' if t<=31.288 else '更向往？',mae=round(diff,4)))
+  prev=v
+ assert all(q['visible']==('更成功？' if q['angle']<90 else '更向往？') for q in values)
+ p=next(i for i,z in enumerate(values) if z['visible']=='更向往？')
+ print('turn', values[p-1],values[p],max(v['mae'] for v in values))
+ (ROOT/f'review/{stem}.json').write_text(json.dumps(dict(source=str(name) if name else 'render/s05.mp4 + render/s06.mp4',change=values[p]['frame'],frames=values),ensure_ascii=False,indent=1))
+if __name__=='__main__':
+ if '--sign' in sys.argv:sign()
+ if '--end' in sys.argv:
+  from assemble import FINAL
+  sign(FINAL,"字幕翻面")
+

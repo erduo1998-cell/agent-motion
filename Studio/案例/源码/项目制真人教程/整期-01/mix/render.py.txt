@@ -1,0 +1,246 @@
+#!/opt/homebrew/bin/python3
+"""Rebuild TL01, sub-30 s read windows. No resampling or retiming.
+python3 mix/render.py --voice edit/v12/voice.wav
+python3 mix/render.py --voice edit/<locked>/voice.wav --final
+"""
+import argparse, json, csv, hashlib, os
+from contextlib import ExitStack
+from pathlib import Path
+import numpy as np
+import soundfile as sf
+from meter import meter
+
+BASE = Path(__file__).resolve().parent
+ROOT = BASE.parent
+T = json.loads((ROOT/'edit/timeline.json').read_text())
+SR=48000
+SAMPLES=40348800
+SPF=1600
+assert (T['version'],T['fps'],T['total_frames'],T['sample_rate'],T['samples_per_frame'])==('TL01',30,25218,SR,SPF)
+assert T['total_frames']*SPF==SAMPLES
+# REBALANCE IN dB. Broad, hand-set lines only. Keep the music director's timing.
+SPEECH=-1.90
+SCORE=-1.45
+SOLO=+0.44
+CEILING=-2.90
+FX=0.
+AIR=0.
+GAIN=0.
+# V and M changes are relative to the above, in seconds of the locked edit.
+# Freestanding ramps surround each plateau. End music trim early at chapter beats.
+RIDES=[
+ (2.12,6.29,1.1,0,.30), (9.80,15.57,1.05,0,.30),
+ (19.98,22.56,1.68,0,.46), (25.95,28.06,1.10,0,.42),
+ (50.98,53.19,.62,-1.55,.42), (70.14,71.42,.75,0,.32),
+ (86.12,87.97,.62,-1.02,.34), (92.45,94.13,.69,-.88,.39),
+ (103.45,104.78,.93,0,.35), (154.2,155.98,1.57,0,.55), (158.72,160.08,.34,-.86,.36),
+ (195.42,196.88,0,-2.32,.44), (195.60,198.06,1.52,0,.47),
+ (222.62,223.48,-.59,0,.39), (229.72,231.44,-.94,0,.40),
+ (271.12,272.30,-.85,0,.38), (300.87,302.21,-.72,0,.44),
+ (304.40,305.62,0,-.82,.40), (314.32,315.50,-.86,0,.45),
+ (328.15,329.76,.82,-.93,.47), (353.84,355.29,.30,-.96,.51),
+ (357.71,360.42,1.27,0,.44), (358.81,360.14,0,-1.17,.37),
+ (389.43,390.49,0,-.58,.36), (397.85,399.64,.52,-.98,.29),
+ (405.48,409.55,-.66,0,.55), (420.42,421.37,-1.26,0,.32),
+ (421.61,423.34,.18,-1.07,.28), (461.10,462.18,1.54,0,.35),
+ (482.50,484.56,1.35,0,.51), (497.39,498.75,1.43,-2.14,.45),
+ (499.77,501.11,-.76,0,.38), (506.83,508.74,.56,-.85,.33),
+ (514.09,515.82,1.03,0,.39), (529.17,535.52,-.58,0,.66),
+ (581.35,582.53,-.57,0,.43), (593.07,594.76,-.81,0,.59),
+ (609.45,612.26,.67,-.72,.42), (648.55,649.85,.85,0,.45),
+ (666.88,668.73,.88,0,.39), (690.67,691.82,1.21,0,.46),
+ (724.93,740.75,-.35,0,.85), (761.91,763.92,-.55,0,.48),
+ (769.33,780.55,-.78,0,.55), (808.57,809.97,1.95,-1.79,.49),
+ (822.14,824.59,1.01,0,.44), (833.7,835.54,1.06,-.79,.34)
+]
+# Final pass. Each tuple uses start, end, gain, pre-ramp, post-ramp.
+# 501.31 s has an isolated /s/ between 规划 and 网上.
+MICRO={
+ 'voice':[(501.320,501.469,-15.5,.012,.016),(808.791,809.716,.76,.32,.23)],
+ 'music':[(808.719,809.755,-.40,.4,.30)],
+ 'fx':[(571.737,579.78,3.5,.18,.34),(691.90,693.60,2.3,.20,.30),
+       # Revision 2. The long bow hides A and a new syllable masks the last key.
+       (578.992,579.280,4.45,.032,.18),(749.890,749.967,4.2,.025,.043)]
+}
+def fine_adjust(stems,start):
+    stop=start+len(stems['voice'])
+    for k,rows in MICRO.items():
+        for a,b,g,r1,r2 in rows:
+            left=max(start,round((a-r1)*SR));right=min(stop,round((b+r2)*SR))
+            if right<=left:continue
+            t=np.arange(left,right)/SR
+            stems[k][left-start:right-start]*=lin(g*rect(t,a,b,r1,r2)).astype('float32')[:,None]
+    # Keep the 39 source gaps digitally empty after symmetric filtering.
+    v=stems['voice']
+    for s in T['segments']:
+        if s['kind']!='gap':continue
+        a=s['start']*SPF;b=s['end']*SPF
+        if a-24>=stop or b+24<=start:continue
+        x=max(start,a-24);y=min(stop,b+24)
+        v[x-start:y-start]*=(1-rect(np.arange(x,y),a,b-1,24,24)).astype('float32')[:,None]
+def db(a):
+    return 20*np.log10(np.maximum(a,1e-9))
+def lin(d):
+    return np.exp(d*0.1151292546497023)
+def ease(t):
+    t=np.clip(t,0,1)
+    return t*t*(3-2*t)
+def rect(t,a,b,r1,r2):
+    return ease(1+(t-a)/r1)*ease(1+(b-t)/r2)
+def lines(t):
+    v=np.zeros_like(t)+SPEECH
+    under=np.zeros_like(t)
+    for s in T['segments']:
+        if s['kind']!='voice':continue
+        a,b=s['start']/30,s['end']/30
+        # Dip into lecture before the first consonant. Music already opens on the beat.
+        if a>t[-1]+1 or b<t[0]-1:continue
+        under+=rect(t,a-.035,b-.22,.34,.26)
+    m=SOLO+(SCORE-SOLO)*under
+    for a,b,x,y,r in RIDES:
+        if a>t[-1]+r or b<t[0]-r:continue
+        q=rect(t,a,b,r,r)
+        v+=q*x
+        m+=q*y
+    return v,m,under
+
+# Zero-delay WOLA, 32 ms, 50% overlap, amplitude reconstruction via sin² + cos².
+N=1536
+H=N//2
+WIN=np.sin(np.pi*(np.arange(N)+.5)/N).astype(np.float32)
+F=np.fft.rfftfreq(N,1/SR)
+def bell(f0,sigma):
+    return np.exp(-.5*(np.log2(np.maximum(F,1)/f0)/sigma)**2)
+HP=1/np.sqrt(1+(54/np.maximum(F,1))**8)
+VF=(HP*lin(-.47*bell(230,.69)+1.57*bell(2120,.76)-.38*bell(8650,.78))).astype(np.float32)
+MIDDLE=(-.65*bell(235,.66)-1.03*bell(1230,.81)).astype(np.float32)
+ES=ease((F-3650)/2050).astype(np.float32)
+def analysis(x):
+    w=np.lib.stride_tricks.sliding_window_view(x,N)[::H]
+    return np.fft.rfft(w*WIN)
+def synth(Z):
+    x=np.fft.irfft(Z,n=N)*WIN
+    return (x[:-1,H:]+x[1:,:H]).ravel()
+def process(v,m,k0):
+    Z=analysis(v)
+    ct=(k0+np.arange(len(Z))*H+H)/SR
+    vg,mg,s=lines(ct)
+    # Split-band de-esser. Control from 4.5 to 11 kHz, -25 dBFS to -16 dBFS.
+    e=np.abs(Z)**2
+    high=np.sqrt((4/N**2)*e[:,144:353].sum(axis=1))
+    red=np.clip((db(high)+25)*.36,0.,3.62)
+    red=np.convolve(np.maximum(red,np.roll(red,-1)*.52),[.21,.62,.17],mode='same')
+    Z*=VF*lin(-red[:,None]*ES)
+    vo=synth(Z)*np.interp(np.arange((len(Z)-1)*H),np.arange(len(Z))*H,lin(vg)).astype(np.float32)
+    # Retain stereo edges, leave a small space at the centre for the speaker.
+    L,R=m.T
+    A=analysis((L+R)*.5)
+    A*=lin(s[:,None]*MIDDLE)
+    mid=synth(A)
+    side=(L[H:-H]-R[H:-H])*.5
+    score=np.column_stack([mid+side,mid-side])*np.interp(np.arange(len(mid)),np.arange(len(A))*H,lin(mg)).astype(np.float32)[:,None]
+    return vo[:,None],score,red
+def limit(mix,ceiling):
+    # Shared L/R and all-stems gain, -5 ms lookahead, 80 ms release.
+    # Search just the local peaks that actually cross the ceiling.
+    n=48
+    peaks=np.max(np.abs(mix.reshape(-1,n*2)),axis=1)
+    req=np.maximum(0,db(peaks)-ceiling)
+    env=np.zeros_like(req)
+    offsets=np.arange(-7,86)
+    shape=rect(offsets,-2,3,5,82)
+    for i in np.flatnonzero(req):
+        a=max(0,i-7);b=min(len(env),i+86)
+        np.maximum(env[a:b],shape[a-(i-7):b-(i-7)]*req[i],out=env[a:b])
+    if not np.any(env):return np.ones((len(mix),1),np.float32),env
+    return np.interp(np.arange(len(mix)),np.arange(len(env))*n+23.5,lin(-env)).astype(np.float32)[:,None],env
+def getbuf(f,a,b):
+    start=max(0,a);stop=min(SAMPLES,b)
+    assert (stop-start)<=30*SR
+    f.seek(start)
+    buf=np.zeros((b-a,f.channels),np.float32)
+    buf[start-a:stop-a]=f.read(stop-start,dtype='float32',always_2d=True)
+    return buf
+def sha(f):
+    with open(f,'rb') as fp:
+        h=hashlib.sha256()
+        for part in iter(lambda:fp.read(2**20),b''):h.update(part)
+        return h.hexdigest()
+def run(voice,final):
+    name='master' if final else 'rough'
+    out=BASE/('stems' if final else 'preview_stems')
+    out.mkdir(exist_ok=True)
+    inpaths={'voice':ROOT/voice,'music':ROOT/'music/TL01/music.wav'}
+    if final:inpaths.update(fx=ROOT/'foley/fx.wav',air=ROOT/'foley/air.wav')
+    outpaths={k:out/(k+'.wav') for k in inpaths}
+    outpaths[name]=BASE/(name+'.wav')
+    pstat={k:(p.stat().st_mtime_ns,p.stat().st_size) for k,p in inpaths.items()}
+    report={'timeline':'TL01','kind':name,'sample_rate':SR,'length_frames':T['total_frames'],'length_samples':SAMPLES,'inputs':{k:str(p.relative_to(ROOT)) for k,p in inpaths.items()},'input_sha256':{k:sha(p) for k,p in inpaths.items()},'trim_db':dict(voice=SPEECH,music_body=SCORE,music_gap=SOLO,fx=FX,air=AIR,bus=GAIN,ceiling=CEILING)}
+    if final:
+        assert report['input_sha256']['fx']=='880af90b8dc63f3d29d5c86101950a99bdff243ffa6e0cfd4d1b38812e514da9'
+        assert report['input_sha256']['air'].startswith('c28fdf70a876')
+        assert report['input_sha256']['voice'].startswith('ae32e8685ed5')
+        report['micro_adjustments_s_db_pre_post']=MICRO
+    fstats={k:[] for k in outpaths}
+    dels=[];dees=[]
+    with ExitStack() as stack:
+        inputs={k:stack.enter_context(sf.SoundFile(p)) for k,p in inpaths.items()}
+        for k,f in inputs.items():
+            assert f.samplerate==SR and f.frames==SAMPLES and f.channels in (1,2),(k,f)
+        assert inputs['voice'].channels==1 and inputs['music'].channels==2
+        outputs={k:stack.enter_context(sf.SoundFile(str(p)+'.tmp','w',SR,channels=1 if k=='voice' else 2,format='WAV',subtype='PCM_24')) for k,p in outpaths.items()}
+        block=12*SR
+        pad=16*H
+        for a in range(0,SAMPLES,block):
+            b=min(SAMPLES,a+block)
+            low=a-pad-H;high=((b+H-1)//H)*H+pad+H
+            x={k:getbuf(f,low,high) for k,f in inputs.items()}
+            v,m,red=process(x['voice'][:,0],x['music'],low)
+            stems={'voice':v,'music':m}
+            if final:
+                for k,g in [('fx',FX),('air',AIR)]:
+                    q=x[k][H:-H]*np.float32(lin(g))
+                    if q.shape[1]==1:q=np.repeat(q,2,axis=1)
+                    stems[k]=q
+                fine_adjust(stems,low+H)
+            tot=sum(stems.values())
+            att,delta=limit(tot,CEILING-GAIN)
+            att*=np.float32(lin(GAIN))
+            sel=slice(pad,pad+b-a)
+            ys={k:(z[sel]*att[sel]) for k,z in stems.items()}
+            ys[name]=sum(ys.values())
+            for k,z in ys.items():
+                assert np.all(np.isfinite(z)) and np.max(np.abs(z))<1., (a,k,np.max(np.abs(z)))
+                outputs[k].write(z)
+                fstats[k].append((z.reshape((-1,SPF,z.shape[1]))**2).mean(axis=(1,2)))
+            dels.append(delta[pad//48:(pad+b-a)//48])
+            dees.append(red[pad//H:((pad+b-a)+H-1)//H])
+    for k,p in inpaths.items():
+        assert pstat[k]==(p.stat().st_mtime_ns,p.stat().st_size),f'Input changed during mix: {k}'
+    for k,p in outpaths.items():os.replace(str(p)+'.tmp',p)
+    x=np.concatenate(dels);y=np.concatenate(dees)
+    report.update(max_linked_limiter_gr_db=round(float(np.max(x)),3),limiting_gt1db_ms=int((x>1.).sum()),limiting_gt_point1db_ms=int((x>.1).sum()),max_deess_gr_db=round(float(np.max(y)),3),deess_gt1db_s=round(float((y>1.).sum()*H/SR),3))
+    stats={k:np.hstack(v) for k,v in fstats.items()}
+    for cat,keys in (('segments',['id','kind','start','end']),('cues',['id','text','start','end'])):
+        with open(BASE/f'{name}_{cat}.csv','w',encoding='utf-8-sig') as f:
+            w=csv.writer(f)
+            w.writerow(keys+[k+'_rms_dbfs' for k in stats]+['voice_minus_music_db'])
+            for s in T[cat]:
+                values=[round(float(db(np.sqrt(np.mean(z[s['start']:s['end']])))),2) for z in stats.values()]
+                w.writerow([s[k] for k in keys]+values+[round(values[0]-values[1],2)])
+    with open(BASE/f'{name}_rides.csv','w',encoding='utf-8-sig') as f:
+        w=csv.writer(f)
+        w.writerow(['in_s','out_s','speaker_db','music_db','ramp_s'])
+        w.writerows(RIDES)
+    print(name,'rendered. Checking file.',flush=True)
+    report['file']=meter(outpaths[name])
+    report['output_sha256']=sha(outpaths[name])
+    report['stems']={k:str(p.relative_to(ROOT)) for k,p in outpaths.items() if k!=name}
+    (BASE/f'{name}.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')
+    print(json.dumps(report,ensure_ascii=False,indent=2),flush=True)
+if __name__=='__main__':
+    p=argparse.ArgumentParser()
+    p.add_argument('--voice',required=True)
+    p.add_argument('--final',action='store_true')
+    a=p.parse_args()
+    run(a.voice,a.final)

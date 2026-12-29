@@ -1,0 +1,37 @@
+#include "../../src/engine.h"
+#include "../../src/scenes.h"
+using namespace Craft;
+int main(){
+ initGeo();initAssets();
+ float worst=1;
+ int n=0;
+ for(int f=2754;f<3428;f+=1){
+  ::t=f/60.f;frameIndex=f;
+  auto p=Slip::slip(f);
+  for(auto &h:shapes)h.instances.clear();
+  Slip::take(f,p.card);
+  float sep=.9,arm=.9,wrist=.9,slot=.9;
+  V at=O; M aInv=simd_inverse(p.card),bInv=simd_inverse(p.wing); float hit=.38;
+  for(auto &shape:shapes){
+   for(auto &z:shape.instances){
+    V mid=pt(z.model);
+    if(mid.y<.729||mid.y>1.258||mid.z<.148||mid.z>.636)continue;
+    for(unsigned k=0;k<shape.count;k+=4){
+     V q=pt(z.model,vertices[indices[shape.offset+k]].p.xyz);
+     V a=pt(aInv,q),b=pt(bInv,q);
+     if(fabs(a.x)<.254&&fabs(a.y)<.162)hit=min(hit,float(fabs(a.z))-.0061f);
+     if(fabs(b.x)<.191&&fabs(b.y)<.161)hit=min(hit,float(fabs(b.z))-.0045f);
+     if(q.z>.22)arm=min(arm,q.y-.911f);
+     if(abs(q.z-.543)<.061&&abs(q.x-.444)<.283)slot=min(slot,q.y-.98f);
+     if(length((q-pin).xz)<.093f&&q.y-.9955f<sep){sep=q.y-.9955f;at=q;}
+     if(length((q-pin).xz)<.142f&&q.y-.948f<wrist)wrist=q.y-.948f;
+    }
+   }
+  }
+  if(hit<-.0025)printf("card clash %d %.5f\n",f,hit);
+  if(f<2798||f%42==2||min(sep,min(arm,min(slot,wrist)))<worst&&min(sep,min(arm,min(slot,wrist)))<0)printf("%d  AI %.4f at %.3f %.3f %.3f | wrist %.4f arm %.4f slot %.4f\n",f,sep,at.x,at.y,at.z,wrist,arm,slot);
+  worst=min(worst,min(sep,min(arm,min(slot,wrist))));
+  if(min(sep,min(arm,min(slot,wrist)))<-.001)n++;
+ }
+ printf("worst %.4f, %d fail\n",worst,n);
+}

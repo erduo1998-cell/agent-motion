@@ -1,16 +1,76 @@
-# Agent Motion
+# Agent Motion　·　Studio
 
-[English](docs/i18n/README.en.md) · [Español](docs/i18n/README.es.md) · [Français](docs/i18n/README.fr.md) · [日本語](docs/i18n/README.ja.md)　｜　[安装与快速开始](#安装与快速开始) · [全部样片](examples/gallery/README.md)
+**把录音、录屏和想讲的事交给 Agent，拿回有字幕和无字幕两版成片。**
 
-**用 Agent 做视频，从你想要的效果开始。** 五套流程各自独立。你定效果、风格和范围，Agent 负责设计、制作、检查和返修。用能读本地文件的 Agent 打开整个仓库，复制样片旁的一句话，换成你的素材和要求。
+[English](docs/i18n/README.en.md)　/　[Español](docs/i18n/README.es.md)　/　[Français](docs/i18n/README.fr.md)　/　[日本語](docs/i18n/README.ja.md)
+
+[![《回声》九秒中的三个片段。圆点激起波纹，逐渐显出字形，声音变成一条波形。](docs/studio/echo.gif)](docs/studio/echo.mp4)
+
+[《回声》全片 · 9 秒无声](docs/studio/echo.mp4)　 ·　[下载 Studio · 3.4 MiB](downloads/studio.zip?raw=1)　 ·　[按需选装](#专项工作流)
+
+## 安装与快速开始
+
+正式制作必须使用 **6.3 Astra 持续模式**，按作者经验，3 分钟成片大约需要 1 小时。
+
+1. 新建本地文件夹，例如 **我的视频制作**。
+2. 用能读写本机文件、运行命令的 Agent 打开这个文件夹，**新开一个会话**。
+3. 复制下面整段话发给它。用自己的项目名替换「我的视频制作」，网址已经写在里面。
+
+```text
+请把 Agent Motion 的完整视频制作工作区 Studio 配置到我当前打开的「我的视频制作」项目里。
+仓库地址是 https://github.com/erduo1998-cell/agent-motion
+请按仓库的安装指南只安装 Studio，保留已有文件，不下载其他工作流或样片包。
+检查本机环境，补齐项目依赖，给我看四款字幕实样，再问我配乐、字幕和混音偏好。
+保存我的选择，跑一次自检，告诉我素材放在哪里。等我交第一期素材再开始制作。
+```
+
+[给 Agent 的安装指南](docs/getting-started.md) · [查看安装器](install.py)　只需下载 Studio 和缺少的依赖，无需克隆仓库。
+
+**第一次选好，以后直接给素材。** 你可以提供配乐参考、让 Agent 选曲、每期自己指定，或不用配乐。混音可选均衡、人声优先、电影感。字幕样张用你电脑上的字体生成，选择保存在这个项目里。
+
+<details>
+<summary>看一台 Mac 上实际生成的四款字幕</summary>
+
+![同一句旁白在深浅底色上的四款字幕](docs/studio/subtitles.png)
+
+</details>
+
+## 做第一期
+
+开拍前确认会话已选 **6.3 Astra**，并开启 **持续模式**。安装器不会替你切换模型或会话模式。
+
+把录音、录屏或实拍放进 `素材/第一期/`，回到这个项目，告诉 Agent 你想让观众看懂什么。
+
+> 这一期讲怎么选模型。请用我的录音和录屏，把选中型号、看到结果的过程讲清楚。画面和节奏由你设计，交有字幕和无字幕两版。
+
+你可以从一条录音开始。Agent 按实声安排节奏，决定哪里用真实操作、哪里用动画、哪里让观众多看两秒。原件保留，工程和成片按期放在 `work/`。
+
+### 给设计留出空间
+
+Studio 的目标是尽量保留 **6.3 Astra 的设计能力**。为自己的项目添加长期规则时，请谨慎。比如这期用快切表现紧张，下期拍教程，观众可能需要看清鼠标点了哪个选项。把这期的选择留在这期，日后遇到相似的内容，再看当时为什么这样剪。
+
+[导演如何做决定](Studio/流程/导演.md) · [字形与动态文字](Studio/流程/字形与动态文字.md) · [剪辑与声音](Studio/流程/剪辑与声音.md) · [真实返修记录](Studio/案例/索引.md) · [交片检查](Studio/流程/检查与交付.md)
+
+工作区包含工具、案例定位和 1,212 份去重后的历史源码及制作资料阅读副本。历史视频、商业音效、原配乐、字体与完整 4K 工程不随包安装。[查看案例范围](Studio/案例/案例导航.md)
+
+---
 
 <a id="选一个项目"></a>
+<a id="效果预览"></a>
 
-[口播包装](#给口播加包装)　·　[存成模板](#把喜欢的动效存成模板)　·　[只补一镜](#只补一段镜头)　·　[故事短片](#从选题拍完整故事短片)　·　[纸艺长镜头](#纸艺长镜头样片)
+## 专项工作流
 
-## 效果预览
+**五套流程都能单独下载。** 只在需要某项能力时选一套，解压到 Studio 之外，单独打开。原来的项目仍可沿用原路径。只想看看效果，直接进[样片放映室](examples/gallery/README.md)。
 
-<a id="其他样片"></a>
+| 你想做的事 | 看示例 | 单独下载 |
+| --- | --- | --- |
+| 把喜欢的转场存成可换字的模板 | [拆片建库](#把喜欢的动效存成模板) | [01 · 模板](downloads/template-library.zip?raw=1) |
+| 让图解跟着一段讲话走 | [口播动效](#给口播加包装) | [02 · 口播](downloads/talk-motion.zip?raw=1) |
+| 给一句旁白补个镜头 | [AI 镜头生成](#只补一段镜头) | [03 · 补镜](downloads/ai-shots.zip?raw=1) |
+| 从一个问题拍出竖屏故事 | [故事短片](#从选题拍完整故事短片) | [04 · 故事](downloads/story-film.zip?raw=1) |
+| 把配音做成立体纸景 | [纸艺长镜头](#纸艺长镜头样片) | [05 · 纸艺](downloads/paperstage.zip?raw=1) |
+
+[让 Agent 帮你选装](docs/getting-started.md#单独安装一套专项工作流) · [查看所有流程图](#流程图) · [打开两个作者原工程](#从定稿回到原工程)
 
 ### 给口播加包装
 
@@ -82,65 +142,7 @@
 
 > 用这段配音和同版 SRT 做纸艺长镜头，保留原声，镜头连续穿过翻起的纸景，交成片和可编辑工程。
 
-样片旁的秒数是片长。除故事短片外，其余流程暂无可比的整轮耗时与账户额度实测。Agent 账户和外部服务按各自用量计费。
-
-## 安装与快速开始
-
-**Windows 和 Linux 用户**请用自己电脑上的编程 Agent 打开本仓库，由它完成本机适配。它会按你选的流程检查软件、处理安装报错，再跑一个小样验证。可以直接复制[给编程 Agent 的开工说明](docs/getting-started.md#在-windows-或-linux-上开始)。
-
-<a id="1-获取项目"></a>
-
-### 获取项目
-
-先装好 [Node.js](https://nodejs.org/) 22 或更新版本。有 Git 可以在终端复制下面三行。如果从仓库页面选 **Code → Download ZIP**，解压后在文件夹里打开终端，直接运行第三行。
-
-```sh
-git clone https://github.com/erduo1998-cell/agent-motion.git
-cd agent-motion
-node scripts/workflows.mjs list
-```
-
-看到五套流程就说明打开了正确的目录。只想看样片，解压后直接双击 `examples/gallery/index.html` 即可。
-
-<a id="2-选择流程准备工具"></a>
-
-### 选择流程，准备工具
-
-用 Agent 打开整个文件夹，直接说你选的效果。如果希望在项目的 Skill 列表里点名调用，可以复制下表中想用的那条命令，然后在这个项目里开启新的 Agent 会话。旧版安装过的入口可用同一命令更新，自定义入口会保留。
-
-| 我想做什么 | 在仓库目录里运行 | 接下来怎么做 |
-| --- | --- | --- |
-| 把喜欢的效果存成模板 | `node scripts/workflows.mjs enable template-library` | 用 Python 将模板入库，再换字试播。[入库和渲染命令](01-拆片建库/BACKENDS.md) |
-| 给口播配动画 | `node scripts/workflows.mjs enable talk-motion` | 可以先打开上面的定稿和工程说明。做真人抠像、导出视频时，按下方命令准备工具。 |
-| 从故事板生成镜头 | `node scripts/workflows.mjs enable ai-shots` | 先在本地试故事板。决定生成时再接自己的服务账户并确认费用。[配置和试跑命令](03-AI镜头生成/BACKENDS.md) |
-| 从一个选题做整部短片 | `node scripts/workflows.mjs enable story-film` | 告诉 Agent 你想讲清哪个问题，先看选题与稿子。[故事短片用法](04-故事短片/README.md) |
-| 把一段配音做成纸艺长镜头 | `node scripts/workflows.mjs enable paperstage` | 用当前 Agent 可用的生图方式，按完整 SRT 安排翻页。[纸艺长镜头用法](05-纸艺长镜头/README.md) |
-
-**做真人口播**，首次联网运行一次完整安装。它会安装项目依赖、浏览器、视频工具和人物抠像模型，最后用一小段画面检查环境，并启用本项目的四个口播岗位。在新的 Agent 会话里打开原视频和同版字幕即可开始。macOS 也可以双击 `start.command`，Windows 可以双击 `start.bat`。
-
-```sh
-npm run onboard
-```
-
-**手动安装**时，用下面的命令安装项目锁定的 Node.js 依赖。浏览器、视频工具和抠像环境可按[口播工具说明](02-口播动效/BACKENDS.md)准备。
-
-```sh
-npm ci
-```
-
-[各流程所需工具和配置](docs/getting-started.md)
-
-<a id="3-打开样片找到工程"></a>
-
-### 打开样片，找到工程
-
-在仓库目录启动预览。
-
-```sh
-npm run serve
-```
-
-在浏览器打开 `http://127.0.0.1:8793/examples/gallery/`。也可直接访问服务根地址。选中动效后复制开工指令。在口播动效区选择《AI 带来的不只是提效》或《PDSA 循环》，即可播放定稿。两个工程的用法见上方样片下的链接。关掉预览时，在终端按 Ctrl+C。
+<a id="流程图"></a>
 
 ## 怎样把两套流程连起来
 

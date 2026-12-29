@@ -1,0 +1,26 @@
+from base import *
+import subprocess,csv
+src=sys.argv[1]
+W,H=128,96
+shot=[0]*18715
+with open('qa/三维轨迹.csv') as f:
+ for row in csv.DictReader(f):shot[int(row['frame'])]=int(row['shot'])
+d=subprocess.Popen(['ffmpeg','-v','error','-i',src,'-an','-vf',f'scale={W}:{H}:flags=area,format=gray','-f','rawvideo','-'],stdout=-1)
+x=np.frombuffer(d.stdout.read(),np.uint8).reshape(-1,H,W)
+assert d.wait()==0 and len(x)==18715
+light=x.mean(axis=(1,2))
+step=np.mean(abs(np.diff(x.astype('int16'),axis=0)),axis=(1,2))
+long=np.mean(abs(x[10:].astype('int16')-x[:-10]),axis=(1,2))
+show=np.flatnonzero(np.abs(step-ndimage.median_filter(step,size=9))>5)
+print('sudden changes compared with local median',len(show))
+print([(round((int(j)+1)/60,3),shot[j],round(float(step[j]),1)) for j in show[:50]])
+print('max over 1/6s',np.round(long.max(),1))
+q=np.nonzero(long<.413)[0]
+for a in np.split(q,np.nonzero(np.diff(q)>1)[0]+1):
+ if len(a)>29:print('low motion',shot[a[0]],round(a[0]/60,2),round(a[-1]/60,2))
+print('black',np.flatnonzero(light<5)[:50])
+b=x[:,86:95,20:108].mean(axis=(1,2))
+print('bright lower edge',np.percentile(b,[50,90,99,100]))
+for a in np.split(np.where(b>130)[0],np.nonzero(np.diff(np.where(b>130)[0])>1)[0]+1):
+ if len(a)>5:print('bright',shot[a[0]],round(a[0]/60,2),round(a[-1]/60,2))
+np.savez('qa/镜头运动.npz',light=light,step=step,long=long,lower=b)

@@ -1,0 +1,70 @@
+"""唯一一条交付成片。沿用部分逐包复用，重绘部分同配置压制，按同一帧钟拼回。"""
+from cut import *
+from assemble import probe,frames,muxcheck,meta,sha
+from tempfile import TemporaryDirectory
+import subprocess as sp
+FLAG='h264_metadata=sample_aspect_ratio=1/1:video_full_range_flag=0:colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1'
+TIMES='setts=pts=round(PTS/1000)*1000:dts=round(DTS/1000)*1000:duration=1000'
+def config(file):
+    return probe(file,'stream=codec_name,profile,width,height,sample_aspect_ratio,time_base,level,pix_fmt,color_space,extradata',['-select_streams','v:0','-show_data'])['streams'][0]
+def run(*cmd):
+    return sp.run(['ffmpeg','-nostdin','-loglevel','error','-y',*[str(c) for c in cmd]],check=True)
+def partpath(start):return Path('render')/f'F{start:05d}.mp4'
+def source():
+    # 返修后旧成片不再保留。以本版交付母版作下一轮的逐包来源。
+    if REF.exists():return REF,False
+    if DELIVER.exists():return DELIVER,True
+    raise RuntimeError('找不到成片。如需全量恢复，可先按第四版的分镜底片和 Alpha 重新装片。')
+def execute():
+    ref,at5=source();ref_config=config(ref)
+    j=probe(ref,'packet=pts,flags',['-select_streams','v:0'])['packets']
+    ks={int(o['pts'])//1000 for o in j if 'K' in o['flags']}|{N}
+    files=[];audio=Path('mix/09-完整混音.wav')
+    assert len(j)==N
+    with TemporaryDirectory(prefix='拼片-',dir='build') as d:
+        folder=Path(d);ff=['ffconcat version 1.0']
+        for num,(a,b,s,e,name) in enumerate(sections()):
+            dst=folder/('%02d.mp4'%num)
+            if name:
+                f=partpath(s)
+                frames(f,e-s)
+                run('-i',f,'-map','0:v:0','-c:v','copy','-bsf:v',FLAG,'-an',*meta(),dst)
+            else:
+                orig=s if at5 else a
+                assert orig in ks and orig+e-s in ks and b-a==e-s
+                seek=['-ss',f'{orig/60+.000001:.6f}'] if orig else []
+                run(*seek,'-i',ref,'-map','0:v:0','-frames:v',e-s,'-c:v','copy','-an','-map_metadata','-1','-map_chapters','-1',*meta(),dst)
+            frames(dst,e-s)
+            assert config(dst)==ref_config,(s,config(dst))
+            files.append(dict(start=s,end=e,length=e-s,source=[a,b],edit=name or '逐包沿用'))
+            print(s,e,name or '保留',flush=True)
+            ff+=['file '+dst.name,f'duration {(e-s)/60:.10f}']
+        fcat=folder/'roll.ffconcat'
+        fcat.write_text('\n'.join(ff)+'\n')
+        out=folder/'edit.mp4'
+        run('-f','concat','-safe',0,'-auto_convert',0,'-i',fcat,'-i',audio,'-map','0:v:0','-map','1:a:0','-map_metadata','-1','-map_chapters','-1','-c:v','copy','-bsf:v',TIMES,'-c:a','aac','-ar','48000','-ac','2','-b:a','320k',*meta(),out)
+        muxcheck(out)
+        assert config(out)==ref_config
+        save('edit/总装.json',dict(parts=files,ffmpeg=TIMES,total=N,new_v5=sum(i['length'] for i in files if i['edit']!='逐包沿用'),mix=sha(audio)))
+        os.replace(out,DELIVER)
+        save('review/交付规格.json',probe(DELIVER))
+        print('唯一成片',DELIVER,flush=True)
+if __name__=='__main__':execute()
+
+def replace_sound():
+    # 只换这轮新准过的 48 kHz 混音。重写后核实视频码流一致才替换原路径。
+    audio=P/'mix/09-完整混音.wav'
+    with TemporaryDirectory(prefix='收音-',dir='build') as d:
+        out=Path(d)/'main.mp4'
+        def payload(f):
+            return sp.check_output(['ffmpeg','-v','error','-nostdin','-i',str(f),'-map','0:v:0','-c','copy','-f','hash','-hash','sha256','-']).decode().strip()
+        run('-i',DELIVER,'-i',audio,'-map','0:v:0','-map','1:a:0','-map_metadata','-1','-map_chapters','-1','-c:v','copy','-c:a','aac','-b:a','320k','-ar','48000','-ac','2',*meta(),out)
+        muxcheck(out);before=payload(DELIVER);after=payload(out)
+        assert before==after
+        print('视频不变',before,flush=True)
+        info=json.load(open('edit/总装.json'))
+        info.update(video=before,mix=sha(audio))
+        save('edit/总装.json',info)
+        os.replace(out,DELIVER)
+        save('review/交付规格.json',probe(DELIVER))
+

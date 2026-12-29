@@ -201,11 +201,12 @@ export function finishTalkSetup(projectRoot, env) {
 
 export async function main(args = process.argv.slice(2)) {
   if (args.includes('--help')) {
-    console.log('用法：node scripts/bootstrap.mjs [--plan]\n首次完整准备环境与本地抠像。--plan 只显示计划，不下载、不写入。\n需要 Node.js 22+：https://nodejs.org/zh-cn/download');
+    console.log('用法：node scripts/bootstrap.mjs --talk-motion [--plan]\n仅供明确选用口播的用户准备环境与抠像。--plan 只显示计划，不下载、不写入。\n需要 Node.js 22+：https://nodejs.org/zh-cn/download');
     return;
   }
-  if (args.some(arg => arg !== '--plan')) throw new Error('未知参数。请运行 node scripts/bootstrap.mjs --help。');
+  if (args.some(arg => !['--plan', '--talk-motion'].includes(arg))) throw new Error('未知参数。请运行 node scripts/bootstrap.mjs --help。');
   if (args.includes('--plan')) { console.log(bootstrapPlan().map((step, i) => `${i + 1}. ${step}`).join('\n')); return; }
+  if (!args.includes('--talk-motion')) throw new Error('口播需显式选择 npm run onboard:talk。默认工作区请用 npm run onboard。');
   if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('需要 Node.js 22+。请从 https://nodejs.org/zh-cn/download 安装新版，关闭终端后重新打开本启动文件。');
   checkMattingPlatform();
   const env = privateEnvironment(root);
@@ -223,7 +224,7 @@ export async function main(args = process.argv.slice(2)) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(error => {
-    console.error(`\n准备未完成：${error.message}\n修复提示中的问题后，重新打开 start.command / start.bat，或运行 node scripts/bootstrap.mjs。`);
+    console.error(`\n准备未完成：${error.message}\n修复提示中的问题后，运行 npm run onboard:talk。`);
     process.exitCode = 1;
   });
 }

@@ -1,0 +1,110 @@
+// Autumn beyond the school gate
+void shadeTree(M m,float s,int seed,bool near){
+ Mat bark=wood(0x493222);
+ float lean=.243*(rnd(seed+11)-.5);
+ V a=v(0,-.13,0),b=v(lean,1.538,.143),c=v(lean+.211,2.135,.248),d=v(lean-.127,2.911,.116);
+ for(int j=0;j<5;j++){
+  M g=m*Ry(j*1.262);
+  rod(g,v(0,.476,0),v(0,.041,.439),.107,bark,coneID);
+ }
+ rod(m,a,b,.192,bark,taperID);rod(m,b-Y*.082,c,.158,bark,taperID);rod(m,c-Y*.064,d,.109,bark,taperID);
+ for(int j=0;j<7;j++){
+  M br=m*T(mix(c,b,.25f*(j%3)))*Ry(j*2.399+seed);
+  float h=1.048+.514*rnd(138+j+seed);
+  V foot=v(0,.036,.012),mid=v(.146,.489+j*.13,.737),end=v(.19,h+.139*j,1.177+.252*rnd(j+seed));
+  rod(br,foot,mid,.087,bark,taperID);rod(br,mid-Y*.029,end,.067,bark,coneID);
+  leaves(br*T(end),s,seed+17*j,near?11:6,.74+.32*rnd(j+191),1);
+  if(near)for(int k=0;k<17;k++){
+   int id=seed+123*j+k;
+   V q=mid+v(rnd(id+90)*1.842-.921,rnd(id+216)*1.14-.061,rnd(id+178)*1.81);
+   M l=br*T(q)*Ry(id*1.832)*Rx(-.671+.386*sinf(s*1.438+k));
+   Mat col=Mat(k%3==1?0xdf8232:0xe3bd36,.654,0,LEAF);
+   emit(leafID,l*S(.05,.171,.168),col);
+  }
+ }
+}
+void bike(M m){
+ for(float side:{-1.f,1.f}){
+  M wheel=m*T(side*.527,.335,0)*Rx(PI*.5);
+  ring(wheel,O,.324,.024,carbon);ring(wheel,O,.297,.008,chrome);
+  for(int j=0;j<10;j++)rod(wheel*Ry(j*PI/10),v(0,0,-.289),v(0,0,.289),.0028,steel);
+  cyl(wheel,O,.032,.087,oldBrass);
+ }
+ V a=v(-.527,.335,0),b=v(-.077,.317,0),c=v(.527,.335,0),d=v(-.234,.788,0),f=v(.331,.769,0);
+ for(auto pair:std::array<std::pair<V,V>,6>{{{a,b},{b,d},{a,d},{b,f},{d,f},{f,c}}})rod(m,pair.first,pair.second,.019,teal);
+ rod(m,d,v(-.274,.924,0),.014,chrome);
+ ell(m,v(-.274,.932,0),v(.128,.039,.077),ink,softID);
+ rod(m,f,v(.268,1.082,0),.015,chrome);rod(m,v(.268,1.08,-.241),v(.268,1.08,.241),.017,black);
+ ring(m*T(b)*Rx(PI*.5),O,.096,.012,chrome);
+ block(m,v(.554,.907,0),v(.248,.172,.293),Mat(0x534938,.64,.5,MESH),.029);
+}
+void avenue(int k,float s){
+ bool late=k==39,mid=k==29;
+ float q=drift(shots[k].start-.311,shots[k+1].start+.317,s),d=s-shots[k].start;
+ float w=.939*(late?-1:1);
+ float z=0;
+ sunset(1,.783);C.sun=1.36;C.rimDir=v(-.137,.147,-1);C.rim=rgb(0xffb956)*1.778;
+ C.ambient=rgb(0x9fccdc)*.269;C.beam=.022;C.density=late?.031:.046;C.haze=rgb(0xffb35e)*.317;
+ C.texture=.984;C.dust=.731;C.lower=.523;C.glow=.209;C.vignette=.53;
+ C.sky=rgb(0x4872a3)*.771;C.below=rgb(0xffc481)*.91;
+ key(v(-4.147,5.028,z-6.579),v(-.144,.723,z),0xffbe64,4.607,53,7.883,2.43);
+ C.bulb(0,v(.5,1.531,z+1.032),0xffc181,late?.491:.842,1.331);
+ C.bulb(1,v(-1.296,1.746,z-.58),0xff993d,1.372,1.767);
+ block(Id,v(0,-.094,-5),v(28,.186,78),Mat(0x564b44,.784,.0,STONE));
+ for(int side:{-1,1}){
+  block(Id,v(2.304*side,.012,-5),v(.109,.072,69),Mat(0xb69a74,.73,0,STONE),.011);
+  block(Id,v(3.548*side,.039,-5),v(2.398,.057,69),Mat(0x695a42,.77,0,STONE));
+  for(int i=-2;i<=9;i++){
+   int seed=67*i+833*side;
+   M b=T((2.853+.127*rnd(seed-59))*side,0,-i*3.973+.79*side);
+   shadeTree(b*Ry(1.92+i*.73)*S(.813+.372*rnd(seed+8)),s,seed,i<4&&i>=-1);
+   block(b,v(1.276*side,.633,0),v(.126,1.263,4.046),Mat(0x723e2c,.68,0,STONE));
+   block(b,v(1.276*side,1.282,0),v(.183,.063,4.038),wood(0x703a20));
+   for(int j=-6;j<7;j++)block(b,v(1.28*side,1.577,j*.312),v(.023,.675,.023),teal);
+   for(int j=0;j<3;j++)leaves(b*T(.841*side,.314,.873*j-.614),s,j,6,.624,0);
+   if(i%3==1){
+    cyl(b,v(.739*side,2.703,1.449),.063,5.431,walnut);
+    block(b,v(.729*side,4.646,1.449),v(1.242,.077,.096),walnut);
+    for(int j=0;j<3;j++){
+     cyl(b,v(.741*side+(j-1)*.453,4.752,1.45),.039,.16,ivory);
+     if(i<7)pipe3(b,v(.741*side+(j-1)*.453,4.844,1.45),v(.741*side+(j-1)*.453,3.11,-4.51),v(.741*side+(j-1)*.453,4.844,-10.469),.009,carbon,12);
+    }
+   }
+  }
+ }
+ bike(T(-2.761,.068,-1.31)*Ry(PI*.459)*Rx(-.154));
+ bike(T(2.771,.068,-6.59)*Ry(-PI*.459)*Rx(.149));
+ for(int j=0;j<450;j++){
+  float x=rnd(155+j)*4.861-2.431;
+  float axis=rnd(1338+j)*23.16;
+  float a=frac(rnd(531+j)+s*.189);
+  float y=j<43?4.129*(1-a):.001;
+  M leaf=T(x+.433*sin(16*a)*min(y,1.f),y,4-axis+.66*a*min(y,1.f))*Ry(float(j)+min(y,1.f)*s)*Rx(.821*sinf(22*a)*min(y,1.f));
+  int colors[]={0xaf5425,0xb79029,0xd67823,0xbb9b39};
+  emit(leafID,leaf*S(.027,.087,.079),Mat(colors[j%4],.71,0,LEAF));
+ }
+ for(int j=0;j<11;j++){
+  M b=T((j-5)*3.018,0,-30.27+rnd(j)*4.395);leaves(b*T(0,.846,0),s,14*j,11,1.016+rnd(j+25),1);
+ }
+ for(int j=0;j<2;j++){
+  Pose p;p.time=s+1.412*j;p.glasses=!j;p.friendship=j;p.child=1;p.backpack=true;p.walk=1;p.phase=(d+.711*j+.093)*.939*tau/1.06;
+  float turn=late?-1:1,side=j?1:-1;
+  p.smile=.713;p.yaw=-.579*side*turn*(.4+.62*sinf(d*.98+.428*j));p.nod=.091*sinf(s*2.851+1.454*j)-.067;
+  p.gaze=-side*turn*.71;
+  if(j==1&&late){
+   float point=pulse(.59,3.743,1.09,d);
+   p.set(0,mix(v(-.251,.977,.161),v(-.474,1.18,.448),point));
+  }
+  M h=T(side*.495,0,z+.13*j)*Ry((late?PI:0)-side*.24*(late?-1:1));
+  castMember(h,p);
+ }
+ if(!late&&!mid){
+  camera(v(-.814+.864*q,1.236+.367*q,z+2.473+.746*q),v(.071,1.411-.313*q,z+.06),37.7,.013,0,.059-.047*q);
+ }else if(mid){
+  camera(v(1.854-.824*q,1.544,z+1.891),v(.039,1.42,z+.069),34,.009,0,.027-.064*q);
+ }else{
+  V eye=bez(v(.649,1.246,2.224),v(-1.478,1.397,2.535),v(.391,2.813,3.491),q);
+  V aim=mix(v(.036,1.494,z),v(-.577,1.571,z-4.735),q);
+  camera(eye,aim,38.2+.523*q,.013-.011*q,0,.031*(1-q));focus(v(0,1.311,z));
+ }
+}

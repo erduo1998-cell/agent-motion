@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""从按帧编码的 23 段封装本版。显式连续时间戳，拼接时不转码画面。"""
+from pathlib import Path
+import subprocess, json, hashlib, os, shutil
+from show import CUTS,CUTINDEX,N,DURATION,FPS,ROOT
+os.chdir(ROOT)
+TITLE='登月·用口播做纸艺动画-v4-4K'
+NAME=TITLE+'-有字幕'
+OUT=ROOT/'delivery';CUT=ROOT/'render';REVIEW=ROOT/'review'
+MP4=OUT/(NAME+'.mp4')
+SRT=OUT/'字幕'/(TITLE+'-中英.srt')
+CLEAN=OUT/(TITLE+'-无字幕.mp4')
+BASE=ROOT/'media/clock'
+MASTER=ROOT/'mix/登月-全混-v4.wav'
+def probe(path,entries=None,*extra):
+ cmd=['ffprobe','-v','error',*extra]
+ if entries:cmd+=['-show_entries',entries]
+ else:cmd+=['-show_streams','-show_format']
+ cmd+=['-of','json',str(path)]
+ return json.loads(subprocess.check_output(cmd))
+def sha(q):
+ with open(q,'rb') as h:return hashlib.file_digest(h,'sha256').hexdigest()
+def assemble(captioned=True):
+ cut=CUT/'labelled' if captioned else CUT
+ out=MP4 if captioned else CLEAN
+ mark='上字' if captioned else ''
+ mux=REVIEW/(mark+'mux-command.json')
+ report=REVIEW/(mark+'ffprobe.json')
+ REVIEW.mkdir(exist_ok=True);SRT.parent.mkdir(parents=True,exist_ok=True)
+ assert sha(MASTER)==json.load(open('mix/report.json'))['pcm']['sha256']
+ if captioned:
+  from cuebounds import check_timing
+  check_timing()
+ parts=[]
+ cmds=['ffconcat version 1.0']
+ for j,(name,at) in enumerate(CUTS):
+  a,b=CUTINDEX[j:j+2];path=cut/f'{j:02d}_{name}.mp4'
+  n=b-a;pro=probe(path); assert len(pro['streams'])==1
+  v=pro['streams'][0]
+  assert (v['codec_name'],v['width'],v['height'],v['pix_fmt'],v['time_base'],int(v['nb_frames']))==('h264',3840,2880,'yuv420p','1/90000',n)
+  w=probe(path,'packet=pts,dts,duration,flags')['packets']
+  assert sorted(int(f['pts']) for f in w)==[i*3000 for i in range(n)]
+  assert [int(f['dts']) for f in w]==[(i-2)*3000 for i in range(n)] and 'K' in w[0]['flags']
+  parts.append(dict(index=j,name=name,begin_s=at,first_frame=a,end_frame=b,frames=n,seconds=n/FPS,file=str(path.relative_to(ROOT)),sha256=sha(path)))
+  cmds.extend([f'file {path.name}',f'duration {n/FPS:.9f}'])
+ (cut/'join.ffconcat').write_text('\n'.join(cmds)+'\n')
+ edits=dict(fps=FPS,width=3840,height=2880,frames=N,seconds=N/FPS,audio_s=DURATION,parts=parts)
+ (ROOT/('edit/'+mark+'镜头表.json')).write_text(json.dumps(edits,ensure_ascii=False,indent=2))
+ # Precisely signal square samples and preserve the BT.709 matrix already used at the RGB conversion.
+ bitstream='h264_metadata=sample_aspect_ratio=1/1:video_full_range_flag=0:colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1,setts=pts=round(PTS/3000)*3000:dts=round(DTS/3000)*3000:duration=3000'
+ target=cut/'muxing.mp4'
+ cmd=['ffmpeg','-nostdin','-y','-hide_banner','-v','warning','-f','concat','-safe','0','-i',str(cut/'join.ffconcat'),'-i',str(MASTER),'-map','0:v:0','-map','1:a:0',
+      '-map_metadata','-1','-map_chapters','-1','-c:v','copy','-bsf:v',bitstream,'-c:a','aac','-profile:a','aac_low','-b:a','320k','-ar','48000','-ac','2',
+      '-metadata:s:v:0','handler_name=登月','-metadata:s:a:0','handler_name=国语 · 完整混音','-metadata:s:a:0','language=zho',
+      '-color_primaries:v','bt709','-color_trc:v','bt709','-colorspace:v','bt709','-color_range:v','tv','-video_track_timescale','90000','-movie_timescale','720000',
+      '-movflags','+faststart+write_colr','-metadata','title=登月 · 用口播做纸艺动画','-f','mp4',str(target)]
+ mux.write_text(json.dumps(cmd,ensure_ascii=False,indent=2))
+ subprocess.run(cmd,check=True)
+ info=probe(target);v,a=info['streams']; report.write_text(json.dumps(info,ensure_ascii=False,indent=2))
+ print({k:v.get(k) for k in ['width','height','display_aspect_ratio','sample_aspect_ratio','time_base','start_pts','nb_frames','avg_frame_rate','duration_ts','duration','color_space','color_primaries','color_transfer']})
+ print({k:a.get(k) for k in ['codec_name','profile','sample_rate','channels','channel_layout','time_base','start_pts','duration_ts','duration','bit_rate']})
+ assert int(v['nb_frames'])==N and v['display_aspect_ratio']=='4:3'
+ assert v['avg_frame_rate']=='30/1' and v['duration_ts']==N*3000
+ assert a['codec_name']=='aac' and a['sample_rate']=='48000' and a['channels']==2
+ assert abs(float(a['duration'])-DURATION)<.001
+ os.replace(target,out);report.write_text(json.dumps(probe(out),ensure_ascii=False,indent=2))
+ print('成片' if captioned else '无字底片',out,out.stat().st_size)
+ if captioned:
+  for k in ('中文','英文','中英'):
+   dest=SRT if k=='中英' else SRT.with_name(TITLE+'-'+k+'.srt')
+   shutil.copyfile(ROOT/f'captions/Alpha/{k}.srt',dest)
+  print('同版字幕',SRT,SRT.stat().st_size)
+if __name__=='__main__':
+ import sys
+ assemble('--clean' not in sys.argv)

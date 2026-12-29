@@ -1,0 +1,176 @@
+void bun(M m){
+ Mat dough=Mat(0xffe7ad,.876,0,PAPER);
+ ell(m,v(0,.035,0),v(.056,.039,.056),dough,clothID);
+ for(int i=0;i<12;i++){
+  M b=m*Ry(i*tau/12)*T(0,.053,.019)*Rx(-.524)*Ry(.179);
+  ell(b,O,v(.011,.019,.032),dough*(1+.053*sinf(i)),smallID);
+ }
+ ell(m,v(0,.067,0),v(.016,.008,.016),Mat(0xe2c690,.91,0,PAPER));
+}
+void breakfast(int k,float s){
+ bool inside=k==31;
+ float u=drift(shots[k].start-.19,shots[k+1].start+.249,s);
+ float wa=s-(inside?180.23:160.77);
+ schoolLight(s,.446,.78);C.density=.041;C.sun=.78;C.dust=.298;C.glow=.119;C.clock=.763;
+ key(v(-1.397,2.616,-1.93),v(.015,.778,.486),0xffc378,2.64,51,2.846,2.46);
+ C.bulb(0,v(.287,1.398,.923),0xffe1b5,.856,1.319);
+ C.bulb(1,v(-.447,.949,.293),0xffac61,.473,.623);
+ floorBoards(Id,0x584236);
+ classWindows(T(.02,0,-2.676),s);
+ for(int i=-1;i<=1;i++){
+  M h=T(0,0,.531+i*1.534);
+  block(h,v(0,.71,0),v(4.713,.062,.743),wood(0xa26237),.017);
+  block(h,v(0,.707,0),v(4.727,.014,.752),brass,.004);
+  for(int j:{-1,1})block(h,v(1.271*j,.37,0),v(.242,.713,.527),teal,.021);
+  for(int j:{-1,1})block(h,v(0,.423,.547*j),v(4.72,.056,.285),oak,.013);
+ }
+ for(int i=0;i<2;i++){
+  float x=i?.517:-.517;
+  M h=T(x,0,0);
+  M tray=h*T(i?-.116:.116,.749,.521)*Ry(.052*(i?1:-1));
+  block(tray,O,v(.529,.014,.344),teal,.007);
+  block(tray,v(0,.009,0),v(.511,.009,.322),Mat(0x769189,.39,.37,METAL),.004);
+  M b=tray*T(-.121,.014,-.046);
+  emit(porcelainID,b,ivory);ring(b,Y*.089,.09,.0027,night);
+  for(int r=0;r<3;r++)ring(b,Y*(.058+r*.006),.085+.0018*r,.00155,teal);
+  cyl(b,Y*.073,.083,.006,Mat(0xf2deac,.22,.03));
+  for(int j=0;j<15;j++){
+   V a=v(.069*cos(j*.354),.077,.069*sin(j*.354));ball(b,a,.001+.002*rnd(j+6),ivory,tinyID);
+  }
+  M food=tray*T(.097,.019,.012);
+  cyl(food,O,.124,.017,cream);ring(food,Y*.008,.115,.0035,teal);
+  bun(food*T(.039,.011,-.043));
+  if(!i)bun(food*T(-.049,.011,.033)*S(.853));
+  else{
+   ell(food,v(-.041,.039,-.012),v(.031,.038,.029),Mat(0xc57b38,.61,0,STONE));
+   for(int j=0;j<2;j++){
+    M fried=food*T(.014,.033,.061+.023*j)*Ry(-.177);
+    ell(fried,O,v(.079,.019,.014),Mat(0xd98519,.641,0,STONE),oliveID);
+   }
+  }
+  float spoon=e(.14+i*.29,1.386+i*.369,wa);
+  V top=v(.192,.964,.312);V tip=v(-.094,.851,.481);
+  V plate=v(.014,.81,.583);
+  Pose p;p.time=s+i*2.341;p.sit=1;p.child=1;p.friendship=i;p.glasses=i==0;
+  p.smile=.634;p.yaw=(i?-.421:.316)*e(.22,.953,wa);p.lean=.122;p.nod=.241-.147*spoon;
+  p.set(1,v(.231,.867,.32));p.set(0,v(-.214,.923+.109*spoon,.373+.057*spoon));p.carry[0]=1;
+  Actor actor=castMember(h,p);
+  V grasp=pt(actor.hand[0],v(.013,.013,.051));
+  V target=v(x-.121+(i?-.116:.116)+.07*spoon,.842+.251*spoon,.476-.047*spoon);
+  V rear=grasp+norm(grasp-target)*.064;
+  M stir=pointY(target,rear);
+  if(i){
+   rod(Id,target,rear,.0065,ivory);
+   ell(stir,v(0,-.5*length(target-rear),0),v(.026,.031,.011),ivory,smallID);
+  }else{
+   for(int side:{-1,1})rod(Id,target+X*(side*.004),rear+X*(side*.013),.0047,walnut,taperID);
+  }
+ }
+ if(!inside){
+  V from=mix(v(.015,2.347,.633),v(-.236,1.607,1.686),u);
+  camera(from,v(.007,.857+.257*u,.432-.163*u),42.93,.013,0,.077-.164*u);
+ }else{
+  camera(v(.137-.376*u,1.233-.106*u,1.239),v(-.11,.923,.456),36,.027,0,.017);
+ }
+}
+void court(M m){
+ Mat top=Mat(0x0d625e,.38,.036,ENAMEL);
+ Mat apron=Mat(0x133840,.41,.51,METAL);
+ block(m,v(0,.738,0),v(2.74,.044,1.525),top,.005);
+ block(m,v(0,.687,0),v(2.712,.068,1.499),apron,.006);
+ for(int j:{-1,1}){
+  for(int i:{-1,1}){
+   V a=v(j*1.132,.043,i*.572),b=v(j*.931,.687,i*.572);
+   beam(m,a,b,.065,.067,steel,.004);beam(m,a,v(j*.392,.681,i*.572),.039,.041,teal,.004);
+   cyl(m,a,.055,.089,night);
+  }
+  block(m,v(j*1.349,.761,0),v(.022,.002,1.511),chalk);
+  block(m,v(0,.761,j*.742),v(2.711,.002,.021),chalk);
+  block(m,v(0,.808,j*.794),v(.028,.237,.024),apron,.004);
+  block(m,v(0,.711,j*.771),v(.059,.043,.073),brass,.005);
+  label(m*T(.981,.688,.751)*Ry(j<0?0:PI),L::PADDLE,O,.138,ivory.hot(.13));
+ }
+ block(m,v(0,.761,0),v(2.71,.002,.006),chalk);
+ for(int i=-41;i<=41;i++)rod(m,v(0,.77,.019*i),v(0,.911,.019*i),.0018,night,pinID);
+ for(int j=0;j<8;j++)rod(m,v(0,.772+.019*j,-.791),v(0,.772+.019*j,.791),.0019,night,pinID);
+ block(m,v(0,.917,0),v(.008,.015,1.584),floss);
+}
+constexpr float RallyStart=163.28f,Beat=.64f,Ground=.402f;
+V contact(int index){
+ int side=index%2==0?-1:1;
+ return v(1.443*side,1.137+.043*sinf(index*1.326),.213+.145*sinf(index*1.89));
+}
+V projectile(float time){
+ float j=floorf(time/Beat),sub=time-j*Beat;
+ V a=contact(int(j)),b=contact(int(j)+1);V p=mix(a,b,sub/Beat);
+ float height=.789f;
+ float y=sub<Ground?mix(a.y,height,sub/Ground)+4.905*sub*(Ground-sub):
+  mix(height,b.y,(sub-Ground)/(Beat-Ground))+4.905*(sub-Ground)*(Beat-sub);
+ p.y=y;return p;
+}
+void player(M m,int who,float time,float s){
+ int side=who?1:-1;
+ int next=int(floorf((time/Beat-who)*.5+.5))*2+who;
+ float dist=time-next*Beat;
+ float phase=(time-who*Beat)*tau/(Beat*2);
+ // Head tracks the live ball, feet stay planted, shoulder drives the contact.
+ V center=contact(next);float strike=sinf(phase);
+ float strength=expf(-sq(dist/.279f));
+ V bladeFace=v((1.631-.16*strength-.133*sin(phase)*strength)*side,1.092+.138*strike,.171+.157*strike);
+ float delta=.027+.0085;
+ bladeFace=mix(bladeFace,center+v(side*delta,0,0),expf(-sq(dist/.276f)));
+ bladeFace.x-=side*.171*sin(phase)*strength;
+ float angle=-.231*sinf(phase)*strength;
+ float tilt=.381*side;
+ M batR=Ry(-side*PI*.5)*Rz(tilt)*Rx(angle);
+ V grip=bladeFace-vec(batR,Y*.135);
+ float z=.157+.066*side;
+ M base=m*T(side*2.073,0,z)*Ry(-side*PI*.5);
+ V wr=pt(simd_inverse(base)*m,grip)-v(0,.001,.042);
+ Pose p;p.time=s;p.child=1;p.friendship=who;p.glasses=!who;p.smile=.526;
+ p.lean=.081+.034*strength;p.turn=.097*strike*side;p.sway=-.068*strike;p.yaw=-side*.169*strike;p.nod=.182+.044*strike;
+ p.uneasy=.138;p.lift=-.051-.047*strength;p.gaze=-.291*strike;
+ p.set(0,wr,v(-.651,-.829,-.461));p.carry[0]=1;
+ p.set(1,v(.316+.071*strike,.883+.078*strike,.224-.113*strike));
+ Actor a=castMember(base,p);
+ bat(m*T(grip)*batR,who);
+}
+void rally(int k,float s){
+ bool reprise=k==30;
+ float play=s-(reprise?179.442:RallyStart);
+ float u=drift(shots[k].start-.146,shots[k+1].start+.258,s);
+ sunset(.744,.74);C.ambient*=.913;C.density=.047;C.dust=.313;C.rimDir=v(-.684,.317,-.96);
+ C.bulb(0,v(.38,1.92,.731),0xffedd6,.822,1.772);
+ C.glow=.142;C.lower=.521;C.vignette=.48;
+ C.haze=rgb(0xe7bc8a)*.321;
+ key(v(-3.927,5.713,1.161),v(0,.673,0),0xffd790,2.61,71,5.22,2.29);
+ block(Id,v(0,-.072,0),v(26,.144,26),Mat(0x97523b,.683,.017,STONE));
+ for(float i:{-1.f,1.f}){
+  block(Id,v(2.993*i,.001,0),v(.038,.002,3.153),ivory);
+  block(Id,v(0,.001,i*1.556),v(6.016,.002,.046),ivory);
+ }
+ wallTrim(T(0,0,-5.647),17,true,4.3);
+ for(int i=-4;i<5;i++){
+  M k=T(i*1.861,0,-5.481);
+  window(k*T(0,1.27,.021),1.612,2.376,true,2);
+  block(k,v(0,2.443,0),v(1.61,2.31,.011),Mat(0x274d59,.34,.384,GLAZE));
+  sapling(T(i*2.461+.736,0,-3.913)*S(1.236+.354*rnd(i+64)),s,i+76,i%2,1);
+ }
+ for(int i=-10;i<=10;i++)cyl(Id,v(.548*i,.482,-2.998),.013,.969,night,pinID);
+ block(Id,v(0,.973,-2.998),v(11,.036,.042),oldBrass);
+ court(Id);player(Id,0,play,s);player(Id,1,play,s);
+ V pong=projectile(play);ball(Id,pong,.027,Mat(0xfff9e6,.63,.008,PLAIN,.86));
+ C.bulb(1,pong,0xffd7a4,.741,.136);
+ if(!reprise){
+  float start=out(162.995,163.873,s),follow=e5(165.621,167.388,s);
+  V from=mix(v(-.744,1.166,2.176),v(-.462+1.194*u,1.924,4.979),start);
+  V aim=mix(v(-1.314,1.169,.212),v(0,.991,.107),start);
+  from=mix(from,v(1.158,1.357,1.624),follow);
+  aim=mix(aim,pong,.067+.832*follow);
+  camera(from,aim,39.63-9*follow,.009+.017*follow,0,.017+.019*sinf(s*3.1));
+  focus(mix(v(0,.961,.131),pong,.437+.511*follow));
+ }else{
+  V target=mix(v(0,1.046,.019),pong,.471);
+  camera(v(-.421+.349*u,2.922,2.067),target,36.471,.014,0,-.162+.401*u);
+ }
+}

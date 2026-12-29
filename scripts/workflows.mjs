@@ -4,7 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const { workflows } = JSON.parse(readFileSync(join(root, 'workflows/catalog.json'), 'utf8'));
+const { workflows, studio } = JSON.parse(readFileSync(join(root, 'workflows/catalog.json'), 'utf8'));
 const [command = 'list', key] = process.argv.slice(2);
 
 function entrypoint(id, description, folder) {
@@ -30,11 +30,16 @@ function existingEntry(file) {
 
 function run() {
   if (command === 'list') {
-    console.log('选想做的效果，可单独使用。用 show 查看样片和开工指令。');
+    if (studio) console.log('默认安装 Studio · 完整视频工作区。以下仅供选装，彼此独立。');
     for (const flow of workflows) console.log(`${flow.effect} · ${flow.name} (${flow.id}) — ${flow.purpose}`);
     return;
   }
   if (!['show', 'enable'].includes(command)) throw new Error('用法: list | show <流程> | enable <流程>');
+  if (studio && key?.toLowerCase() === 'studio') {
+    if (command === 'enable') throw new Error('Studio 是独立工作区。请按 docs/getting-started.md 安装到你的项目。');
+    console.log('Studio · ' + studio.guide + ' · ' + studio.archive + ' · 正式制作请开启 6.3 Astra 持续模式');
+    return;
+  }
   const flow = workflows.find(({ id, name, effect }) => [id, name, effect].includes(key));
   if (!flow) throw new Error('找不到该流程。运行 list 查看可用流程。');
   const folder = flow.directory;

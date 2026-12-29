@@ -1,0 +1,49 @@
+"""TL01 v1.3. Leave every cue, including v1.2 timing, untouched."""
+from pathlib import Path
+import json,hashlib
+import numpy as np
+import soundfile as sf
+here=Path(__file__).resolve().parent
+edit=here.parent
+sr=48000;spf=1600
+def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+def rmsdb(x):return float(10*np.log10(max(np.mean(x*x),1e-14)))
+def f(n):return round(n*spf)
+vo=edit/'v12/voice.wav'
+assert digest(vo)=='f45f3f4cfc42c1e4e577e5c7e611d9e2461eba3d1f9c63e0ce78ebb3c699905f'
+a,fs=sf.read(vo,dtype='float64')
+assert fs==sr and len(a)==40348800
+p=f(14106.36);q=f(14111.80)
+with sf.SoundFile(edit/'TL01_continuous_118.wav') as room:
+ room.seek(f(14583));bed=room.read(q-p,dtype='float64')
+ assert -66<rmsdb(bed)<-56
+ bed*=10**((-60.5-rmsdb(bed))/20)
+n=round(.028*sr);m=round(.012*sr)
+w=np.ones(len(bed));w[:n]=np.linspace(0,1,n);w[-m:]=np.linspace(1,0,m)
+original_db=rmsdb(a[p:q])
+a[p:q]=np.cos(w*np.pi/2)*a[p:q]+np.sin(w*np.pi/2)*bed
+result_db=rmsdb(a[p:q])
+out=here/'voice.wav';sf.write(out,a,sr,subtype='PCM_24')
+del a
+def compare(prev,regions):
+ with sf.SoundFile(prev) as x0,sf.SoundFile(out) as x1:
+  assert len(x0)==len(x1)==40348800 and x0.samplerate==x1.samplerate==sr
+  assert x0.channels==x1.channels==1 and x0.subtype==x1.subtype=='PCM_24'
+  outside=0;inside=0;index=0
+  for a0,b in zip(x0.blocks(blocksize=sr,dtype='int32'),x1.blocks(blocksize=sr,dtype='int32')):
+   diff=np.flatnonzero(a0!=b)+index
+   allowed=np.zeros(len(diff),dtype=bool)
+   for p0,q0 in regions:allowed|=(diff>=p0)&(diff<q0)
+   inside+=int(allowed.sum());outside+=int((~allowed).sum())
+   index+=len(a0)
+  assert index==40348800 and outside==0
+  return dict(outside_diff=outside,inside_diff=inside,checked_samples=index)
+regions=[(f(8229),f(8251)),(f(8888),f(8900)),(f(11882.18),f(11942.29)),(p,q)]
+summary=dict(version='TL01-v1.3',source='v12/voice.wav',prior_cues_unchanged=[142,152,207],total_frames=25218,rate_hz=sr,samples=40348800,
+ verified_vs_v12=compare(vo,[(p,q)]),verified_vs_TL01=compare(edit/'voice.wav',regions),all_patch_intervals_samples=regions,
+ source_sha256=digest(vo),result_sha256=digest(out),between_cues=[250,251],
+ region_frames=[14106,14112],exact_region_f=[p/spf,q/spf],exact_region_samples=[p,q],exact_region_s=[p/sr,q/sr],
+ removed='在',retained='流程是怎么拆的 然后在别人已经跑通的流程基础上',cue_timing_changes=False,fade_ms=[28,12],input_dbfs=original_db,patched_dbfs=result_db,
+ air_source_continuous_frame=14583,air_dbfs=-60.5)
+(here/'patch.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n')
+print(json.dumps(summary,ensure_ascii=False,indent=2))

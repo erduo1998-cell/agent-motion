@@ -1,0 +1,41 @@
+"""剪自本人说出的实际指令。下面的秒数从录屏 1 的第 333 秒起算。"""
+from common import *
+folder=Path('media/record')
+# Keep a little live room tone at each join. No new syllable is synthesised.
+x=load(folder/'豆包口述-333.wav',m=True)
+p=clean(x,112,9600,order=3)
+# A gentle downward expander and an intelligible, slightly forward device perspective.
+p=eq(eq(eq(eq(p,265,1.1,-2.2),880,.91,1.8),2220,1.22,2.7),4700,.76,1.2)
+e=ndimage.uniform_filter1d(p*p,s(.024)).clip(0)**.5
+d=ndimage.gaussian_filter1d(ndimage.maximum_filter1d(e,7201)[::240],3.4)
+gain=np.clip((lvl(d)+49)*1.35,-13,0)-np.maximum(lvl(d)+34,0)*.52
+g=np.interp(np.arange(len(x)),np.arange(len(d))*240,gain)
+p=p*db(g)
+p=(np.tanh(p*db(16.7)*1.28)/1.26).astype('f')
+# keep all syllables for comparison; 20 ms equal-gain overlaps under the silence or unvoiced few samples.
+def arrange(sections):
+ y=np.zeros(0,np.float32);info=[]
+ for start,end,over in sections:
+  a,b,n=s(start),s(end),s(over)
+  clip=p[a:b].copy()
+  info.append({'rec_in':float(round(333+start,6)),'rec_out':float(round(333+end,6)),'dst_in':(len(y)-n)/S,'dst_out':(len(y)-n+len(clip))/S,'crossfade_samples':n})
+  if n:
+   f=(.5-.5*np.cos(np.linspace(0,np.pi,n))).astype('f')
+   y[-n:]=y[-n:]*(1-f)+clip[:n]*f
+  y=np.concatenate((y,clip[n:]))
+ fade(y,.10,.16)
+ return y,info
+base=[(2.495,5.91,0),(6.19,7.29,.025),(7.636,10.377,.030),(10.582,11.667,.019),(12.083,14.324,.022)]
+options=[
+ base+[(14.644,16.544,.019)],
+ base+[(15.242,16.544,.019)],
+ base+[(15.239,15.562,.019),(15.69,16.544,.007)],
+ base+[(15.258,15.56,.019),(15.67,16.544,.013)]]
+if __name__=='__main__':
+ tails=[]
+ for i,parts in enumerate(options):
+  y,info=arrange(parts)
+  dump(folder/f'指令-{i}.wav',y);save(folder/f'指令-{i}.json',info)
+  print(i,len(y)/S,round(float(lvl(rms(y))),2),round(float(lvl(abs(y).max())),2))
+  tails.append(np.r_[y[s(7.6):],np.zeros(12000)])
+ dump('preview/指令尾句.wav',np.concatenate(tails))

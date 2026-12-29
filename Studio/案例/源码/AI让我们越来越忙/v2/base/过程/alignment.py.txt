@@ -1,0 +1,5 @@
+exec(open("base/过程/refine.py").read().split('modify("engine.h"')[0])
+modify('craft_pause.h',('p.set(k,mix(target,v(.31*sd,.978,.226),rest));','p.set(k,mix(target,v(.31*sd,.978,.226),rest)+Y*(.016*sin(PI*rest)));'))
+modify('craft_rush.h',('-.033*press;','-.146*press;'),('+.080*(1-drop)','+.072*(1-drop)'),('v(-.103,.064,-.084)','v(-.101,.066,-.079)'),('+.0195-.019*down','+.0204-.019*down'),('.110*press;','.082*press;'))
+modify('craft_ticket.h',('-.019-.063*glee+.009*reach-.097*relax-.051*audience','-.019-.094*glee-.035*reach-.135*relax-.027*audience'),('p.nod-=.05*view;', 'p.nod-=.05*view+.055*reach;'),('.120*reach-.029*relax+.021*lower+.008*center','.091*reach-.022*relax+.022*lower-.018*center'),('.044*center);','.059*center);'),('p.liftShoulder[0]=.011+.007*glee;','p.liftShoulder[0]=.011-.004*glee;'),('1.022+.202*glee','1.022+.189*glee'))
+modify('craft_studio.h',('.343+.073*accent','.343+.066*accent+.017*accent*(1-accent)*4'),('.378+.205*accent','.378+.190*accent'),('.164+.039*j)*accent','.171+.017*j)*accent'))

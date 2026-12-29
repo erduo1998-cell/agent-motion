@@ -1,0 +1,55 @@
+from stage import *
+import argparse
+from PIL import Image, ImageDraw
+def test(p,t):
+ p.camera((0.,2.,6.),(0.,1.,0.),32)
+ p.box(T(0,-.15,0),(10.,.3,10.),'af653b',kind=1)
+ p.box(T(0.,2.,-2.),(10.,5.,.2),'307070',kind=5,rate=55)
+ p.box(T(-1.12,.56,0.)@RY(20),(1.,1.12,1.),'127d83',b=.12,kind=11,rate=46)
+ p.ell(T(.25,1.,.0),(.8,1.,.9),'ffa968',e=.83,kind=3,x=(.4,-.1,.22,.83),detail=60)
+ p.ring(T(.0,1.7,.38),.45,.05,'edac56',metal=.75,rough=.2)
+ p.disk(T(1.4,.5,.0),.32,1.,'cd3920')
+def fetch(a):
+ if a=='test':return test
+ import importlib
+ return importlib.import_module(a).draw
+def preview(o):
+ p=Stage(o.width,o.samples,o.shadow)
+ fn=fetch(o.name)
+ w=min(o.size,o.width);h=w*3//4;n=min(o.cols,len(o.times))
+ page=Image.new("RGB",((w+4)*n,(h+26)*ceil(len(o.times)/n)),'#222428')
+ d=ImageDraw.Draw(page)
+ for i,t in enumerate(o.times):
+  t=t/60 if o.frame else t;tic=time.perf_counter()
+  p.begin(t);value=fn(p,t);toc=time.perf_counter()
+  rgba=value.copy() if isinstance(value,np.ndarray) else p.flush()
+  print(f't={t:.3f} setup {toc-tic:.3f}s render {time.perf_counter()-toc:.3f}s, {sum(map(len,p.calls.values()))} models · {len(p.mi)} meshes · {len(p.ti)} textures',flush=True)
+  if o.subs:
+   from composite import subs
+   subs(rgba,round(t*60))
+  img=Image.fromarray(rgba).convert('RGB')
+  if len(o.times)==1:img.save('review/'+o.output+'.png')
+  if w!=o.width:img=img.resize((w,h),Image.Resampling.LANCZOS)
+  x=i%n*(w+4);y=i//n*(h+26)
+  page.paste(img,(x,y));d.text((x+4,y+h+4),f'{int(t//60):02}:{t%60:06.3f}     /    {round(t*60)}',font_size=15,fill='#ffca72')
+ page.save('review/'+o.output+'.jpg',quality=95,subsampling=0)
+if __name__=='__main__':
+ ap=argparse.ArgumentParser()
+ ap.add_argument('name')
+ ap.add_argument('times',type=float,nargs='*',default=[-1])
+ ap.add_argument('-w','--width',type=int,default=1024)
+ ap.add_argument('-m','--samples',type=int,default=2)
+ ap.add_argument('-s','--size',type=int,default=640)
+ ap.add_argument('--shadow',type=int,default=2048)
+ ap.add_argument('-c','--cols',type=int,default=2)
+ ap.add_argument('-o','--output',default='proof')
+ ap.add_argument('--frame',action='store_true')
+ ap.add_argument('--subs',action='store_true')
+ ap.add_argument('--render',action='store_true')
+ ap.add_argument('--force',action='store_true')
+ ap.add_argument('--from-index',type=int,default=0)
+ opts=ap.parse_args()
+ if opts.render:
+  from composite import render
+  render(opts)
+ else:preview(opts)

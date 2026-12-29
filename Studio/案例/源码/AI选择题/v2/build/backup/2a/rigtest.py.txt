@@ -1,0 +1,31 @@
+from polar import *
+import argparse
+def actor(p,s):
+ p.t=SNAP+s;t=position(p.t)
+ m=mood(p,t)
+ flat(p,'#0A1218')
+ p.img(catmesh(p,m),800,600,1600,1200)
+def test():
+ q=argparse.ArgumentParser()
+ q.add_argument('which');q.add_argument('times',nargs='+',type=float);q.add_argument('--width',type=int,default=1200);q.add_argument('--size',type=int,default=520);q.add_argument('--cols',type=int,default=3);q.add_argument('--name',default='face')
+ a=q.parse_args();w=a.size;h=round(.75*w);cols=min(a.cols,len(a.times));p=Pen(a.width,a.width*3//4)
+ page=Image.new('RGB',(cols*w,math.ceil(len(a.times)/cols)*(h+19)),'#10191B');d=ImageDraw.Draw(page)
+ for j,t in enumerate(a.times):
+  p.f=round((SNAP+t)*60);p.ft=SNAP+t;p.begin(p.ft)
+  if a.which=='mask':actor(p,t)
+  elif a.which=='scene':
+   import whiteout
+   whiteout.sequence(p,position(p.t))
+  else:
+   import importlib
+   p.f=tick(t);p.t=p.ft=shift(t);p.v=t
+   fn=getattr(importlib.import_module(a.which.split('.')[0]),a.which.split('.')[1])
+   fn(p,t)
+  img=Image.fromarray(p.flush()).convert('RGB')
+  if len(a.times)==1:img.save('review/'+a.name+'.png')
+  x=j%cols*w;y=j//cols*(h+19)
+  page.paste(img.resize((w,h),Image.Resampling.LANCZOS),(x,y))
+  d.text((x+5,y+h+1),str(t),fill='white',font_size=13)
+ page.save('review/'+a.name+'.jpg',quality=96,subsampling=0)
+if __name__=='__main__':test()
+

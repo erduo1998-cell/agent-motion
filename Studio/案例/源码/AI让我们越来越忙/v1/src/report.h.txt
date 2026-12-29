@@ -1,0 +1,295 @@
+#pragma once
+// Coordinates in the reading room follow the page. The camera physically moves through the reader’s notes.
+namespace Report{
+using namespace Label;
+Mat sheet(0xffefd7,.97,.0,PAPER,.035,3.2),biscuit(0xd4af7b,.8,.0,PAPER,.04),inked(0x191d22,.93,0),brick(0xab241c,.85,.0,PAPER,.025),ever(0x08514f,.81,.01),sun(0xffba1e,.92,.0,PAPER,.079),pool(0xa3d9cc,.79,0,PAPER,.05),nite(0x112738,.66),green(0x1e615b,.65),blue(0x11385a,.63),leaf(0x346d58,.93),pencil(0xbb2c21,.36,.065,ENAMEL);
+void init(){}
+void text(M m,int k,float x,float y,float width,Mat c=inked,float z=.008f){
+ label(m,k,v(x,y,z),width,c);
+}
+void left(M m,int k,float x,float y,float width,Mat c=inked,float z=.008f){
+ text(m,k,x+width*.5f,y,width,c,z);
+}
+void line(M m,float x,float y,float size,float h,Mat c,float z=.003f){
+ block(m,v(x,y,z),v(size,h,.0014),c);
+}
+void table(M m){
+ block(m,v(0,0,-.425),v(21,20,.42),wood(0x7d4834,1.24));
+ for(int i=-5;i<=5;i++){
+   block(m,v(.62*cos(i*1.2),i*1.19,-.182),v(18,1.187,.067),wood(0x744129,.84+.1*rnd(i*83))*(.85+.42*rnd(i*13)),.008);
+ }
+ block(m*T(-.11,-.044,-.103)*Rz(.064),O,v(4.5,6.21,.08),Mat(0x183931,.72,.01,LEATHER,.0,2),.032);
+ // A row of visible stitches and the edge of a blotter.
+ for(int b:{-1,1})for(int i=-35;i<=35;i++)block(m*T(-.11,-.044,-.103)*Rz(.064),v(b*2.161,i*.084,.041),v(.009,.049,.003),oldBrass);
+}
+void pencilTool(M m,Mat paint,bool felt=false){
+ // Along +Y. Origin at the writing tip, lacquered six sided barrel plus a knurled end.
+ if(felt){
+  block(m,v(0,.045,0),v(.075,.1,.031),Mat(0xc97a12,.86),.014);
+  block(m,v(0,.175,0),v(.118,.179,.082),carbon,.024);
+  cyl(m,Y*.27,.088,.052,steel);
+  cyl(m,Y*.932,.106,1.306,paint);cyl(m,Y*1.58,.108,.077,carbon);
+  block(m,v(0,1.31,.107),v(.054,.444,.025),bright,.011);
+  for(int i=0;i<3;i++)ring(m,Y*(.39+i*.056),.104,.0035,steel);
+ }else{
+  cyl(m*Rx(PI),-Y*.054,.026,.123,carbon,coneID);
+  cyl(m*Rx(PI),-Y*.151,.065,.192,oak,coneID);
+  cyl(m,Y*.902,.066,1.328,paint,rodID);
+  for(int i=0;i<6;i++)rod(m*Ry(PI*i/3),v(.065,.25,0),v(.065,1.54,0),.002,bright,pinID);
+  cyl(m,Y*1.55,.068,.154,brass);
+  cyl(m,Y*1.655,.065,.087,cloth(0xd96b53));
+  for(int i=0;i<5;i++)ring(m,Y*(1.49+i*.029),.068,.002,oldBrass,wireID);
+ }
+}
+void clip(M m){
+ for(float a:{-1.f,1.f}){
+  rod(m,v(.079*a,0,0),v(.079*a,.238,.022),.009,chrome,rodID);
+  pipe3(m,v(.079*a,.238,.022),v(.079*a,.319,.036),v(0,.319,.036),.009,chrome,5);
+ }
+ pipe3(m,v(-.079,0,0),v(-.079,-.059,0),v(-.009,-.059,0),.009,chrome,6);
+ pipe3(m,v(-.009,-.059,0),v(.044,-.059,0),v(.044,0,0),.009,chrome,6);
+ rod(m,v(.044,0,0),v(.044,.197,0),.009,chrome);
+}
+void papers(M m,float ww,float hh){
+ for(int j=0;j<6;j++){
+  M b=m*T(0,0,-.098+.015*j)*Rz(-.061+j*.009);
+  block(b,O,v(ww+.010,hh,.014),j==0?biscuit:sheet*(.6+.051*j),.005);
+ }
+ block(m,v(0,0,-.012),v(ww,hh,.022),sheet,.008);
+ for(int i=0;i<3;i++){
+  M b=m*T(ww*.5-.02,.52-i*.48,-.063-i*.008);
+  block(b,O,v(.343,.442,.006),i==0?brick:i==1?sun:green,.003);
+  line(b,.092,0,.023,.299,cream,.006);
+ }
+}
+void slotted(M m,int n,float x,float y,float w,Mat c){
+ M l=m*T(x,y,.011)*Rz(-.029);
+ block(l,O,v(w,.214,.013),c,.005);text(l,n,0,.008,ratio(n)*.120,inked,.009);
+}
+void call(M m,int key,float x,float y,float height,float s,float start,Mat paint=brick){
+ float t=e(start,start+.21,s);
+ if(t<.001)return;
+ M q=m*T(x,y-.065*(1-t),.020+.032*sin(t*PI))*Rz(-.016-.063*(1-t))*S(t);
+ float b=height*ratio(key)+.171f;
+ block(q,O,v(b,.108+height,.012),paint,.005);text(q,key,0,.003,b-.171,sheet,.010);
+}
+void stroke(M m,float cx,float y,float width,float hh,float u,float a,float b,Mat color,bool tool=true){
+ if(u<a-.24)return;
+ float k=e(a,b,u);
+ float x=cx-.5*width;
+ // A lower streak and an uneven dry edge travel with the nib, below the black printing.
+ if(k>.001){
+  line(m,x+k*width*.5,y,width*k,hh,color,.0037);
+  line(m,x+k*width*.5,y-.57*hh,width*k,.084*hh,color*.86,.0039);
+  float reach=k*width;
+  for(int i=0;i<11;i++){
+   float d=.012*rnd(i+17);
+   if(reach>d)line(m,x+.5*reach+d*.5,y+(.51+.006*i)*hh,reach-d,.012*hh,color*(.91+.08*rnd(i+51)),.004);
+  }
+ }
+ if(tool&&u<b+.35){
+  float rise=(1-e(a-.24,a,u))+e(b,b+.35,u);
+  float position=x+width*k+(.48+.93*k)*rise;
+  M pen=m*T(position,y-.002-rise*2.59,.018+rise*.85)*Rz(-2.37+.16*sinf(k*PI))*Rx(.84-.14*k)*S(1.21);
+  pencilTool(pen,hh>.035?sun:pencil,hh>.035);witness("NIB",pen,.033);
+ }
+}
+void cover(M m,float s){
+ using namespace Label;
+ // An editorial reprint, on the same cream stock as the notes. Author names remain in a separate line.
+ M p=m*T(-1.85,0,.041)*Ry(-3.12*e5(103.79,104.46,s))*T(1.85,0,0);
+ block(p,v(0,0,-.012),v(3.7,4.96,.019),sheet,.006);
+ block(p,v(-1.76,0,.0005),v(.12,4.96,.003),brick);
+ 
+ left(p,HB_HAR,-1.49,1.966,.787);
+ left(p,HB_BUS,-1.49,1.797,.815);
+ left(p,HB_REV,-1.49,1.628,.688);
+ line(p,-.509,1.801,.008,.445,brick);
+ left(p,HB_NAME,-.374,1.862,1.18,brick);
+ left(p,HB_DATE,-.371,1.654,.725);
+ line(p,.08,1.403,3.15,.021,inked);
+ left(p,HB_EXPLAN,-1.49,1.239,.436,brick);
+ left(p,HB_PAPER,-.948,1.236,.678);
+ left(p,HB_HEAD,-1.498,.933,3.12);
+ left(p,HB_SECOND,-1.487,.575,2.243,brick);
+ stroke(p,-.163,.38,1.894,.021,s,102.46,103.02,brick);
+ left(p,HB_BY,-1.481,.161,2.467,inked);
+ line(p,.08,-.062,3.15,.006,inked);
+ // Physical letterpress colophon; the decoration is part of the themed storage folder.
+ for(int i=0;i<13;i++){
+  float u=i/12.f;M b=p*T(-1.451+.243*i,-1.79+.278*u,.025);
+  block(b,O,v(.115,.949+.83*u,.014),i<10?ever:brick,.004);
+ }
+ clip(p*T(1.305,2.187,.024)*Rz(-.128)*S(1.39));
+}
+void spread(M m,float s){
+ // Two excerpts on a single, real 3D page.
+ line(m,-1.699,.004,.012,4.73,brick);left(m,HB_DETAIL,-1.535,2.18,1.66);
+ text(m,HB_DATE,1.162,2.181,.736,brick);
+ line(m,0,2.033,3.12,.016,inked);
+ left(m,HB_DESIGN,-1.542,1.825,.591,brick);
+ left(m,HB_WHEN,.969,1.825,.55,ever);
+ for(int i=0;i<2;i++){
+  float y=1.416-.517*i;
+  int k=i?HB_COMPANY:HB_MONTH;
+  float w=i?1.762:1.544;
+  float a=i?106.5:105.20,b=i?106.98:105.63;
+  left(m,k,-1.502,y,w);
+  stroke(m,-1.524+w*.5f,y-.004,w+.065,.192,s,a,b,sun);
+  call(m,i?HB_COMPANYZH:HB_MONTHZH,.951,y,.146,s,b-.129,i?ever:brick);
+ }
+ line(m,0,.616,3.12,.009,inked);
+ // Keep the study design alone on the first beat. The findings develop
+ // on the same page as the lens lifts back out of the model office.
+ // The print is out of sight under the cover when this cue arms.
+ const bool firstPass=s>103.68 && s<111.6;
+ auto reveal=[&](int row){
+  return firstPass?e5(110.72f+.144f*row,111.25f+.144f*row,s):1.f;
+ };
+ auto printColour=[](Mat ink,float f){
+  if(f<1.f) ink.c=mix(sheet.c,ink.c,1.f-(1.f-f)*(1.f-f));
+  return ink;
+ };
+ if(reveal(0)>.001f)left(m,HB_ASK,-1.544,.426,.527,printColour(brick,reveal(0)));
+ for(int i=0;i<2;i++){
+  const float fade=reveal(i);
+  if(fade<=.001f)continue;
+  float y=.111-.79*i;
+  int k=i?HB_VOL:HB_TASK;float w= i?2.728:2.882;
+  left(m,k,-1.497,y,w,printColour(inked,fade));
+  float a=i?116.02:112.86,b=i?116.75:113.51;
+  float portion=i?1.:.698;
+  stroke(m,-1.50+w*(1-portion*.5),y-.003,w*portion+.067,.218,s,a,b,i?sun:pool);
+  call(m,i?HB_VOLZH:HB_TASKZH,-.951,y-.354,.157,s,b-.14,i?brick:ever);
+ }
+ line(m,0,-1.306,3.11,.009,inked);
+ // margin registration plus binding
+ for(int i=0;i<6;i++){
+  M hole=m*T(-1.777,1.943-.777*i,.005)*Rx(.5*PI);
+  cyl(hole,O,.041,.005,biscuit);cyl(hole,Y*.004,.027,.003,inked);
+ }
+ clip(m*T(.85,2.292,.017)*Rz(-.084));
+}
+void extra(M m,float s){
+ // Ye's answer is a second, explicitly attributed interview slip.
+ M a=m*T(.012,-.075,.124)*Rz(.012);
+ block(a,O,v(3.95,2.46,.033),blue,.015);
+ block(a,v(0,0,.018),v(3.906,2.405,.012),Mat(0xf5eed6,.89,.0,PAPER,.05,1.7),.005);
+ M p=a*T(0,0,.026);
+ line(p,-1.879,0,.045,2.29,blue);
+ line(p,-1.813,0,.013,2.29,sun);
+ left(p,HB_HAAS,-1.589,.849,1.483,blue);
+ left(p,HB_UC,.108,.905,1.10,blue);
+ left(p,HB_HAASDATE,.108,.724,.771,brick);
+ line(p,0,.568,3.25,.018,blue);
+ left(p,HB_TALK,-1.584,.412,.629,brick);
+ left(p,HB_YE,-.841,.411,.911,blue);
+ left(p,HB_EXTRA,-1.585,.069,2.947,inked);
+ left(p,HB_NORM,-1.587,-.269,3.189,inked);
+ stroke(p,.739,.070,1.359,.229,s,126.56,127.02,pool);
+ stroke(p,.463,-.273,2.336,.238,s,128.38,129.12,sun);
+ call(p,HB_ONCE,-.817,-.697,.155,s,126.84,ever);
+ call(p,HB_NOW,.860,-.697,.155,s,128.95,brick);
+ if(s>128.95){
+   float k=e(128.95,129.17,s);
+   beam(p,v(-.059,-.697,.012),v(.091*k,-.697,.012),.027,.013,blue);
+   for(float j:{-1.f,1.f})beam(p,v(.028,-.697+.051*j,.012),v(.091*k,-.697,.012),.027,.013,blue);
+ }
+ clip(p*T(1.485,.953,.013)*Rz(-.125)*S(1.13));
+}
+void coffee(M m){
+ M h=m*Rx(PI/2);
+ cyl(h,Y*.143,.267,.282,cream);ring(h,Y*.283,.258,.014,floss);
+ cyl(h,Y*.285,.245,.005,Mat(0x482619,.17,.1,GLAZE));
+ ring(h,Y*.287,.221,.004,oak);
+ ring(h*T(.289,.16,0)*Rx(PI*.5),O,.119,.032,cream);
+}
+void desk(M a,float s){
+ table(a);
+ M b=a*T(.0,0,-.008)*Rz(.018);
+ papers(b,3.70,4.96);
+ spread(b,s);
+ if(s<104.6)cover(b,s);
+
+ coffee(a*T(2.505,1.989,-.153)*Rz(-1.08)*S(1.84));
+}
+void lens(V aim,float dist,float yaw,float pitch,float roll,float blur=.006){
+ V dir=vec(Ry(yaw)*Rx(-pitch),Z);
+ camera(aim+dir*dist,aim,34,blur,dist,roll);
+}
+void light(float s){
+ float offset=e5(103.7,104.46,s),down=e(109.0,112.3,s),aside=e(123.7,124.32,s);
+ V aim=v(-.24+.14*offset,1.17-.12*offset-1.376*down+.28*aside,0);
+ key(v(-1.27,2.074,4.77)+aim,aim,0xffefcc,1.24,26,3.1,2.12);
+ C.cone=.489;
+ C.ambient=rgb(0x74a1c7)*.186f;C.rim=rgb(0xffba73)*2.13;C.rimDir=v(1,.5,-.25);
+ C.exposure=1.018;C.lower=.81;C.glow=.061;C.grain=.011;C.beam=.018;C.dust=.24;C.vignette=.374;C.place=.334;
+ C.haze=rgb(0xefb788)*.25;C.density=.006;
+ C.bulb(0,v(2.51,2.18,.32),0xffaa47,2.05,1.16);
+ C.bulb(1,v(-1.373,-1.94,.36),0xffc475,.88,.62);
+}
+#include "report_office.h"
+void draw(float s){
+ if(s>=130.671){office(s);return;}
+ light(s);
+ if(s>=123.79){
+  float a=e5(123.72,124.41,s),b=drift(124.39,130.76,s);
+  M m=T((1-a)*.069,-(1-a)*.169,1.422*(1-a))*Rz((a-1)*.121+.041);
+  desk(Id,s);extra(m,s);
+  lens(v(mix(-.337f,-.014f,a),.161-.392*b,.135),3.463+1.597*a-.571*b,.144*a-.247*b,-.234*a+.298*b,.115*a-.125*b,.006+.055*(1-a));
+  return;
+ }
+ float k=e5(98.,98.57,s);
+ desk(T(-.341*(1-k),0,.419*(1-k))*Rz(.102*(1-k)),s);
+ const float a=e(98,99.41,s),b=e5(99.53,100.97,s),c=drift(100.03,103.79,s);
+ V target=mix(v(-.06,.257,.105),v(-.017,1.718,.041),a);
+ target=mix(target,v(.078,1.02-.134*c,.036),b);
+ float distance=mix(7.43f,4.378f,a);distance=mix(distance,5.27f-.827f*c,b);
+ float phi=-.511+.289*a+.193*b,theta=-.67+.489*a+.11*b,roll=-.169+.117*a+.106*b;
+ float d=e5(103.64,104.75,s),q=drift(104.66,110.42,s),l=e5(110.008,112.082,s),r=drift(111.93,118.50,s);
+ target=mix(target,v(-.056+.115*q,1.353-.464*q,.008),d);
+ target=mix(target,v(-.003,-.299-.319*r,.006),l);
+ distance=mix(distance,4.79f+.934f*q,d);
+ distance=mix(distance,4.671f-.45f*r,l);
+ phi=mix(phi,-.157f+.321f*q,d)-.228*l;
+ theta=mix(theta,-.14f-.236f*q,d)+.304*l;
+ roll=mix(roll,-.053f+.116f*q,d)-.054*l;
+ float glance=e5(108.618,109.473,s)*(1-e5(110.674,111.715,s));
+ target=mix(target,v(-.244+.23*e5(109.,111.,s),-1.932,.277),glance);
+ distance=mix(distance,3.117f,glance);theta-=.422*glance;phi-=.266*glance;
+ float u=e5(117.818,118.57,s);
+ target=mix(target,v(.074,-1.984,.289),u);
+ distance=mix(distance,1.361f,u);theta-=.588*u;phi+=.211*u;
+ lens(target,distance,phi,theta,roll,.008);
+ if(s>=107.9)popOffice(s);
+ float peek=e(108.63,109.37,s)*(1-e(110.658,111.751,s));
+ if(peek>.001){
+  C.bulb(0,v(.842,-2.375,.697),0xffc774,2.126*peek,1.126);
+  C.bulb(1,v(-.438,-2.31,.402),0x9bd6ff,1.143*peek,.734);C.place*=1-peek;
+ }
+ if(s>=117.81){
+  Config old=C;office(s);
+  if(s>=123.39){
+   float rise=e5(123.39,123.79,s);
+   M a=look(C.eye,C.target,C.cameraUp,C.roll);
+   float d=length(C.eye-C.target);
+   M slip=a*T(.019+.124*(1-rise),-.003-.277*(1-rise),-.273*d)*S(d*.088)*Rz(-.073-.289*(1-rise));
+   extra(slip,s);
+   C.blur=.016+.053*rise;
+   float u=e(123.46,123.797,s);
+   C.bulb(0,pt(a,v(-.029,.019,-.04)),0xfff6e3,1.504*u,d*.608);
+   C.ambient+=rgb(0xffecd4)*.37*u;C.lower=.807;
+  }
+  if(s<118.60){
+    C.eye=mix(old.eye,C.eye,u);C.target=mix(old.target,C.target,u);C.cameraUp=norm(mix(Y,Z,u));C.roll=old.roll*(1-u);
+    C.focus=0;C.blur=mix(.007f,.021f,u);
+    C.key=mix(old.key,C.key,u);C.keyP=mix(old.keyP,C.keyP,u);C.keyAt=mix(old.keyAt,C.keyAt,u);
+    C.width=mix(old.width,C.width,u);C.angle=mix(old.angle,C.angle,u);C.rim=mix(old.rim,C.rim,u);
+    C.place=old.place*(1-u);C.ambient=mix(old.ambient,C.ambient,u);
+    for(int i:{0,1}){
+     C.lc[i]=mix(old.lc[i],C.lc[i],u);C.lp[i]=mix(old.lp[i],C.lp[i],u);C.lr[i]=mix(old.lr[i],C.lr[i],u);
+    }
+  }
+ }
+}
+}

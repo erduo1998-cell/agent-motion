@@ -1,0 +1,17 @@
+from probe import *
+import numpy as np, cv2 as cv,json
+def run(i):
+ fs=sp.check_output(['ffmpeg','-v','error','-threads','3','-i',str(V[i]),'-vf','scale=176:312:in_color_matrix=bt709:flags=fast_bilinear','-pix_fmt','rgb24','-threads','2','-f','rawvideo','-'])
+ x=np.frombuffer(fs,np.uint8).reshape(-1,312,176,3)
+ d=np.abs(np.diff(x.astype('int16'),axis=0)).mean((1,2,3))
+ ir=[j+1 for j,v in enumerate(d) if v>23 and v>=max(d[max(0,j-4):j+5])]
+ print(i,ir,flush=True)
+ o=Image.new('RGB',(12*130,10*251));l=ImageDraw.Draw(o)
+ for j,k in enumerate(range(0,360,3)):
+  a,b=j%12*130,j//12*251;o.paste(Image.fromarray(x[k]).resize((129,230)),(a,b));l.text((a+4,b+231),str(k),fill='white',font_size=14)
+  if k in ir or k+1 in ir or k+2 in ir:l.line((a+36,b+240,a+120,b+240),'orange',width=3)
+ o.save('review/v%d.jpg'%i,quality=93)
+ return ir
+with cf.ThreadPoolExecutor(2) as pool:
+ P('plan/cuts.json').write_text(json.dumps(list(pool.map(run,range(7)))))
+

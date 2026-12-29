@@ -1,0 +1,28 @@
+from punch import *
+def comp(tag,options):
+ z=np.concatenate([np.r_[fade(x,.003,.012),np.zeros(s(.3),'f')] for x in options])
+ dump('voice/'+str(tag)+'.wav',z,'PCM_24')
+def contour(x,points):
+ return level(x*curves(x,points))
+def ch22():
+ a=m(64.826,65.102)
+ b=m(65.452,66.944)
+ w=glue(a,color('A31',.353,1.145,.87,1,.18),b,xf=.012)
+ x=glue(a,color('A32',.255,1.022,.85,.99,.18),b,xf=.012)
+ y=glue(m(64.826,65.104),m(26.628,27.161),m(65.297,66.938),xf=.015)
+ z=glue(m(64.826,65.104),m(26.630,27.151),m(65.277,66.938),xf=.022)
+ return [tempo(z0,1.073 if i<2 else 1.042) for i,z0 in enumerate([w,x,y,z])]
+def ch33():
+ a=m(87.826,89.304)
+ b=m(89.733,91.125)
+ return [tempo(glue(a,m(39.725,40.457),b,xf=.010),1.044),tempo(glue(m(87.826,89.737),m(40.078,40.449),b,xf=.010),1.063),tempo(glue(a,color('B12',.315,1.02,1.4,1,.3),b,xf=.008),1.051)]
+def ch65():
+ a=contour(color('A11',.034,3.026,1.63,1.03,.29),[(0,-.12),(.715,-.2),(.96,.5),(2.04,.25),(2.3,1.0),(2.43,.56),(2.52,1.35),(2.68,2.32),(2.84,2.1),(2.99,.75)])
+ v=glue(a[:s(2.608)],m(157.054,157.331),xf=.036)
+ z=glue(m(154.50,154.742),a[s(.184):],xf=.013)
+ return [a,v,z]
+def ch85():
+ a=m(198.35,199.70)
+ return [tempo(glue(a,color('B33',1.417,2.117,2.34,1.3,.25),xf=.014),1.055),tempo(glue(a,color('B31',1.551,2.268,2.23,1.31,.25),xf=.014),1.055),tempo(glue(a,m(39.723,40.456),xf=.017),1.058)]
+if __name__=='__main__':
+ for k,func in [(22,ch22),(33,ch33),(65,ch65),(85,ch85)]:comp(k,func())

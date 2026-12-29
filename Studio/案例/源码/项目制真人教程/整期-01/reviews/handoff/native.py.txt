@@ -1,0 +1,37 @@
+from reviews.handoff.check import *
+path=Path('stage/native/handoff.mkv')
+stats=json.loads(path.with_suffix('.json').read_text())
+sha=hashlib.sha256(Path('shots/handoff/scene.py').read_bytes()).hexdigest()
+print('scene',sha,stats['files']['shots/handoff/scene.py'])
+assert sha==stats['files']['shots/handoff/scene.py']
+n=cv2.VideoCapture(str(path))
+frames=0;match={};mini=None;peaks=[];sum_black=0;present=0
+spans=[(8230,8271),(8883,8958),(10575,10613),(10747,10789)]
+cols=[7357,7428,7479,7573,7703,7891,8104,8105,8224,8230,8345,8423,8552,8688,8756,8886,8890,8899,8917,9348,9467,9560,9677,10061,10111,10149,10192,10257,10387,10403,10563,10596,10602,10610,10767,10788,10815,10816,10916,10959]
+anchors=set(f for f in cols if 7440<=f<8105 or 8225<=f<10403 or f>=10564)
+checked={}
+while True:
+ ok,bgr=n.read()
+ if not ok:break
+ f=7357+frames; frames+=1
+ small=cv2.resize(bgr,(120,90),interpolation=cv2.INTER_AREA)
+ if mini is not None:
+  d=np.abs(small.astype('float32')-mini[:,:,:]).mean();peaks.append([round(float(d),3),f])
+ mini=small.astype('float32')
+ if np.mean(small)<4:sum_black+=1
+ if f in anchors or any(a<=f<b for a,b in spans):
+  ref=lower(render(k,f,None),.8)
+  picarr=cv2.cvtColor(bgr,cv2.COLOR_BGR2RGB)
+  checked[f]=int(np.abs(picarr.astype('int16')-np.asarray(ref)).max())
+ if f in cols:
+  match[f]=apply(Image.fromarray(cv2.cvtColor(bgr,cv2.COLOR_BGR2RGB)),f)
+n.release()
+for count in [0,1]:
+ im=Image.new('RGB',(4*312,5*(234+18)));d=ImageDraw.Draw(im)
+ for j,f in enumerate(cols[20*count:20*count+20]):
+  x=(j%4)*312;y=(j//4)*252
+  im.paste(match[f].resize((312,234),Image.Resampling.LANCZOS),(x,y));d.text((x+6,y+235),str(f),fill='white')
+ im.save(out/f'native{count}.jpg',quality=94)
+summary={'n':frames,'labels':len(checked),'scene':sha,'black':sum_black,'max_error':max(checked.values()),'largest_diffs':sorted(peaks,reverse=True)[:20],'ranges':spans}
+print(summary)
+(out/'native.json').write_text(json.dumps(summary,indent=1))

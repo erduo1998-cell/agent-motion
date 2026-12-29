@@ -1,0 +1,121 @@
+"""Small vector studio. Only hand-drawn SVG contours, no fonts or text elements."""
+from pathlib import Path
+from collections import OrderedDict
+from dataclasses import dataclass
+import json,ctypes as c,math,xml.etree.ElementTree as ET
+from functools import lru_cache
+import numpy as np
+from PIL import Image
+from fontTools.svgLib.path import parse_path
+from fontTools.pens.basePen import BasePen
+from fontTools.pens.recordingPen import RecordingPen
+DIR=Path(__file__).absolute().parents[1]
+cairo=c.CDLL('/opt/homebrew/lib/libcairo.2.dylib')
+D=c.c_double;P=c.c_void_p;I=c.c_int
+def declare(sym,typ,*args):
+ f=getattr(cairo,'cairo_'+sym);f.argtypes=list(args);f.restype=typ;globals()[sym]=f
+declare('image_surface_create_for_data',P,P,I,I,I,I)
+declare('create',P,P)
+declare('destroy',None,P)
+declare('surface_destroy',None,P)
+declare('surface_flush',None,P)
+declare('set_source_rgba',None,P,D,D,D,D)
+declare('set_fill_rule',None,P,I)
+declare('set_antialias',None,P,I)
+declare('translate',None,P,D,D)
+declare('scale',None,P,D,D)
+declare('transform',None,P,P)
+declare('save',None,P)
+declare('restore',None,P)
+declare('move_to',None,P,D,D)
+declare('line_to',None,P,D,D)
+declare('curve_to',None,P,D,D,D,D,D,D)
+declare('close_path',None,P)
+declare('fill',None,P)
+declare('set_operator',None,P,I)
+class Pen(BasePen):
+ def __init__(self,cr):super().__init__(None);self.cr=cr
+ def _moveTo(self,a):move_to(self.cr,*a)
+ def _lineTo(self,a):line_to(self.cr,*a)
+ def _curveToOne(self,a,b,d):curve_to(self.cr,*a,*b,*d)
+ def _closePath(self):close_path(self.cr)
+ def _endPath(self):close_path(self.cr)
+@lru_cache(None)
+def recorded(d):
+ p=RecordingPen();parse_path(d,p);return p
+@dataclass
+class Glyph:
+ name:str
+ width:int
+ paths:tuple
+@dataclass
+class Mark:
+ name:str
+ width:int
+ height:int
+ layers:list
+def poly(*xy):
+ if type(xy[0]) in (list,tuple):
+  xy=[v for pair in xy for v in pair]
+ return 'M'+' '.join(str(v) for v in xy)+'Z'
+def bar(x,y,x2,y2,cut=0):
+ return poly((x,y),(x2,y),(x2-cut,y2),(x,y2))
+def draw_char(char,width,*paths):
+ GLYPHS[char]=Glyph(char,width,tuple(p for p in paths if p))
+def layout(txt,letterspace=22,pairs=None,identity=None):
+ x=0;layers=[];pairs=pairs or {}
+ for i,ch in enumerate(txt):
+  g=GLYPHS[ch]
+  if i:x+=pairs.get(txt[i-1]+ch,letterspace)
+  layers.append((g,x,0,1))
+  x+=g.width
+ return Mark(identity or txt,x,1000,layers)
+def hstack(name,marks,gaps):
+ x=0;layers=[]
+ for i,m in enumerate(marks):
+  if i:x+=gaps[i-1]
+  layers.extend((g,x+tx,ty,s) for g,tx,ty,s in m.layers)
+  x+=m.width
+ return Mark(name,x,1000,layers)
+def vector(stage,w,h,color='#0B2E69'):
+ d=[f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" fill="{color}" fill-rule="evenodd">']
+ for mark,x0,y0,mag,c0 in stage:
+  d+=[f'<g transform="translate({x0:g} {y0:g}) scale({mag:g})" fill="{c0}">']
+  for i,(g,x,y,s) in enumerate(mark.layers):
+   d+=[f'<g data-glyph="{g.name}" data-order="{i}" transform="translate({x:g} {y:g}) scale({s:g})">']
+   d+=[f'<path d="{p}"/>' for p in g.paths]
+   d+=['</g>']
+  d+=['</g>']
+ d+=['</svg>']
+ return '\n'.join(d)
+def render(stage,w,h,alpha=False,supersample=1):
+ a=supersample
+ b=np.zeros((h*a,w*a,4),dtype='uint8') if alpha else np.full((h*a,w*a,4),255,dtype='uint8')
+ surf=image_surface_create_for_data(b.ctypes.data,0,w*a,h*a,w*a*4)
+ cr=create(surf);pen=Pen(cr);scale(cr,a,a);set_fill_rule(cr,1);set_antialias(cr,6)
+ for mark,x0,y0,mag,col in stage:
+  save(cr);translate(cr,x0,y0);scale(cr,mag,mag)
+  c0=bytes.fromhex(col.lstrip('#'));set_source_rgba(cr,*(v/255 for v in c0),1)
+  for g,x,y,s in mark.layers:
+   save(cr);translate(cr,x,y);scale(cr,s,s)
+   for p in g.paths:
+    recorded(p).replay(pen);fill(cr)
+   restore(cr)
+  restore(cr)
+ surface_flush(surf);destroy(cr);surface_destroy(surf)
+ if alpha:
+  # RGBA straight white, retaining coverage at the antialiased edges.
+  b[:,:,:3]=255;img=Image.fromarray(b)
+ else:
+  img=Image.fromarray(b[:,:,2::-1].copy())
+ if a!=1:img=img.resize((w,h),Image.Resampling.LANCZOS)
+ return img
+def jpg(path,stage,w,h,png=None,ss=2):
+ im=render(stage,w,h,supersample=ss)
+ im.save(path,quality=98,subsampling=0)
+ if png:im.save(png,compress_level=5)
+def fit(mark,x,y,width,height,color='#0B2E69'):
+ size=min(width/mark.width,height/mark.height)
+ return (mark,x+(width-size*mark.width)*.5,y+(height-size*mark.height)*.5,size,color)
+GLYPHS=OrderedDict()
+NAVY='#0A2654';BLUE='#2166F7'

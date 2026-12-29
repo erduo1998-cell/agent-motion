@@ -1,0 +1,15 @@
+"""Additional audit. Instrument a private copy to test sleeves against the character's face in the 80/20 closeups."""
+from pathlib import Path
+import subprocess as sp
+d=Path('qa/ticket-check');d.mkdir(exist_ok=True)
+for f in Path('src').glob('*.h'):
+ src=f.read_text()
+ if f.name=='actor.h':
+  assert src.count('if(P.observer&&P.steered>0)')==2
+  src=src.replace('if(P.observer&&P.steered>0)','if(P.observer)')
+ (d/f.name).write_text(src)
+src=Path('src/probe.cpp').read_text()
+(d/'probe.cpp').write_text(src)
+sp.run(['clang++','-std=c++20','-O3','-Wno-deprecated-anon-enum-enum-conversion',str(d/'probe.cpp'),'-o','build/slip_test'],check=True)
+sp.run(['build/slip_test','slip','2502','3428'],check=True)
+sp.run(['python3','src/clearance.py','slip'],stdout=Path('qa/poses/slip.touch').open('w'),check=True)

@@ -1,0 +1,25 @@
+import bpy,sys,os
+from pathlib import Path
+s=bpy.context.scene
+print('export defaults',s.render.ffmpeg.audio_codec,s.render.ffmpeg.format,s.render.ffmpeg.codec,s.render.ffmpeg.audio_mixrate,s.render.ffmpeg.audio_channels,flush=True)
+print('initial',s.frame_start,s.frame_end,s.use_preview_range,s.frame_preview_start,s.frame_preview_end,s.frame_current,s.frame_step,s.render.fps,flush=True)
+print('properties',[att for att in dir(s) if 'time' in att or 'range' in att or 'frame' in att])
+p=Path(bpy.data.filepath).parent
+s.frame_start=round(163*60)+1
+s.frame_end=s.frame_start+287
+s.render.ffmpeg.audio_mixrate=48000
+s.render.ffmpeg.audio_channels='STEREO'
+s.frame_set(s.frame_start)
+bpy.context.view_layer.update()
+print('after set',s.frame_start,s.frame_end,s.use_preview_range,s.frame_preview_start,s.frame_preview_end,s.frame_current,s.frame_step,s.render.fps,flush=True)
+print(bpy.ops.sound.mixdown(filepath=str(p/'qa/工程声音.wav'),container='WAV',codec='PCM',format='F32',split_channels=False,accuracy=1024))
+# Blender runs the operator on a worker thread. Do not exit while the WAV is still being finalized.
+import time
+output=p/'qa/工程声音.wav'
+limit=time.monotonic()+8
+while time.monotonic()<limit:
+ if output.is_file() and output.stat().st_size>=288*800*8:break
+ time.sleep(.02)
+print('size',output.stat().st_size)
+assert output.stat().st_size>=288*800*8
+print('actual stem test finished',flush=True)

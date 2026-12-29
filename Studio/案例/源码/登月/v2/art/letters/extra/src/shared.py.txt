@@ -1,0 +1,30 @@
+from ink import *
+def pane(x,y,w,h,t,v,rad,r2,stem,bridge,lead):
+ # Exterior with diagonally lifted upper right, fully open interior; rounded lower return.
+ # Define the two arms as full paths to keep the aperture crisp in one colour.
+ return (
+  f'M{x+w-lead} {y}L{x+w-lead-t} {y+t}H{x+v}V{y+h-t}H{x+w-v}V{y+lead+v}L{x+w} {y+lead}V{y+h-r2}Q{x+w} {y+h} {x+w-r2} {y+h}H{x+rad}Q{x} {y+h} {x} {y+h-rad}V{y+r2}Q{x} {y} {x+r2} {y}Z',
+  bar(x+v-1,y+h/2-bridge/2,x+w-v+1,y+h/2+bridge/2) if bridge else None,
+  bar(x+(w-stem)/2,y+t-1,x+(w+stem)/2,y+h-t+1) if stem else None)
+def box(x,y,w,h,thick=105,side=125,r=78,lead=23):
+ return pane(x,y,w,h,thick,side,r,int(.60*r),0,0,lead)[0]
+def hook(x,y,w,b,to,thick,cut=28,r=None):
+ r=min(w,b-y-thick) if r==None else r
+ x2=x+w
+ return f'M{x} {y} H{x2}V{b-r}Q{x2} {b} {x2-r} {b} H{to+cut}L{to} {b-thick}H{x-20}Q{x} {b-thick} {x} {b-thick-20}Z'
+def person():
+ return ('M238 33 L405 61 Q330 360 86 619 L9 453 Q172 264 238 33Z',
+         'M160 350 L312 167 V949 H160Z')
+
+REPRISE=json.loads((DIR/'src/reprise.json').read_text())
+def prev(ch):
+ g=REPRISE[ch]
+ return Glyph(ch,g['width'],tuple(g['paths']))
+for ch in 'AI口播': GLYPHS[ch]=prev(ch)
+def sheet(name,rows,w=1680,hh=250):
+ stage=[]
+ for i,row in enumerate(rows):
+  tw=(w-90)/len(row)
+  for j,m in enumerate(row):
+   stage.append(fit(m,j*tw+72,58+hh*i,tw-54,hh-53,[NAVY,BLUE][(i+j)%2]))
+ jpg(DIR/'proofs'/(name+'.jpg'),stage,w,hh*len(rows)+62)

@@ -1,0 +1,15 @@
+from pathlib import Path
+import numpy as np,soundfile as sf
+from math import *
+files=['mix/'+n+'.wav' for n in ['总混','仅音乐','仅音效']]+[str(p) for p in sorted(Path('mix/分轨').glob('*.wav')) if p.name[:2] in ['01','06','08','09','10']]
+def report(times):
+ def sample(src):
+  with sf.SoundFile(src) as f:
+   for s,d in times:
+    f.seek(round(s*48000))
+    x=f.read(round(d*48000))
+    yield f"{10*log10(1e-14+np.mean(x*x)):5.1f}|{20*log10(abs(x).max()+1e-9):4.1f}"
+ print('RMS|peak, dBFS',' '.join([Path(f).stem[:5].ljust(10) for f in files]))
+ for (s,d),row in zip(times,zip(*(sample(f) for f in files))):
+  print(f'{s:7.3f} {d:.2f}', *row)
+report([(s,.245) for s in [0,.39,7.46,8.384,8.746,9.,9.48,224.85,226.33333,227.86666,229.68333,265.08,266.153,310.29,311.411,315.65]]+[(s,2.4) for s in [8.75,13,45,57,80,158,230,259,262,264.85,267.4,270,272.5,275,277.4,279.8,311.18,314.4]])

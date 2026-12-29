@@ -1,0 +1,81 @@
+// 物件后方的布景与实际旅行动画。布幕错动、弧顶高窗、旋转星云和带薄层大气的地球。
+ if(mode==65){
+   float t=a.params.x,phase=a.params.y,path=a.params.z,dist=a.params.w;
+   float2 Q=(uv-.5)*float2(1.333333,1.);
+   float2 dr=Q*(1.-.04*phase);
+   float f=dr.x-.107*dr.y*dr.x+.0035*cos(t*6.+dr.y);
+   float c1=sin(41.*f+1.38*sin(f*25.)),c2=sin(f*83.+.8*sin(f*49.)+.47*dr.y);
+   float sheen=pow(saturate(.5+.5*c1),3.);
+   float3 cola=float3(.174,.018,.05)+(.197*c1+.061*c2+.39*sheen+.04)*float3(.621,.11,.064);
+   cola=mix(cola,float3(.08,.018,.031),.32*smoothstep(.0,.41,dr.y));
+   float d=length(dr*float2(.94,1.17));
+   float3 col=cola*(1.02-.61*d);
+   float2 b=Q+float2(.0,.184);
+   float rays=atan2(b.y,b.x);
+   float2 e=Q+float2(0.,.037);
+   float h=length(e);
+   if(path>.5){
+      float slat=sin(f*63.+.47*sin(117.*f));
+      float tr=pow(.5+.5*cos(rays*32.-phase*.41),5.);
+      float halo=bell((h-.46)*8.1);
+      float3 bottle=float3(.036,.087,.149)+float3(.046,.121,.153)*(.6+.34*slat+.21*c2);
+      col=mix(bottle,float3(.056,.334,.436),saturate(.7*halo+.25*tr));
+      col+=float3(.964,.526,.177)*(.91*bell((h-.43)*389.)+.41*bell((h-.452)*623.));
+      col+=float3(.94,.513,.219)*smoothstep(.96,1.,cos(128.*rays+phase))*bell((h-.48)*41.)*.62;
+      col+=float3(.245,.324,.351)*tr*halo*.27;
+   }
+   float cone=0.;
+   for(int i=-1;i<=1;i+=2){
+      float k=float(i),X=b.x-.567*k;
+      float u1=atan2(X,b.y+.529)+k*(.52+.08*sin(3.65*t));
+      cone+=(.66*bell(5.3*u1)+.14*bell(19.*(u1-.091))+.121*bell(17.*(u1+.12)))*saturate(.67-b.y*.64);
+   }
+   col+=float3(1.,.693,.336)*cone*(.257+.012*noise(dr*236.));
+   col+=float3(1.,.685,.284)*(.043*bell((d-.29)*6.)+.11*bell((d-.57)*13.));
+   col+=float3(.05,.028,.015)*(noise(uv*float2(672.,252.))-.52);
+   return half4(float4(col,1.)*weight);
+ }
+ if(mode==66){
+    float t=a.params.x,stretch=a.params.y,lift=a.params.z,drift=a.params.w;
+    float2 st=(uv-.5)*float2(1.333333,1.);
+    float2 p1=st+float2(.095*stretch+.024*t,-.03*stretch+.01*t);
+    float r1=mbm(p1*3.71,5);
+    float gas=mbm(float2(p1.x*3.3,p1.y*8.9)+.53*r1,4);
+    float3 col=float3(.012,.024,.082)+float3(.052,.092,.183)*r1;
+    float band=bell((p1.y+.235+.45*p1.x+.38*r1)*3.77);
+    col+=band*float3(.238,.195,.594)*saturate(.14+gas)*pow(r1+.27,3.);
+    col+=float3(.068,.174,.242)*bell((length(st-float2(.1,-.2))-.52)*5.);
+    // 斜地平线从下方升起。球面坐标随视差移动，薄蓝边缘过渡至日出。
+    float2 q=(st-float2(-.49,1.86-.545*lift))/(1.297-.18*stretch);
+    float r=length(q);
+    float z1=sqrt(max(.0,1.-r*r));
+    float3 N=normalize(float3(q,z1));
+    float3 key=normalize(float3(-.76,-.76,.069));
+    float sun=saturate(dot(N,key));
+    float2 maps=float2(atan2(N.x,N.z),asin(clamp(N.y,-1.,1.)))*float2(1.093,4.76);
+    maps+=float2(t*.018+.12*drift,0.);
+    float d=length(st-float2(-.422,.202-.18*lift));
+    float at=exp(-110.*abs(r-1.));
+    if(r<1.){
+       float land=mbm(maps*8.3,6);
+       float storm=mbm(maps*float2(13.,17.)+land*.76,6);
+       float marble=mbm(maps*43.+float2(1.15*storm,.11*land),5);
+       float clouds=saturate((.62*storm+.36*marble+.21*land-.495)*5.73);
+       float3 blue=mix(float3(.027,.144,.267),float3(.101,.293,.432),smoothstep(.48,.61,land));
+       float3 planetColor=mix(blue,float3(.86,.946,1.),clouds*.91)*(.224+.903*sun);
+       col=planetColor+float3(.066,.214,.41)*pow(1.-z1,3.);
+    }
+    col+=float3(.233,.639,1.)*(.78*at+.281*exp(-26.*abs(r-1.))+.23*bell((r-1.)*5.));
+    col+=float3(.98,.749,.341)*pow(sun,3.)*bell((r-1.)*32.)*.61;
+    return half4(float4(col,1.)*weight);
+ }
+ if(mode==67){
+    float2 loc=v.pos.xy*float2(1600.,1200.)/u.dim.xy;
+    float2 v1=loc-a.params.xy;
+    float ang=atan2(v1.y,v1.x);
+    float twist=a.params.w;
+    float aperture=length(v1)*(1.-twist*.052*(1.-cos(9.*ang+twist*4.)));
+    float gate=smoothstep(-.54,.54,(aperture-a.params.z)*u.dim.x/1600.);
+    float3 col=surfaceRoom(uv,u.dim.z-3.6,float4(.081,0.,0.,0.),float4(.63,.437,.159,.103),a.ink.rgb,a.dye.rgb);
+    return half4(float4(col,1.)*gate*weight);
+ }

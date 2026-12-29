@@ -1,0 +1,8 @@
+exec(open('base/过程/refine.py').read().split('modify("engine.h"')[0])
+modify('cinema_auditorium.h',('void screen(float s){','void screen(float s,bool still=false){'),('(plane+12000)%120,.683','still?121:(plane+12000)%120,still?.446:.683'))
+modify('final_fly.h',('v(-.247,1.336,.564)','v(-.247,1.257,.583)'),('v(.132,1.214,.639)','v(.132,1.121,.639)'),('v(.327,1.314,.72)','v(.339,1.262,.72)'),('p.talk=.154+.417*laugh;','p.talk=.537*tap(f,15206,34,29);'),('v(.682,1.686,2.069)','v(.664,1.908,2.069)'),('v(.502,1.462,2.416)','v(.358,1.723,2.416)'),('v(.286,1.427,2.585)','v(.078,1.486,2.585)'),('v(-.108,1.342,.491)','v(-.108,1.286,.491)'),('v(.044,1.317,.407)','v(.044,1.287,.407)'),(' V p=pt(m);\n float scale=', ' V p=pt(m);\n float scale='),(' Air::plane(m,spin);',''' inspectPart("exit.panel",b*T(0,0,-.065),v(.695,.54,.086));
+ inspectPart("exit.clock",r.timepiece*T(0,.274,.037),v(.456,.275,.166));
+ inspectPart("exit.page",r.timepiece*T(0,.592,.067),v(.369,.129,.088));
+ inspectPart("exit.keyboard",board()*T(0,.037,0),v(.307,.039,.128));
+ Air::plane(m,spin);
+ inspectPart(nullptr);'''),('C.clock=-1.022-.417*q;','C.clock=-.863-.286*q;'))

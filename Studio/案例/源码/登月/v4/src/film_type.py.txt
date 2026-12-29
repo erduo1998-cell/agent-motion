@@ -1,0 +1,38 @@
+"""在编出的 4K 月面镜头上检查深色字边缘，测量字形外透明区相对无字幕版的实际亮度变化。"""
+from common import *
+from finish import MP4,CLEAN
+from timebase import CUTINDEX
+from PIL import Image
+import cv2
+tiles=read('captions/贴片表.json')
+def capture(file,i,y0=2604,h=276):
+ w=3840
+ cmd=['ffmpeg','-nostdin','-v','error','-threads','3','-ss',f'{i/30:.9f}','-i',str(file),'-frames:v','1','-vf',f'crop={w}:{h}:0:{y0},scale=in_color_matrix=bt709,format=rgb24','-threads','1','-f','rawvideo','-']
+ return np.frombuffer(subprocess.check_output(cmd),np.uint8).reshape(h,w,3)
+def test(clip=False):
+ out=[];frames=[]
+ clean=Path('render/03_demo.mp4') if clip else CLEAN
+ captioned=Path('render/labelled/03_demo.mp4') if clip else MP4
+ prior=Path('../v3/render/labelled/03_demo.mp4')
+ shift=CUTINDEX[3] if clip else 0
+ for t in (43.65,45.9,55.24,61.53):
+  i=round(t*30)
+  a,b,p,box,n=next(r for r in tiles if r[0]<=i<r[1])
+  x,y,u,v=box
+  alpha=np.zeros((276,3840),np.uint8)
+  alpha[y-2604:v-2604,x:u]=np.asarray(Image.open(p).getchannel('A'))
+  near=(cv2.dilate(np.uint8(alpha>32),np.ones((13,13),np.uint8))>0)&(alpha==0)
+  cleanpix=capture(clean,i-shift);new=capture(captioned,i-shift);old=capture(prior,i-CUTINDEX[3])
+  def compare(picture):
+   delta=cv2.cvtColor(picture,cv2.COLOR_RGB2GRAY)[near].astype(np.float32)-cv2.cvtColor(cleanpix,cv2.COLOR_RGB2GRAY)[near].astype(np.float32)
+   return dict(mean=round(float(delta.mean()),3),median=round(float(np.median(delta)),3),p95=round(float(np.percentile(delta,95)),3))
+  check=dict(frame=i,t=i/30,pixels=int(near.sum()),v3=compare(old),v4=compare(new))
+  out.append(check);print(check,flush=True)
+  assert abs(check['v4']['mean'])<2 and check['v4']['p95']<10
+  frames.append(new[12:,992:2848])
+  if t==43.65:
+   Image.fromarray(np.vstack([old[:,992:2848],new[:,992:2848],cleanpix[:,992:2848]])).save('preview/边缘三版.png')
+ to='preview' if clip else 'review'
+ Image.fromarray(np.vstack(frames)).save(to+'/月面字幕实像素.png')
+ save(to+'/黑字边缘.json',out)
+if __name__=='__main__':test('--clip' in sys.argv)

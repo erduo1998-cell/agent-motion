@@ -1,0 +1,38 @@
+from last import *
+from show import shots
+from common import save,read
+import studio,opening,photo,first,desktop,boards,last
+from collections import OrderedDict
+from letter import styleof,G
+class Dummy(Pen):
+ def __init__(self):
+  self.med={};self.surfs={};self.active={};self.words={};self.book=OrderedDict()
+ def img(self,*args,**kwargs):pass
+ def box(self,*args,**kwargs):pass
+ def load(self,key,im=None,*args,**kwargs):
+  if key not in self.surfs:
+   try:w,h=Image.open(key).size
+   except:w,h=300,512
+   self.surfs[key]=Surface(1,w,h)
+  return self.surfs[key]
+ def txt(self,words,x,y,size,c=INK,key='pm',a=1,align='c',track=0,base=False,res=0,**opts):
+  if self.alpha*a<.021 or size<1 or not words.strip():return
+  style=opts.get('cut',styleof(words,key)) if key!='pf' else 'prompt'
+  if style!='prompt':assert set(words)-{' '}<=set(G),words
+  u=self.book.setdefault((words,key,style),dict(text=words,key=key,style=style,max_size=0,spans=[]))
+  u['max_size']=max(round(size,1),u['max_size'])
+  if not u['spans'] or self.t-u['spans'][-1][1]>.44:
+   u['spans'].append([self.t,self.t])
+  else:u['spans'][-1][1]=self.t
+def dummy(*a,**kw):return Surface(1,720,1280)
+if __name__=='__main__':
+ for mod in (studio,opening,photo,first,desktop,boards,last):mod.raw=mod.action=mod.still=mod.frame=dummy
+ p=Dummy()
+ for i in range(0,14160,6):
+  p.begin(i/48);p.tick=i
+  shots(p,p.t,p.t)
+ li=list(p.book.values())
+ save('plan/文字盘点.json',li)
+ print('/'.join([i['text'] for i in li if i['key']!='pf']))
+ print(''.join(sorted(set(''.join(i['text'] for i in li if i['key']!='pf')))))
+

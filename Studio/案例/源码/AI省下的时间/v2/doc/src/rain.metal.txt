@@ -1,0 +1,124 @@
+// Water seen in projection. A virtual camera below the ground renders the
+// buildings and performers again. Displaced rays are evaluated for each drop.
+float3 waves(float2 x,float span,float time,float speed,float offset){
+ float2 grid=x/span,key=floor(grid),f=fract(grid);
+ float3 result=0;
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+  float2 n=float2(i,j),id=key+n;
+  float age=(time*speed+offset+hash(id+offset));
+  float2 seed=hash2(id+floor(age)*31.f);
+  age=fract(age);
+  float2 vec=f-(n+seed);
+  float radial=length(vec)+.000002;
+  float u=(radial-age*.83f);
+  if(abs(u)>.19)continue;
+  float shape=smoothstep(0.f,.09,age)*(1.-smoothstep(.11,1.,age));
+  float band=exp(-abs(u)*21.7)*shape;
+  float angle=TAU*u*13.;
+  result.xy+=band*cos(angle)*vec/radial;
+  result.z+=band*abs(sin(angle));
+ }
+ return result;
+}
+float2 projectedRipple(float2 pos,float time,float birth,float scale){
+ float r=length(pos)+.00001;
+ float u=time-birth;
+ if(u<0||u>2.38)return float2(0.);
+ float a=r-scale*powr(u+.001,.68);
+ float envelope=smoothstep(0.,.075,u)*(1.-smoothstep(.18,1.92,u))*exp(-14.*abs(a));
+ return cos(a*134.)*envelope*pos/r;
+}
+float3 asphalt(float3 p,float2 uv,float3 V,texture2d<half> n,texture2d<half> scene,constant Lens& C,bool far){
+ if(far)p+=float3(2.264,0,.325);
+ float t=C.eyeTime.w;
+ float2 coord=p.xz;
+ float px=length(fwidth(coord));
+ float2 q=coord*(far?.24:2.);
+ float grit=float(n.sample(nS,coord*.524).g);
+ float2 micro=float2(n.sample(nS,coord*.081).rg)-.5;
+ float rug=fbm(n,q*4.448,6);
+ float2 rough=float2(noise2(n,q*19.3),noise2(n,q*25.6))-.5;
+ float speck=(grit-.5)*2.;
+ float wet=smoothstep(.389,.671,rug+.035*speck);
+ if(!far){
+  float pool=1.-smoothstep(.0,.725,abs(coord.x-.077)*.63+.26*abs(coord.y));
+  wet=saturate(.916*pool+smoothstep(.37,.633,rug));
+ }
+ float2 Nrm=mix(rough*.217+micro*.18,micro*.006+rough*.028,wet);
+ if(!far)Nrm*=.236;
+ float3 r1=waves(coord,far?.649:.195,t,far?1.13:1.08,3.11);
+ float3 r2=waves(coord+float2(1.10,4.32),far?.387:.133,t,1.443,6.64);
+ float3 r3=waves(coord*.919+12.1,far?.446:.262,t,far?1.91:.871,8.13);
+ Nrm+=(r1.xy+r2.xy*.597+r3.xy*.926)*(far?.047:.061);
+ float2 pulse=0;
+ if(!far){
+  pulse=projectedRipple(coord-float2(-.009,-.021),t,.3,.436)
+       +.62*projectedRipple(coord-float2(-.011,-.021),t,.41,.431);
+  Nrm+=pulse*.113;
+  Nrm+=float2(noise2(n,coord*28.+t*.91),noise2(n,coord*31.-t*.79))*.0036;
+ }
+ float3 normal=normalize(float3(Nrm.x,1.,Nrm.y));
+ float3 dir=reflect(-V,normal)*float3(1,-1,1);
+ float2 ref=viewUV(dir,C);
+ float2 delta=(ref-uv);
+ ref=uv+delta*(far?.59:.84);
+ float bias=log2(C.mirror.z/1920.);
+ float lod=(far?1.364:1.613)+bias+.775*abs(speck)+(1.-wet)*(far?2.87:2.11);
+ float3 lit=float3(scene.sample(linearS,ref,level(lod)).rgb);
+ float3 diffuse=float3(scene.sample(linearS,uv,level(7.11+bias)).rgb);
+ float caustic=r1.z+r2.z*.62+r3.z*.813;
+ float edge=saturate(caustic*.83+length(pulse)*.816);
+ float3 light=lit*mix(.48,1.32,grit)+diffuse*(.057+.333*(1.-wet));
+ float grazing=powr(clamp(1.-dot(V,normal),.0,1.),2.5);
+ float bright=far?.12:.317;
+ float3 base=float3(.009,.022,.044);
+ if(far){
+  float band=smoothstep(.56,.98,abs(fract((p.x+.12*p.z)/1.13)-.5)*2.)+0.;
+  float key=abs(fract((p.x+.117*p.z)/.968+.41)-.5)*2;
+  float paint=(1.-smoothstep(.495,.516,key))*(1.-smoothstep(2.99,3.082,abs(p.z-.076)));
+  float chip=1.-smoothstep(.738,.926,noise2(n,coord*72.)*.68+grit*.32);
+  base=mix(base,float3(.119,.173,.208),paint*chip);
+  float dark=smoothstep(.022,.073,abs(coord.x-2.07))*.98+.02;
+  base*=.85+.15*dark;
+  light+=float3(.49,.216,.054)*exp(-abs(coord.x+1.569)*2.)*(.26+1.14*wet)*(1.43-.21*abs(coord.y));
+  light+=float3(.11,.22,.338)*exp(-abs(coord.x-1.848)*1.62)*(.27+.73*wet);
+ }else{
+  light+=float3(.011,.055,.08)*(.478+.427*wet);
+  light+=float3(.13,.019,.007)*exp(-3.6*abs(coord.x+.33))*smoothstep(.49,.92,rug);
+ }
+ base*=mix(.56,1.29,grit);
+ float3 ret=base+light*(bright+.46*grazing)*(.21+.79*wet);
+ ret+=edge*(.071+float3(.141,.186,.239)*wet+diffuse*.56)*(.29+.546*grit)*(far?.487:1.);
+ if(far){
+  float2 q0=coord-float2(C.stage.y,-.293),q1=coord-float2(C.stage.y+.626,.222);
+  ret*=1.-.51*exp(-dot(q0,q0)*5.)-.42*exp(-dot(q1,q1)*9.);
+ }else{
+  float2 local=coord-float2(C.control.y+.034,-.021),hull=coord-float2(C.mirror.y,.126);
+  local*=float2(6.56,12.51);hull*=float2(7.52,14.81);
+  ret*=1.-.67*exp(-dot(local,local)*1.17-max(0.,C.control.z)*14.)-.36*exp(-dot(hull,hull)*2.06);
+ }
+ return max(.0,ret);
+}
+float3 wetStreet(float3 p,float2 uv,float3 V,texture2d<half> n,texture2d<half> scene,constant Lens& C){
+ float puddle=C.relay.y;
+ if(puddle<.00001)return asphalt(p,uv,V,n,scene,C,true);
+ if(puddle>.99999)return asphalt(p,uv,V,n,scene,C,false);
+ return mix(asphalt(p,uv,V,n,scene,C,true),asphalt(p,uv,V,n,scene,C,false),puddle);
+}
+float streaks(float2 uv,texture2d<half> n,constant Lens& C){
+ float t=C.stage.x,acc=0;
+ for(int i=0;i<4;i++){
+  float f=(i+1);
+  float2 p=uv;
+  p.x-=p.y*(.204+.047*f)+.017*t;
+  p*=float2(126.-16.*f,24.-f*1.375);
+  p.y-=t*(36.148+f*4.762);
+  p+=f*123.6;
+  float h=hash(floor(p)),coverage=smoothstep(.63,.831,h);
+  float2 q=fract(p)-.5;q.x+=.54*(h-.68);
+  float W=.0174+f*.0122;
+  float stroke=(1.-smoothstep(.003,W,abs(q.x)))*(1.-smoothstep(.016,.49,abs(q.y)));
+  acc+=coverage*stroke*(.069+.041*f);
+ }
+ return (1.-.44*C.relay.y)*acc;
+}

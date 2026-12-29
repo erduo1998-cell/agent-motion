@@ -1,0 +1,182 @@
+// Optics at the cut. Parameters are driven by the two live cameras and a common 60 Hz shutter.
+// Negative directions move the incoming plane to the opposite side of the stage.
+float3 readPlate(texture2d<half> data,float2 uv){return float3(data.sample(linearS,clamp(uv,0.,1.)).xyz);}
+float2 rotateCoord(float2 p,float a){float2 v=float2(cos(a),sin(a));return float2(dot(p,float2(v.x,-v.y)),dot(p,float2(v.y,v.x)));}
+float3 drift(texture2d<half> cam,float2 uv,float2 slope,float cork,float blur){
+ float3 col=float3(0.);float2 d=float2(.0007)*blur;
+ for(int i=0;i<13;i++){
+  float u=(float(i)-6.)/12.;
+  d=spin(d);
+  col+=readPlate(cam,uv+u*slope+(uv-.5)*u*cork+d*sqrt(float(i)));
+ }
+ return col/13.;
+}
+float3 brassLip(float2 coord,float across,float roll){
+ float line=1.-smoothstep(.045,.128,abs(abs(across)-.681));
+ float inner=1.-smoothstep(.2,.24,abs(across));
+ float inc=clamp((1.-abs(across))*.98,.0,1.);
+ float glint=pow(max(0.,1.-abs(across-.345)*5.),1.7);
+ float3 gold=mix(float3(.226,.105,.042),float3(.98,.731,.39),.29+glint*.31+.39*inc);
+ gold+=.36*pow(max(0.,sin(coord.y*2.69+roll*4.31)),9.);
+ float3 oak=float3(.302,.157,.082)*(.63+.43*inc+.189*noise(float2(coord.x*97.+roll*.27,coord.y*8.)));
+ return mix(oak,gold,max(inner,.74*line));
+}
+fragment half4 contact(Quad q[[stage_in]],constant Set& g[[buffer(0)]],texture2d<half> a[[texture(0)]],texture2d<half> b[[texture(1)]]){
+ int m=int(g.eye.x+.5);
+ float k=g.eye.y;float v=k*k*(3.-2.*k);
+ float amp=g.eye.z;float ori=g.eye.w;
+ float2 uv=q.uv;float2 pivot=g.screen.xy;
+ float2 axis=g.screen.zw;
+ float2 aspect=float2(4./3.,1.);
+ float h=sin(v*3.14159265);h=max(0.,h);
+ float3 cc=0.;
+ if(m==1){
+   // Whip tilt or glance. A 14-degree shutter catches the two shots only during the peak of travel.
+   float al=smoothstep(.321,.679,v);
+   float2 pa=pivot+(uv-pivot)*(1.-.126*amp*h)+axis*amp*(.184*v);
+   float2 pb=pivot+(uv-pivot)*(1.-.126*amp*h)-axis*amp*(.184*(1.-v));
+   float2 d=axis*amp*h*.282;
+   cc=mix(drift(a,pa,d,.04*h,.63*h),drift(b,pb,d,.04*h,.63*h),al);
+ }else if(m==2||m==11){
+   // Adjacent sets on a lateral track. Move the foreground pillar faster than either room.
+   float3 val=float3(0.);
+   for(int i=0;i<15;i++){
+    float at=v+(float(i)-7.)*.0065*h*amp;
+    float front=1.135-1.27*at;
+    float side=ori*(uv.x-.5)+.5;float d=side-front+(uv.y-.5)*.031*h;
+    float offset=(d<0.?at:at-1.)+.061*h*(uv.y-.5);
+    float x=side+offset*.892;
+    float lens=1.-.195*h;
+    float2 tex=(float2(.5+(x-.5)*ori,uv.y)-.5)*lens+.5;
+    float3 c=d<0.?readPlate(a,tex):readPlate(b,tex);
+    float t=d/(m==2?.089:.024);
+    c*=1.-.71*exp(-2.31*abs(t));
+    if(abs(t)<1.)c=brassLip(float2(t,uv.y),t,v)*(m==2?.87:1.);
+    val+=c;
+   }
+   cc=val/15.;
+ }else if(m==3||m==10){
+   // A curved page carries the picture. Its leading edge and cast shadow move together.
+   float3 val=float3(0.);
+   for(int i=0;i<11;i++){
+    float u=v+(float(i)-5.)*.0055*h*amp;
+    float x=uv.x-.5;
+    float lift=.19*h*(x*x*1.7+ori*.485*x);
+    float edge=1.25*u-.115+lift;
+    float d=uv.y-edge;
+    float3 back=readPlate(a,(uv-.5)*(1.-h*.042)+.5+float2(0.,-.082*u));
+    float2 paper=uv;
+    paper.y=m==3?uv.y+1.-edge:uv.y+(1.-u)*.105;
+    if(m==3)paper.y+=.135*u;
+    paper.x+=.052*ori*h*(1.-uv.y);
+    float curl=exp(-abs(d)*25.);
+    paper.y+=.038*h*curl;
+    float3 page=readPlate(b,(paper-.5)*(1.-.075*h)+.5);
+    page*=1.-.22*curl;
+    back*=1.-.63*exp(-d*16.);
+    float3 c=d>0.?back:page;
+    float fold=(m==3?.025:.039)*amp;
+    if(abs(d)<fold){
+     float kf=d/fold;
+     c=float3(.923,.789,.599)*(.835+.078*noise(uv*46)+.079*cos(kf*3.145));
+     if(m==3)c=mix(c,float3(.527,.139,.086),smoothstep(.034,.073,kf)*(1.-smoothstep(.17,.24,kf)));
+     if(m==10)c*=.72+.26*smoothstep(-.24,.73,sin(kf*11.3));
+    }
+    val+=c;
+   }
+   cc=val/11.;
+ }else if(m==4){
+   // Tracking through the central bearing of the balance or the aperture of the camera.
+   float2 centre=mix(pivot,float2(.5,.5),v);
+   float2 r=(uv-centre)*aspect;
+   float theta=atan2(r.y,r.x)+ori*v*.74;
+   float rad=length(r);
+   float push=1.-pow(1.-v,1.45);
+   float radius=1.255*v*v-.041;
+   float lip=(.006+.184*v)*amp;
+   float3 x=drift(a,pivot+(uv-centre)*(1.-.924*push),float2(.0),.364*h,.997*h);
+   float3 y=drift(b,.5+(uv-.5)*(1.-.336*(1.-v)),float2(.0),.064*h,.6*h);
+   float gap=rad-radius;
+   float edge=gap/lip;
+   float brushed=.77+.183*cos(92.*theta+.154*edge);
+   float spec=pow(max(0.,sin(theta*2.17-v+.19)),7.);
+   float3 bezel=mix(float3(.098,.081,.076),float3(.843,.578,.247),.25+.67*spec)*brushed;
+   float3 inset=float3(.091,.079,.066)+float3(.094,.106,.101)*pow(max(0.,cos(edge*27.+.3)),2.);
+   float strip=smoothstep(.04,.093,edge)*(1.-smoothstep(.23,.29,edge))+.85*smoothstep(.738,.78,edge)*(1.-smoothstep(.93,.967,edge));
+   float3 rim=mix(inset,bezel,strip);
+   cc=x*(1.-.54*exp(-max(0.,gap-lip)*22.)*h);
+   cc=mix(cc,rim,1.-smoothstep(.81,1.26,edge));
+   cc=mix(cc,y*(1.-.36*exp(min(.0,gap*21.))*h),1.-smoothstep(-.26,.13,edge));
+ }else if(m==5||m==7){
+   // Glancing light changes focus between two objects at the same depth in the frame.
+   float f=pow(h,1.42);float arc=ori*.082*h;
+   float2 A=pivot+rotateCoord((uv-pivot)*aspect*(1.-.347*amp*f),arc)/aspect;
+   float2 B=g.screen.zw+rotateCoord((uv-g.screen.zw)*aspect*(1.-.151*amp*f),-arc)/aspect;
+   float2 dir=(uv-.5)*.052*f;
+   float3 x=drift(a,A,dir,.187*amp*f,4.17*amp*f);
+   float3 y=drift(b,B,dir,.157*amp*f,2.81*amp*f);
+   float dust=noise(uv*6.+.53*v);
+   float diag=uv.x*ori*.368+.16*uv.y-(.184*ori+.08);
+   float mask=smoothstep(.215,.784,v+diag*.61+.051*(dust-.5));
+   float3 col=mix(x,y,mask);
+   if(m==5){
+    float heat=exp(-abs(v-.49+diag)*7.)*h;
+    col+=float3(.271,.161,.071)*heat*amp;
+   }else col*=1.-.38*f;
+   cc=col;
+ }else if(m==6){
+   // Shoulder of a geared counter opening vertically about a horizontal axis.
+   float3 val=0.;
+   for(int i=0;i<11;i++){
+    float ang=1.570796*(v+.0046*h*(float(i)-5.));
+    float c=cos(ang),s=sin(ang);
+    float y=.5+(uv.y-.5)*ori;
+    float j=y-(.5+.5*(c-s));
+    bool first=j<0.;
+    float scale=first?max(.001,c):max(.001,s);
+    float z=first?(.5-(y-.5+.5*s)/scale):(.5+(y-.5-.5*c)/scale);
+    float tex=first?1.-z:z;
+    float width=1./(1.+.126*s*c*(1.-abs(z-.5)));
+    float2 coord=float2(.5+(uv.x-.5)*width,.5+(tex-.5)*ori);
+    float3 col=first?readPlate(a,coord):readPlate(b,coord);
+    col*=.48+.52*scale;
+    float vj=j/max(.0001,.021*h);
+    if(abs(vj)<1.)col=brassLip(float2(vj,uv.x),vj,v);
+    val+=col;
+   }
+   cc=val/11.;
+ }else if(m==8){
+   // Project the film through a closing slit, then lower the replacement panel into the slot.
+   float y=uv.y-.5-h*(pivot.y-.5);
+   float d=abs(y);
+   float extent=mix(.583,-.0085,smoothstep(0.,.5,min(v,1.-v)));
+   float z=d-extent;
+   float3 scene=v<.5?readPlate(a,.5+(uv-.5)*(1.-.14*h)):readPlate(b,.5+(uv-.5)*(1.-.142*h));
+   float3 slot=float3(.039,.052,.061)+float3(.063,.041,.024)*noise(float2(uv.x*7.,z*128));
+   float lip=smoothstep(-.006,.004,z)*(1.-smoothstep(.019,.037,z));
+   float3 metal=mix(float3(.243,.105,.051),float3(.981,.726,.417),(.5+.44*sin(uv.x*4.+v))*exp(-abs(z-.013)*62.));
+   cc=mix(scene*(1.-.52*h*exp(-abs(z)*29.)),mix(slot,metal,lip),smoothstep(-.017,.0,z));
+ }else if(m==9){
+   // Gate rising with a vellum card. Reveal the following image underneath the material.
+   float z=(uv.y-.50)-(.637-1.292*v)+.122*h*ori*(uv.x-.5)+.099*h*(uv.x-.5)*(uv.x-.5);
+   float3 back=readPlate(b,(uv-.5)*(1.-.048*(1.-v))+.5);
+   float2 pt=uv+float2(-.094*ori*v,.992*v);
+   float3 top=readPlate(a,(pt-.5)*(1.-.061*h)+.5);
+   top*=1.-.067*h;
+   float band=max(0.,1.-abs(z)/.023);
+   float3 edge=float3(.96,.826,.651)*(.811+.118*noise(uv*70.)+.073*sin(z*544.));
+   cc=mix(top,back*(1.-.56*h*exp(-abs(z)*16.)),smoothstep(-.019,.022,z));
+   cc=mix(cc,edge,smoothstep(.076,.651,band));
+ }else if(m==12){
+   float2 pt=(uv-pivot)*aspect;
+   float rev=atan2(pt.y,pt.x)+v*3.141593;
+   float2 dir=normalize(float2(-pt.y,pt.x)+.0001);
+   float blur=.211*h*h;
+   float3 x=drift(a,pivot+rotateCoord(pt,.183*h)/aspect,dir*blur,.08*h,4.*h);
+   float3 y=drift(b,pivot+rotateCoord(pt,-.186*h)/aspect,dir*blur,.08*h,4.*h);
+   float blade=sin(rev*6.);
+   cc=mix(x,y,smoothstep(.26,.74,v+.145*blade));
+   cc*=1.-.361*pow(h,2.)*(.72+.18*blade);
+ }else cc=mix(readPlate(a,uv),readPlate(b,uv),v);
+ return half4(half3(saturate(cc)),1.);
+}

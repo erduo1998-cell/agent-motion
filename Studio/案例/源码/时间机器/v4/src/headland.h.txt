@@ -1,0 +1,140 @@
+// Two wings, a graphite tip and a cream body share the silhouette of the ink
+// on the easel. The wings fold at shoulders and again at their tips.
+void swift(M m,float phase,float lift){
+ Mat white(0xf4e3c5,.73,.007,FABRIC),tip(0x16344b,.64);
+ ell(m,O,v(.051,.049,.141),white,oliveID);
+ ell(m,v(0,.031,.099),v(.045,.043,.06),white);
+ rod(m,v(0,.027,.128),v(0,.018,.193),.018,Mat(0xffb145),coneID);
+ for(int j:{-1,1}){
+  ball(m,v(.035*j,.038,.114),.007,ink,tinyID);
+  ell(m*Ry(-.237*j),v(0,-.002,-.163),v(.029,.01,.101),white,oliveID);
+  M wing=m*T(j*.026,.014,.016)*Rz(j*(.266+.433*lift*sinf(phase)))*Ry(.142*j);
+  ell(wing,v(j*.109,0,0),v(.133,.021,.083),white,oliveID);
+  M second=wing*T(j*.198,0,.014)*Rz(j*(-.389+.328*lift*sinf(phase-.814)))*Ry(.335*j);
+  ell(second,v(j*.102,0,-.007),v(.141,.015,.058),white,oliveID);
+  ell(second*Ry(.11*j),v(j*.214,0,.019),v(.119,.012,.032),tip,oliveID);
+ }
+}
+void cove(float s,int k){
+ // A continuous quayside below the wooden deck. A second level appears
+ // only when the camera backs well past the edge of the terrace.
+ Mat stucco(0xffdfa6,.65,0,STONE);
+ block(Id,v(0,-1.038,0),v(7.161,1.835,7.171),stucco,.045);
+ block(Id,v(0,-.134,0),v(7.266,.131,7.219),walnut,.022);
+ block(Id,v(0,-.195,0),v(7.279,.026,7.241),brass,.004);
+ for(int i:{-1,1}){
+  M side=T(3.592*i,-.732,0)*Ry(PI*.5*i);
+  for(int j=-2;j<=2;j++){
+   M cabin=side*T(1.242*j,-.091,0);
+   block(cabin,O,v(.99,.981,.048),teal,.036);
+   for(int k:{-1,1})block(cabin,v(.215*k,0,.028),v(.393,.801,.021),Mat(0x924528,.39,.29,GLAZE,.383),.021);
+   block(cabin,v(0,-.514,0),v(1.13,.085,.31),ivory,.012);
+  }
+  for(int j=0;j<11;j++){
+   M end=T(3.541*i,0,-2.331+j*.579);
+   cyl(end,Y*.387,.024,.774,night);
+   cyl(end,Y*.75,.047,.061,brass);
+  }
+  block(Id,v(3.541*i,.769,.559),v(.057,.049,5.907),walnut,.009);
+  for(int j=0;j<2;j++)rod(Id,v(3.541*i,.234+.252*j,-2.34),v(3.541*i,.234+.252*j,3.454),.008,chrome);
+ }
+ for(int i=-4;i<=4;i++){
+  M box=T(i*.733,-.833,3.604);
+  block(box,O,v(.558,.934,.046),teal,.014);
+  block(box,Z*.032,v(.468,.799,.021),Mat(0xdf9759,.31,.31,GLAZE,.327),.019);
+  block(box,Z*.052,v(.032,.829,.032),walnut);
+  block(box,Z*.052,v(.49,.041,.034),walnut);
+ }
+ // Light catching on the water and a train heading along the shore are
+ // visible in the upper third of the final pull. The train is continuous.
+ float at=k==13?65.539f:k==19?114.916f:293.864f;
+ float elapsed=s-at;
+ M bridge=T(0,-.406,-7.24)*Ry(.085);
+ fastTrain(bridge*T(1.433+elapsed*2.32,.113,.0),s,5);
+ for(int i=0;i<4;i++){
+  float x=-1.238+elapsed*(1.08+.014*i)+1.995*i;
+  float y=2.277+.264*i+.202*sinf(1.655*elapsed+i*3.7);
+  float z=-4.493-.974*i+.221*sinf(.755*elapsed+2.43*i);
+  float flap=sin(elapsed*1.33+3.19*i);
+  V p=v(x,y,z);
+  swift(T(p)*Ry(1.358+.175*sinf(elapsed+i))*Rz(.173*flap)*Rx(.054*flap)*S(.761-.058*i),elapsed*6.387+i*2.473,max(0.f,flap));
+ }
+ // Pots on the side of the deck enter at different depths. Leave the
+ // brush and screen centre clear.
+ for(int i=0;i<4;i++){
+  M h=T(-3.073+.042*i,0,2.782-.522*i);
+  float scale=2.233-.141*i;
+  pot(h*S(scale),s,31+74*i);
+ }
+ // The same fifteen dated notebooks that accumulated in the preceding shot.
+ if(k==45){
+  M chest=T(1.887,.003,1.096)*Ry(-.277);
+  block(chest,v(0,.215,0),v(.94,.43,.462),teal,.01);
+  block(chest,v(0,.435,0),v(.981,.041,.51),walnut,.01);
+  for(int j=-1;j<=1;j++){
+   block(chest,v(.302*j,.237,.234),v(.294,.307,.013),oak,.012);
+   block(chest,v(.302*j,.264,.248),v(.077,.021,.017),brass,.004);
+  }
+  M row=chest*T(-.264,.456,.013)*S(1.414);
+  for(int i=0;i<15;i++){
+   M b=row*T(.032*i,.171,0);
+   block(b,O,v(.031,.342,.191),spine(i+1),.003);
+   for(int j:{-1,1})block(b,v(0,.143*j,.097),v(.031,.008,.009),bright);
+   label(b,numID[i],v(0,.073,.097),.026,vanilla);
+  }
+ }
+ // Brush jar, spares and paint on the artist's left.
+ M box=T(-1.802,0,.662)*Ry(.148);
+ for(int j:{-1,1})for(int a:{-1,1})beam(box,v(j*.264,0,.153*a),v(j*.223,.568,.141*a),.036,.038,oak,.003);
+ block(box,Y*.575,v(.639,.058,.436),oak,.014);
+ block(box,Y*.115,v(.518,.022,.303),walnut,.005);
+ for(int i=0;i<3;i++)bindBook(box*T(0,.128+.034*i,0)*Ry(.021*i),spine(7-i),.365,.233,.032,i==2?L::ART:-1);
+ M jar=box*T(-.129,.604,.016);
+ cyl(jar,Y*.108,.099,.214,teal);ring(jar,Y*.217,.098,.006,brass);
+ cyl(jar,Y*.216,.093,.004,night);
+ for(int i=0;i<6;i++){
+  M pen=jar*Ry(i*2.394)*T(0,.13,.026)*Rx(.169+.044*i);
+  rod(pen,O,Y*.276,.009,walnut);
+  rod(pen,Y*.266,Y*.301,.011,brass);
+  rod(pen,Y*.301,Y*.344,.011,spine(5-i),coneID);
+ }
+ for(int j=0;j<2;j++)for(int i=0;i<3;i++){
+  M paint=box*T(.058+.09*i,.604,-.036+j*.098);
+  cyl(paint,Y*.052,.039,.104,spine(1+3*j+i));
+  cyl(paint,Y*.108,.041,.015,brass);
+  cyl(paint,Y*.055,.04,.034,ivory);
+ }
+}
+void darkSide(float s){
+ // The last two sliding highlights are the first two bays of the corridor
+ // beyond the picture. All this trim is behind the lens until it clears the window.
+ M floor=T(0,-.114,4.506);
+ block(floor,v(0,.061,4.82),v(5.219,.091,9.846),Mat(0x1b202b,.48,.06,FLOOR));
+ for(int j:{-1,1}){
+  for(int i=0;i<5;i++){
+   M z=floor*T(2.518*j,.107,1.096+1.817*i)*Ry(-PI*.5*j);
+   block(z,v(0,1.783,-.14),v(1.819,3.931,.231),night);
+   block(z,v(0,1.154,-.016),v(1.158,2.31,.047),wood(0x221824),.012);
+   block(z,v(0,1.683,.052),v(1.021,.816,.042),teal,.018);
+   for(int side:{-1,1}){
+    block(z,v(.638*side,1.17,.022),v(.094,2.378,.164),walnut,.012);
+    block(z,v(.72*side,1.423,.011),v(.016,2.851,.016),lamp(0x80dfff,.082+.116*(1-e(116.718+i*.29,117.69+i*.29,s))));
+   }
+   block(z,v(0,2.371,.043),v(1.361,.068,.197),teal);
+   block(z,v(0,1.014,.03),v(.819,.017,.139),brass);
+   ball(z,v(j*.415,1.095,.046),.039,brass);
+   block(z,v(0,.004,1.149),v(1.814,.004,.016),oldBrass);
+   block(z,v(.876,.003,1.174),v(.013,.004,2.595),lamp(0x8bd9ed,.243));
+  }
+ }
+ for(int i=0;i<7;i++){
+  M z=floor*T(0,3.538,.425+i*1.374);
+  block(z,O,v(5.329,.167,.161),night);
+  block(z,v(0,-.092,0),v(1.956,.034,.038),lamp(0x8bd9ed,.481));
+  block(z,v(0,.167,0),v(5.431,.213,1.423),night);
+ }
+ float through=e(114.4,117.34,s);
+ C.haze=mix(C.haze,rgb(0x1b2936)*.677f,through);
+ C.ambient*=1-.65*through;C.rim*=1-.361*through;
+ C.bulb(1,v(.19,2.113,6.724),0x5088c7,1.773*through,2.824);
+}

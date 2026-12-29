@@ -1,0 +1,22 @@
+"""Read the saved project's actual strips into a short sample. The operator writes asynchronously."""
+from pathlib import Path
+import time,os,bpy
+R=Path(__file__).resolve().parents[1]
+def print_audio(sc,mode='preview',frames=581):
+ sc.use_preview_range=False
+ sc.frame_start=1;sc.frame_end=frames;sc.frame_set(1)
+ dest=R/'review'/('editor-'+mode+'.wav')
+ q=R/'review'/('listen-'+str(os.getpid())+'-'+mode+'.wav')
+ if mode=='stems':
+  for i in sc.sequence_editor.strips:
+   if i.type=='SOUND':i.mute=i.channel==6
+  sc.frame_set(1)
+ assert bpy.ops.sound.mixdown(filepath=str(q),container='WAV',codec='PCM',format='F32',split_channels=False,accuracy=128,check_existing=False)=={'FINISHED'}
+ for j in range(420):
+  if q.is_file() and q.stat().st_size>=frames*1600*8 and int.from_bytes(q.open('rb').read(8)[4:8],'little')==q.stat().st_size-8:
+   os.replace(q,dest);print('complete',dest);return
+  time.sleep(.05)
+ raise ValueError('audition file incomplete')
+if __name__=='__main__':
+ bpy.ops.wm.open_mainfile(filepath=str(R/'登月-v4-剪辑.blend'),load_ui=True,use_scripts=False)
+ print_audio(bpy.context.scene,'stems')

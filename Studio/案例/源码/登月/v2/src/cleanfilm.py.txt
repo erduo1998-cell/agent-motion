@@ -1,0 +1,32 @@
+"""项目本机既有 Demucs，仅移除原片中的旧配乐。保留原始样本及声画位置。"""
+from pathlib import Path
+import random, os, torch, numpy as np, soundfile as sf
+from demucs.pretrained import get_model
+from demucs.apply import apply_model
+from torchaudio.functional import resample
+def resample_poly(a,to,fr):return resample(torch.as_tensor(a),fr,to,lowpass_filter_width=64,rolloff=.9475937167399596,resampling_method='sinc_interp_kaiser',beta=14.769656459379492).numpy()
+import json
+os.chdir(Path(__file__).resolve().parents[1])
+src=Path('media/film/input/voice.wav')
+dev="cpu"
+torch.set_num_threads(6);torch.manual_seed(1969);random.seed(1969)
+model=get_model('htdemucs').eval().to(dev)
+fs=model.samplerate
+mono,sr=sf.read(src,dtype='float32');assert sr==48000
+a=resample_poly(mono,fs,48000)
+v=torch.from_numpy(np.stack([a,a],axis=0));avg=v.mean(0)
+z=(v-avg.mean())/avg.std()
+with torch.no_grad():
+ separated=apply_model(model,z[None],device=dev,shifts=3,split=True,overlap=.5,progress=False)[0]
+ separated=separated*avg.std()+avg.mean()
+b=separated[model.sources.index('vocals')].mean(0).cpu().numpy()
+x=resample_poly(b,48000,fs)[:len(mono)]
+m=Path('media/record')
+sf.write(m/'登月对白.wav',x,sr,subtype='FLOAT')
+sf.write(m/'登月旧底-核听.wav',mono-x,sr,subtype='FLOAT')
+test=[]
+for p,q in [(0,4),(4,10),(10,18),(18,22),(22,24.4)]:
+ sl=slice(round(p*sr),round(q*sr));aa=x[sl];bb=mono[sl];r=np.fft.irfft(np.fft.rfft(aa)*np.fft.rfft(bb).conj())
+ test.append([p,q,int((np.argmax(r)+len(bb)//2)%len(bb)-len(bb)//2),float(np.corrcoef(aa,bb)[0,1])])
+Path('review/分离-原片.json').write_text(json.dumps(test,indent=2))
+print(test)

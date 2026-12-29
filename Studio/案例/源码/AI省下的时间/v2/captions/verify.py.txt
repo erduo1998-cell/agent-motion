@@ -1,0 +1,56 @@
+"""从定剪母带、原始角色点位与实存的透明 PNG 独立反核 v2。"""
+import json, hashlib, csv, math, re
+from pathlib import Path
+import numpy as np
+import soundfile as sf
+from PIL import Image
+base=Path(__file__).resolve().parent
+read=lambda q:json.loads((base/q).read_text())
+digest=lambda p:hashlib.sha256((base/p).read_bytes()).hexdigest()
+cue,layout,report=map(read,['cues.json','旁白区间.json','检查.json'])
+mapping=read('../edit/时间映射.json')
+fps=mapping['fps']; sr=mapping['sr']; size=sr//fps
+n=mapping['frames']
+x,s=sf.read(base/'../mix/voice.wav',dtype='float32')
+assert len(x)==n*size and s==sr
+mask=np.zeros(n,dtype=np.int8)
+for i,(c,meta) in enumerate(zip(cue,report['pngs']),1):
+    assert i==meta['id'] and digest(c['png'])==meta['hash']
+    mask[c['start']:c['end']]+=1
+    with Image.open(base/c['png']) as layer:
+        assert layer.mode=='RGBA' and layer.size==(3840,384)
+        assert tuple(meta['bbox'])==layer.getchannel('A').getbbox()
+assert mask.max()==1
+assert len(cue)==len(report['pngs'])
+assert n==len(mask) and int(mask.sum())==report['voice_frames']
+for seg in mapping['segments']:
+    a=seg['film'][1]; b=a+seg['after']
+    if b>a:
+        assert not x[a:b].any()
+        assert not mask[a//size:math.ceil(b/size)].any()
+def position(k):
+    return round(k/mapping['speaker_speed'])+sum(seg['after'] for seg in mapping['segments'] if seg['source'][1]<=k)
+def clean(q):return re.sub('[^A-Za-z0-9一-鿿]','',q)
+with (base/'../source/角色切点.csv').open(encoding='utf-8-sig') as f:
+    original=list(csv.reader(f))[1:]
+assert len(original)==71
+detail=[]
+for r in original:
+    i,role=int(r[0]),r[1]
+    start,end=[position(int(k)) for k in r[-2:]]
+    a,b=round(start/size),round(end/size)
+    if role=='旁白':
+        assert mask[a:b].all()
+        paired=[c['zh'] for c in cue if c['start']>=a and c['start']<b]
+        assert clean(''.join(paired))==clean(r[4])
+    else:
+        assert not mask[start//size:math.ceil(end/size)].any()
+    if 34<=i<=40:
+        detail.append(dict(id=i,role=role,begin=a,end=b,caption_frames=int(mask[a:b].sum()),peak_db=round(20*math.log10(np.abs(x[start:end]).max()),2)))
+assert max(m['en_rate'] for m in read('行宽与读速.json') if m['zh'] not in ['你问他','他说'])<=18.5
+assert max(m['zh_rate'] for m in read('行宽与读速.json'))<=10
+full=' '.join(i['en'] for i in cue)
+assert all(v in full for v in ('eight hours a day','20,000 yuan a month','eight-hour days','20,000 to 80,000','20,000 a month','two hours a day','60,000 went each month','two hours','four days\' work in one day','11 a.m. every day','at eleven','after lunch'))
+summary=dict(rows=len(original),narrated=sum(i[1]=='旁白' for i in original),dialogue=sum(i[1]!='旁白' for i in original),cue_count=len(cue),frames=n,covered=int(mask.sum()),blank=int((1-mask).sum()),added_pauses=len(layout['added_pauses']),checks=detail,sha256={k:digest(k) for k in ['../mix/voice.wav','../edit/时间映射.json','../edit/实声.json','../source/角色切点.csv','cues.json','SRT/中英.srt','SRT/中文.srt','SRT/英文.srt']})
+(base/'旁白复查.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n')
+print(json.dumps(summary,ensure_ascii=False,indent=2))

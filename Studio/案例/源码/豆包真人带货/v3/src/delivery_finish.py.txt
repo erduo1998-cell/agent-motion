@@ -1,0 +1,25 @@
+"""Signal Rec.709 VUI to players unambiguously, keeping picture and sound packets intact."""
+from pack import *
+def fingerprint(p):
+ return subprocess.check_output(['ffmpeg','-nostdin','-v','error','-i',str(p),'-map','0','-c','copy','-f','streamhash','-hash','SHA256','-']).decode().strip()
+def tags(path):
+ out=Path('edit')/(path.stem+'-vui.mp4')
+ before=ra.streams(path)
+ old=fingerprint(path)
+ if all(before[0].get(k)=='bt709' for k in ('color_primaries','color_transfer','color_space')):return
+ run(['-i',path,'-map','0','-c','copy','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0','-color_primaries:v','bt709','-color_trc:v','bt709','-colorspace:v','bt709','-video_track_timescale',F,'-movie_timescale',S,'-movflags','+faststart+write_colr',out])
+ after=ra.streams(out)
+ assert all(after[0].get(k)=='bt709' for k in ('color_primaries','color_transfer','color_space'))
+ assert all(a[k]==b[k] for a,b in zip(before,after) for k in ['start_pts','duration_ts','nb_frames','time_base'])
+ new=fingerprint(out)
+ assert old.splitlines()[-1]==new.splitlines()[-1]
+ print(path,old==new,old,new)
+ if old!=new:
+  # Verify the coded slices (excluding container and sequence headers).
+  def payload(f):
+   return subprocess.check_output(['ffmpeg','-v','error','-nostdin','-i',str(f),'-map','0:v:0','-c:v','copy','-bsf:v','filter_units=pass_types=1-5','-f','hash','-hash','SHA256','-']).decode().strip()
+  assert payload(out)==payload(path)
+ save(Path('review')/('VUI-'+path.stem+'.json'),dict(before=old,after=new,slices_equal=True))
+ out.replace(path)
+if __name__=='__main__':
+ tags(mainfile);tags(cleanfile);tags(d/'开场与走秀-29秒.mp4')

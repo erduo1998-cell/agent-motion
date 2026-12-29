@@ -1,0 +1,28 @@
+from pathlib import Path
+import sys,os,json
+root=Path(__file__).resolve().parents[1]
+target=sys.argv[1]
+base=root.parent/target
+os.environ['DOUBAO_LOCAL_ONLY']='1'
+sys.path.insert(0,str(base/'src'))
+from wordlist import *
+from show import shots
+for mod in (studio,opening,photo,first,desktop,boards,last):mod.raw=mod.action=mod.still=mod.frame=dummy
+class Audit(Dummy):
+ def __init__(self):
+  super().__init__();self.spans={}
+ def add(self,key):
+  v=self.spans.setdefault(str(key),[])
+  if not v or v[-1][1]<self.tick:v.append([self.tick,self.tick+1])
+  else:v[-1][1]=self.tick+1
+ def img(self,tx,x,y,w=None,h=None,r=0,a=1,**kw):
+  if isinstance(tx,(str,Path)) and a*self.alpha>=.0003:self.add(str(tx))
+ def txt(self,words,x,y,size,c=INK,key='pm',a=1,*args,**kw):
+  if '豆包' in words and a*self.alpha>=.0003:self.add('字形/'+words)
+p=Audit()
+for i in range(14160):
+ p.begin(i/48);p.tick=i
+ shots(p,p.t,p.t)
+save(root/'review'/('图层逐帧-'+target+'.json'),p.spans)
+print({k:v for k,v in p.spans.items() if 'logo' in k or '豆包' in k},len(p.spans))
+assert ('art/logo.png' in p.spans)==(target=='v3')

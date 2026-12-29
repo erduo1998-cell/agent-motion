@@ -1,0 +1,150 @@
+#define FILM_CHECK
+// Probe geometry just in front of and intersecting the film camera.
+// Match local vertex positions in stage.metal, including rounded boxes and toruses.
+#include "engine.h"
+#include "scenes.h"
+static FILE *nearFile;
+struct Bounds{V maxRad=O;};
+vector<Bounds> bounds;
+V vertexAt(unsigned index,const Draw& obj,V dim){
+ Vertex a=vertices[index];V p=a.p.xyz;
+ if(obj.shape.x==1)p+=(a.n.xyz-v(copysignf(1,p.x),copysignf(1,p.y),copysignf(1,p.z)))*obj.shape.y/dim;
+ if(obj.shape.x==2)p+=a.n.xyz*obj.shape.y;
+ return p;
+}
+float nearDist(V a,V b,V c,float tx,float ty,float depth){
+ V poly[16],scratch[16];poly[0]=a;poly[1]=b;poly[2]=c;int n=3;
+ for(V normal:{v(0,0,-1),v(-1,0,-tx),v(1,0,-tx),v(0,1,-ty),v(0,-1,-ty)}){
+  int m=0;
+  for(int i=0;i<n;i++){
+   V l=poly[i],r=poly[(i+1)%n];
+   float dl=dot(l,normal),dr=dot(r,normal);
+   if(dl>=0)scratch[m++]=l;
+   if((dl<0)!=(dr<0))scratch[m++]=mix(l,r,dl/(dl-dr));
+  }
+  if(!m)return 999;
+  n=m;for(int i=0;i<m;i++)poly[i]=scratch[i];
+ }
+ float dist=999;
+ for(int i=0;i<n;i++)dist=min(dist,-poly[i].z);
+ return dist;
+}
+void test(int k){
+ float tx=tanf(C.lens*deg*.5f)*4/3,ty=tx*.75;
+ float reach=C.near*2.2f;float radius=reach*sqrtf(1+tx*tx+ty*ty);
+ M cam=simd_inverse(look(C.eye,C.target,C.cameraUp,C.roll));
+ for(int id=0;id<int(shapes.size());id++){
+  const Shape& sh=shapes[id];if(sh.instances.empty())continue;
+  for(auto& obj:sh.instances){
+   V dims=v(obj.x.w,obj.y.w,obj.z.w),ext=bounds[id].maxRad;
+   if(obj.shape.x==2)ext+=ONE*obj.shape.y;
+   if(length(C.eye-pt(obj.model))>radius+dot(ext,dims))continue;
+   M inv=simd_inverse(obj.model);
+   V q=simd_abs(pt(inv,C.eye))-ext;
+   if(q.x>radius*length(v(inv.columns[0].x,inv.columns[1].x,inv.columns[2].x))||
+      q.y>radius*length(v(inv.columns[0].y,inv.columns[1].y,inv.columns[2].y))||
+      q.z>radius*length(v(inv.columns[0].z,inv.columns[1].z,inv.columns[2].z)))continue;
+   M m=cam*obj.model;float nearest=999;
+   for(unsigned i=sh.offset;i<sh.offset+sh.count;i+=3){
+    V a=pt(m,vertexAt(indices[i],obj,dims)),b=pt(m,vertexAt(indices[i+1],obj,dims)),c=pt(m,vertexAt(indices[i+2],obj,dims));
+    if(min(min(-a.z,-b.z),-c.z)>reach||max(max(-a.z,-b.z),-c.z)<0)continue;
+    nearest=min(nearest,nearDist(a,b,c,tx,ty,reach));
+   }
+   if(nearest<=reach)fprintf(nearFile,"%s\t%d\t%d\t%d\t%d\t%.5f\t%.5f\t%.4f\n","current",frameIndex,k,id,int(obj.surf.z),nearest,C.near,nearest/C.near);
+  }
+ }
+}
+static long objects=0,errors=0;
+void finiteTest(void* p,size_t bytes){
+ auto a=(uint32_t*)p;
+ for(size_t j=0;j<bytes/4;j++)if((a[j]&0x7f800000)==0x7f800000){
+  if(++errors<20)std::cerr<<frameIndex<<" : invalid component "<<j<<"\n";
+  return;
+ }
+}
+struct Note {string key; M m; float size;};
+static vector<Note> notes;
+void witness(const char* key,M m,float size){notes.push_back({key,m,size});}
+// Local surface checks share all displayed meshes with the Metal path.
+struct Tests{M inv; V half; int k; const char *label;};
+static vector<Tests> regions;
+static std::map<string,std::pair<float,float>> survey;
+void inspectPart(const char* label,M rel,V half,int kind){
+ if(!label){regions.clear();return;}
+ regions.push_back({simd_inverse(rel),half,kind,label});
+}
+void samplePart(int id,const Draw& d){
+ if(regions.empty())return;
+ auto& shape=shapes[id];auto first=indices[shape.offset];unsigned last=first;
+ for(unsigned j=shape.offset;j<shape.offset+shape.count;j++)last=max(last,indices[j]);
+ for(auto& g:regions){
+  auto inv=g.inv*d.model;auto dim=v(d.x.w,d.y.w,d.z.w);float mn=999,mx=-999;
+  for(unsigned i=first;i<=last;i++){
+   V p=pt(inv,vertexAt(i,d,dim));
+   float r=0;
+   if(g.k==1){ // cylinder about X, with two wider end caps
+    float y=sqrtf(p.y*p.y+p.z*p.z); float x=fabsf(p.x);
+    r=min(max(y-.052f,x-.0935f),max(y-.056f,fabsf(x-.091f)-.008f));
+   }else if(g.k==2){ // exact superelliptic mouse surface
+    float rad=powf(fabs(p.x/.087f),2.6f)+powf(fabs(p.z/.147f),2.6f);
+    if(rad>1)continue;
+    r=p.y-Studio::backHeight(p.x,p.z);
+   }else if(g.k==3)r=p.z;
+   else if(g.k==4)r=(length(p/g.half)-1)*simd_reduce_min(g.half);
+   else{
+    V q=simd_abs(p)-g.half;r=simd_reduce_max(q);
+    if(r>0) r=length(simd_max(O,q));
+   }
+   mn=min(mn,r);mx=max(mx,r);
+  }
+  if(mn>=999)continue;
+  if(mn<-.001 && getenv("DETAIL_CONTACT")){
+   V loc=pt(inv);
+   fprintf(stderr,"at %d %s mesh %d (%.3f %.3f %.3f) center %.3f %.3f %.3f d%.4f\n",frameIndex,g.label,id,dim.x,dim.y,dim.z,loc.x,loc.y,loc.z,mn);
+  }
+  auto b=survey.emplace(g.label,std::make_pair(mn,mx)).first;
+  b->second.first=min(b->second.first,mn);b->second.second=max(b->second.second,mx);
+ }
+}
+int main(int argc,char** argv){
+ initGeo();initAssets();bounds.resize(shapes.size());
+ for(int id=0;id<int(shapes.size());id++){
+  auto& shape=shapes[id];
+  for(unsigned j=shape.offset;j<shape.offset+shape.count;j++)
+   bounds[id].maxRad=simd_max(bounds[id].maxRad,simd_abs(vertices[indices[j]].p.xyz));
+ }
+ string name=argc>1?argv[1]:"check";
+ auto path=[&](string file){return fopen(("qa/poses/"+name+"."+file+".tsv").c_str(),"w");};
+ FILE* touch=path("skin");
+ fprintf(touch,"frame\tscene\tcontact\tmin\tmax\n");nearFile=path("near");FILE *track=path("world"),*front=path("camera");
+ fprintf(nearFile,"pass\tframe\tscene\tmesh\tmaterial\tdepth\tnear\tratio\n");
+ fprintf(front,"frame\tscene\tobjects\tfocus\tlens\tnear\teyex\teyey\teyez\n");
+ fprintf(track,"frame\tscene\tid\tprojx\tprojy\tdepth\tw\th\tsize\tax\tay\taz\tbx\tby\tbz\tcx\tcy\tcz\tx\ty\tz\n");
+ int begin=argc>2?atoi(argv[2]):0,last=argc>3?atoi(argv[3]):totalFrames;
+ int passes=0,peak=0;
+ for(int f=begin;f<last;f++){
+  frameIndex=f;t=storyTime(f);auto q=sequence(t);
+  for(int j=0;j<(q.from==q.to?1:2);j++){
+   int k=j?q.to:q.from;C=Config();notes.clear();survey.clear();regions.clear();for(auto& r:shapes)r.instances.clear();prepareScene(k,t);
+   auto a=globals(3840,2880,t);finiteTest(&a,sizeof(a));int n=0;
+   for(auto& g:shapes){
+    finiteTest(g.instances.data(),sizeof(Draw)*g.instances.size());n+=g.instances.size();
+   }
+   objects+=n;peak=max(peak,n);passes++;
+   if(n>=60000||a.eye.w<=0||a.forward.w<.003||n==0)errors++;
+   test(k);
+   for(auto& rec:survey)fprintf(touch,"%d\t%d\t%s\t%.7f\t%.7f\n",f,k,rec.first.c_str(),rec.second.first,rec.second.second);
+   if(!regions.empty())errors++;
+   fprintf(front,"%d\t%d\t%d\t%.5f\t%.5f\t%.5f\t%.7f\t%.7f\t%.7f\n",f,k,n,a.eye.w,C.lens,C.near,C.eye.x,C.eye.y,C.eye.z);
+   for(auto& el:notes){
+    M m=el.m;float s=el.size;V p=pt(m);V4 r=a.VP*w(p,1);
+    V4 left=a.VP*w(pt(m,-X*(s*.5)),1),right=a.VP*w(pt(m,X*(s*.5)),1);
+    V4 up=a.VP*w(pt(m,Y*(s*.5)),1),low=a.VP*w(pt(m,-Y*(s*.5)),1);
+    fprintf(track,"%d\t%d\t%s\t%.6f\t%.6f\t%.6f\t%.6f\t%.6f\t%.6f",f,k,el.key.c_str(),.5f+.5f*r.x/r.w,.5f-.5f*r.y/r.w,r.w,.5f*fabsf(right.x/right.w-left.x/left.w),.5f*fabsf(up.y/up.w-low.y/low.w),s);
+    for(int col=0;col<4;col++)fprintf(track,"\t%.7f\t%.7f\t%.7f",m.columns[col].x,m.columns[col].y,m.columns[col].z);fprintf(track,"\n");
+   }
+  }
+ }
+ fprintf(stderr,"frames %d..%d / %d image times, %d scene passes, %ld instances; peak %d / 60000, errors %ld\n",begin,last-1,last-begin,passes,objects,peak,errors);
+ return errors>0;
+}

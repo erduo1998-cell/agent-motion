@@ -1,0 +1,214 @@
+"""Two apartment sets and the rain room; millwork, furniture, small props."""
+from stage import *
+from people import GOLD,IVORY
+import random
+from PIL import Image,ImageDraw,ImageFont
+BRASS=dict(rough=.29,metal=.66)
+WALNUT='80432e'
+OAK='aa6035'
+MINT='618777'
+BLUE='174651'
+INK='202032'
+PAPER='f5dcaa'
+RED='ad3825'
+LEAF='477e50'
+PEAR='8aad4d'
+DARK='352021'
+WOOD=dict(kind=1,rate=1.,rough=.53)
+def planks(p,m,xs,ye,zs,c):
+ p.box(m,(xs,ye,zs),c,.026,seg=3,**WOOD)
+def carp(p,m,r,h,c):
+ p.disk(m,r,h,c,b=.16,detail=32,**BRASS)
+def vase(p,m,c,empty=False):
+ prof=[(0.,.0),(.131,.0),(.161,.02),(.189,.056),(.219,.188),(.212,.244),(.18,.302),(.128,.347),(.108,.38),(.10,.45),(.124,.454),(.121,.494),(.096,.49),(.082,.46),(.075,.42)]
+ p.item(p.mesh('vase',revolve,prof),m,c,rough=.28)
+ p.disk(m@T(0,.451,0),.078,.016,DARK)
+ if not empty:
+  for j in range(3):
+   a=m@RY(122*j+15)
+   x=.23+.09*cos(j*2)
+   p.rod((0,.44,0),(x,.903,.1),.008,'476e49',a,detail=10)
+   p.ell(a@T(x,.92,.1)@RZ(15),(.085,.1,.084),['f39a37','fbda82','ed6e33'][j],detail=16)
+   p.ell(a@T(.065,.68,.157)@RX(47),(.054,.142,.034),LEAF,detail=14)
+def plant(p,m,clr='bf5933',light=False):
+ p.disk(m@T(0,.162,0),.204,.343,clr,top=1.23,b=.125,rough=.53)
+ p.disk(m@T(0,.321,0),.264,.09,clr,rough=.39)
+ p.disk(m@T(0,.372,0),.235,.018,'372223')
+ for j in range(10):
+  n=m@RY(j*137.5)@T(.025,.335,0.)@RZ(-29-37*sin(j*1.87))
+  h=.58+.165*cos(2*j)
+  p.rod((0,0,0),(0,h,0),.010,'30633b',n,detail=10)
+  k=n@T(.0,h*.779,0)@RY(j*40.)@RZ(-15)
+  p.ell(k,(.12,.287,.051),['235b3d','4a7c4c','375e41','739049','2e6b43'][j%5],taper=-.24,rough=.61,detail=18,em=.09 if light else .015)
+  p.ell(k@T(0,-.058,.050),(.006,.200,.005),'709a38',detail=10)
+def book(p,m,w,h,d,c):
+ p.box(m@T(0.,h*.5,-d*.5),(w,h,d),c,.017,seg=2,kind=5,rate=135)
+ p.box(m@T(.0,h*.497,-.513*d),(w*.82,h*.945,d*.914),'edd7a9',.007,seg=1)
+ for y in (.13,.19,.83):
+  p.box(m@T(0.,h*y,.001),(w*.90,.013,.008),'dab265',.003,seg=2,metal=.52,rough=.42)
+def books(p,m,count,seed=20):
+ gen=random.Random(seed)
+ palette=['c56b37','184654','4e7e72','ddae69','923d31','5e2c34','40505e','bb4227','85754a','697644']
+ x=0
+ for k in range(count):
+  w=gen.uniform(.094,.177);h=gen.uniform(.51,.774);d=gen.uniform(.379,.449)
+  book(p,m@T(x+w/2,0.,gen.uniform(.00,.052))@RZ(-11 if k==count-1 else 0),w,h,d,palette[gen.randrange(len(palette))]);x+=w+.011
+def case(p,m,id):
+ # fitted bookcase, gold keyholes and inset panelled doors
+ carc=['783a2a','123f43'][id];trim=['9c5532','205954'][id]
+ p.box(m@T(0,1.52,-.17),(2.015,3.03,.248),carc,.031,kind=10)
+ for s in [-1,1]:
+  p.box(m@T(.976*s,1.55,.138),(.121,3.10,.689),trim,.021,kind=10)
+  side=m@T(.447*s,.527,.48)
+  p.box(side,(.877,.876,.1),trim,.027,kind=10)
+  p.box(side@T(0,0,.046),(.719,.709,.056),carc,.034,kind=10)
+  p.box(side@T(0,0,.075),(.641,.63,.025),trim,.012,kind=10)
+  carp(p,side@T(-s*.302,.069,.138)@RX(90),.038,.119,GOLD)
+ for y in [.07,1.,2.,3.05]:
+  p.box(m@T(0.,y,.135),(2.14,.109,.792),trim,.025,kind=1)
+  p.box(m@T(0.,y+.022,.532),(2.09,.016,.009),'bc823b',.004,**BRASS)
+ books(p,m@T(-.866,1.059,.428),8,13+id)
+ vase(p,m@T(.61,1.058,.205)@S(.884),'dd7435')
+ books(p,m@T(.11,2.055,.412),4,23+id)
+ plant(p,m@T(-.527,3.116,.16)@S(.929),'e89c4b',True)
+ # two stacked archival boxes
+ for j in range(2):
+  n=m@T(.42,3.23+.226*j,.19)@RY(j*4)
+  p.box(n,(.687,.207,.522),['933728','dec08c'][j],.031,kind=5,rate=90)
+  p.box(n@T(0,.078,0),(.714,.062,.553),['b64e2d','b08c65'][j],.012)
+  p.box(n@T(0,-.018,.264),(.234,.085,.018),GOLD,.009,seg=3,**BRASS)
+  p.box(n@T(0,-.018,.277),(.176,.052,.007),'ede0b9',.003,seg=2)
+def lamp(p,m,on=1.,cloth=False):
+ # turned base, brass fixture, pleated linen shade
+ p.disk(m@T(0,.03,0),.316,.077,WALNUT,b=.23)
+ carp(p,m@T(0,.083,0),.247,.052,GOLD)
+ carp(p,m@T(0,.63,0),.037,1.122,'ad682d')
+ for i in [0,.17,.3]:
+  p.ell(m@T(0,.229+i,0),(.109,.174,.109),'276261',rough=.26)
+ p.ell(m@T(0,1.222,0),(.156,.21,.156),'ffd884',kind=13,em=4.*on+.08,flags=3)
+ def shade():
+  th=np.linspace(0.,2*pi,89)[None,:];a=np.linspace(0,1,7)[:,None]
+  rad=(.452-.213*a)*(1.+.030*np.cos(th*44))
+  u=np.stack([np.sin(th)*rad,a*.565+th*0,np.cos(th)*rad],-1)
+  return patch(u)
+ p.item(p.mesh('lampshade',shade),m@T(0,1.064,0),'ffb959' if cloth else 'e14d27',kind=11,rate=34.,em=1.86*on if cloth else .29*on,rough=.83)
+ for r,y in [(.45,1.066),(.243,1.63)]:p.ring(m@T(0,y,0)@RX(90),r,.019,'ebad56',**BRASS)
+ p.ell(m@T(0,1.642,0),(.043,.080,.043),GOLD,**BRASS)
+def cup(p,m,c):
+ prof=[(.003,.0),(.127,0),(.142,.012),(.156,.056),(.161,.139),(.158,.294),(.157,.307),(.144,.313),(.135,.299),(.132,.248)]
+ p.item(p.mesh('tea-cup',revolve,prof),m,c,rough=.27)
+ p.disk(m@T(0,.271,0),.132,.013,'401f10',rough=.29)
+ p.ring(m@T(-.149,.17,0)@S(.88,1,1),.105,.022,c,rough=.25)
+ p.ring(m@T(0,.306,0)@RX(90),.151,.007,IVORY,rough=.35)
+def clock(p,m,t=0,mins=660,rad=.56,mode=0):
+ a=m@S(rad)
+ p.disk(a@RX(90),1.,.166,'6b2b1b',rough=.39,kind=1,b=.13,detail=72)
+ p.disk(a@T(0.,0.,.086)@RX(90),.908,.033,'fae4b2',b=.13,detail=80,rough=.77,em=.136)
+ p.ring(a@T(0,0,.106),.929,.053,'de9d47',nn=90,**BRASS)
+ for i in range(60):
+  twelve=i%5==0
+  p.box(a@RZ(-i*6)@T(0,.756 if twelve else .807,.114),(.043 if twelve else .014,.146 if twelve else .06,.017),INK,.005,seg=1,flags=3)
+ for k,length,width,angle,col in [(1,.528,.071,mins*.5,INK),(2,.743,.051,mins*6.,INK),(3,.83,.021,((t*6.)%360 if not mode else (mins*360)%360),RED)]:
+  p.box(a@RZ(-angle)@T(0,length*.407,.115+.014*k),(width,length*1.186,.019),col,.009,seg=2)
+ p.disk(a@T(0,0,.189)@RX(90),.076,.054,GOLD,**BRASS)
+def drapes(p,m,t,rain):
+ # linen accordion cloth tied back with woven bands
+ for s in [-1,1]:
+  u,v=np.meshgrid(np.linspace(0,1,76),np.linspace(0,1,15))
+  w=.403+.283*np.cos((v-.38)*pi*1.5)**2
+  w=.36+.37*np.sin((v-.39)*pi)**2
+  sway=.045*(1-v)**4*sin(t*1.89+u[0,0]+.52*s)
+  x=(1.78-u*w)*s+sway
+  y=v*3.566+.059*np.sin(u*7*pi)*(1-v)**4
+  z=.2+.073*np.cos(u*9.4*pi)+.038*np.cos(v*2.2*pi)+.06*(1-v)**3*sin(1.5*t+.73)
+  mId=p.mesh(('curtain',s),patch,np.stack([x,y,z],-1),update=True)
+  p.item(mId,m,'dba86b' if not rain else '3d6e73',kind=2,rate=97,rough=.86,em=.087,flags=2)
+  p.ell(m@T(1.611*s,1.404,.2),(.246,.09,.146),'b87233',e=.58,kind=11,rate=92)
+  p.rod((1.48*s,1.44,.364),(1.46*s,1.016,.364),.013,GOLD,m,detail=12)
+  p.disk(m@T(1.46*s,1.02,.364),.051,.152,'d7a244',top=.466,kind=10,detail=16)
+def window(p,m,t,rain=False,night=0.,seed=0.):
+ # wood sash & transom
+ rainV=float(rain)
+ sky=m@T(0.,1.772,-.133)
+ p.panel(sky,3.55,3.659,0,kind=16,em=mix(1.48,.91,rainV)*(1.-.53*night),x=(rainV,seed,0.,0.))
+ for s in [-1,1]:
+  p.box(m@T(1.67*s,1.761,0),(.159,3.736,.237),WALNUT,.034,kind=10,flags=2)
+  p.box(m@T(.547*s,1.748,.014),(.059,3.51,.105),'753e2d',.013,kind=10,flags=2)
+ for y in (.02,1.48,2.73,3.53):
+  p.box(m@T(.0,y,.022),(3.43,.127 if y in (.02,3.53) else .059,.142),WALNUT,.015,kind=1,flags=2)
+ p.box(m@T(0,0.,.051),(3.728,.133,.452),OAK,.031,kind=1)
+ p.box(m@T(0,-.124,.011),(3.542,.13,.214),WALNUT,.016,kind=1)
+ p.rod((-2.01,3.611,.172),(2.01,3.611,.172),.042,'a4692e',m,detail=16,**BRASS)
+ for s in [-1,1]:p.ell(m@T(2*s,3.61,.175),(.098,.082,.082),GOLD,**BRASS)
+ drapes(p,m,t,rain)
+def world(p,par,id,t,*,lounge=False,dark=0.,mins=660,extras=True,camera=True,width=6.52):
+ warm=id==0;w=width
+ wall=['ca8042','377571'][id] if not lounge else '235060'
+ trim=['9e5031','154744'][id] if not lounge else '153644'
+ m=par@T(0.,0.,-2.35)
+ # studio shell
+ p.box(m@T(0,2.722,-.231),(w,5.45,.271),wall,.011,kind=5,rate=79,flags=2)
+ for y,h,c in [(.129,.26,trim),(1.16,.084,trim),(1.224,.024,GOLD),(5.25,.119,trim),(5.333,.149,OAK)]:
+  p.box(m@T(0,y,-.036),(w,h,.175),c,.017,kind=1,flags=2)
+ for i in range(10):
+  x0=w*((i+.5)/10-.5)
+  p.box(m@T(x0,.673,-.045),(w*.1-.033,.895,.088),trim,.019,kind=10,flags=2)
+  p.box(m@T(x0,.673,.008),(w*.1-.122,.74,.039),wall,.018,kind=10,flags=2)
+ # striped wallpaper small brass dots
+ for i in range(int(w*3.)):
+  x0=-w*.5+.061+.331*i
+  p.box(m@T(x0,3.15,-.084),(.015,3.868,.024),mixc(wall,trim,.55),.003,seg=1,flags=3)
+ # box theatre edging
+ for s in (-1,1):
+  p.box(m@T(s*(w/2.-.058),2.584,.008),(.19,5.48,.232),trim,.028,kind=10,flags=2)
+  p.box(m@T(s*(w/2.-.184),2.689,.113),(.032,5.28,.042),GOLD,.008,flags=3,**BRASS)
+ for i in range(12):
+  p.box(par@T(0.,-.109,-2.41+i*.459),(w,.217,.458),['985633','a85e32','96502e','884126','a85e34'][i%5],.009,seg=2,kind=1)
+ p.box(par@T(0,-.229,.119),(w,.121,5.622),DARK,.028,kind=1)
+ p.box(par@T(0,-.156,2.943),(w,.031,.016),GOLD,.008,**BRASS)
+ xw=1.17 if not lounge else .886
+ window(p,m@T(xw,1.26,.089),t,lounge,dark,id*5+3)
+ case(p,m@T(-1.96,0,.19),id)
+ if extras:
+  clock(p,m@T(-1.51,4.4,.059),t,mins,.485)
+  if abs(w-6.52)>.5:
+   plant(p,m@T(3.29,0,.78)@S(2.07),'9c482a')
+  plant(p,m@T(2.13,1.333,.233)@S(.724),'c65832')
+  vase(p,m@T(.335,1.332,.255)@S(.806),'feb648',True)
+  for i in range(3):
+   p.box(m@T(-.007,.056+i*.095,.543)@RY(i*7),(.773,.092,.584),['d0ac64','785054','b15835'][i],.02,kind=1)
+ # bottom for subtitles
+ if not lounge:
+  p.box(par@T(0,.016,.153),(4.74,.032,3.209),['91382a','145550'][id],.016,kind=11,rate=54)
+  for s in (-1,1):
+   for i in (0,1,2):
+    p.box(par@T(0,.034,.153+s*(1.29+.086*i)),(4.61,.009,.025 if i!=1 else .045),['d58c58','af9863'][id],.004,seg=1,flags=3)
+ if camera:
+  cine(p,m@T(-2.40,2.058,.49)@RY(13)@S(.641))
+def cine(p,m):
+ # Bellows 16mm camera with filament reel, large coated lens and a black handle
+ p.box(m@T(0,.316,0),(1.013,.556,.49),'1d2934',.086,seg=5,rough=.36,metal=.23)
+ p.box(m@T(0,.317,.245),(.826,.406,.06),'744226',.04,kind=1)
+ for i in (-1,1):
+  p.box(m@T(i*.416,.314,.0),(.087,.531,.558),GOLD,.035,**BRASS)
+  a=m@T(.224*i,.696,0)@RX(90)
+  p.disk(a,.201,.38,'233444',rough=.35,metal=.37)
+  p.ring(a@RX(-90)@T(0,0,.196),.169,.018,GOLD,**BRASS)
+  carp(p,a@T(0,.198,0),.049,.034,'f5b663')
+  for j in range(5):
+   p.disk(a@RY(72*j)@T(.106,.196,0),.038,.019,'0a1824',detail=18)
+ for x,r,h,c in [(.50,.205,.14,'162333'),(.595,.188,.083,GOLD),(.73,.223,.214,'172134'),(.832,.23,.061,'c9924e'),(.901,.21,.094,'31212b'),(.942,.184,.027,'132438'),(.959,.147,.021,'254768')]:
+  p.disk(m@T(x,.34,0)@RZ(-90),r,h,c,rough=.23,metal=.58)
+ p.ell(m@T(.977,.34,0),(.04,.138,.138),'142c43',rough=.16,metal=.48)
+ p.ell(m@T(1.007,.395,.038),(.008,.025,.025),'7cddff',kind=13,em=1.62)
+ p.box(m@T(-.571,.465,0),(.271,.129,.16),'293346',.03)
+ p.disk(m@T(-.733,.465,0)@RZ(90),.108,.061,'150f15')
+ for z in [-.284,.284]:
+  p.disk(m@T(-.253,.324,z)@RX(90),.042,.031,'e85b2e',kind=13,em=1.5)
+  p.box(m@T(.097,.340,z),(.266,.026,.017),'d99f56',.007)
+ p.box(m@T(-.107,.026,0),(.482,.068,.357),'25202a',.025)
+def draw(p,t):
+ p.camera((.3,2.96,8.),(0,2.46,.1),41,dof=.025)
+ p.lighting(width=10.)
+ world(p,I,1,t,lounge=t>1.,width=8.4)
+

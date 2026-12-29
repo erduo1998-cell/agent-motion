@@ -1,0 +1,47 @@
+"""Find an AAC overlap inside the retained V5 music pickup. Only encode actual existing samples."""
+from v6 import *
+import concurrent.futures as pool
+import numpy as np,soundfile as sf
+q=Path('review/audio')
+def adts(data):
+ n=0;arr=[]
+ while n<len(data):
+  assert data[n]==255 and data[n+1]&1
+  cnt=((data[n+3]&3)<<11)|(data[n+4]<<3)|(data[n+5]>>5)
+  assert cnt>7 and cnt+n<=len(data)
+  arr.append(data[n:n+cnt]);n+=cnt
+ return arr
+def stream(f):
+ return adts(sp.check_output(['ffmpeg','-nostdin','-v','error','-i',f,'-map','0:a:0','-c:a','copy','-f','adts','-']))
+def decode(seq):
+ return np.frombuffer(sp.check_output(['ffmpeg','-v','error','-f','aac','-i','pipe:0','-f','f32le','-'],input=b''.join(seq)),np.float32).reshape(-1,2)
+def build():
+ old,new=stream(CC),stream('edit/配音.m4a')
+ assert len(old)==len(new)==13080
+ m,sr=sf.read('mix/总混.wav',stop=1024*520,dtype='float32');assert sr==48000
+ # Find the lowest-error splice inside the shared music, leaving the speech entirely in the copied range.
+ # Use an extra original packet as a guard so the overlap-add has completely cleared by 10 s.
+ a=415;b=500
+ def error(z):
+  return round(float(10*np.log10(np.maximum(1e-24,np.mean(z.astype('d')**2)))),4)
+ results={}
+ for i in range(463,469):
+  q=decode(new[a:i]+old[i:b])[1024:]
+  ref=m[a*1024:(b-1)*1024]
+  assert len(q)==len(ref)
+  d=q-ref
+  idx=(i-a-1)*1024
+  results[i]=dict(time=(i-1)*1024/48000,splice_error_dbfs=error(d[idx:idx+1024]),before_dbfs=error(d[idx-1024:idx]),after_dbfs=error(d[idx+1024:idx+2048]),pk=float(abs(d[idx:idx+1024]).max()))
+ end=min(results,key=lambda i:results[i]['splice_error_dbfs'])
+ chosen=new[:end]+old[end:]
+ print('overlap',end,results[end])
+ assert chosen[end:]==old[end:]
+ assert results[end]['splice_error_dbfs']<-55
+ path=Path('edit/配音-锁定.m4a')
+ with tempfile.TemporaryDirectory(dir='edit') as td:
+  buf=Path(td)/'merged.aac';buf.write_bytes(b''.join(chosen))
+  tmp=Path(td)/'joined.m4a'
+  sp.run(['edit/wrap_audio','edit/配音.m4a',buf,tmp],check=True)
+  assert stream(tmp)==chosen;tmp.replace(path)
+ save('edit/音频保留.json',dict(test=results,shared_packet=end,audio_out=end+1,encoded_time=(end-1)*1024/48000,source=str(CC),audio=str(path)))
+if __name__=='__main__':build()

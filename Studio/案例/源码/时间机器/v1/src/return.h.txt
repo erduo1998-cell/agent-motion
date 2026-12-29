@@ -1,0 +1,97 @@
+void lookUp(int k,float s){
+ bool older=k==47;
+ float dt=k==48?s-307.12:k==0?s:s-300.91;
+ float u=older?drift(300.5,307.28,s):e(.015,.83,dt);
+ float up=older?e(303.32,305.35,s)*(1-e(305.6,307.1,s)):e(.105,.69,dt);
+ float eyes=older?e(302.9,303.42,s):e(.032,.169,dt);
+ Pose p;p.time=dt+8.89;p.sit=1;p.lean=.137-.084*up;p.age=older;
+ p.nod=.275-.348*up;p.yaw=.019+(older?-.24:.35)*up;p.roll=-.061*up;
+ p.open=older?lid(dt+8.32,0):1-.89*pulse(.122,.259,.067,dt);
+ p.smile=older?-.12+.26*eyes:.05+.43*e(.53,1.306,dt);
+ p.uneasy=older?.25+.65*e(304.3,306.8,s):.6*eyes-.42*up;
+ p.gaze=eyes*(older?-.77:.96);p.eyeY=-.66+.84*eyes;
+ Actor a=castMember(Id,p);
+ chair(Id,teal);workDesk(Id,p.time);
+ if(older)chronos(T(.005,.764,.56)*Ry(PI),.36,0,15,s*.2,1,true,false);
+ studyBehind(Id,p.time);
+ stage(v(0,1.34,.24),.64,.8);
+ C.rim=rgb(older?0x77d2ff:0xffac52)*2.46f;C.rimDir=v(.99,.29,-.74);C.beam=.026;C.dust=.21;
+ key(v(-1.9,2.68,1.12),v(.03,1.43,.17),older?0xffc789:0xffddaa,1.99,24,1.33,2.35);
+ C.bulb(0,v(.714,1.64,.39),older?0x5fc8ff:0xffc781,.75+up*.42,.43);
+ C.bulb(1,v(-.371,1.03,.36),0xff953e,.39,.34);
+ C.ambient=rgb(0x92a9c5)*.19;
+ C.near=.006;C.lower=.39;C.texture=.15;
+ V q=a.eye;
+ if(!older){
+  float ending=e(.679,1.841,dt);
+  V to=mix(v(.025,1.342,.264),v(.056,1.384,.234),u);
+  V eye=mix(v(-.067,1.342,.772),v(.077,1.404,.475),u);
+  eye+=v(.078,.055,.387)*ending;
+  to+=v(.052,-.027,-.079)*ending;
+  camera(eye,to,32.4,.034,0,.023-.027*u);focus(q);C.exposure=.873;
+ }else{
+  V aim=mix(v(.041,1.141,.28),v(-.039,1.369,.194),e5(300.85,305.14,s));
+  camera(bez(v(.522,1.402,1.53),v(-.381,1.526,1.326),v(-.206,1.371,.736),u),aim,34.7,.028);
+  focus(mix(v(.0,1.07,.57),q,out(300.79,302.31,s)));C.exposure=.89;
+ }
+}
+void doorUnit(M m,bool school,float s,float aperture,float warmth=1){
+ Mat woodTrim=wood(school?0xaf6737:0x583022),color=school?Mat(0x2d5b57,.57,0,ENAMEL):wood(0x934f29);
+ for(int j:{-1,1}){
+  M h=m*T(.682*j,0,0);
+  block(h,v(0,1.183,0),v(.131,2.366,.22),woodTrim,.009);
+  block(h,v(j*.047,1.18,.11),v(.064,2.36,.068),woodTrim,.008);
+  block(h,v(-j*.038,1.17,.111),v(.012,2.34,.011),oldBrass,.003);
+  wallTrim(m*T(j*2.248,0,-.032),3,school);
+ }
+ block(m,v(0,2.375,0),v(1.51,.143,.23),woodTrim,.012);block(m,v(0,2.951,0),v(1.495,1,.129),school?paper:night);
+ block(m,v(0,.012,0),v(1.26,.025,.279),woodTrim,.003);
+ M d=m*T(.607,.022,-.083)*Ry(aperture);
+ block(d,v(-.603,1.133,0),v(1.206,2.266,.076),color,.012);
+ for(int j=0;j<3;j++){
+  M g=d*T(-.603,.409+j*.727,.041);
+  block(g,O,v(.962,.616,.021),woodTrim,.007);
+  block(g,v(0,0,.012),v(.919,.563,.021),color,.011);
+ }
+ for(int j=0;j<3;j++)cyl(d,v(0,.267+j*.892,.037),.022,.152,oldBrass);
+ M knob=d*T(-1.076,1.032,.049)*Rx(PI*.5);
+ cyl(knob,O,.052,.025,oldBrass);cyl(knob,Y*.034,.018,.054,brass);ball(knob,Y*.061,.038,brass);
+ if(school){
+  M tag=m*T(-.963,1.91,.038);
+  block(tag,O,v(.371,.136,.035),teal,.008);
+  label(tag,L::SENIOR,Z*.018,.321,cream.hot(.53));
+ }
+}
+void invitingFriend(float s,bool youth,M m,float ready,float tap){
+ Pose p;p.friendship=1;p.glasses=false;p.backpack=youth;p.child=youth;
+ p.time=s+1.22;p.lean=.065+.062*ready;p.roll=.042+.09*ready;
+ p.smile=.38+.47*ready;p.yaw=.118-.189*ready;p.nod=.026+.118*pulse(310.26,310.97,.31,s);
+ p.open=1-.97*pulse(309.58,309.75,.074,s);
+ p.gaze=-.31+.69*ready;
+ float lower=e(.08,.96,ready);
+ p.carry[0]=1;p.carry[1]=1;
+ p.set(0,mix(v(-.505+.066*(1-tap),1.50-.009*tap,.295+.013*tap),v(-.29,1.147,.30),lower),v(-.541,-.925,.205));
+ p.set(1,mix(v(.264,.968,.222),v(.129,1.328,.516),ready)+Y*(.018*sinf(10*ready)),v(.639,-.864,.011));
+ Actor a=castMember(m,p);
+ V g=pt(a.hand[1],v(.0,.008,.044));
+ M b=T(g)*Ry(-.342+.216*ready)*Rx(.28-.529*ready);
+ bat(b*Rz(.056-.43*ready),0);bat(b*T(-.015,.004,-.031)*Rz(.33+.334*ready),1);
+}
+void doorFriend(float s){
+ float u=drift(308.52,311.94,s),ready=bounce(309.14,310.28,s);
+ floorBoards(Id);doorUnit(Id,false,s,-1.69+.12*e(308.72,311.29,s));
+ invitingFriend(s,false,T(-.082,0,-.274),ready,1);
+ // A late sun crosses the landing. The bat is also there at school.
+ wallTrim(T(0,0,-3.13),6,true);
+ for(int j=0;j<8;j++)block(Id,v(-1.89+.491*j,1.743,-3.04),v(.366,1.297,.06),lamp(0xffc684,.66+.058*j),.021);
+ pot(T(-.815,0,-1.83)*S(3.67),s);
+ pot(T(1.265,0,.393)*S(2.7),s);
+ key(v(1.24,2.13,1.82),v(0,1.451,-.12),0xffe5b5,1.98,27,2.4,2.98);
+ C.bulb(0,v(-.496,1.29,.373),0xffbb6b,.71,.54);
+ C.bulb(1,v(-.45,1.765,-.86),0xff9a3c,4.1,.92);
+ C.rim=rgb(0xffb460)*2.23;C.rimDir=v(-.54,.369,-1);C.beam=.039;
+ C.ambient=rgb(0x92c1d0)*.19;C.texture=.34;C.lower=.34;C.dust=.61;
+ C.density=.061;C.haze=rgb(0xffb65b)*.29f;C.glow=.21;
+ camera(v(-.51+.79*u,1.474+.053*u,2.257-.537*u),v(-.059+.023*u,1.439+.065*u,-.063),35,.011);focus(v(-.052,1.52,.14));
+ C.fade=1-e(311.19,311.904,s);
+}

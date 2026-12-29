@@ -1,0 +1,105 @@
+// One room in real scale. The fall starts BEFORE each beat. Frame numbers are
+// on the output clock, shared with the voice track and percussion.
+constexpr int waits[]={13491,13580,13672,13781};
+constexpr int lastSigh=13907; // the space between 财富 and 然后
+inline float arch(float f,float a,float d){
+ float u=step(a,a+d,f);return 4*u*(1-u);
+}
+inline float hop(float t,float frames,float r=.34f){
+ return arch(t,0,frames)+r*r*arch(t,frames,frames*r)+r*r*r*r*arch(t,frames*(1+r),frames*r*r);
+}
+struct Fall{
+ float f=0,steps=0,done=0,kick=0,displace=0,accel=0,y=0,z=0,tilt=0,heads=0,bump=0,recoil=0,slip=0,spent=0,read=0,day=0,after=0,shake=0,over=0;
+ int now=-1;
+ Fall(int frame){
+  f=frame;
+  const float alt[]={3.041,2.632,2.167,1.541,.797};
+  const float depth[]={2.381,2.393,2.265,2.072,1.642};
+  y=alt[0];z=depth[0];
+  for(int i=0;i<4;i++){
+   int a=waits[i];float dt=f-a,side=i%2?-1:1;
+   float l=11+i,lead=arch(dt,-l-7,7);
+   float speed=step(-l,0,dt);
+   float down=speed*speed*(.893+.107*speed);
+   float lift=(.067+.019*i)*hop(dt,13+i,.45);
+   float jolt=dt>=0?expf(-dt/(5.4f+.9f*i))*sinf(dt*1.208):0;
+   float gain=.486f+.23f*i;
+   if(dt>=0)now=i;
+   day+=e(-9,12,dt);
+   y-=(alt[i]-alt[i+1])*down;
+   y+=lift+.023*lead;
+   z+=(depth[i+1]-depth[i])*down+.264*lift;
+   steps+=down;
+   done+=e(-2,24,dt);
+   kick+=gain*(down-e(0,14+i,dt));
+   displace+=side*(jolt*.015+lift*.168)*gain;
+   tilt+=side*gain*(.039*down-.034*e(0,19,dt)+.015*jolt-.026*hop(dt,17));
+   heads+=e(-2,7,dt)*(1-e(7,31+2*i,dt))*(.064+.024*i);
+   bump+=gain*hop(dt,8+i*2);
+   accel+=gain*jolt;
+   recoil+=gain*(1-e(1,18+i,dt))*e(-3,0,dt);
+   slip+=gain*arch(dt,-l,8+i);
+  }
+  spent=e5(waits[3]+11,lastSigh-12,f);
+  float d=f-lastSigh;
+  float a=step(-16,0,d);
+  after=a*a;
+  shake=d>=0?expf(-d*.128f)*sinf(1.015*d):0;
+  read=e5(lastSigh+14,lastSigh+143,f);
+  over=e5(13877,13907,f);
+ }
+};
+void deskCam(const Fall& u){
+ float held=u.steps-u.kick;
+ float travel=drift(13468,13793,u.f);
+ float collapse=u.after,near=e5(13799,13932,u.f),join=e5(13932,14127,u.f);
+ float eyeY=u.y+.015*arch(u.f,lastSigh,11)+.003*u.shake;
+ float frameRight=e5(13751,13798,u.f)*(1-e5(13883,13921,u.f));
+ float x=-.318+.868*travel-.462*e5(13651,13794,u.f)+.066*frameRight;
+ V eye=v(x+u.displace+.009*u.shake-.287*join,eyeY+.011*near+.031*join,
+           u.z-.038*near-.346*join+.008*u.shake);
+ float aimY=1.079+.066*held-.023*u.steps-.165*u.kick-.077*near-.118*collapse-.012*u.shake;
+ V aim=v(.187+.063*travel-.061*near-.138*collapse-.042*join+.07*frameRight,aimY-.071*join,.222+.083*near+.148*collapse);
+ // Delayed pitch correction lets the room rush UP at the instant of impact.
+ aim.y+=.013*u.accel+.026*u.bump;
+ float roll=.042*(1-travel)-.025*travel+u.tilt+.025*u.shake+.051*join;
+ camera(eye,aim,37.3+.49*u.steps+7.26*(u.steps-held*.81)+2.8*near+1.24*join,.009+.003*near-.006*join,0,roll);
+ C.near=.005;
+ focus(mix(v(.063,1.324,.276),v(-.068,.991,.708)+v(.077,-.079,.109)*u.read,e(.21,.99,collapse)));
+ witness("waitCamera",T(eye),u.steps);
+}
+void monthWindow(const Fall& u,float s,V tint){
+ float end=u.after;
+ floorBoards(Id,0x341c1b,20);
+ M room=T(0,0,-1.564);
+ wallTrim(room*T(.15,.012,-.047),8,false,5.2);
+ for(int i=0;i<3;i++)block(room,v(0,2.934+i*.345,-.024),v(6.73,.01,.041),oldBrass);
+ cabinet(room*T(1.722,0,.219),s);
+ wallClock(room*T(-.117,1.988,.037)*S(1.31),.361+s/3600+u.day*1.0112+.58*u.spent);
+ M pane=room*T(-1.372,.731,.016);
+ window(pane,1.763,1.861,false,2);
+ block(pane,v(0,.944,.017),v(1.709,1.813,.01),Mat(tint,.482,.267,GLAZE,.448-.262*end));
+ for(int i=0;i<51;i++){
+  float a=frac(rnd(141+i)+s*(.163+.113*rnd(i*9)));
+  M b=pane*T(-.82+1.636*rnd(111+i)+.046*sinf(a*8),1.81-1.691*a,.033)*Rz(.18*sinf(5*i+s*.73));
+  int mode=u.now+1;
+  if(mode==1||mode==3)ball(b,O,mode==1?.008:.015,ivory.hot(.57),tinyID);
+  else emit(leafID,b*Rx(-2.123)*Ry(11*i+s*.273)*S(.018,.061,.083),Mat(mode==2?0x497354:0xb66925,.66,0,LEAF));
+ }
+}
+void fallLighting(const Fall& u,float s){
+ int colors[]={0xfdb75b,0x78d4e5,0xffab4b,0x7bafff,0xff9d40};
+ int band=min(3,int(u.day));
+ V tint=mix(rgb(colors[band]),rgb(colors[band+1]),u.day-band);
+ tint=mix(tint,rgb(0xf5c28b),u.after*.47);
+ monthWindow(u,s,tint);
+ C.haze=tint*.133;C.sky=tint*.071;C.below=tint*.437;
+ C.rimDir=v(-.89,.381,-.69);C.rim=tint*(1.94+u.recoil*.879);C.density=.039;
+ C.ambient=rgb(0x8cb3d8)*(.248-.105*u.after);C.vignette=.562;C.glow=.138;C.dust=.44;
+ C.lower=.498;C.beam=.027;C.texture=.207;C.exposure=.937;
+ key(v(-2.377+.237*u.day,3.284,1.973),v(.027,1.193,.157),0xffe2c3,2.23,30,2.836,2.671);
+ C.key=mix(tint*2.619f,rgb(0xffdeb3)*2.461f,u.after)*(.978+.157*u.recoil-.064*u.slip);
+ C.bulb(0,v(-.571,1.137,.641),0xffb362,.766+.231*u.after,.701);
+ C.bulb(1,v(.802,1.162,.532),0x6ecde6,(.456+.093*u.day)*(1-.871*u.after),.726);
+}
+#include "desk.h"

@@ -25,7 +25,7 @@ jobs:
         if: runner.os == 'Linux'
         run: node node_modules/playwright-core/cli.js install-deps chromium
       - name: First-run setup and real CPU matting
-        run: npm run onboard
+        run: npm run onboard:talk
         env:
           AGENT_MOTION_FORCE_MANAGED_MEDIA: '1'
       - run: npm test

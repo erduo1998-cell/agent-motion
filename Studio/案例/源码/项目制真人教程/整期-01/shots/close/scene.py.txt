@@ -1,0 +1,395 @@
+"""TL01, close [24100,25218). A folder opening into the cabin window."""
+from director.stage import *
+from art.kit import *
+from snow.scene import frame as snow
+from PIL import ImageChops
+from functools import lru_cache
+import math
+cv2.setNumThreads(1)
+
+def box(x,y,w,h):
+    return x-w/2,y-h/2,x+w/2,y+h/2
+
+def _disk(k,im,x,y,r,c,a=1):
+    k.rect(im,box(x,y,2*r,2*r),r,c,a)
+
+def _star(k,im,x,y,r,a=1):
+    size=max(4,round(2*r*k.s));d=size*3
+    tile=Image.new('RGBA',(d,d))
+    pts=[(d/2+d*.49*(1 if not i%2 else .481)*math.sin(i*math.pi/5),
+          d/2-d*.49*(1 if not i%2 else .481)*math.cos(i*math.pi/5)) for i in range(10)]
+    pen=ImageDraw.Draw(tile)
+    pen.polygon(pts,fill=(253,188,90,255))
+    pen.line(pts+[pts[0]],fill=(255,224,168,255),width=max(1,round(d*.045)),joint='curve')
+    k.paste(im,tile.resize((size,size),Image.Resampling.LANCZOS),x,y,a,'mm')
+
+def _magnify(k,im,x,y,z=1,a=1):
+    size=max(2,round(50*z*k.s));d=size*4
+    tile=Image.new('RGBA',(d,d)); pen=ImageDraw.Draw(tile)
+    pen.ellipse([d*.083,d*.083,d*.704,d*.704],outline=ICE,width=round(d*.082))
+    pen.line([d*.598,d*.598,d*.87,d*.87],fill=ICE,width=round(d*.084))
+    pen.ellipse([d*.823,d*.823,d*.907,d*.907],fill=ICE)
+    k.paste(im,tile.resize((size,size),Image.Resampling.LANCZOS),x,y,a,'mm')
+
+def _submit(k,im,x,y,press=0):
+    r=31-4*press
+    k.glow(im,x,y,72,ICE,.21+.18*press)
+    k.gradient(im,box(x,y,2*r,2*r),[WHITE,ICE,'#9da3f5'],r,1,52)
+    size=max(1,round(r*1.24*k.s));d=size*3
+    tile=Image.new('RGBA',(d,d)); pen=ImageDraw.Draw(tile);w=round(d*.11)
+    pen.line([d*.5,d*.90,d*.5,d*.19],fill=INK,width=w)
+    pen.line([d*.17,d*.51,d*.5,d*.16,d*.83,d*.51],fill=INK,width=w,joint='curve')
+    k.paste(im,tile.resize((size,size),Image.Resampling.LANCZOS),x,y,1,'mm')
+
+@lru_cache(6)
+def _folder_art(scale,open_,lettered=True):
+    # Render the shared project folder once per pose. The inscription moves with the leaf.
+    k=Kit(scale)
+    a=k.layer();k.folder(a,480,360,480,open_,'生图项目' if lettered else '')
+    return a.crop(tuple(round(q*scale) for q in (144,67,816,653)))
+
+def _folder(k,im,x,y,w,open_=1,alpha=1,lettered=True):
+    if w<=0 or alpha<=0:return
+    if w==332 and open_==1 and lettered:
+        k.folder(im,x,y,w,1,'生图项目',alpha);return
+    obj=_folder_art(max(1,round(k.s)),open_,lettered)
+    W=max(1,round(1.4*w*k.s))
+    H=max(1,round(W*obj.height/obj.width))
+    k.paste(im,obj.resize((W,H),Image.Resampling.BICUBIC),x,y,alpha,'mm')
+
+# Geometry directly matches the shared folder's rolled lip. Objects may pass behind it.
+@lru_cache(16)
+def _sleeve(w,h,cx,cy,sz):
+    m=Image.new('L',(w,h),0)
+    rim=[(-.509,-.085),(-.47,-.094),(-.413,-.098),(.005,-.098),
+         (.036,-.10),(.055,-.107),(.071,-.12),(.112,-.151),
+         (.132,-.162),(.157,-.168),(.435,-.168),(.504,-.146)]
+    edges=[(0,0),(w,0),(w,cy-.146*sz)]+[(round(cx+sz*i),round(cy+sz*j)) for i,j in rim[::-1]]+[(0,cy-.085*sz)]
+    ImageDraw.Draw(m).polygon(edges,fill=255)
+    return m.filter(ImageFilter.GaussianBlur(max(.42,sz/750)))
+
+def _inside(k,im,obj,x,y,w):
+    m=_sleeve(*im.size,round(x*k.s),round(y*k.s),round(w*k.s))
+    im.paste(obj,(0,0),ImageChops.multiply(m,obj.getchannel('A')))
+
+@lru_cache(4)
+def _chat_art(scale):
+    k=Kit(scale); im=k.layer()
+    # Unfinished older messages disappear above a still-tangible image reply.
+    for i,(x,y,w,h,colors,a) in enumerate([
+        (470,300,182,71,('#d5d3fc','#76649b'),.42),
+        (503,331,184,77,('#ebf8ff','#8ea7f5'),.88)]):
+        b=box(x,y,w,h);k.shadow(im,b,22,13,6,.26)
+        k.gradient(im,b,colors,22,a,75)
+        k.rect(im,b,22,None,a*.74,outline=WHITE,width=1.7)
+        for q in range(2):k.rect(im,(x-68,y-17+q*19,x+(59 if not q else 11),y-10+q*19),4,WHITE,.83*a)
+    b=(364,328,554,452);k.shadow(im,b,24,16,8,.46)
+    k.gradient(im,b,[WHITE,'#dce8ff','#a7c1f6'],24,1,71)
+    # Same improved snow print as the one inside the folder at the end.
+    k.fit(im,pic('snow_02_after',round(232*scale)),(370,334,548,446),19)
+    k.rect(im,b,24,None,.85,outline=WHITE,width=2)
+    k.gradient(im,box(557,429,88,42),[WHITE,'#cddafe'],21,1,77)
+    for i in range(3):_disk(k,im,539+18*i,429,4.8,'#59658a')
+    return im.crop(tuple(round(q*scale) for q in (321,215,639,505)))
+
+@lru_cache(4)
+def _loop_art(scale):
+    k=Kit(scale);im=k.layer()
+    k.glow(im,480,360,144,LILAC,.18)
+    k.shadow(im,box(480,360,206,206),103,14,9,.67)
+    k.gradient(im,box(480,360,201,201),['#43455d','#232638','#17182b'],100,1,67)
+    k.rect(im,box(480,360,191,191),96,None,.29,outline=WHITE,width=1.5)
+    s=scale*2;d=round(244*s); ring=Image.new('RGBA',(d,d))
+    pen=ImageDraw.Draw(ring)
+    for i,col in enumerate((GOLD,ICE,LILAC,MINT)):
+        ang=-90+i*90
+        for r,lum in [(96,.82),(94,1),(91,1.09)]:
+            pts=[]
+            for a in range(4,76,2):
+                t=math.radians(a+ang);pts.append((d/2+r*s*math.cos(t),d/2+r*s*math.sin(t)))
+            for a,j in [(74,108),(87,r),(74,73)]:
+                t=math.radians(a+ang);pts.append((d/2+j*s*math.cos(t),d/2+j*s*math.sin(t)))
+            for a in range(74,3,-2):
+                t=math.radians(a+ang);pts.append((d/2+(r-12)*s*math.cos(t),d/2+(r-12)*s*math.sin(t)))
+            pen.polygon(pts,fill=tuple(min(255,int(c*lum)) for c in col)+(255,))
+    k.paste(im,ring.resize((d//2,d//2),Image.Resampling.LANCZOS),480,360,1,'mm')
+    k.text(im,'PDSA',480,360,35,WHITE,'bold','mm',1,1)
+    return im.crop(tuple(round(q*scale) for q in (335,215,625,505)))
+
+def _place(k,im,asset,x,y,z,a=1):
+    if z<=0 or a<=0:return
+    ss=max(2,round(k.s*2))
+    im1=asset(ss)
+    size=tuple(max(1,round(q*z*k.s/ss)) for q in im1.size)
+    k.paste(im,im1.resize(size,Image.Resampling.BICUBIC),x,y,a,'mm')
+
+def _recap(k,f,live):
+    im=k.bg(f/30)
+    if f==24100:
+        k.folder(im,480,310,332,1,'生图项目');return im
+    # The chat and the PDSA wheel slide out of the same folder on the three spoken accents.
+    y=310-18*u(f,24108,24131)
+    left=ramp(f,(24105,0),(24126,1.018),(24133,1))
+    right=ramp(f,(24153,0),(24172,1.018),(24179,1))
+    w=ramp(f,(24104,332),(24126,232),(24135,237),(24149,276),(24159,259),(24196,259))
+    xs=[480-284*left,480,480+284*right]
+    colors=[GOLD,ICE,MINT]
+    # Perspective under the three items, mostly hidden in their contact shadows.
+    join=u(f,24183,24201)
+    if join>0:
+        x=mix(196,764,join)
+        k.rect(im,(196,405,x,407),1,'#d2e9ff',.65)
+        k.glow(im,x,406,49,WHITE,.54*math.sin(math.pi*join))
+        for xx in [196,480,764]:_disk(k,im,xx,406,3.5,WHITE,u(x,xx-16,xx))
+    for i,(x,name,f0,f1,z) in enumerate(zip(xs,('为什么做','怎么做','怎么治理'),(24114,24138,24160),(24127,24149,24172),(left,1,right))):
+        a=u(f,f0,f1)
+        if a<=0:continue
+        k.glow(im,x,y,166,colors[i],(.11+.09*win(f,f0,f1,f1+4,f1+13))*a)
+        k.text(im,name,x,460+14*(1-a),33,WHITE,'bold','mm',a,1)
+    _place(k,im,_chat_art,xs[0],y-44*math.sin(math.pi*clamp(left)),.78+.22*left,u(f,24105,24120))
+    _place(k,im,_loop_art,xs[2],y-50*math.sin(math.pi*clamp(right)),.75+.25*right,u(f,24153,24168))
+    _folder(k,im,480,y,w)
+    if f>24196:
+        return transfer(k,im,live,phase(f,24196,24210),(226,315),'lamp')
+    return im
+
+def _present(f,live):
+    z=ramp(f,(24210,1.),(24285,1.035),(24370,1.025),(24433,1.064),(24534,1.0))
+    return crop(live,z,477,320)
+
+def _print(k,obj,src,x,y,w,h,r=13):
+    b=box(x,y,w,h)
+    k.shadow(obj,b,r,15,7,.52)
+    k.rect(obj,(b[0]-3,b[1]-3,b[2]+3,b[3]+3),r+3,WHITE)
+    k.fit(obj,src,b,r)
+
+def _bridge(k,f,live):
+    # The speaker, the durable rule, and the image slide into the same sleeve.
+    # The three contacts fall at 24571 / 24589 / 24607; the source cut at 24568 is hidden.
+    p=u(f,24551,24561)
+    im=k.bg(f/30)
+    spring=sum(6*win(f,j-3,j,j+1,j+7) for j in (24571,24589,24607))
+    x=480
+    y=406+spring-80*u(f,24605,24621)
+    w=366
+    _folder(k,im,x,y,w)
+    stack=k.layer()
+    if f<24608:
+        # The snow print rides at the back and remains in motion throughout the silent beat.
+        z=u(f,24555,24571)
+        sy=348-188*z+62*u(f,24580,24595)+235*u(f,24595,24607)
+        _print(k,stack,pic('snow_02_after',round(340*k.s)),480,sy,292,164)
+        snowtype(k,stack,box(480,sy,292,164))
+    if f<24590:
+        cy=376-118*u(f,24554,24568)+217*u(f,24576,24589)
+        b=box(480,cy,304,174)
+        k.shadow(stack,b,18,13,5,.4)
+        k.gradient(stack,b,[WHITE,'#ecf3fe','#cfddfb'],18,1,60)
+        k.text(stack,'AGENTS.md',480,cy-30,32,INK,'bold','mm')
+        for i,ww in enumerate([209,177,194]):
+            k.rect(stack,(376,cy+10+i*19,376+ww,cy+17+i*19),4,'#687db1',.67)
+    _inside(k,im,stack,x,y,w)
+    if f<24567:
+        stack=k.layer()
+        # No old frame or repeated pose is used over the interlude.
+        ww=mix(960,300,p);hh=ww*.75
+        cy=mix(360,191,p)+322*u(f,24561,24567)
+        b=box(480,cy,ww,hh);bb=tuple(t+i for t,i in zip(b,(-3,-3,3,3)))
+        k.rect(stack,bb,16*p+3,ICE,p)
+        k.fit(stack,live,b,16*p)
+        if f<24561:k.paste(im,stack)
+        else:_inside(k,im,stack,x,y,w)
+    if f>24606:
+        v=u(f,24606,24624)
+        cx=mix(411,226,v);cy=mix(330,315,v)-33*math.sin(v*math.pi)
+        k.glow(im,cx,cy,69+88*v,'#ffac60',.46*v)
+        _disk(k,im,cx,cy,5+20*v,'#ffd6a3',v)
+        k.glow(im,cx,cy,47,WHITE,v)
+        k.glow(im,cx,cy,151,GOLD,.22*v)
+    return im
+
+def _source(k,im,x,y,t,a=1):
+    """Single reusable object. It is a search result, then a dragged source, then an attachment."""
+    w=mix(666,266,t);h=mix(152,81,t);r=mix(28,20,t)
+    b=box(x,y,w,h)
+    k.shadow(im,b,r,25,9,.44*a)
+    k.gradient(im,b,['#fbfeff','#e4ecfd','#becff4'],r,a,59)
+    k.rect(im,b,r,None,a*.92,outline=WHITE,width=1.7)
+    ix=x-w/2+mix(83,44,t)
+    iw=mix(106,50,t);ih=mix(95,50,t)
+    # A generic sequence of linked cells, not an actual repository or a produced poster.
+    k.gradient(im,box(ix,y,iw,ih),['#655bc8','#4b70cf','#294b9d'],mix(19,11,t),a,66)
+    g=ih/100
+    k.rect(im,(ix-22*g,y-14*g,ix+23*g,y+13*g),4*g,None,a*.85,outline=WHITE,width=4*g)
+    k.rect(im,box(ix-15*g,y-14*g,33*g,17*g),4*g,WHITE,a)
+    k.rect(im,box(ix-15*g,y+13*g,33*g,17*g),4*g,ICE,a)
+    _disk(k,im,ix+19*g,y+13*g,9*g,GOLD,a)
+    _disk(k,im,ix+19*g,y-14*g,9*g,MINT,a)
+    tx=ix+mix(82,39,t)
+    k.text(im,'生图工作流',tx,y-mix(22,0,t),mix(36,27,t),INK,'bold','lm',a,1)
+    if t<.35:
+        k.text(im,'需求　构图　出图　验收',tx,y+28,24,'#404b6e','medium','lm',a*(1-u(t,0,.35)))
+    if t<.5:
+        xx=x+w/2-63
+        for i in range(3):_disk(k,im,xx+i*9,y,2.3,'#506689',a*(1-u(t,0,.5)))
+
+def _search(k,im,f,fade):
+    a=1-fade
+    label(k,im,'开源项目  ·  检索示意',alpha=a)
+    z=u(f,24810,24823)
+    p=u(f,24849,24864)
+    y=mix(305,164,p)-fade*28
+    w=526+180*z
+    b=box(480,y,w,102)
+    k.glow(im,260,y,175,ICE,.15*a)
+    k.panel(im,b,51,False,a)
+    k.rect(im,b,51,None,(.72+.25*math.sin(math.pi*z))*a,outline=ICE,width=1.6)
+    _magnify(k,im,480-w/2+59,y,z*.1+.87,a)
+    q='生图  开源工作流'
+    j=0
+    for cut,n in ((24819,1),(24823,2),(24830,5),(24834,6),(24837,7),(24841,8),(24844,9)):
+        if f>=cut:j=n
+    txt=q[:j];tx=480-w/2+109
+    k.text(im,txt,tx,y,39,WHITE,'medium','lm',a,1.5)
+    if f<24850:
+        x=tx+k.tw(txt,39,'medium',1.5)+5
+        k.rect(im,(x,y-21,x+3,y+21),1,ICE,a)
+    if f>=24849:
+        # The sort criterion is visible. No fabricated repository, star count, or ranking.
+        alpha=a*u(f,24849,24864)
+        yy=y+104+15*(1-u(f,24849,24865))
+        _star(k,im,173,yy,20,alpha)
+        k.text(im,'按星标数从高到低',209,yy,26,GOLD,'medium','lm',alpha)
+
+def _action(k,f):
+    im=k.bg(f/30)
+    dragged=u(f,24902,24932)
+    pressed=win(f,24894,24900,24928,24934)
+    send=win(f,24995,25000,25001,25006)
+    vanish=u(f,25003,25026)
+    if f<24920:_search(k,im,f,u(f,24902,24920))
+    # The receiver slides under the continuing drag, in a new plane.
+    arrival=u(f,24904,24927)
+    cx=480
+    cy=322+(1-arrival)*204
+    cy2=cy+48
+    if arrival>0:
+        cue=u(f,24919,24930)*(1-u(f,25003,25013))
+        label(k,im,'协作示意',alpha=cue)
+        k.rich(im,[('交给 ',WHITE),('Codex',ICE)],113,142+10*(1-cue),37,'bold','lm',cue)
+        group=im if f<=25003 else k.layer()
+        b=box(cx,cy,788,252)
+        k.panel(group,b,42,False,arrival)
+        k.rect(group,b,42,None,.38*arrival,outline=ICE,width=1.5)
+        if f>24922:
+            txt='按这份流程，建个生图项目文件夹。'
+            # One short, reproducible instruction, visible as a complete sentence for ~2 s.
+            a=u(f,24925,24941)
+            k.text(group,txt,138,cy2+10*(1-a),34,WHITE,'medium','lm',a)
+            _submit(k,group,802,cy2,send)
+    if f>=24856:
+        q=u(f,24856,24872)
+        x=mix(480,271,dragged)
+        y=mix(395+34*(1-q),cy-52,dragged)-45*math.sin(dragged*math.pi)
+        t=dragged
+        _source(k,group if arrival>0 else im,x,y,t,q)
+        if 24900<=f<24934:
+            strength=win(f,24900,24905,24928,24934)
+            k.rect(im,box(x,y,mix(666,266,t)+6,mix(152,81,t)+6),mix(30,22,t),None,.82*strength,outline=ICE,width=2)
+    if 24868<=f<=25008:
+        a=win(f,24868,24879,25001,25008)
+        if f<24932:
+            xx=mix(827,594,u(f,24868,24897))-252*dragged
+            yy=mix(506,419,u(f,24868,24897))+(y-395)
+        else:
+            xx=mix(342,800,u(f,24941,24990))
+            yy=mix(294,369,u(f,24941,24990))-99*math.sin(math.pi*u(f,24941,24990))
+        k.cursor(group if f>25003 else im,xx,yy,max(pressed,send),a)
+    if f>25003:
+        # Make the source and request enter the folder together, preserving their arc and aspect.
+        wi=960*(1-.63*vanish)
+        dest=(480,360-176*math.sin(vanish*math.pi)+100*vanish)
+        iw=round(wi*k.s);ih=round(wi*.75*k.s)
+        sm=group.resize((iw,ih),Image.Resampling.BICUBIC)
+        layer=k.layer();k.paste(layer,sm,*dest,1,'mm')
+        level=u(f,25008,25024)
+        fy=439-129*u(f,25023,25044)
+        fw=ramp(f,(25008,240),(25024,353),(25038,385),(25044,372))
+        _folder(k,im,480,fy,fw,alpha=level,lettered=False)
+        ink=u(f,25030,25044)
+        k.text(im,'生图项目',480,fy+.155*fw+12*(1-ink),fw*.094,INK,'bold','mm',ink*.89)
+        if vanish<1:
+            if f<25016:
+                k.paste(im,layer)
+            else:_inside(k,im,layer,480,fy,fw)
+    return im
+
+@lru_cache(4)
+def _radius():
+    Y,X=np.mgrid[0:720:3,0:960:3].astype('f')
+    return np.minimum(1,np.hypot((X-226)/640,(Y-315)/500))
+
+def _iris(k,im,f):
+    # Light from the gondola window is last to disappear.
+    d=phase(f,25173,25217)
+    a=np.clip((1-d)*1.60-.73*_radius(),0,1)
+    a=a*a*(3-2*a)
+    mask=Image.fromarray((a*255).round().astype('uint8')).resize(im.size,Image.Resampling.BILINEAR)
+    return Image.composite(im,Image.new('RGB',im.size,(4,4,11)),mask)
+
+def _outro(k,f):
+    # The extracted photograph becomes live snowfall. Keep one fixed sampling resolution.
+    t=(f-25074)/30
+    d=u(f,25074,25093)
+    rise=u(f,25061,25082)
+    y=310+102*rise
+    w=372+19*rise
+    if f<25094:
+        im=k.bg(f/30)
+        _folder(k,im,480,y,w,lettered=False)
+        k.text(im,'生图项目',480,y+.155*w,w*.094,INK,'bold','mm',.89)
+        k.glow(im,472,y-80,184,ICE,.25*win(f,25061,25074,25081,25090))
+        if f<=25074:return im
+    p=.946+.054*u(f,25074,25183)
+    s=round(1536*k.s)
+    a=snow(s,p,t)
+    z=u(f,25092,25113)
+    # Once the print has cleared the lip, the camera moves to the second window.
+    fw=308+z*(1132+78*u(f,25110,25198))
+    fh=fw*9/16
+    x=mix(480,226+(.5-.268)*fw,z)
+    yy=mix(498-267*d,315+(.5-.414)*fh,z)
+    if f<=25093:
+        layer=k.layer()
+        _print(k,layer,a,x,yy,fw,fh)
+        if f<25091:_inside(k,im,layer,480,y,w)
+        else:k.paste(im,layer)
+    elif f<25113:
+        im=k.bg(f/30)
+        _folder(k,im,480,y+295*z,w,lettered=False)
+        k.text(im,'生图项目',480,y+295*z+.155*w,w*.094,INK,'bold','mm',.89)
+        _print(k,im,a,x,yy,fw,fh)
+    else:
+        # Crop in the high-resolution plate before downsampling to avoid subpixel stair-steps.
+        iw,ih=a.size
+        left=(.5-x/fw)*iw;top=(.5-yy/fh)*ih
+        im=a.resize(k.size,Image.Resampling.BICUBIC,(left,top,left+960*iw/fw,top+720*ih/fh))
+    if f>=25109:
+        cx=226+.44*(1-p)*fw
+        cy=315-.197*(1-p)*fh
+        k.glow(im,cx,cy,120,'#ffc173',.17*win(f,25109,25118,25127,25139))
+        k.glow(im,cx,cy,213,'#ffcd81',.19*win(f,25133,25146,25160,25183))
+        k.glow(im,cx,cy,61,'#ffe6a5',.24*win(f,25136,25146,25170,25216))
+    return _iris(k,im,f) if f>25173 else im
+
+def render(k,f,live):
+    if f<24210:return _recap(k,f,live)
+    if f<24552:return _present(f,live)
+    if f<24625:return _bridge(k,f,live)
+    if f<24810:
+        z=1+.062*u(f,24643,24772)
+        im=crop(live,z,490,300)
+        if f<24639:k.glow(im,226,315,130,GOLD,.22*(1-u(f,24625,24639)))
+        return im
+    if f<25045:return _action(k,f)
+    return _outro(k,f)

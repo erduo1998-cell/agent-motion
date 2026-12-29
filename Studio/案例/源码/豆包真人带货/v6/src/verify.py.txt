@@ -1,0 +1,61 @@
+from v6 import *
+import numpy as np, soundfile as sf, re
+def getwav(f):
+ m,r=sf.read(f,dtype='float32')
+ assert m.shape==(N*1000,2) and r==48000
+ return m
+def db(x):return round(float(10*np.log10(max(np.mean(np.square(x,dtype=np.float64)),1e-25))),4)
+def main():
+ v,v5=probe(MASTER,'v',True),probe(CC,'v',True)
+ a,a5=probe(MASTER,'a',True),probe(CC,'a',True)
+ assert v[474:]==v5[474:] and len(v)==N
+ assert v[:474]==probe(D/'opening.mp4','v',True)
+ assert len(a)==len(a5)==13080 and a[468:]==a5[468:]
+ assert all((j['pts'],j['duration'])==(k['pts'],k['duration'])for j,k in zip(a,a5))
+ c=load(catalog)
+ assert c==load('../v5/edit/V5-成片字幕.json') and len(c)==118 and c[0]['start']==480
+ assert all(480<=j['start']<j['end']<=N and j['zh'].strip() and j['en'].strip() for j in c)
+ assert all(k['end']<=l['start']for k,l in zip(c,c[1:]))
+ for p in Path('delivery/字幕').glob('*.srt'):
+  assert digest(p)==digest(Path('../v5/delivery/字幕')/p.name.replace('-v6-','-v5-'))
+ srt=Path('delivery/字幕/豆包工作-v6-中英.srt').read_text(encoding='utf-8-sig').strip().split('\n\n')
+ def stamp(t):
+  h,m,s,ms=map(int,re.split('[,:]',t))
+  return round(((h*60+m)*60+s+ms/1000)*48)
+ assert len(srt)==len(c)
+ for i,(j,k) in enumerate(zip(srt,c)):
+  lines=j.splitlines()
+  assert list(map(stamp,lines[1].split(' --> ')))==[k['start'],k['end']],i
+  assert ''.join(lines[2:]).replace(' ','')==(k['zh']+k['en']).replace(' ',''),i
+ apple=load(PD/'苹果解码.json')
+ assert apple['playable'] and apple['asset']==MASTER.name and max(apple['exact_frames'])==N-1
+ shots=load('edit/开场镜头.json')
+ assert all(k in apple['exact_frames']for row in shots for k in [row['end']-1,row['end']])
+ assert load(PD/'闪帧快检.json')['review']==0
+ sound=getwav(PD/'成片音轨.wav')
+ old=getwav(Path('../v5/review/4K/成片音轨.wav'))
+ audio=getwav('mix/总混.wav')
+ assert np.array_equal(audio[480000:],getwav('../v5/mix/总混.wav')[480000:])
+ assert getwav('mix/01-旁白.wav')[:480000].max()==0
+ assert digest('mix/01-旁白.wav')==digest('../v5/mix/01-旁白.wav')
+ ares={}
+ for i,j in [(10,279),(10,13.292),(44.625,48.625),(250,279)]:
+  x,y=sound[round(i*48000):round(j*48000)],old[round(i*48000):round(j*48000)]
+  d=db(x-y);cor=float(np.corrcoef(x.ravel(),y.ravel())[0,1])
+  assert d< -55. and cor>.9999,(i,j,d,cor)
+  ares[str(i)+'–'+str(j)]=dict(decoded_delta_dbfs=d,correlation=cor)
+ opening=sound[:480000];power=opening.astype('d').reshape((-1,960,2))
+ index=20*np.log10(np.maximum(np.sqrt((power**2).mean(axis=(1,2))),1e-12))
+ assert index.min()>-65
+ checks={}
+ for t in [1,3,4,4.75,5.5,6,6.25,7,8.5,9,9.823,9.96266667,10,10.11]:
+  b=round(t*48000);seg=sound[b-4608:b+4608];ref=audio[b-4608:b+4608]
+  corr=[(np.sum(seg[70:-70]*ref[70+l:len(seg)-70+l]),l)for l in range(-64,65)]
+  lag=max(corr)[1]
+  assert abs(lag)<=1 and abs(seg).max()<.96
+  checks[str(t)]=dict(lag_samples=lag,peak=float(abs(seg).max()),level_dbfs=db(seg),residual_dbfs=db(seg-ref))
+ spec=load(PD/'规格核验.json')
+ assert spec['sha256']==digest(MASTER)
+ save(PD/'保留范围与声音核验.json',dict(unchanged_h264_payloads=N-474,unchanged_aac_payloads=len(a)-468,video_from_sec=474/48,audio_from_sec=467*1024/48000,unchanged_epochs_and_captions=True,bilingual_cues=len(c),bilingual_frames=sum(k['end']-k['start'] for k in c),voice_stem_identical=True,pcm_after_ten_identical=True,pcm_decoded_against_v5=ares,opening_min_20ms_dbfs=float(index.min()),opening_channels_correlation=float(np.corrcoef(opening.T)[0,1]),sync_check=checks,exact_apple_frames=len(apple['exact_frames'])))
+ print('V6 checks OK',len(v),len(a),len(c),ares,len(checks),'20ms min',index.min())
+if __name__=='__main__':main()

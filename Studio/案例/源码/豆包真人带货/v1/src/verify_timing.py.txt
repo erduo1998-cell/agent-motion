@@ -1,0 +1,22 @@
+from check import *
+import numpy as np,cv2 as cv
+def thumbs(file):
+ buf=sp.check_output(['ffmpeg','-v','error','-threads','5','-i',str(file),'-vf','scale=160:120:flags=area,format=gray','-threads','2','-an','-f','rawvideo','-'])
+ x=np.frombuffer(buf,np.uint8).reshape(-1,120,160)
+ assert len(x)==6120
+ return x
+a=thumbs(C);b=thumbs(Y)
+d=cv.absdiff(a.reshape(-1,160),b.reshape(-1,160)).reshape(a.shape)
+layout=json.loads(P('edit/layout.json').read_text())
+cues=json.loads(P('edit/cues.json').read_text())
+null=np.ones(6120,bool)
+for q in cues:null[q['start']:q['end']]=False
+y1=d[:,:107].mean((1,2));y2=d[:,108:].mean((1,2))
+print('noncaption',y1.max(),'caption',y2[~null].min(),'sample',y2[null].max())
+original=sp.check_output(['ffmpeg','-v','error','-i',str(V[6]),'-vf','scale=68:120:flags=area,format=gray','-an','-f','rawvideo','-'])
+x=np.frombuffer(original,np.uint8).reshape(-1,120,68)
+o=a[5311:5672,:,46:114]
+z=np.abs(o.astype(float)[:,2:-2,2:-2]-x.astype(float)[:,2:-2,2:-2]).mean((1,2))
+print('original',z.mean(),z.max(),len(z))
+P('review/双版画面对照.json').write_text(json.dumps({'frames':len(d),'sample_size':[160,120],'max_non_subtitle_mae':float(y1.max()),'min_subtitle_active_mae':float(y2[~null].min()),'blank_peak_mae':float(y2[null].max()),'blank_frames_count':int(null.sum()),'original_frames':len(x),'source_comparison_mean':float(z.mean()),'source_comparison_max':float(z.max())},indent=2))
+

@@ -1,0 +1,76 @@
+"""Short local review. Cut the encoded captions master, with short J/L cuts in the quiet handles only."""
+from pack import mainfile,d,F,run,ra
+from common import *
+import fractions
+movie=d/'返修选段-82秒.mp4'
+track=Path('review/返修选段试听.wav')
+ranges=[
+ ('开场与第一拍',0.,10.),
+ ('题字与问答',26.,36.50),
+ ('三组词与复制',46.4375,53.0625),
+ ('收购公司、局部与相机',100.75,127.50),
+ ('银扣换边',186.,194.625),
+ ('风、手、眼与原速',228.,247.50)]
+assert sum(b-a for n,a,b in ranges)==82 and all(int(t*F)==t*F for _,a,b in ranges for t in (a,b))
+joins=[(.038,.012),(.181,.041),(.157,.038),(.104,.092),(.155,.154)]
+length=s(82)
+def program():
+ cuts=[];cue=0
+ with sf.SoundFile('mix/总混.wav') as f,sf.SoundFile('mix/01-旁白.wav') as v:
+  assert f.samplerate==v.samplerate==S
+  y=np.zeros((length,2),dtype=np.float64)
+  for i,(name,a,b) in enumerate(ranges):
+   cuts.append(dict(name=name,from_frame=round(a*F),end_exclusive=round(b*F),review_frame=cue//1000))
+   left=s(joins[i-1][0]) if i else 0
+   right=s(joins[i][1]) if i<len(joins) else 0
+   size=s(b-a)
+   f.seek(s(a)-left)
+   part=f.read(size+left+right)
+   before=left+s(joins[i-1][1]) if i else 0
+   after=right+s(joins[i][0]) if right else 0
+   def no_speech(pos,l):
+    v.seek(pos);k=np.amax(abs(v.read(l)))
+    assert k<db(-40),(name,pos,l,lvl(k))
+   if before:
+    no_speech(s(a)-left,before)
+    part[:before]*=(.5-.5*np.cos(np.linspace(0,np.pi,before)))[:,None]
+   if after:
+    no_speech(s(b)+right-after,after)
+    part[-after:]*=(.5+.5*np.cos(np.linspace(0,np.pi,after)))[:,None]
+   else:
+    part[-s(.734):]*=(.5+.5*np.cos(np.linspace(0,np.pi,s(.734))))[:,None]
+   y[cue-left:cue+size+right]+=part
+   cue+=size
+ assert cue==length and np.amax(abs(y))<1
+ dump(track,y,'PCM_24')
+ return cuts
+def picture():
+ args=['-filter_complex_threads',3];ff=[]
+ for i,(name,a,b) in enumerate(ranges):
+  count=int(F*(b-a))
+  args+=['-threads',3,'-ss',a,'-an','-i',mainfile]
+  ff.append(f'[{i}:v]trim=end_frame={count},setpts=PTS-STARTPTS,scale=1920:1440:flags=lanczos,setsar=1[a{i}]')
+ ff.append(''.join('[a%d]'%j for j in range(len(ranges)))+f'concat=n={len(ranges)}:v=1:a=0,settb=1/48,setpts=N[z]')
+ run(args+['-i',track,'-filter_complex',';'.join(ff),'-map','[z]','-map',f'{len(ranges)}:a:0','-r',F,'-c:v','libx264','-pix_fmt','yuv420p','-crf',15,'-preset','veryfast','-threads',8,'-g',96,'-c:a','aac','-b:a','320k','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0','-video_track_timescale',F,'-movie_timescale',S,'-movflags','+faststart+write_colr','-progress','review/选段.log',movie])
+def verify(cuts):
+ video,audio=ra.streams(movie)
+ assert int(video['nb_frames'])==F*82 and float(audio['duration'])==82 and int(video['start_pts'])==int(audio['start_pts'])==0
+ assert all(video[k]=='bt709' for k in ('color_space','color_transfer','color_primaries'))
+ assert video['avg_frame_rate']=='48/1' and video['width']==1920 and video['height']==1440
+ x=np.frombuffer(subprocess.check_output(['ffmpeg','-nostdin','-v','error','-i',movie,'-vn','-f','f32le','-']),np.float32)[:length*2].reshape(-1,2)
+ y=load(track)
+ zone=[]
+ for r in cuts[1:]:
+  p=r['review_frame']*1000
+  u,v=[m[p-s(.45):p+s(.45)].mean(axis=1) for m in [x,y]]
+  lag=signal.correlate(u,v,method='fft').argmax()-len(v)+1
+  zone.append([p/S,int(lag),float(np.corrcoef(u,v)[0,1])])
+ assert all(k==0 and rr>.984 for t,k,rr in zone)
+ save('review/返修选段.json',dict(name=movie.name,seconds=82,frames=int(video['nb_frames']),size=[1920,1440],ranges=cuts,sound_crossfade_s=joins,join_time_lag_corr=zone,sha256=sha(movie)))
+ print('checked',zone)
+if __name__=='__main__':
+ cuts=program()
+ print(cuts,flush=True)
+ if '--render' in sys.argv:picture()
+ if '--render' in sys.argv or '--verify' in sys.argv:verify(cuts)
+

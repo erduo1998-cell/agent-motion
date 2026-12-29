@@ -1,0 +1,171 @@
+"""光标、底片、滤光玻璃、试镜、原生证据。相机原点 800,600。"""
+from pen import *
+from basetime import F,S,D,N,A,B,shift,position,tick
+from typework import mark,lockup,poly
+MILK='#FFF3D5';GOLD='#FFB14E';AMBER='#FF8B31';CIT='#FFDC83';DARK='#0C221F';MOSS='#134C40';MINT='#9DD9BC';GRAY='#8BA59B';CHAR='#182821';WX='#1C1C1C'
+FELT='art/试镜联片.png';CAT='media/cat.png';EYE='art/隔水相望.png';SNOWPIC='media/snow.png'
+INSET='source/小猫原话.png'
+def flat(p,c,a=1):
+ p.box(800,600,1604,1204,c,0,a,bleed=0)
+def room(p,pale=0,a=1,sun=1):
+ # 深色根据段落调光。实拍、原截图和三维场景不套底色。
+ t=p.v if hasattr(p,'v') else 0.
+ h,l=('#193845','#071721') if t<17.8 else (('#263949','#090F22') if 36.4<t<65 else (('#341F2F','#150E21') if 64.9<t<139.0 else (('#2D3048','#0D1726') if 180<t<280. else ('#174039','#041716'))))
+ hi=tint(h,'#FBF2D9',pale);lo=tint(l,'#DED6BB',pale)
+ p.box(800,600,1600,1200,hi,0,a,mode=20,to=lo,aux=(.63,.437,.159,sun*(.138-.035*pale)),params=(.069+.012*pale,0,0,0),bleed=0)
+def dust(p,seed=1,a=1,count=35,x=800,y=600,w=1600,h=1200,dx=10.,dy=-25.,c=MILK):
+ for i in range(count):
+  f=math.sin(99.574*i+13.11*seed)*17.356;q=math.cos(i*4.6701+seed*37.12)*3.73;v=.5+.5*sin(i*.971+seed)
+  t=p.t
+  bx=(w*f+3.44*i+t*dx*(1+v)+12*sin(t*.4+f))%w;by=(h*q+t*dy*(.4+1.65*v))%h
+  opacity=sm(bx,0,w*.08)*sm(by,0,h*.1)*(1-sm(bx,w*.9,w))*(1-sm(by,h*.9,h))*a*(.23+.18*sin(t*1.38+f))
+  p.circle(bx+x-w*.5,by+y-h*.5,1.7+v**7*7,c,opacity,soft=.26+v**6*2)
+def shadow(p,x,y,w,h,r,k=1,a=1):
+ p.box(x+8*k,y+53*k,w*.976,h*.966,'#070E0B',r,a*.46,soft=32*k)
+ p.box(x+3*k,y+13*k,w*.99,h*.996,'#08120F',r,a*.38,soft=9*k)
+ p.box(x,y+3*k,w,h,'#040E0C',r,a*.28,soft=max(1.06,3*k))
+def filament(p,x,y,w,h,r,phase,amp=1):
+ for thick,alpha,soft,aim in [(17,.36,15,19),(4.8,.72,3.5,14),(2.45,.98,0,10)]:
+  p.box(x,y,w,h,AMBER,r,alpha*amp,mode=21,stroke=thick,soft=soft,to=MILK,params=(phase,.044 if soft else .21,aim,0))
+def shell(p,x,y,w,h,r=48,light=0,k=1,ray=0,phase=0,edge=1):
+ shadow(p,x,y,w,h,r,k,.87 if light<.5 else .52)
+ p.box(x,y+6,w,h,tint('#051B19','#BDB498',light),r)
+ p.box(x,y,w,h,tint('#22483F','#FFF8E3',light),r,to=tint('#0A2420','#F4E7CC',light),ang=63,rim=2.7)
+ p.box(x,y,w-2,h-2,tint('#93CCB5','#FFFBEA',light),r-1,.46,stroke=1.45*edge,to=tint('#71998A','#A29779',light))
+ if ray>0:filament(p,x,y,w,h,r,phase,ray)
+def tx(p,txt,x,y,size,ink=MILK,key='pb',a=1,**kw):p.txt(txt,x,y,size,ink,key,a,**kw)
+def cap(p,txt,x,y,size,ink=MILK,alpha=1,key='pm',gap=.11,**kw):
+ p.txt(txt,x,y,size,ink,key,alpha,track=gap,**kw)
+def art(p,idx):
+ if idx==4:return p.load(EYE),(0,0,1536,1024)
+ return p.load(FELT),(4+768*(idx%2),4+512*(idx//2),760,504)
+def cover(p,texture,x,y,w,h,rad=0,a=1,area=None,pan=(.5,.5),zoom=1,**kwargs):
+ if a<.001 or w<.01 or h<.01:return
+ tx=p.load(texture) if isinstance(texture,str) else texture
+ sx,sy,sw,sh=area or (0,0,tx.w,tx.h);s=max(w/sw,h/sh)*max(zoom,1.)
+ cw,ch=w/s,h/s;px,py=pan
+ crop=(sx+(sw-cw)*sat(px),sy+(sh-ch)*sat(py),cw,ch)
+ p.img(tx,x,y,w,h,rad,a,crop=crop,**kwargs)
+def still(p,i,x,y,w,h,r=12,a=1,zoom=1,**kwargs):
+ im,ar=art(p,i);cover(p,im,x,y,w,h,r,a,ar,zoom=zoom,**kwargs)
+def frame(p,i,x,y,w,h,rad=24,a=1,border=8,zoom=1,l=0,**kw):
+ with p.group(x,y,a=a,**kw):
+  shadow(p,0,0,w,h,rad,1)
+  p.box(0,0,w,h,MILK,rad,1,to='#DECBA9',ang=68)
+  still(p,i,0,0,w-2*border,h-2*border,max(2,rad-border*.85),1,zoom,lod=l)
+def clip(p,key,sec=0,slot='take'):
+ return p.movie('source/'+key+'.mp4',sec,slot)
+def avideo(p,sec):
+ return clip(p,'A',min(179,max(0,int(sec*30+.0001)))/30.)
+def bvideo(p,sec):
+ return clip(p,'B',min(143,max(0,int(sec*24+.0001)))/24.)
+def scales(p,x,y,l,mm=0,n=23,hi=1,c=MILK,alive=1,vertical=False):
+ with p.group(x,y,rz=90 if vertical else 0):
+  for i in range(n):
+   j=(i/(n-1)-.5);q=(j-mm)*l
+   r=hi*exp(-q*q/1450);h=27 if i%5==1 else 13
+   p.box(j*l,0,3.1,h+r*16,tint(c,GOLD,r),2,(.3+.67*r+.13*(i%5==1))*alive)
+def ring(p,x,y,d,k,angle=0,c=GOLD):
+ p.arc(x,y,d,2.6,c,angle,k,.5)
+ p.arc(x,y,d-10,8.4,c,angle,k,.7,ticks=92,weight=.10)
+def pin(p,x,y,d,a=1,c=GOLD,glow=1):
+ if d<=0:return
+ p.glow(x,y,d*2.68,d*2.18,c,a*.235*glow);p.glow(x,y,d*1.12,d*1.04,c,a*.35*glow)
+ p.circle(x,y,d,c,a,to='#E9761C',ang=71,rim=max(1,d*.066));p.circle(x-.125*d,y-.158*d,d*.32,'#FFF5BC',a*.57,soft=d*.07)
+def fish(p,x,y,width,angle=0,a=1,k=1,dir=1,speed=1):
+ if width<=0 or a<=0:return
+ with p.group(x,y,rz=angle,a=a,sx=dir):
+  p.glow(0,-3,width*.71,width*.37,'#FF8F26',.24)
+  p.box(0,0,1.29*width,.82*width,mode=22,params=(p.t*speed,k,0,0),bleed=0)
+def icon(p,x,y,r,kind='up',light=0,down=0,a=1,c=None):
+ hi=c or (GOLD if light<.5 else MOSS)
+ col=DARK if light<.5 else MILK
+ with p.group(x,y,s=(1-.118*down)*r/40,a=a):
+  p.circle(0,4,81,'#080F0D',.35,soft=5)
+  p.circle(0,0,80,hi,to=tint(hi,MILK,.18),ang=225,rim=2.1)
+  if kind=='up':
+   p.line(0,18,0,-16,5.6,col);p.line(0,-16,15,-1,5.4,col);p.line(0,-16,-15,-1,5.4,col)
+  elif kind=='check':
+   p.line(-18,1,-5,14,6,col);p.line(-5,14,19,-14,6,col)
+  elif kind=='add':
+   p.line(-17,0,17,0,5.6,col);p.line(0,-17,0,17,5.6,col)
+  elif kind=='x':
+   p.line(-14,-14,14,14,5.2,col);p.line(14,-14,-14,14,5.2,col)
+  elif kind=='pause':
+   for i in (-1,1):p.box(i*9,0,8.5,34,col,4.1)
+  elif kind=='play':
+   for i in range(20):p.line(-10,-18+i*1.82,19,0,3,col)
+def pointer(p,x,y,s=1,ang=0,press=0,a=1):
+ if a<.001 or s<.0001:return
+ # Vector pointer, regenerated only per colour family
+ if 'arrow' not in p.surfs:
+  im=Image.new('RGBA',(400,460));d=ImageDraw.Draw(im)
+  pts=[(33,22),(346,249),(222,266),(293,396),(215,437),(147,302),(58,392)]
+  d.polygon(pts,fill='#fff8df');d.line(pts+[pts[0]],fill='#0C211C',width=23,joint='curve')
+  p.load('arrow',im)
+ with p.group(x,y,s=s*(1-.16*press),rz=ang-11,a=a):
+  p.img(p.surfs['arrow'],43,58,96,110.4,mask=True,c='#000000',a=.52,lod=3.5)
+  p.img(p.surfs['arrow'],40,50,96,110.4)
+def ping(p,x,y,k,c=GOLD,size=150):
+ if k<=0 or k>=1:return
+ p.circle(x,y,26+size*rise(k),c,.825*(1-sm(k,.08,1)),stroke=6*(1-k)+.5)
+ p.glow(x,y,size*.44,size*.44,c,.38*(1-k))
+def caret(p,x,y,h=86,c=GOLD,a=1,person=0,rz=0,s=1,look=0,blink=0):
+ if a<=0 or h<1:return
+ with p.group(x,y,rz=rz,s=s,a=a):
+  w=h*(.081+.385*person)
+  if c==GOLD:p.glow(0,0,w*2.2,h*.92,AMBER,.34)
+  p.box(0,0,w,h,c,w*.46,rim=2*person,to=tint(c,'#FD8C2B',.39*person))
+  if person>.06:
+   for k in (-1,1):
+    p.box(k*w*.204+look*.063*w,-h*.132,h*.068,max(1,h*.129*(1-.97*blink)),DARK,6,sm(person,.1,1))
+def inputbar(p,x,y,w,h,light=0,focus=0,plus=True,send=True,press=0,phase=0):
+ r=min(63,h*.4,w/2)
+ shell(p,x,y,w,h,r,light,.74,focus,phase)
+ col=tint(MINT,MOSS,light)
+ if plus:
+  q=x-w/2+78
+  p.line(q-18,y,q+18,y,4.3,col,.91);p.line(q,y-18,q,y+18,4.3,col,.91)
+ if send:icon(p,x+w/2-80,y,47,'up',light,press)
+def cropkit(p,txt,x,y,w,h,prog=1,c=GOLD,sw=4,r=22):
+ # Four independently growing corners
+ l=mix(1,min(74,w*.18),prog)
+ for sx in (-1,1):
+  for sy in (-1,1):
+   ix=x+sx*w/2;iy=y+sy*h/2
+   p.line(ix,iy,ix-sx*l,iy,sw,c,prog);p.line(ix,iy,ix,iy-sy*l,sw,c,prog)
+ if txt:tx(p,txt,x,y+h*.5+40,29,c,'mono',prog)
+def drawpath(p,points,k=1,w=5,c=GOLD,a=1):
+ if k<.001:return
+ xy=np.array(points)
+ if len(xy)==4:
+  u=np.linspace(0.,sat(k),max(5,int(k*32)))[:,None];r=1-u
+  v=xy[0]*r**3+3*xy[1]*u*r*r+3*xy[2]*r*u*u+xy[3]*u**3
+  for (x,y),(xx,yy) in zip(v,v[1:]):p.line(x,y,xx,yy,w,c,a)
+ else:poly(p,[w]+list(xy.flatten()),c,k,a)
+def arcswipe(p,x,y,w,k,c=GOLD):
+ drawpath(p,[(x-w/2,y+7),(x-w*.19,y-8),(x+w*.30,y-6),(x+w/2,y)],k,5.4,c)
+def tabs(p,x,y,w,h,txt='',size=48,pale=0,progress=1,**kw):
+ if progress<.001:return
+ col=tint(MILK,CHAR,pale)
+ with p.group(x,y,s=.9+.1*progress,a=progress,**kw):
+  shell(p,0,0,w,h,h/2,pale,.47)
+  tx(p,txt,0,-1,size,col,'pm')
+def photo(p,x,y,d,a=1,rot=0,fo=0,shade=1):
+ if a<.001 or d<=2:return
+ with p.group(x,y,rz=rot,a=a):
+  if shade:shadow(p,0,0,d,d,d*.205,.74)
+  p.box(0,0,d,d,MILK,.191*d)
+  p.img(CAT,0,0,d*.946,d*.946,d*.169,lod=fo)
+def token(p,idx,x,y,d,k=1,a=1,lit=0):
+ if d<1 or a<.001:return
+ with p.group(x,y,a=a):
+  col=tint(MILK,GOLD,lit)
+  p.arc(0,0,d,3.3,col,-.14,sm(k,0,.81),.82)
+  if lit>.001:p.circle(0,0,d-7,GOLD,.95*sm(lit,.26,.46))
+  mark(p,idx,0,0,.49*d,DARK if lit>=.355 else MILK,k)
+def dots(p,x,y,n=3,t=None,c=GOLD,a=1):
+ t=p.t if t is None else t
+ for j in range(n):
+  q=.5+.5*sin(t*7-j*1.3)
+  p.circle(x+(j-(n-1)*.5)*30,y-14*q,12+4*q,c,a*(.45+.55*q))

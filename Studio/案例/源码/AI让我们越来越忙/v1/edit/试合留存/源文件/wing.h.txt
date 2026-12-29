@@ -1,0 +1,6 @@
+#pragma once
+#include "craft_flight.h"
+namespace Wing {
+ void init(){Air::init();Air::cloudsInit();}
+ void draw(float s){Air::flight(frameIndex-4702);}
+}

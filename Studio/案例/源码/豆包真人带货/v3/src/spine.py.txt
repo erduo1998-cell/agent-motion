@@ -1,0 +1,100 @@
+"""可重开母时间线。画面段、配音、样片、乐轨、动作声、环境及字幕分别可换。"""
+import bpy,sys,os,json
+from pathlib import Path
+R=Path(__file__).resolve().parents[1];os.chdir(R)
+rng=json.load(open('edit/镜头表.json'))
+out=R/'豆包工作·服装带货-v3-剪辑.blend'
+parts=rng['parts'];N=rng['frames'];fps=rng['fps']
+sounds=['05-环境','04-拟音','03-配乐','02-原片同期','01-旁白','06-观众反应','总混']
+shotColors=[4,2,2,2,4,1,1,1,5,5,5,5,4,4,3,3,9,9,9,4,5,1,5,2,5,2,5,9,9,4,5,2,4]
+assert len(shotColors)==len(parts)==33 and N==14160
+def layout():
+ s=bpy.context.scene
+ s.name='豆包工作 · 活人感服装带货教程　/　v3'
+ s.frame_start=1;s.frame_end=N;s.frame_step=1
+ r=s.render;r.resolution_x=2880;r.resolution_y=2160;r.resolution_percentage=100;r.fps=fps;r.fps_base=1.
+ r.use_sequencer=True;r.use_compositing=False
+ s.view_settings.view_transform='Standard';s.view_settings.look='None'
+ s.view_settings.exposure=0.;s.view_settings.gamma=1
+ s.sequencer_colorspace_settings.name='sRGB';s.sync_mode='AUDIO_SYNC'
+ try:r.image_settings.media_type='VIDEO'
+ except:pass
+ r.image_settings.file_format='FFMPEG'
+ ff=r.ffmpeg;ff.format='MPEG4';ff.codec='H264'
+ ff.constant_rate_factor='PERC_LOSSLESS';ff.audio_codec='AAC';ff.audio_bitrate=320;ff.audio_mixrate=48000;ff.audio_channels='STEREO'
+ r.filepath='//review/时间线预览-'
+ se=s.sequence_editor_create();se.use_prefetch=True
+ assert len(se.strips)==0
+ for j,q in enumerate(parts):
+  a=q['first_frame']+1;b=q['end_frame']+1;key=f"{j:02d}  "+q['name']
+  v=se.strips.new_movie(key,str(R/q['file']),8,a)
+  v.color_tag=f'COLOR_{shotColors[j]:02d}';v.blend_type='REPLACE';v.select=False
+  if v.duration!=q['frames']:v.duration=q['frames']
+  assert v.left_handle==a and v.right_handle==b
+  s.timeline_markers.new(key,frame=a)
+ sub=se.strips.new_movie('双语 · 仅旁白',str(R/'edit/alpha/中英字幕 Alpha.mov'),9,1)
+ sub.color_tag='COLOR_03';sub.blend_type='ALPHA_OVER';sub.select=False;sub.mute=False
+ if hasattr(sub,'alpha_mode'):sub.alpha_mode='STRAIGHT'
+ assert sub.left_handle==1 and sub.right_handle==N+1
+ for j,name in enumerate(sounds):
+  k=j+1
+  snd=se.strips.new_sound(name,str(R/'mix'/(name+'.wav')),k,1)
+  snd.volume=1.;snd.mute=k!=7;snd.select=False
+  if hasattr(snd,'show_waveform'):snd.show_waveform=True
+  snd.color_tag='COLOR_'+['07','03','05','02','04','06','01'][j]
+  if snd.right_handle!=N+1:snd.duration=N
+ for j,name in enumerate(['环境','拟音','配乐','样片原声','旁白','观众反应','总混','画面','中英字幕'],1):
+  if len(se.channels)>j:se.channels[j].name=name
+ for t,txt in [(5.438,'好的落字'),(6.31,'吃点好的 · 惊叹'),(34.75,'还学这些 · 疑问'),(48.86,'三图缩下'),(50.50,'全文滚动'),(51.83,'点复制'),(52.12,'已复制'),(93.30,'怪吓人的 · 轻笑'),(108.028,'收购公司'),(110.27,'笑声接发型'),(112.42,'短发'),(113.71,'墨镜掠光'),(115.32,'桥下'),(122.52,'X-T5'),(123.90,'28 mm'),(125.64,'硬闪就绪'),(193.72,'银扣 · 发现错误'),(236.33,'发丝'),(238.493,'伸手'),(240.786,'撩到耳后'),(241.96,'抬眼'),(8,'鞋跟 1'),(8.5,'鞋跟 2'),(9,'鞋跟 3'),(63.43,'工作模式'),(81.59,'发出提示词'),(106.16,'走秀回归'),(126.784,'闪光'),(192.1,'对照银扣'),(199.69,'发送修改'),(210.31,'试片定格'),(243.66667,'原速撩发'),(277.23,'讲解回归')]:
+  s.timeline_markers.new(txt,frame=1+round(t*fps))
+ guide=bpy.data.texts.new('先读我 · 豆包工作 v3')
+ guide.write('''第 1 帧对应成片 0 秒。33 段画面在第 8 轨，UI 动画和字稿在同目录 src 和 art。字形见 plan/字稿与动作.md。
+第 9 轨是中英透明字幕。关闭它可预览无字幕版。6 至 26 秒走秀和 261.792 至 276.833 秒竖版样片无旁白。
+默认只开第 7 轨总混。要调音乐或声音，先静音第 7 轨，再打开第 1 到 6 轨，所有声道保持 1.0。完整竖版样片的声音在第 4 轨。后期观众反应独立在第 6 轨。
+画面、声音、字幕、时间映射分别在 render、mix 和 edit。音乐原分轨在 music。对白与动作位置见 plan/导演表.md。
+本文件以同目录为根，复制或移动时请带上 v3 目录。正式审片用 delivery 内 MP4。''')
+ s.frame_set(1)
+ for win in bpy.context.window_manager.windows:
+  for a in win.screen.areas:
+   if a.type=='SEQUENCE_EDITOR':
+    try:a.spaces.active.render_size='PROXY_50'
+    except:pass
+    # view_all is a GUI operation and cannot run on this background timeline.
+ for st in se.strips:
+  if st.type=='MOVIE':st.filepath='//'+str(Path(st.filepath).relative_to(R))
+  elif st.type=='SOUND':st.sound.filepath='//'+str(Path(st.sound.filepath).relative_to(R))
+ tmp=R/'edit_tmp.blend'
+ bpy.ops.wm.save_as_mainfile(filepath=str(tmp),compress=True,relative_remap=False)
+ os.replace(tmp,out)
+def verify():
+ bpy.ops.wm.open_mainfile(filepath=str(out),load_ui=True,use_scripts=False)
+ s=bpy.context.scene;se=s.sequence_editor
+ assert s.frame_end==N and s.render.fps==48 and s.frame_start==1
+ pic=sorted((i for i in se.strips if i.type=='MOVIE' and i.channel==8),key=lambda k:k.left_handle)
+ snd=[i for i in se.strips if i.type=='SOUND']
+ sub,=[x for x in se.strips if x.type=='MOVIE' and x.channel==9]
+ assert len(pic)==33 and len(snd)==7
+ assert sub.left_handle==1 and sub.duration==N and sub.blend_type=='ALPHA_OVER' and not sub.mute
+ assert (s.render.resolution_x,s.render.resolution_y,s.render.resolution_percentage)==(2880,2160,100)
+ for j,k in enumerate(pic+[sub]):
+  if j<len(pic):
+   q=parts[j];assert k.left_handle==q['first_frame']+1 and k.duration==q['frames'] and not k.mute
+  assert k.filepath.startswith('//') and Path(bpy.path.abspath(k.filepath)).is_file()
+  assert k.elements[0].orig_width==2880 and k.elements[0].orig_height==2160
+ for a in snd:
+  assert a.left_handle==1 and a.right_handle==N+1 and a.sound.filepath.startswith('//') and Path(bpy.path.abspath(a.sound.filepath)).is_file()
+  assert (a.channel==7)==(not a.mute) and abs(a.volume-1.)<.0001
+ rep=dict(version=bpy.app.version_string,workspace=bpy.context.window_manager.windows[0].workspace.name,scene=s.name,reopened=True,frames=N,frame_base=1,fps=48,picture=len(pic),subtitles=dict(file=sub.filepath,frames=sub.duration,enabled=not sub.mute,mode=getattr(sub,'alpha_mode','default')),sound=len(snd),audible=[x.name for x in snd if not x.mute],markers=len(s.timeline_markers),missing=0)
+ print('VERIFIED',rep)
+ (R/'review/blender.json').write_text(json.dumps(rep,ensure_ascii=False,indent=2))
+if '--only-check' not in sys.argv:layout()
+verify()
+if '--inspect' in sys.argv:
+ s=bpy.context.scene
+ s.frame_set(1+round(5.62*48));s.render.resolution_percentage=25
+ try:s.render.image_settings.media_type='IMAGE'
+ except:pass
+ s.render.image_settings.file_format='PNG'
+ s.render.filepath=str(R/'review/editor-still.png')
+ bpy.ops.render.render(write_still=True)
+

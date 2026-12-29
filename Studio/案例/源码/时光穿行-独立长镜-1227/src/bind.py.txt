@@ -1,0 +1,16 @@
+from pathlib import Path
+import json,subprocess,sys
+sizes={'A2':3144,'B':3264,'C':2472,'D':2220,'E':2940,'F':2130,'G':1915}
+def check(file,n):
+ s=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-select_streams','v:0','-of','json',file]))['streams'][0]
+ assert (s['width'],s['height'],s['r_frame_rate'],s['color_space'],int(s['nb_frames']))==(864,1152,'60/1','bt709',n),(n,s)
+ if n==18085:print(file,s['nb_frames'],s['duration'],s['avg_frame_rate'])
+entries=[]
+for key,n in sizes.items():
+ f=Path('cache/reels')/(key+'.mp4')
+ check(f,n)
+ entries.append("file '"+f.name+"'")
+Path('cache/reels/index.ffconcat').write_text('\n'.join(entries)+'\n')
+if '--join' in sys.argv:
+ subprocess.run(['ffmpeg','-v','error','-f','concat','-safe','1','-i','cache/reels/index.ffconcat','-c','copy','-an','-video_track_timescale','60000','-y','cache/master.mp4'],check=True)
+ check('cache/master.mp4',18085)

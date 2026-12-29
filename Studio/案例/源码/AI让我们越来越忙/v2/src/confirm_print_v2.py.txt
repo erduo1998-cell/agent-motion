@@ -1,0 +1,22 @@
+"""Verify exact preservation including the joints between an old GOP and a new shot."""
+from colour import *
+from pathlib import Path
+import hashlib
+A=Path('delivery/AI让我们越来越忙-v2-4K60-中英字幕.mp4')
+assert sorted(Path('delivery').iterdir())==[A]
+assert check(inspect(A))
+orig=Path('edit/校对汇合/合字无声.mp4')
+sound=Path('edit/AI让我们越来越忙·混音.m4a')
+out=dict(file=str(A),bytes=A.stat().st_size,streams=inspect(A))
+for k,media in [('v',orig),('a',sound)]:
+ h=coded(A,k)
+ assert coded(media,k)==h
+ out[k]={'unchanged_from':str(media),'sha256':h}
+ print(k,'checked',h,flush=True)
+for name in [A,Path('../v1/delivery/AI让我们越来越忙-v1-4K60-中英字幕.mp4')]:
+ with name.open('rb') as h:
+  out[str(name)]=hashlib.file_digest(h,'sha256').hexdigest()
+if Path('base/交付文件.sha256').exists():
+ assert out[str(name)] in Path('base/交付文件.sha256').read_text()
+Path('qa/封装比对.json').write_text(json.dumps(out,ensure_ascii=False,indent=2))
+print('OK',str(A))

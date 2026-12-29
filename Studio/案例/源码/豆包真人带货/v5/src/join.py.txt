@@ -1,0 +1,48 @@
+"""Link the two V5 picture patches and audio windows to the unchanged V4 payloads."""
+from conform4k import *
+import os
+def plan():
+ assert digest(CC)==load('../v4/review/4K/规格核验.json')['sha256']
+ aa=probe(CC,'a',True)[750:];bb=probe(AAC,'a',True)
+ assert len(aa)==len(bb)==13080
+ assert all((a['pts']-768000,a['dts']-768000,a['duration'])==(b['pts'],b['dts'],b['duration']) for a,b in zip(aa,bb))
+ eq=[u['data_hash']==v['data_hash'] for u,v in zip(aa,bb)]
+ p=[]
+ for l,h in load('edit/音频更改.json')['changed_ranges']:
+  a=max(0,l//1024-3);b=h//1024+5
+  if a:
+   while not all(eq[a-1:a+1]):a-=1
+  while not all(eq[b-1:b+1]):b+=1
+  p.append(dict(start=a,end=b))
+ assert p[0]['end']<468 and p[1]['start']>2050 and p[1]['end']<2325
+ rows=probe(CC)
+ assert len(rows)==14160
+ kf=[i for i,r in enumerate(rows) if 'K' in r['flags']]+[len(rows)]
+ for a,b in [(768,1242),(1242,2835),(2835,3219),(3219,14160)]:
+  assert a in kf and b in kf and rows[a]['pts']==a*1000
+  assert sorted(r['pts'] for r in rows[a:b])==[i*1000 for i in range(a,b)]
+ video=[dict(start=a,end=b,path='edit/patches/'+k+'.mp4')for a,b,k in [(0,474,'opening'),(2067,2451,'entry')]]
+ spec=dict(video=video,audio=p,reference=str(CC),offset=768,aac=str(AAC),mp4=str(MASTER),voice_digest=digest(AAC),catalog=digest(catalog))
+ print('windows',video,p,flush=True)
+ save(PLAN,spec)
+def run():
+ spec=load(PLAN)
+ assert not MASTER.exists() and digest(catalog)==spec['catalog'] and digest(AAC)==spec['voice_digest']
+ v=spec['video'];a=spec['audio']
+ lines=[str(len(v))+' '+str(len(a))]
+ for z in v:
+  check_part(z['path'],z['start'],z['end'])
+  lines.append(f"{z['start']} {z['end']} {z['path']}")
+ for z in a:lines.append(f"{z['start']} {z['end']}")
+ Path('edit/windows.txt').write_text('\n'.join(lines)+'\n')
+ with tempfile.TemporaryDirectory(dir='edit') as td:
+  fresh=Path(td)/'v5.mp4'
+  sp.run(['edit/remux',CC,AAC,'edit/windows.txt','豆包工作 · 活人感服装带货教程',fresh],check=True)
+  main,aud=ra.streams(fresh)
+  assert ra.picture_format(main)==((W,H),Fraction(F),13392)
+  assert int(aud['duration_ts'])==13392000 and int(aud['start_pts'])==0 and main['display_aspect_ratio']=='4:3'
+  assert all(main[k]=='bt709' for k in ('color_primaries','color_transfer','color_space'))
+  assert not MASTER.exists()
+  fresh.rename(MASTER)
+ print(MASTER,MASTER.stat().st_size)
+if __name__=='__main__':plan();run()

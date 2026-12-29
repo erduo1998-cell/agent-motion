@@ -1,0 +1,34 @@
+"""Letterpress ink for the article, edge notes, proof marks and company mail."""
+from atlasgen import ink
+from PIL import Image, ImageDraw
+import random,math
+F='/System/Library/Fonts/'
+sup=F+'Supplemental/'
+def titles():
+ ans={}
+ def add(key,t,font='Georgia.ttf',sz=126,index=0,k=0,sw=0):
+  ans['HB_'+key]=ink(t,(F if font in ('Avenir Next.ttc','STHeiti Medium.ttc') else sup)+font,sz,index,k,sw)
+ add('HAR','Harvard', 'Georgia Bold.ttf',166,0,-6)
+ add('BUS','Business','Georgia Bold.ttf',166,0,-6)
+ add('REV','Review','Georgia Bold.ttf',166,0,-6)
+ add('HEAD','AI Doesn’t Reduce Work','Baskerville.ttc',148,1,-3,1)
+ add('SECOND','—It Intensifies It','Baskerville.ttc',148,3,-2,1)
+ add('BY','Aruna Ranganathan  &  Xingqi Maggie Ye','Georgia.ttf',74)
+ add('DATE','09   FEB   2026','Avenir Next.ttc',86,2,6,0)
+ add('DETAIL','Harvard Business Review','Georgia Bold.ttf',87,0,-2)
+ add('SYM','HBR','Georgia Bold.ttf',152,0,-4)
+ add('HAAS','Berkeley Haas','Baskerville.ttc',160,1,-2,1)
+ add('HAASDATE','18    FEB    2026','Avenir Next.ttc',86,2,5,0)
+ add('YE','Xingqi Maggie Ye','Georgia Italic.ttf',106)
+ for key,t in {
+ 'MONTH':'eight-month study', 'COMPANY':'about 200 employees',
+ 'TASK':'took on a broader scope of tasks', 'VOL':'without being asked to do so',
+ 'EXTRA':'what was once extra effort', 'NORM':'becomes standard performance.',
+ }.items():add(key,t,'Georgia.ttf',132,0,-1,1)
+ for key,t in {'NAME':'哈佛商业评论','HEADZH':'AI 没有减少工作','SECONDZH':'反而加大了工作强度','WHY':'工作强度','ASK':'工作范围','EXPLAN':'研究摘录','DESIGN':'研究方法','VOLZH':'常常没人要求','TASKZH':'主动多揽活','MONTHZH':'跟踪八个月','COMPANYZH':'公司约两百人','WATCH':'员工如何使用 AI','WHEN':'科技公司','TALK':'研究者访谈','ONCE':'原来是额外付出','NOW':'成了常规要求','UC':'伯克利哈斯商学院','TO':'至','M1':'个月','M2':'人','BLANK':'加分','DEFAULT':'日常','DESK':'设计','DEV':'开发','DEMO':'演示','PROMO':'做海报','MOVE':'做演示','READY':'已完成','SCOPE':'主动接手','ALL':'每天都要做','FREE':'休息','HR':'小时','WHY2':'我来试试'}.items():
+  serif=key in ['NAME','HEADZH','SECONDZH','UC','TALK','EXPLAN','WHY','ASK','DESIGN']
+  add(key,t,'Songti.ttc' if serif else 'STHeiti Medium.ttc',175 if len(t)<6 else 142,0 if serif else 1,6 if serif else 8,1 if serif else 4)
+ for key,t in [('FIELD','FIELD NOTES'),('A','01'),('B','02'),('C','03'),('P','04'),('N','05'),('X','06'),('SEVEN','07'),('EIGHT','08'),('DATE8','8'),('DATE200','200'),('ST','STUDIO'),('MAIL','IN'),('OUT','OUT'),('PAPER','RESEARCH')]:
+  add(key,t,'Avenir Next.ttc',118,0,5,0)
+ return ans
+def tiles():return titles()

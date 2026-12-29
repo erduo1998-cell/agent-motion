@@ -1,0 +1,56 @@
+"""Measure actual plate centroids, the typed line endpoints, and the length of the blue selection."""
+from common import *
+from finish import MP4
+import cv2
+from PIL import Image,ImageDraw,ImageFont
+p=Path('render/labelled/06_install.mp4')
+usefile=MP4 if MP4.is_file() else p
+start=2597
+cmd=['ffmpeg','-nostdin','-v','error']
+if usefile==MP4:cmd+=['-ss',str(start/30)]
+cmd+=['-i',str(usefile),'-an','-frames:v','92','-vf','scale=1600:1200:flags=area:in_color_matrix=bt709,format=rgb24','-f','rawvideo','-']
+data=[];frames={}
+with subprocess.Popen(cmd,stdout=subprocess.PIPE,bufsize=12000000)as proc:
+ for j in range(92):
+  k=start+j;t=k/30
+  v=np.frombuffer(proc.stdout.read(1600*1200*3),dtype=np.uint8).reshape(1200,1600,3)
+  if k in [2597,2602,2606,2610,2616,2624,2635,2643,2652,2658,2662,2666,2670,2674,2678,2684]:frames[k]=v.copy()
+  r,g,b=cv2.split(v)
+  # Doubao field on the real selected-model frame has R/G/B 20/20/20.
+  field=cv2.inRange(v,np.array([17,17,17]),np.array([25,25,25]))
+  count,labels,stats,ct=cv2.connectedComponentsWithStats(field,8)
+  x,y,w,h,A=map(int,stats[1+np.argmax(stats[1:,4])]) if count>1 else (0,0,0,0,0)
+  step={}
+  for z,bot,which in [(409,458,'link'),(484,539,'request'),(566,623,'body')]:
+   m=(g[z:bot,95:1515]>117)&(r[z:bot,95:1515]>110)
+   xvals=np.flatnonzero(m.sum(axis=0)>3)
+   step[which]=int(95+xvals[-1]) if len(xvals)else 0
+  key=(b[478:546,90:1480]>145)&(r[478:546,90:1480]<74)&(g[478:546,90:1480]>53)
+  xs=np.flatnonzero(key.sum(axis=0)>8)
+  selected=int(xs[-1]-xs[0]+1) if len(xs)else 0
+  data.append(dict(frame=k,t=round(t,5),cx=x+w/2,cy=y+h/2,w=w,h=h,**step,selection_px=selected))
+ assert proc.wait()==0
+save('review/输入框逐帧.json',data)
+for d in data[0:81:4]:print(d['frame'],d['t'],d['cx'],d['cy'],d['w'],d['h'],d['link'],d['request'],d['body'],d['selection_px'])
+actions=read('mix/拟音落点.json')
+ev=[dict(t=q['at'],name=q['sound'],f=q['frame']) for q in actions if 86.6<q['at']<89.53]
+save('review/打字与拖选收声.json',ev)
+w=512;h=384
+sheet=Image.new('RGB',((w+2)*4,(h+23)*4),'#111527')
+dr=ImageDraw.Draw(sheet)
+for i,(k,frame)in enumerate(frames.items()):
+ x=i%4*(w+2);y=i//4*(h+23)
+ sheet.paste(Image.fromarray(frame).resize((w,h),Image.Resampling.LANCZOS),(x,y))
+ dr.text((x+4,y+h+2),f'{k//1800:02}:{k/30%60:06.3f}    /   {k}',fill='#E7F0FF',font_size=15)
+sheet.save('review/输入框与选中.jpg',quality=96,subsampling=0)
+def series(k,a,b):return np.array([r[k]for r in data if a<=r['frame']<b])
+def asc(key,a,b):
+ ar=series(key,a,b);assert np.all(np.diff(ar)>=0),(key,ar)
+asc('w',2597,2622);assert np.all(np.diff(series('cy',2597,2616))<=0)
+asc('link',2620,2631);asc('request',2630,2642);asc('body',2642,2653)
+asc('selection_px',2652,2674)
+assert series('selection_px',2652,2674)[0]==0 and series('selection_px',2652,2674)[-1]>1250
+# The field expands in height until 87.466. Width is already locked since the end of the push.
+stable=math.ceil(87.466*30)
+assert (series('w',2620,2674)==1488).all() and (series('cx',2623,2674)==800).all() and (series('cy',stable,2674)==569).all()
+save('review/动作验证.json',dict(source=str(usefile.relative_to(R)),measurement=[1600,1200],analysis_range=[2597,2689],no_reversal_on_push=True,steady_from=stable,steady_to_exclusive=2674,increasing_three_text_rows=True,left_to_right=[2655,2669],last_width_px=1295,contact_frames=ev))

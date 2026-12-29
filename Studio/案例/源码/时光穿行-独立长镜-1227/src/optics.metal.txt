@@ -1,0 +1,182 @@
+struct Gate{float4 spec,center,frame,caption,move;};
+float viewz(float z){ return .032f/(1.0000727326f-z); }
+kernel void varnish(texture2d<float> base[[texture(0)]],depth2d<float> dep[[texture(1)]],texture2d_array<float> field[[texture(2)]],texture2d<half,access::write> output[[texture(3)]],constant U& u[[buffer(0)]],uint2 p[[thread_position_in_grid]]){
+ if(any(p>=uint2(output.get_width(),output.get_height())))return;
+ float2 dims=float2(output.get_width(),output.get_height());
+ float2 st=(float2(p)+.5)/dims;
+ float2 t=st-.5;t.x*=.75;float d2=dot(t,t);
+ float2 uv=st+(st-.5)*((d2-.414)*.025);
+ float4 tex=field.sample(rep,uv*float2(1.6,2.13),0,level(0));
+ float4 tex2=field.sample(rep,uv*float2(.78,1.04),2,level(0));
+ uv+=(tex.yz-.5)*float2(.00127,.00095)+float2(.00092,.00065)*(tex2.xz-.5);
+ float2 dp=1/u.meta.xy;
+ float z=dep.sample(nearPt,uv,level(0));
+ float dist=viewz(z);
+ float fz=u.opt.y;
+ float fe=dist<351?clamp(1-fz/max(.0001,dist),-2.,1.1):1.;
+ float blur=min(.043,abs(fe)*u.opt.z*.016);
+ float lod=clamp(log2(max(1.,blur*u.meta.y*.34)),0.,5.);
+ float3 sharp=base.sample(lin,uv,level(0)).rgb;
+ float3 col=sharp,blurred=sharp*.7;
+ float bsum=.7;
+ float ao=0;float norm=0;
+ const float2 twist=float2(-.73736888,.67549029);
+ float rot=6.283*hash(floor(float2(p)*.67));
+ float2 v=float2(cos(rot),sin(rot));
+ float co=min(.031,.115/(max(dist,.15)*u.opt.x));
+ float2 stretch=float2(1.33333,1);
+ for(int i=0;i<16;i++){
+  float r=sqrt((i+.54)/16);v=float2(twist.x*v.x-twist.y*v.y,twist.y*v.x+twist.x*v.y);
+  float2 a=v*stretch*r;
+  if(dist<144){
+   float sc=(i%3==0?.22:1)*co;
+   float di=dist-viewz(dep.sample(nearPt,uv+a*sc,level(0)));
+   float scale=dist*sc*u.opt.x;
+   float z=di/(scale+.001);
+   ao+=smoothstep(.07,.59,z)*(1-smoothstep(1.28,4.25,z));
+   norm+=1;
+  }
+  if(blur*u.meta.y>.46){
+   float2 s=uv+blur*a;
+   float dz=viewz(dep.sample(nearPt,s,level(0)));
+   float gate=fe<0?1.:smoothstep(-.94,-.075,1.-fz/dz);
+   float3 b=base.sample(lin,s,level(lod)).rgb;
+   float w=gate*(1.+min(1.f,b.g)*.31);
+   bsum+=w;blurred+=w*b;
+  }
+ }
+ col=mix(col,blurred/bsum,smoothstep(.45,2.75,blur*u.meta.y));
+ float occ=saturate(ao/max(norm,1.)-.084);
+ col*=1.-float3(.42,.52,.58)*occ;
+ // Thin warm side of a brush edge
+ float px=length(uv-.5);
+ float3 east=base.sample(lin,uv+float2(dp.x,dp.y)*.88,level(lod)).rgb;
+ float3 west=base.sample(lin,uv-float2(dp.x,dp.y)*.88,level(lod)).rgb;
+ col+=clamp((east-west)*float3(.077,.056,.039),-.037,.045)*smoothstep(.003,.000,blur);
+ float3 sum=0,air=0;
+ float mm=log2(u.meta.y/1200.);
+ for(int j=0;j<5;j++){
+  float r=(2.8+j*1.28)+mm;
+  float3 s=base.sample(lin,uv,level(r)).rgb;
+  sum+=max(s-.697,0.f)*.166;air+=s*.2;
+ }
+ col+=sum*float3(.91,.746,.48)*u.post.y;
+ col+=.042*air*(1.-col);
+ // Volumetric halos of visible practicals, evaluated in world depth
+ for(int j=0;j<8;j++){
+  float4 lp=u.lp[j];if(lp.w<=0)break;
+  float4 c=u.vp*float4(lp.xyz,1.);
+  if(c.w<.021)continue;
+  float2 q=uv-(c.xy/c.w*float2(.5,-.5)+.5);
+  float rad=length(q*float2(.75,1.))*c.w*u.opt.x*2./lp.w;
+  float g=smoothstep(c.w-lp.w*.5,c.w+.035,dist);
+  float density=(.123*exp(-9*rad)+.19*exp(-33*rad))*u.lc[j].w;
+  col+=u.lc[j].rgb*g*density*u.post.y;
+ }
+ col*=u.grade.rgb*u.grade.w;
+ col=mix(col,float3(dot(col,float3(.25,.65,.10))),1.-u.post.z);
+ col=clamp(col,.0,5.);
+ float3 x=col;
+ col=min(x,.766)+.242*(1.-exp(-max(.0,x-.766)*4.6));
+ col=col*(1.+.162*(col-.54))+.012;
+ col+=float3(.021,.019,.034)*(1.-smoothstep(.02,.46,col));
+ col*=1.-u.post.x*smoothstep(.042,.463,d2);
+ col+=(tex.y-.5)*.025+(tex.z-.5)*.061+(tex2.z-.5)*.031;
+ output.write(half4(half3(col),saturate(dist*.774)),p);
+}
+kernel void printFrame(texture2d<half,access::sample> a[[texture(0)]],texture2d<half,access::sample> b[[texture(1)]],texture2d_array<float> paper[[texture(2)]],texture2d<half,access::read_write> accum[[texture(3)]],constant Gate& g[[buffer(0)]],device uchar4 *dest[[buffer(1)]],uint2 p[[thread_position_in_grid]]){
+ uint2 size=uint2(accum.get_width(),accum.get_height());
+ if(any(p>=size))return;
+ float2 uv=(float2(p)+.5)/float2(size);
+ float t=g.frame.x,j=g.frame.y,k=g.frame.z;
+ float r=g.spec.x;
+ int m=int(g.spec.y);
+ float2 st=(uv-g.center.xy)*float2(.75,1.);
+ float2 wind=paper.sample(rep,uv*float2(.48,.64),2,level(0)).yz-.5;
+ float3 col=float3(a.sample(lin,uv,level(0)).rgb);
+ if(r>0){
+  float z=length(st);float wave=dot(wind,float2(.69,.25));
+  float edge=0.;
+  float3 add=0.;
+  if(m==1||m==2||m==3){
+   float h=m==2?length(st.yx*float2(1,1.65)):z;
+   float rd=g.spec.z;
+   float w=g.spec.w;
+   float dif=rd-h+wave*.0035;
+   float width=w+.36*pow(max(0.f,r-.59),2.);
+   edge=smoothstep(-width,width,dif);
+   if(m!=3)add=float3(1.,.66,.24)*(.81*gau(dif/.004)+.18*gau(dif/.023))*smoothstep(.0,.09,r)*smoothstep(1.,.8,r);
+  }else if(m==4||m==5){
+   float d=(m==4?st.x:-st.x)+.18*st.y+.053*sin(st.y*8.+r*4.)+wave*.034;
+   d-=mix(-.94,.94,r);
+   edge=smoothstep(.061,-.061,d);
+   float v=1.-smoothstep(.133,.192,abs(d));
+   float2 sel=float2(d*2.74+.18,.26*uv.y+.15+2.*r);
+   float4 jac=paper.sample(rep,sel,1,level(1));
+   float4 nap=paper.sample(rep,sel,0,level(1));
+   float face=.69+.21*sin(47.*d+3.7*sin(st.y*7+r)*.67)+.174*sin(21*d+st.y*7.)+.31*wave+.32*nap.y;
+   float3 silk=float3(.816,.143,.082)*face+float3(.16,.08,.035)*jac.x;
+   silk+=float3(.72,.439,.161)*(.84*gau((abs(d)-.139)/.004)+.65*gau((abs(d)-.127)/.002));
+   float3 far=float3(b.sample(lin,uv,level(0)).rgb);
+   col=mix(mix(col,far,edge),silk,v);
+   edge=0;
+  }else if(m==6||m==7){
+   float d=(m==6?st.y:-st.y)+.08*st.x+.055*sin(st.x*8.+r*4.)+wave*.063;
+   d-=mix(-.97,.97,r);
+   edge=smoothstep(.12,-.12,d);
+   add=float3(1.,.713,.436)*gau(d/.11)*.2;
+  }else if(m==8){
+
+   edge=smoothstep(.45,.55,r);
+   add=float3(.09,.044,.05)*(1.-smoothstep(.23,1.,abs(r-.5)*2));
+   col*=smoothstep(.49,.07,r);
+  }else{edge=clamp(r+wave*1.02*r*(1-r),.0,1.);}
+  float3 far=float3(b.sample(lin,uv,level(0)).rgb);
+  if(m==8)far*=smoothstep(.52,.91,r);
+  col=mix(col,far,edge)+add;
+ }
+ if(g.caption.z>0.f){
+  int id=int(g.caption.w+.1);
+  float2 ds=(uv-g.caption.xy)/g.caption.z*float2(1,5.333333);
+  float sx=ds.x*g.move.y+.5;
+  float u=g.move.z,v=g.move.w;
+  float vel=smoothstep(.0,.43,u)*(1-smoothstep(.05,1.,v));
+  float reveal=smoothstep(-.319,.102,1.148*u-.158-sx+.13*wind.x);
+  if(id==17){
+   float onset=sx<.335?195.254:sx<.659?195.756:196.132;
+   reveal=smoothstep(onset,onset+.153,t);
+   vel=smoothstep(195.195,195.41,t)*(1-smoothstep(.05,1.,v));
+  }
+  float grad=vel*(.56+.44*reveal);
+  float behind=gau(ds.y*2.126)*gau(ds.x*1.965);
+  bool inverse=g.move.x<0;
+  float3 deep=float3(.051,.047,.097);
+  float3 leaf=float3(1.,.721,.336), lead=float3(1.,.941,.783);
+  col=mix(col,inverse?float3(.973,.896,.735):deep,behind*.739*grad*abs(g.move.x));
+  if(all(abs(ds)<.4999)){
+    float lod=max(.0,log2(1536./(g.caption.z*size.x))-.29);
+    float2 xy=(ds+.5+float2(0,id%4))*float2(1,.25);
+    float4 txt=paper.sample(lin,xy,4+id/4,level(lod));
+    float glint=gau((sx-u*1.45+.07+.13*ds.y)/.094);
+    float3 color=mix(lead,leaf,saturate(txt.y/max(.005,txt.x)));
+    if(inverse)color=mix(float3(.076,.128,.144),float3(.56,.118,.06),saturate(txt.y/max(.005,txt.x)));
+    color=color*(1.-.199*ds.y+.084*wind.x)+float3(.281,.255,.211)*(txt.z-.49)+.22*glint;
+    if(!inverse)col=mix(col,deep,txt.w*.723*grad);
+    col=mix(col,color,txt.x*vel*reveal);
+    col+=leaf*txt.w*glint*.4*vel;
+    if(id==10){
+     float z=smoothstep(100.399,100.936,t);
+     float pressure=smoothstep(.427,.361,abs(ds.x))*smoothstep(z-.411,z-.481,ds.x);
+     float pen=gau((ds.y+ds.x*.213+.064+.019*wind.x)/.029);
+     col=mix(col,float3(.988,.214,.103),pen*pressure*vel);
+    }
+  }
+ }
+ float fade=g.frame.w;
+ col*=fade;
+ if(j>0)col+=float3(accum.read(p).rgb);
+ if(j<k-1){accum.write(half4(half3(col),1),p);return;}
+ col/=k;
+ col+=(hash(uv*float2(size)+fract(t*6447.f))-.5)*.026*fade;
+ dest[p.y*size.x+p.x]=uchar4(uchar3(255.*saturate(col)+.495),uchar(255.*float((r>.5?b.sample(lin,uv,level(0)).a:a.sample(lin,uv,level(0)).a))+.5));
+}

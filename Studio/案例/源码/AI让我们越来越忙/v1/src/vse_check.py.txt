@@ -1,0 +1,17 @@
+import json, numpy as np, soundfile as sf
+from PIL import Image
+from pathlib import Path
+x,sr=sf.read('mix/终混.wav',dtype='float32')
+y,r=sf.read('qa/工程声音.wav',dtype='float32')
+assert x.shape==(12672000,2) and len(y)>=len(x) and sr==r==48000
+delta=abs(x-y[:len(x)])
+a=float(delta.max());e=float(20*np.log10(1e-16+a));g=float(np.sqrt(np.mean(np.square(delta),dtype='float64')))
+print('Blender versus final WAV, max diff',a,'dBFS',e,'RMS diff',g,'extra samples',len(y)-len(x))
+diff=abs(np.asarray(Image.open('qa/VSE-15354.png'),dtype='int16')-np.asarray(Image.open('qa/VSE-15354-关字.png'),dtype='int16'))
+pixels=np.nonzero(diff.max(axis=2)>8)
+limits=[int(min(pixels[0])),int(max(pixels[0]))]
+print('Blender captions',len(pixels[0]),'pixels',limits)
+info=dict(reference='mix/终混.wav',blender='qa/工程声音.wav',samples_per_channel=len(x),max_error_dbfs=e,rms_delta=g,export_buffer_extra_samples=len(y)-len(x),caption_change_rows=limits)
+Path('qa/工程重开声音与字幕.json').write_text(json.dumps(info,ensure_ascii=False,indent=2))
+assert len(pixels[0])>500 and limits[0]>=2560
+assert e<-112

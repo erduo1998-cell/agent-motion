@@ -1,0 +1,50 @@
+from clips import *
+def meta(name):
+ return json.loads(Path(f'video/{name}.json').read_text())
+def frames(name,x,y,w,h,start=0,end=None):
+ cfg=meta(name)
+ if end is None:end=cfg['frames']
+ ff=['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-threads','3','-ss','%.8f'%max(0,(start-.1)/30),'-i',cfg['master'],'-an','-vf',f'crop={w}:{h}:{x}:{y}:exact=1,extractplanes=y','-frames:v',str(end-start),'-f','rawvideo','-']
+ b=subprocess.check_output(ff)
+ return np.frombuffer(b,np.uint8).reshape(end-start,h,w)
+def events(name,codes,origin=0):
+ cfg=meta(name);p=cfg['src_pts_600'];record=[]
+ for i,k in enumerate(codes,origin):
+  if record and record[-1]['state']==k:continue
+  record.append(dict(i=i,pts=p[i],s=round(p[i]/600,6),state=k))
+ print(name,[(r['i'],r['s'],r['state']) for r in record])
+ return record
+def track():
+ s=cv2.imread('../../../v1/screen/entry/ui/sent.png',0)
+ # Hold x constant after send; allow unconstrained +/-2px jitter in glyphs
+ T=s[180:277,68:800]
+ data={}
+ for name,i in [('voice',465),('sent_rest',0)]:
+  mov=frames(name,1304,844,736,512,i)
+  shift=[];confidence=[]
+  for fr in mov:
+   _,v,_,(x,y)=cv2.minMaxLoc(cv2.matchTemplate(fr,T,cv2.TM_CCOEFF_NORMED))
+   shift.append(844+y-180);confidence.append(v)
+  print(name,'min confidence',min(confidence))
+  data[name]=events(name,shift,i)
+ return data
+def match_status(name):
+ mov=frames(name,614,1420,516,90)
+ patterns=[(l,cv2.imread('still/'+l+'.png',0)[1432:1492,682:1040]) for l in ['keyword','search','artemis']]
+ codes=[]
+ for fr in mov:
+  conf,lab=max((cv2.minMaxLoc(cv2.matchTemplate(fr,a,cv2.TM_CCOEFF_NORMED))[1],l) for l,a in patterns)
+  codes.append(lab if conf>.9 else 'other')
+ return events(name,codes)
+def trackimg(name):
+ mov=frames(name,1128,524,768,772)
+ labels=[]
+ for f in mov:
+  ys,xs=np.where(f>78)
+  labels.append('bg' if len(ys)<1000 else (int(xs.max())-int(xs.min())+1,int(ys.max())-int(ys.min())+1))
+ return events(name,labels)
+if __name__=='__main__':
+ d=track()
+ for k in ['search','search_result','artemis']:d[k]=match_status(k)
+ for k in ['expand','smoke']:d[k]=trackimg(k)
+ Path('cue_tracks.json').write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n')

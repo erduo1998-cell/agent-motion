@@ -1,0 +1,39 @@
+"""Approved-cut patch specification. Only the marked narration windows change."""
+from punch import *
+from compare_takes import ch22,ch33,ch65,ch85
+def layers():
+ changes=[]
+ def patch(k,start,stop,raw,source,subtitle,why):
+  x=fade(raw.copy(),.004,.01)
+  beg=s(start);end=s(stop);dur=end-beg
+  assert len(x)<=dur,(k,len(x)/S,round(start+len(x)/S,4),stop)
+  assert max(abs(m(start,start+.002)).max(),abs(m(stop-.002,stop)).max())<.032,(k,'loud splice')
+  changes.append((k,beg,end,np.pad(x,(0,dur-len(x))),source))
+  print(k,round(start,4),round(start+len(x)/S,4),stop,'rms',round(float(lvl(rms(x))),2),source)
+ # First and last syllables of the original remain. The last consonant of 也 is carried with the name.
+ patch(22,64.670,67.045,ch22()[1],'本地合成 A32「豆包工作也」',22,'从最近接到接入')
+ tail=color('A42',3.647,4.342,2.25,1.22,.25)
+ z=glue(m(75.269,75.715),tail,xf=.013)
+ patch(27,75.269,76.56,z,'本地合成 A42「豆包工作」',27,'保留发给')
+ patch(33,87.748,91.245,ch33()[1],'本期原声 40.078 秒「工作」',33,'原声回接')
+ patch(65,154.436,157.455,tempo(ch65()[0],1.008),'本地合成 A11「让豆包工作从刚才三个维度帮你拆解一下」',65,'按指定整句')
+ z=glue(m(164.422,164.925),color('B23',3.663,4.376,2.70,1.25,.23),xf=.012)
+ a=tempo(z,1.04);b=tempo(m(165.369,166.568),1.083)
+ print('copy next',164.422+(len(a)+s(.014))/S)
+ patch(68,164.422,166.747,np.r_[a,np.zeros(s(.014),'f'),b],'本地合成 B23「豆包工作」',68,'保留复制第二组的动作点')
+ z=ch85()[1];print('modify next',198.342+len(z)/S)
+ patch(85,198.342,203.056,np.r_[z,m(199.946,202.60)],'本地合成 B31「豆包工作」',85,'后两小句原声保留')
+ z=glue(m(217.393,218.062),m(26.89,27.192),m(218.042,219.339),xf=.014)
+ patch(94,217.29,219.395,tempo(z,1.082),'本期原声 26.89 秒「工作」',94,'原声回接')
+ return changes
+if __name__=='__main__':
+ os.umask(0o077)
+ edits=layers()
+ export(edits)
+ v=load('mix/总混.wav');xs=pick('P')
+ for k,a,b,ys,n in edits:
+  x=v[a:b]
+  print(k,round(float(lvl(np.abs(signal.resample_poly(x,4,1,axis=0)).max())),2),'dBTP')
+  gaps('P',a/S,b/S,-39,.075)
+ for st,en in [(0,64.669),(67.05,75.26),(76.56,87.74),(91.25,154.435),(157.46,164.421),(166.75,198.34),(203.06,217.29),(219.395,295)]:
+  assert np.array_equal(pick('M')[s(st):s(en)],xs[s(st):s(en)])

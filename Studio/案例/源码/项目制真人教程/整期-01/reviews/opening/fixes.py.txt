@@ -1,0 +1,35 @@
+from reviews.opening.cuts import *
+from shots.opening.scene import render
+import csv
+files={}
+k=Kit()
+rows=[]
+for start,stop in [(2076,2163),(3024,3109)]:
+ p=subprocess.Popen(['ffmpeg','-v','error','-threads','1','-ss',f'{start/30:.8f}','-i',str(ROOT/'stage/native/opening.mkv'),'-frames:v',str(stop-start),'-vf','format=rgb24','-f','rawvideo','-'],stdout=subprocess.PIPE)
+ prev=None
+ for f in range(start,stop):
+  raw=p.stdout.read(960*720*3)
+  im=Image.frombytes("RGB",(960,720),raw)
+  target=render(k,f,None)
+  native=np.asarray(im)
+  diff=cv2.absdiff(native,np.asarray(target))
+  rows.append([f,round(float(diff.mean()),5),int(diff.max()),round(cv2.absdiff(native,prev).mean(),3) if prev is not None else -1])
+  files[f]=apply(lower(im,.8),f)
+  prev=native
+ p.stdout.close()
+ assert p.wait()==0
+with open(ds/'fixes.csv','w') as file:
+ w=csv.writer(file);w.writerow(['f','avg_error','max_error','prev_difference']);w.writerows(rows)
+print('n',len(rows),'max',max(x[2] for x in rows),'mean',np.mean([x[1] for x in rows]))
+print('max neighbor changes',sorted(rows,key=lambda r:-r[3])[:4])
+def grid(name,fs,box,cols,scale):
+ x,y,x1,y1=box
+ w=int((x1-x)*scale); h=int((y1-y)*scale)
+ dst=Image.new('RGB',(cols*w,(h+20)*math.ceil(len(fs)/cols)));d=ImageDraw.Draw(dst)
+ for i,f in enumerate(fs):
+  im=files[f].crop(box).resize((w,h),Image.Resampling.LANCZOS)
+  l=i%cols*w; t=i//cols*(h+20); dst.paste(im,(l,t));d.text((l+4,t+h),str(f),font=font,fill='white')
+ dst.save(ds/(name+'.jpg'),quality=96)
+grid('fixlabels',[3024,3030,3033,3035,3038,3040,3042,3043,3045,3047,3050,3055,3058,3061,3066,3070,3076,3080,3090,3108],(156,346,801,456),2,1)
+grid('fixclick',[2076,2082,2085,2088,2090,2092,2094,2096,2098,2101,2103,2112,2141,2149,2154,2162],(722,227,921,351),4,1.65)
+grid('fixwide',[2076,2094,2105,2162,3024,3038,3045,3052,3062,3073,3086,3108],(0,0,960,720),4,.373)

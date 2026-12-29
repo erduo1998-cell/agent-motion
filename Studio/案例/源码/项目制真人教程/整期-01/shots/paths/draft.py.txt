@@ -1,0 +1,111 @@
+"""TL01 · Vector construction details for the two demonstrations."""
+from director.stage import *
+from math import sin,cos,pi,sqrt,hypot
+cv2.setNumThreads(1)
+DUSK=(38,41,76)
+BLUE=(46,80,137)
+PEACH=(255,220,177)
+PAPER=(230,238,255)
+GLOW=(255,237,191)
+DENIM=(65,87,141)
+INK2=(43,51,81)
+WASH=(137,165,208)
+NIGHT=(17,20,42)
+WARM=(239,156,83)
+SKY=(188,222,255)
+def cmix(c1,c2,p):
+ return tuple(round(mix(a,b,clamp(p))) for a,b in zip(c1,c2))
+def lerp(a,b,p):
+ return tuple(mix(x,y,p) for x,y in zip(a,b))
+def ellipse(x,y,w,h,a=0,b=2*pi,n=52):
+ return [(x+w*cos(q),y+h*sin(q)) for q in np.linspace(a,b,n+1)]
+def trace(points,p):
+ if p<=0:return []
+ if p>=1:return points
+ d=[hypot(b[0]-a[0],b[1]-a[1]) for a,b in zip(points,points[1:])]
+ n=sum(d)*p; ps=[points[0]]
+ for j,ds in enumerate(d):
+  if ds>=n and ds>0:
+   ps.append(lerp(points[j],points[j+1],n/ds))
+   break
+  n-=ds
+  ps.append(points[j+1])
+ return ps
+class Pen:
+ """Draw in 960 units, converting directly to fixed-point supersampled lines."""
+ def __init__(self,k,im,aa=1):
+  self.k=k; self.im=im; self.aa=aa; self.s=k.s*aa
+  self.img=np.array(im if aa==1 else im.resize((round(960*self.s),round(720*self.s)),Image.Resampling.BILINEAR))
+ def flush(self):
+  im=Image.fromarray(self.img)
+  if self.aa!=1:im=im.resize(self.im.size,Image.Resampling.LANCZOS)
+  self.im.paste(im,(0,0))
+ def draw(self,points,col,weight=1,alpha=1,fill=False,close=False):
+  if alpha<.004 or len(points)<(3 if fill else 2):return
+  arr=np.rint(np.asarray(points)*self.s*16).astype(np.int32)
+  img=self.img; size=round(self.s*weight);opacity=clamp(alpha*min(1,weight*self.s))
+  if opacity<.999:
+   m=max(1,size)+2
+   x0,y0=arr.min(axis=0)//16-m;x1,y1=arr.max(axis=0)//16+m+1
+   x0,y0=max(0,x0),max(0,y0);x1,y1=min(img.shape[1],x1),min(img.shape[0],y1)
+   if x0>=x1 or y0>=y1:return
+   old=img[y0:y1,x0:x1];img=old.copy()
+   arr[:,0]-=16*x0;arr[:,1]-=16*y0
+  if fill: cv2.fillPoly(img,[arr],col,cv2.LINE_AA,4)
+  else: cv2.polylines(img,[arr],close,col,max(1,size),cv2.LINE_AA,4)
+  if opacity<.999:cv2.addWeighted(img,opacity,old,1-opacity,0,old)
+ def line(self,points,col=ICE,w=1,a=1,p=1,close=False):
+  self.draw(trace(points,p) if p<1 else points,col,w,a,False,close)
+ def face(self,ps,col,a=1):
+  self.draw(ps,col,alpha=a,fill=True)
+ def dot(self,x,y,r,col,a=1):
+  if r>0:self.face(ellipse(x,y,r,r,n=24),col,a)
+ def dash(self,P,Q,n=11,col=MUTED,w=1,a=.6):
+  for i in range(n):
+   self.line([lerp(P,Q,i/n),lerp(P,Q,(i+.56)/n)],col,w,a)
+def star(p,x,y,r,a=1,turn=0):
+ pts=[]
+ for i in range(10):
+  rad=r*(1 if i%2==0 else .522); ang=-pi/2+i*pi/5+turn
+  pts.append((x+cos(ang)*rad,y+rad*sin(ang)))
+ p.face([(px,py+r*.064) for px,py in pts],(160,89,44),a)
+ for j in range(10):
+  p.face([pts[j],pts[(j+1)%10],(x,y)],(GLOW,(255,197,113),PEACH,(246,171,89),(255,207,125),(253,186,96),(247,156,65),(255,209,140),(255,235,186),(255,202,120))[j],a)
+ p.line(pts,GLOW,1.25,a*.82,close=True)
+def glass(p,x,y,r,a=1,col=INK):
+ p.line(ellipse(x,y,r,r,n=36),col,r*.23,a)
+ p.line([(x+r*.71,y+r*.71),(x+r*1.53,y+r*1.53)],col,r*.26,a)
+def boxpath(x,y,w,h,r):
+ return sum([ellipse(cx,cy,r,r,b,b+pi/2,9) for cx,cy,b in [(x+w-r,y+r,-pi/2),(x+w-r,y+h-r,0),(x+r,y+h-r,pi/2),(x+r,y+r,pi)]],[])
+def fileicon(p,x,y,w,h,a=1,fg=WHITE,bg=PAPER):
+ fold=min(w,h)*.22; l,r=x-w/2,x+w/2;t,b=y-h/2,y+h/2
+ poly=[(l,t),(r-fold,t),(r,t+fold),(r,b),(l,b)]
+ p.face(poly,bg,a)
+ p.face([(r-fold,t),(r,t+fold),(r-fold,t+fold)],fg,a)
+ p.line(poly,WHITE,1.2,.82*a,close=True)
+def pictogram(p,x,y,n,s,a=1,c=PAPER,t=1):
+ def P(pts): return [(x+px*s,y+py*s) for px,py in pts]
+ def L(pts,col=c,w=3,fade=1):p.line(P(pts),col,w*s,a*fade,t)
+ def B(xi,yi,wi,hi,r=5):
+  pts=boxpath(xi,yi,wi,hi,r)
+  L(pts+[pts[0]])
+ if n==0:
+  B(-41,-29,82,58,7)
+  L([(-26,-29),(-26,29)]);L([(26,-29),(26,29)])
+  for k in range(4):
+   for j in (-1,1):L([(j*35,-20+13*k),(j*32,-20+13*k)])
+  p.face(P([(-8,-12),(-8,12),(13,0)]),c,a*t)
+ elif n==1:
+  B(-42,-30,84,60,6)
+  L([(-42,-14),(42,-14)])
+  for j in range(3):p.dot(x+(-33+j*8)*s,y-22*s,1.2*s,c,a*t)
+  B(-31,-3,24,22,2)
+  L([(4,2),(29,2)]);L([(4,14),(20,14)])
+ elif n==2:
+  B(-29,-36,58,72,5);L([(-17,-21),(4,-21)],c,5)
+  for j in range(3):L([(-17,-6+j*11),(17-9*(j==2),-6+j*11)])
+ elif n==3:
+  B(-23,-39,46,78,9)
+  L([(-7,-32),(7,-32)]);L([(-9,31),(9,31)])
+  for i in (-1,1):
+   for j in (-1,1):B(i*8-5,j*8-6,10,10,2)

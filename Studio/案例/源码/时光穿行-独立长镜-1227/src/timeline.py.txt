@@ -1,0 +1,107 @@
+"""Blender 5.2 Video Editing. Timecode zero is Blender frame 1. The Metal scenes stay in src/."""
+import bpy,os,sys,re,json,csv
+from pathlib import Path
+P=Path(__file__).resolve().parents[1]
+os.chdir(P)
+N=18085
+file=P/'时间机器-独立长镜-R1.blend'
+video='picture/时间机器-摄影底片-R1.mp4'
+cap='titles/R1/中英字幕 Alpha.mov'
+stems=['mix/调后分轨/'+fn+'.wav' for fn in ('01-旁白','02-配乐','03-动作','04-环境')]+['mix/总混.wav']
+names=['旁白','室内乐','动作与拟音','环境','总混 · 单开','连续画面','中英旁白']
+stages='开幕与按钮 未来的十五圈 访谈与会议桌 直接收工 纸船与海浪 地球的机芯 跳过台阶 机器果园 风筝与闲暇 谁先到 谁的十五年 橱窗与空白页 想重过的一天 放学的路 食堂早餐 再打一局 一百天和同桌 过渡期 回到教室 四个等 晚霞里那条路 不会 雨里一步一步 画室的一笔 一年一盏灯 回到过去 今天'.split()
+src=(P/'src/route.hpp').read_text()
+shifts=[float(a) for a in re.findall(r'\{([\d.]+),\.[\d]+,\d',src.split('static Shift cuts[]={')[1].split('};')[0])]
+units=re.findall(r'case (\d+):(\w+)\(s\)',src)
+assert len(stages)==len(units)==len(shifts)+1==27
+begins=[0]+[round(u*60) for u in shifts]
+segments=[dict(start=a,end=b,code=call,title=title) for (a,b,(index,call),title) in zip(begins,begins[1:]+[N],units,stages)]
+marks=[(11.043,'Tim Pool 名牌'),(11.323,'Elon Musk 名牌'),(21.355,'加倍努力'),(25.15,'收工'),(81.296,'未来提前来'),(87.182,'我提前去未来'),(95.12,'35 岁'),(98.02,'50 岁'),(158.75,'球拍第 1 下'),(161.416667,'球拍第 5 下'),(166.167,'右上角'),(176.787,'高考 100 天'),(179.58,'同桌 100 天'),(189.24,'过渡期'),(214.96667,'第一个等'),(219.75,'第四个等'),(238.92,'不按'),(240.733,'起步'),(281.759597,'末盏灯'),(297.48333,'今天'),(298.166667,'回球')]
+def build():
+ (P/'edit/镜头.json').write_text(json.dumps(segments,ensure_ascii=False,indent=1))
+ scene=bpy.context.scene
+ scene.name='时间机器 · 独立长镜 R1'
+ scene.frame_start=1;scene.frame_end=N;scene.frame_step=1;scene.sync_mode='AUDIO_SYNC'
+ scene.render.fps=60;scene.render.fps_base=1.0
+ r=scene.render;r.resolution_x=864;r.resolution_y=1152;r.resolution_percentage=100
+ r.pixel_aspect_x=r.pixel_aspect_y=1.
+ r.use_sequencer=True;r.filepath='//review/重看R1-'
+ if hasattr(r,'use_compositing'):r.use_compositing=False
+ scene.view_settings.view_transform='Standard';scene.view_settings.look='None'
+ scene.view_settings.exposure=0.;scene.view_settings.gamma=1.
+ scene.sequencer_colorspace_settings.name='sRGB'
+ if hasattr(r.image_settings,'media_type'):r.image_settings.media_type='VIDEO'
+ r.image_settings.file_format='FFMPEG'
+ ff=r.ffmpeg;ff.format='MPEG4';ff.codec='H264';ff.constant_rate_factor='PERC_LOSSLESS';ff.audio_codec='AAC';ff.audio_bitrate=320;ff.audio_mixrate=48000;ff.audio_channels='STEREO'
+ if scene.sequence_editor:scene.sequence_editor_clear()
+ seq=scene.sequence_editor_create()
+ scene.timeline_markers.clear()
+ for i,item in enumerate(segments):
+  a=item['start'];b=item['end']
+  label=f"{i+1:02} · {item['title']}"
+  v=seq.strips.new_movie(label,str(P/video),6,1)
+  v.frame_offset_start=a;v.frame_offset_end=N-b
+  v.channel=6;v.filepath='//'+video
+  v.mute=False;v.select=False;v.blend_type='REPLACE'
+  v.color_tag='COLOR_0'+str([2,3,5,1,4,6,2,3,5][i//3])
+  assert (v.left_handle,v.right_handle,v.channel,v.frame_start)==(a+1,b+1,6,1),(i,v.left_handle,v.right_handle,v.channel)
+  scene.timeline_markers.new(label,frame=a+1)
+ for t,mk in marks:scene.timeline_markers.new('◆ '+mk,frame=1+round(t*60))
+ sub=seq.strips.new_movie('156 组中英旁白',str(P/cap),7,1)
+ sub.filepath='//'+cap;sub.select=False;sub.mute=False;sub.color_tag='COLOR_03';sub.blend_type='ALPHA_OVER'
+ if hasattr(sub,'alpha_mode'):sub.alpha_mode='STRAIGHT'
+ for ch,path in enumerate(stems,1):
+  q=seq.strips.new_sound(names[ch-1],str(P/path),ch,1)
+  q.sound.filepath='//'+path;q.select=False;q.volume=1.;q.mute=ch!=5
+  q.color_tag='COLOR_0'+str([5,4,7,2,3][ch-1])
+  if hasattr(q,'show_waveform'):q.show_waveform=True
+  assert q.right_handle==N+1,(q.name,q.right_handle)
+ for i,name in enumerate(names,1):seq.channels[i].name=name
+ sheet=bpy.data.texts.new('如何重剪')
+ sheet.write('''《时间机器》  独立长镜 R1    864 × 1152   60p    05:01.417
+第 1 帧对应零秒，时码以 60 帧计。第 7 轨只开关中英旁白字幕，名牌和提示字在第 6 轨场景中。
+第 6 轨按 27 个空间的接镜中心分段。过渡已经在三维源中完成。双击镜头前先读同目录的制作说明。
+默认只听第 5 轨总混。重混时先静音第 5 轨，再打开第 1 至 4 轨。四条均已带调后推子，直接相加回到总混。
+三维模型与相机在 src 目录，文字编排见 plan/镜头文字.tsv，音画事件见 edit/取点.tsv，实读旁白与空段在 edit/time.json。
+Blender 用来重开、重剪、调音和看对位。制作时从同一份底片和同一条 AAC 生成两支审片，用 src/conform.py 封装。
+请保留同一目录的 picture、titles、mix。此工程为审片版。''')
+ scene.frame_set(70)
+ # Display the complete cut with the three principal tracks in view.
+ for screen in bpy.data.screens:
+  for area in screen.areas:
+   if area.type!='SEQUENCE_EDITOR':continue
+   sp=area.spaces.active
+   if hasattr(sp,'show_seconds'):sp.show_seconds=True
+   if hasattr(sp,'proxy_render_size'):sp.proxy_render_size='SCENE'
+   if not bpy.app.background:
+    pass
+ bpy.ops.wm.save_as_mainfile(filepath=str(file),compress=True,relative_remap=False)
+def verify():
+ bpy.ops.wm.open_mainfile(filepath=str(file),load_ui=False,use_scripts=False)
+ scene=bpy.context.scene;seq=scene.sequence_editor;r=scene.render
+ assert (scene.frame_start,scene.frame_end,r.resolution_x,r.resolution_y,r.fps,r.fps_base)==(1,N,864,1152,60,1.)
+ clips=sorted((o for o in seq.strips if o.channel==6),key=lambda q:q.left_handle)
+ assert len(clips)==len(segments)
+ for row,v in zip(segments,clips):
+  assert v.filepath=='//'+video and Path(bpy.path.abspath(v.filepath)).resolve()==P/video
+  assert (v.left_handle,v.right_handle,v.mute,v.frame_start)==(row['start']+1,row['end']+1,False,1)
+  assert (v.elements[0].orig_width,v.elements[0].orig_height)==(864,1152)
+ sub=next(o for o in seq.strips if o.channel==7)
+ assert sub.filepath=='//'+cap and Path(bpy.path.abspath(sub.filepath)).is_file()
+ assert (sub.left_handle,sub.right_handle,sub.blend_type,sub.mute)==(1,N+1,'ALPHA_OVER',False)
+ sounds=sorted((o for o in seq.strips if o.type=='SOUND'),key=lambda o:o.channel)
+ for path,strip in zip(stems,sounds):
+  assert strip.sound.filepath=='//'+path and Path(bpy.path.abspath(strip.sound.filepath)).is_file()
+  assert (strip.left_handle,strip.right_handle,strip.mute)==(1,N+1,strip.channel!=5)
+ assert len(sounds)==5 and len(seq.strips)==33
+ result=dict(version=bpy.app.version_string,relative=True,frames=N,clips=len(clips),markers=len(scene.timeline_markers),sound=len(sounds),active=[s.name for s in sounds if not s.mute],sub=sub.name,workspace=bpy.context.workspace.name,reopened=True)
+ (P/'review/工程检查.json').write_text(json.dumps(result,indent=1,ensure_ascii=False))
+ print(result)
+ if '--proof' in sys.argv:
+  if hasattr(r.image_settings,'media_type'):r.image_settings.media_type='IMAGE'
+  r.image_settings.file_format='PNG';r.image_settings.color_mode='RGB'
+  for fr in [749,9606,10846,14360,17868]:
+   scene.frame_set(fr+1);r.filepath=str(P/'review'/('blender-%05d.png'%fr))
+   bpy.ops.render.render(write_still=True,scene=scene.name)
+if '--verify' not in sys.argv:build()
+verify()

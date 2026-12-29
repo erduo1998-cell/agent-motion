@@ -1,0 +1,32 @@
+"""审片用。开头取有字版本，第三条按同一画面的分轨独立放映。"""
+import sys,json
+sys.path.insert(0,"src")
+from assemble import *
+import numpy as np,soundfile as sf
+def extract():
+ parts=json.load(open('edit/镜头表.json'))['parts']
+ report={}
+ for target,a,b,ix in [('开场-有字与总混',0,949,[9]),('第三条-雪山白猫-无旁白4K',parts[33]['first'],parts[34]['end'],[5,6,7])]:
+  to=Path('review')/(target+'.mp4')
+  wave=sum(sf.read(next(Path('mix').glob('%02d-*.wav'%k)),start=a*Z,stop=b*Z,dtype='float64')[0] for k in ix)
+  if a>0:wave[:1536]*=np.linspace(0,1,1536)[:,None]
+  n=2600 if not a else 13720
+  wave[-n:]*=np.linspace(1,0,n)[:,None]
+  wav='build/'+target+'.wav'
+  assert len(wave)==(b-a)*Z and np.abs(wave).max()<1
+  sf.write(wav,wave,S,'PCM_24')
+  sources=['-i',str(SUB)]
+  enc=['-vf',f'trim=end_frame={b},scale=1440:1080:flags=lanczos,setsar=1','-c:v','libx264','-crf','15.5','-threads','10','-pix_fmt','yuv420p','-preset','veryfast','-g','120','-fps_mode','passthrough']
+  if a>0:
+   Path('render/snow.ffconcat').write_text('ffconcat version 1.0\n'+''.join(f"file {Path(r['file']).name}\nduration {r['frames']/F:.10f}\n" for r in parts[33:35]))
+   sources=['-f','concat','-safe','0','-i','render/snow.ffconcat']
+   enc=['-c:v','copy','-bsf:v','h264_metadata=sample_aspect_ratio=1/1:video_full_range_flag=0:colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1,setts=pts=round(PTS/1000)*1000:dts=round(DTS/1000)*1000:duration=1000']
+  sp.run(['ffmpeg','-y','-nostdin','-v','error',*sources,'-i',wav,'-map','0:v:0','-map','1:a:0','-map_metadata','-1',*enc,'-c:a','aac','-ar','48000','-b:a','320k',*meta(),'-metadata','title='+target,'-metadata:s:a:0','handler_name=音乐、动作与环境' if a else 'handler_name=完整混音',str(to)],check=True)
+  v,u=probe(to)['streams']
+  print(to,v['duration'],int(v['nb_frames']),u['duration_ts'],(b-a)*Z,to.stat().st_size,flush=True)
+  frames(to,b-a)
+  assert v['avg_frame_rate']=='60/1' and u['duration_ts']==(b-a)*Z
+  assert u['start_pts']==v['start_pts']==0
+  report[to.name]=dict(start=a,end=b,stems=ix,frames=b-a,width=v['width'],height=v['height'],samples=u['duration_ts'],sha256=sha(to))
+ write('review/两段摘录.json',report)
+if __name__=='__main__':extract()

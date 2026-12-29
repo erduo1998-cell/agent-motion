@@ -1,0 +1,28 @@
+"""Insert the opening without changing a single subsequent frame or audio packet."""
+from v6 import *
+def join():
+ assert not MASTER.exists()
+ assert digest(CC)==load('../v5/review/4K/规格核验.json')['sha256']
+ assert digest(catalog)==digest('../v5/edit/V5-成片字幕.json')
+ assert AAC.name=='配音-锁定.m4a'
+ eq=load('edit/音频保留.json')
+ end=eq['audio_out']
+ assert (end-1)*1024<480000 and eq['shared_packet']==end-1
+ p=D/'opening.mp4';check_part(p,0,474)
+ v=probe(CC)
+ assert v[474]['pts']==474000 and 'K' in v[474]['flags'] and len(v)==N
+ assert sorted(z['pts'] for z in v[:474])==list(range(0,474000,1000))
+ plan=dict(video=[dict(start=0,end=474,path=str(p))],audio=[dict(start=0,end=end)],reference=str(CC),offset=0,aac=str(AAC),mp4=str(MASTER),voice_digest=digest(AAC),catalog=digest(catalog))
+ save(PLAN,plan)
+ Path('edit/windows.txt').write_text('1 1\n0 474 '+str(p)+'\n0 '+str(end)+'\n')
+ with tempfile.TemporaryDirectory(dir='edit')as td:
+  dest=Path(td)/'v6.mp4'
+  sp.run(['edit/remux',CC,AAC,'edit/windows.txt','豆包工作 · 活人感服装带货教程',dest],check=True)
+  vr,ar=ra.streams(dest)
+  assert ra.picture_format(vr)==((W,H),Fraction(F),N)
+  assert int(ar['duration_ts'])==13392000 and int(ar['start_pts'])==0
+  assert audio_sha(AAC)==audio_sha(dest)
+  assert not MASTER.exists()
+  dest.rename(MASTER)
+ print(MASTER,MASTER.stat().st_size,flush=True)
+if __name__=='__main__':join()

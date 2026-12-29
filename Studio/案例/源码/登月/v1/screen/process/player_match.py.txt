@@ -1,0 +1,30 @@
+"""Match the actual visible motion in the Doubao player to the unaltered 30 fps source film."""
+from grab import *
+import cv2,numpy as np
+cv2.setNumThreads(1)
+film=json.load(open('../../../交接-1216/素材索引.json'))['插片原始工程'][0]['path']
+def proxy(a):
+ g=cv2.cvtColor(cv2.resize(a,(256,144),interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2GRAY).astype('float32')
+ # Compare the central portions, excluding the player controls and header gradient.
+ b=g[21:115,14:242]
+ return (b-b.mean())/max(1e-4,b.std())
+v=cv2.VideoCapture(film)
+v.set(cv2.CAP_PROP_POS_FRAMES,20*30)
+fs=[]
+for j in range(10*30):
+ ok,b=v.read();assert ok;fs.append(proxy(b))
+v.release()
+fs=np.array(fs)
+c=cv2.VideoCapture('cut/player.mp4')
+matches=[]
+for j in range(240):
+ ok,im=c.read();assert ok
+ if not (j%6==0):continue
+ sample=proxy(im[35:735,62:1306])
+ scores=(fs*sample).mean(axis=(1,2))
+ ix=int(np.argmax(scores));r=float(scores[ix])
+ matches.append(dict(frame=j,local=j/30,film_frame=600+ix,film_s=(600+ix)/30,corr=r,offset=(600+ix-j)/30))
+ print(j,600+ix,600+ix-j,round(r,5))
+c.release()
+Path('player_match.json').write_text(json.dumps(matches,indent=2))
+print('Median start',np.median([m['offset'] for m in matches]),'corr',np.mean([m['corr'] for m in matches]))

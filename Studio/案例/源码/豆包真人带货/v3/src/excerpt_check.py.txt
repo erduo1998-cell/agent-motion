@@ -1,0 +1,31 @@
+"""Check both sides of the five editorial joins against their exact source frames."""
+from excerpt import *
+from PIL import Image,ImageDraw
+import cv2
+cv2.setNumThreads(1)
+def video(p):
+ return cv2.VideoCapture(str(p),cv2.CAP_FFMPEG,[cv2.CAP_PROP_N_THREADS,2])
+def frames(cap,k):
+ cap.set(cv2.CAP_PROP_POS_FRAMES,k)
+ assert cap.get(cv2.CAP_PROP_POS_FRAMES)==k
+ ok,b=cap.read();assert ok
+ return cv2.resize(b,(320,240),interpolation=cv2.INTER_AREA)
+c=video(mainfile);v=video(movie)
+cases=read('review/返修选段.json');results=[]
+im=Image.new('RGB',(4*324-4,3*266),'#121826');draw=ImageDraw.Draw(im)
+for i,r in enumerate(cases['ranges']):
+ for j,f in enumerate([r['from_frame'],r['end_exclusive']-1]):
+  z=r['review_frame']+f-r['from_frame']
+  old=frames(c,f);new=frames(v,z)
+  diff=cv2.absdiff(old,new).mean()
+  pos=(i*2+j)%4*324,(i//2)*266
+  im.paste(Image.fromarray(new[:,:,::-1]),pos)
+  draw.text((pos[0]+5,pos[1]+243),'%.3f s    /    %.3f s'%(z/F,f/F),fill='#d0e1ff',font_size=14)
+  results.append([f,z,round(float(diff),4)])
+c.release();v.release()
+im.save('review/返修选段接点.jpg',quality=92,subsampling=0)
+cases['frames_compared_source_excerpt_MAE']=results
+print(results)
+assert max(r[2] for r in results)<3.3
+save('review/返修选段.json',cases)
+

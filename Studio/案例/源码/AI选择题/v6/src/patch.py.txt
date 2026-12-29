@@ -1,0 +1,45 @@
+"""仅重算受影响段影片，使用原镜头曝光、原版字幕与 4K 色彩转换。"""
+from priv import *
+import argparse
+from PIL import ImageDraw
+def main(a):
+ configure(a.linked)
+ p=Filter()
+ cap=Caption()
+ report=json.loads((R/'edit/模糊区间.json').read_text())
+ lo,hi=report['frames'][0]
+ dest=R/'build/refs.mkv'
+ if a.test:
+  frames=[4168,4230,4299,4314,4327,4367,4404,4421,4455,4487,4497,4507,4547,4657,4711,4866,4990,5023]
+  print('测试',len(frames),flush=True)
+ else:
+  frames=range(lo,hi)
+  tmp=dest.with_suffix('.tmp.mkv')
+  vf='scale=in_range=full:out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p,setsar=1'
+  proc=sp.Popen(['ffmpeg','-nostdin','-v','error','-y','-f','rawvideo','-pix_fmt','rgba','-s','3840x2880','-framerate','60','-i','-','-filter_threads','4','-vf',vf,'-an','-c:v','libx264','-threads','9','-preset','veryfast','-crf','8','-g','60','-pix_fmt','yuv420p','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv',str(tmp)],stdin=sp.PIPE)
+  now=time.monotonic()
+ for f in frames:
+  p.frame=f
+  img=film5.draw(p,f,3)
+  cap.burn(img,f)
+  if a.test:
+   im=Image.fromarray(img).convert('RGB')
+   im.resize((1280,960),Image.Resampling.LANCZOS).save(R/f'review/shot{f}.jpg',quality=96,subsampling=0)
+  else:
+   proc.stdin.write(img.data)
+   if (f-lo+1)%120==0:print(f-lo+1,'/',hi-lo,'%.1f fps'%((f-lo+1)/(time.monotonic()-now)),flush=True)
+ if not a.test:
+  proc.stdin.close()
+  assert proc.wait()==0
+  assert spans(p.tracks)==[[lo,hi]]
+  assert {k:spans(v) for k,v in p.groups.items()}==report['tracks']
+  assert {k:[list(x) for x in v] for k,v in DATA.items()}==report['assets']
+  assert int(sp.check_output(['ffprobe','-v','error','-count_packets','-select_streams','v:0','-show_entries','stream=nb_read_packets','-of','csv=p=0',str(tmp)]))==hi-lo
+  os.replace(tmp,dest)
+  print('已重绘',lo,hi,dest.stat().st_size,flush=True)
+ p.purge()
+if __name__=='__main__':
+ ap=argparse.ArgumentParser()
+ ap.add_argument('--test',action='store_true')
+ ap.add_argument('--linked',action='store_true')
+ main(ap.parse_args())

@@ -1,0 +1,63 @@
+import json,re,hashlib
+import numpy as np
+import cv2
+from collections import Counter
+from pathlib import Path
+from director.stage import u
+from subs.overlay import at_frame
+cv2.setNumThreads(1)
+root=Path('reviews/proof')
+s=json.load(open('edit/timeline.json'))
+p=cv2.VideoCapture('stage/native/proof.mkv')
+import subprocess
+end=np.frombuffer(subprocess.check_output(['ffmpeg','-v','error','-ss','79.925','-i','stage/native/diagnose.mkv','-pix_fmt','bgr24','-frames:v','1','-f','rawvideo','-']),dtype=np.uint8).reshape((720,960,3))
+_,fr=p.read()
+print('21747→21748',cv2.absdiff(end,fr).mean())
+cv2.imwrite(str(root/'entry.jpg'),cv2.resize(np.hstack((end,fr)),(1280,480),interpolation=cv2.INTER_AREA))
+for f in [21864,21878,21950,22002,23516,23639,23770,23966]:
+ print('At',f, 'subtitle',at_frame(f))
+def source(f):
+ v=next(v for v in s['segments'] if v['start']<=f<v['end'])
+ return round((v['continuous_start']+f-v['start'])*1.18)
+v=cv2.VideoCapture('director/raw720.mp4')
+for a,b in [(21864,22004),(23516,23967)]:
+ p.set(cv2.CAP_PROP_POS_FRAMES,a-21748)
+ v.set(cv2.CAP_PROP_POS_FRAMES,source(a))
+ idx=source(a)
+ stack={}
+ def ingest():
+  global idx
+  ok,im=v.read()
+  assert ok
+  stack[idx]=cv2.cvtColor(im[134:344,310:635],cv2.COLOR_BGR2GRAY)
+  idx+=1
+ errors=[];miss=[]
+ for f in range(a,b):
+  n=source(f)
+  while idx<=min(source(b-1),n+3):ingest()
+  _,im=p.read()
+  test=cv2.cvtColor(im[168:325,346:600],cv2.COLOR_BGR2GRAY)
+  z=1 if f<23516 else 1+.032*u(f,23517,23703)+.027*u(f,23807,23964)
+  m=np.float32([[z,0,478-346+(310-478)*z],[0,z,274-168+(134-274)*z]])
+  def err(i):
+   cp=cv2.warpAffine(stack[i],m,(254,157),flags=cv2.INTER_CUBIC)
+   return np.std(cp.astype("float32")-test)
+  profile={i-n:err(i) for i in range(n-3,n+4) if i in stack}
+  near=min(profile,key=profile.get)
+  if near!=0:miss.append((f,near,round(profile[0]-profile[near],2)))
+  errors.append(profile[0])
+ print('frame range',a,b,'n',len(errors),'median residual std',np.median(errors),'max',max(errors),'offset counts',Counter(x[1] for x in miss),'first 5 misses',miss[:5])
+def bright(frame):
+ p.set(cv2.CAP_PROP_POS_FRAMES,frame-21748)
+ ok,x=p.read();assert ok
+ y,x=np.where(np.min(x[260:370,160:286],axis=2)>211)
+ print('light centroid',frame,x.mean()+160,y.mean()+260)
+bright(23515);bright(23516)
+gap=[v for v in s['segments'] if v['kind']=='gap' and 21748<=v['start']<24100]
+for v in gap:
+ print('gap',v['start'],v['end'],'any subtitle frames',sum(at_frame(f)!=None for f in range(v['start'],v['end'])))
+v=cv2.VideoCapture('stage/native/proof.mkv')
+print('source version')
+for name,digest in json.load(open('stage/native/proof.json'))['files'].items():
+ if name.startswith('shots/proof/') and name.endswith('.py'):
+  print(name,hashlib.sha256(Path(name).read_bytes()).hexdigest()==digest)

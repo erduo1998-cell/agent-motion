@@ -1,0 +1,26 @@
+from probe import *
+import cv2 as c,numpy as np,json
+c.setNumThreads(1)
+path='review/intra-map.txt'
+if not P(path).exists():
+ P(path).write_bytes(sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','packet=pts_time,flags','-of','csv=p=0',str(M)]))
+keys=[float(v.split(',')[0]) for v in P(path).read_text().splitlines() if 'K' in v]
+print('keyframes',len(keys),flush=True)
+source=c.imread('art/menu.png',0)
+w,h=605,380
+win=c.resize(source,(w,h),interpolation=c.INTER_AREA)
+temp=win[169:249,375:467].copy()
+s=sp.Popen(['ffmpeg','-loglevel','error','-skip_frame','nokey','-threads','3','-i',str(M),'-vf',f'scale={w}:{h}:flags=area','-an','-fps_mode','passthrough','-pix_fmt','gray','-threads','2','-f','rawvideo','-'],stdout=sp.PIPE)
+best=[]
+while True:
+ buf=s.stdout.read(w*h)
+ if not buf:break
+ x=np.frombuffer(buf,dtype='uint8').reshape(h,w)
+ y=c.matchTemplate(x,temp,c.TM_CCOEFF_NORMED)
+ _,v,_,loc=c.minMaxLoc(y)
+ best.append([round(v,5),keys[len(best)] if len(best)<len(keys) else None,loc])
+ if len(best)%500==0:print(len(best),sorted(best,reverse=True)[:2],flush=True)
+assert s.wait()==0
+print(len(best),sorted(best,reverse=True)[:10])
+P('review/menu-scan.json').write_text(json.dumps(sorted(best,reverse=True)[:40]))
+

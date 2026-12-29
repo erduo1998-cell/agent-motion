@@ -1,0 +1,210 @@
+#pragma once
+#include "atelier.hpp"
+inline float wsin(float t){return .5f+.5f*sinf(t);}
+inline V polar(float a){return X*sinf(a)+Y*cosf(a);}
+inline V ground(float a){return X*sinf(a)+Z*cosf(a);}
+inline void word(M m,int id,float w,Brush c,float aspect=4.f){
+ panel(m,w,w/aspect,c.pattern((id<16?20:24)+id));
+}
+inline void relief(M m,int id,float w,Brush c=gilt,float stretch=1.f){
+ word(m*T(.0025f*w,-.0032f*w,-.003*w),id,w,bronze,4.f/stretch);
+ word(m,id,w,c,4.f/stretch);
+}
+inline void rail(M m,float r,float thick,Brush c, float start=0,float span=twopi,int n=68){
+ curve(m,n,thick,c,[=](float x){return polar(start+x*span)*r;});
+}
+inline void halo(M m,float r,float thickness,Brush col,int steps=64){
+ if(thickness/r<.015f)dotring(m,r,col,1);
+ else if(thickness/r<.07f)dotring(m,r,col);
+ else dotring(m,r,col,2);
+}
+inline void arch(M m,float w,float h,float deep,float band,Brush face,bool frame=true,int detail=40){
+ float r=w*.5f,stem=h-r;
+ if(stem<0)stem=0;
+ M c=m*T(0,stem,0);
+ int id=art.cached("arch"+std::to_string(int(10000*band/r))+"-"+std::to_string(detail),[=](G&g){
+  float b=1+band/r;
+  g.revolve({D{1.001,-.5},D{b-.001f,-.5},D{b,-.476},D{b,.475},D{b-.001f,.5},D{1.001,.5},D{1,.47},D{1,-.47},D{1.001,-.5}},detail,0,pi);
+ });
+ draw(id,c*RX(90)*S(r,deep,r),face);
+ for(int j:{-1,1})box(m*T(j*(r+.5f*band),.5f*stem,0),V{band,stem+.003f,deep},face);
+ if(frame){
+  for(float k:{.03f,.76f}){
+   float l=r+k*band;
+   rail(c*T(0,0,deep*.51f),l,band*.037,gilt,-pi/2,pi,detail);
+   for(int j:{-1,1})rod(m*T(j*l,stem*.5f,.51f*deep),band*.037f,stem,gold);
+  }
+  draw(art.star,c*T(0,r+.5*band,deep*.52f)*S(band*.41f),gilt);
+ }
+}
+inline void tablet(M m,float w,float h,Brush c,int seg=28){
+ int id=art.cached("tablet"+std::to_string(seg),[=](G&g){
+  for(int i=0;i<seg;i++){
+   float f=i*pi/seg,gf=(i+1)*pi/seg;
+   V a=polar(f-pi/2),b=polar(gf-pi/2);
+   g.push(a,Z);g.push(b,Z);g.push(O,Z);g.face(3*i+2,3*i+1,3*i);
+  }
+ });
+ float stem=h-w*.5f;
+ panel(m*T(0,stem*.5f,0),w,stem,c);draw(id,m*T(0,stem,0)*S(w*.5f),c);
+}
+inline void tassel(M m,float len,Brush col){
+ rod(m*T(0,-len*.38f,0),.009f,len*.76f,gilt);
+ M k=m*T(0,-.735f*len,0);
+ bead(k,.044f,gold);egg(k*T(0,-.04,0),V{.031,.061,.031},col);
+ draw(art.cone,k*T(0,-len*.142,0)*S(.064,len*.23f,.064),col);
+ rod(k*T(0,-.078,0),.039,.021,gilt);
+}
+inline void curtain(M m,float width,float height,float t,Brush b=veil,float billow=.17f,int detail=96,bool border=true,float pinch=0){
+ auto fn=[=](float u,float f){
+  float phase=(u*width*6.9f+f*.57f+.58f*sinf(f*4.1+u*8+t*.48f));
+  float h=sinf(phase)+.29f*sinf(2*phase+1.22)+.12f*sinf(phase*3+.344f)+.05f*sinf(phase*5);
+  float dx=billow*sinf(f*6.283+t*.45f+u*4.5f)*.28f;
+  float a=(u-.5f)*width;
+  return V{a+dx+pinch*gau((.42f-f)/.23f),f*height+.091f*cosf(phase*.43f)*powf(1.f-f,6.f),h*billow*(.62f+.47f*(1-f))};
+ };
+ G &g=art.dyn();g.grid(detail,23,fn);g.add(m,b);
+ if(border){
+  for(float u:{.009f,.026f,.975f,.99f})curve(m,35,.009f,gold,[&](float y){return fn(u,y)+Z*.006f;});
+  for(float f:{.016f,.029f})curve(m,detail,.0125f,gold,[&](float u){return fn(u,f)+Z*.011f;});
+ }
+}
+inline void velvetWall(M m,int n,float w,float h,float t,Brush c=Brush(0x741a20,3,.027,.09,1.42)){
+ for(int i=0;i<n;i++){
+  float x=(i-(n-1)*.5f)*(w+.002f);
+  M p=m*T(x,0,0);
+  float k=h+.72f*cosf(i*1.36f);
+  curtain(p,w,k,t+i*2.13f,c,.11,50,false);
+  for(int j:{-1,1}){
+   M a=p*T((w/2)*j,k*.5f,.069);
+   rod(a,.04,k,bronze);bead(a*T(0,k*.5f,0),.087,gilt);
+  }
+  curve(p,30,.028,gold,[=](float u){return V{(u-.5f)*w,k+.38f*sinf(pi*u),.06};});
+ }
+}
+template<class F>void silk(M m,F fn,float t,float w,Brush b=red,float spin=1,float flow=1,bool hem=true,int N=92){
+ auto pos=[&](float s,float k){
+  V mid=fn(s);
+  V fw=normalize(fn(std::min(1.f,s+.001f))-fn(std::max(.0f,s-.001f)));
+  V a=cross(fw,normalize(V{.009f,1,.101f}));
+  if(length(a)<.001f)a=Y;
+  a=normalize(a);V h=normalize(cross(a,fw));
+  float s0=spin*(.42f*sinf(s*13.f-t*1.43f)+.67f*cosf(s*4.22f+t*1.2f)+1.23f*s+.91f);
+  V side=a*sinf(s0)+h*cosf(s0);
+  V norm=a*cosf(s0)-h*sinf(s0);
+  float l=(k-.5f)*w*(.93f+.075f*sinf(s*21-t)*flow);
+  return mid+side*l+norm*w*(.036f*sinf(k*17+s*9-t*flow*2.5f)+.084f*sinf(k*6.28f+s*19.7f-t*flow*2.04f))*flow+fw*w*powf(s,47.f)*(.19f*cosf(k*3.14f));
+ };
+ G&g=art.dyn();g.grid(N,10,pos);g.add(m,b);
+ if(hem){
+  for(float y:{.016f,.985f})curve(m,N,.0105f*w,gilt,[&](float u){return pos(u,y);},false,4);
+ }
+}
+inline void ribbon(M m,V a,V b,V c,V d,float t,float w,Brush col=red,float flutter=.35f){
+ silk(m,[&](float u){return bez(a,b,c,d,u)+V{.65f*sinf(u*14-t*2),sinf(u*13.4f-2.36f*t),.6f*cosf(11*u-t)}*flutter*sinf(u*pi);},t,w,col);
+}
+inline void smallCloud(M m,float h,float t,int seed,int count=24,unsigned tint=0xe9dab7){
+ M p=m*S(h);Brush c(tint,19,.127,.035,.8);
+ for(int k=0;k<count;k++){
+  int k0=314*seed+k*4;
+  float w=.253f+.321f*rnd(k0+1);
+  float x=1.71f*rn(k0+2),z=rn(k0+3);
+  V at=V{x,.13f+(.23f+.52f*rnd(k0+4))*cosf(.792f*x)+.04f*sinf(t+k),z*.55f};
+  draw(k%2==0?art.ball:art.bead,p*T(at)*RY(k*11.f)*S(w*1.51f,w*(.97f+.12f*sinf(t*.85f+k)),w*1.25f),c.tint(.93f+.077f*rnd(611+k)));
+ }
+}
+inline void cloudbank(float t,int n=49,float y=-1,float z=0,float spread=14,bool path=true,float s=1,int seed=731,unsigned tint=0xeaced1){
+ for(int k=0;k<n;k++){
+  int id=k*13+seed;
+  float d=rnd(id);
+  float side=rn(id+1);
+  float x=side*spread+(path?(side<0?-3.4f:3.4f):0);
+  V p=V{x+.29f*sinf(t*.33f+k),y+rn(id+2)*.72f+.14f*cosf(t*.61f+k),z-d*39.f};
+  smallCloud(T(p)*RY(24*rn(id+4)),(.57f+rnd(id+3)*1.75f)*s,t*.41f,id,13,tint);
+ }
+}
+inline void nightSea(M m,float t,float w,float h,float amp=.28f,Brush paint=Brush(0x29516c,8,.03,.4)){
+ auto fn=[=](float u,float v){
+  float x=(u-.5f)*w,z=(v-.5f)*h;
+  return V{x,amp*(.68f*sinf(2.5f*z+cosf(x*1.3f)+t*1.4f)+.53f*sinf(x*.82f+z*1.48f+t*1.19f)+.24f*cosf(x*5.1f+sinf(z*4.8f+.9f*t))+.13f*sinf(x*9.9f+z*6.9f+t*2.8f)),z};
+ };
+ G&g=art.dyn();g.grid(136,168,fn,true);g.add(m,paint);
+ for(int i=0;i<56;i++){
+  float u0=.12f+.74f*rnd(451*i+11)+.006f*sinf(t+i),z0=.04f+.87f*rnd(372*i+121)+.019f*cosf(t*.7f+i);
+  curve(m,13,.023f,Brush(0xfac785,2,.25),[&](float u){return fn(u0+u*(.012f+.05f*rnd(114*i+74)),z0+.0026f*sinf(u*6.6f+i))+.02f*Y;},true,4);
+ }
+}
+inline void motes(Stage&s,V p,V r,int count=380,float scale=1,int seed=2,float speed=1){
+ float t=s.time;
+ for(int i=0;i<count;i++){
+  int k=seed+i*7;float f=t*speed;
+  V a=rv(k)*r+p;
+  a.x+=.46f*sinf(f*.47f+13*i);a.z+=.277f*cosf(f*.61f+i*.7f);
+  a.y+=.41f*sinf(f*.49f+i*.24f);
+  V rel=a-s.eye;
+  if(length(rel)<.72f||dot(rel,s.u.cam.columns[2].xyz)>-.16)continue;
+  float fl=wsin(3*f+rnd(k*9)*33);
+  float sz=(.004f+.009f*rnd(k+1)+.029f*powf(fl,6)*rnd(k+2))*scale;
+  Brush b=Brush(0xffc566,9,.19f+fl*.75f);
+  if(i%17==3)s.sparkle(a,sz*3.32f,t*3+i,b);
+  else draw(art.gem,T(a)*RY(26*f+i)*S(sz,sz*.71f,sz*.34f),b);
+ }
+}
+inline void cluster(Stage&s,V mid,float range,float z,float scale=1,int count=3000){
+ float t=s.time;
+ for(int i=0;i<count;i++){
+  V a=rv(399+i)*V{range,range,z}+mid;
+  if(length(a-s.eye)<.9f)continue;
+  float v=rnd(42+i*71);
+  float bright=wsin(9*i+(i%3+1)*t*.9f);
+  float r=scale*(.013f+.03f*v+.17f*powf(v,17))*(.56f+.54f*bright);
+  s.sparkle(a,r,15*sinf(t*.2+i),Brush(i%3?0xf5ca7b:0xffebe1,9,bright*.82f-.14f));
+ }
+}
+inline void pathStars(Stage&s,V a,V b,V c,V d,float end,float t,float spread=.18f,int n=380){
+ for(int i=0;i<n;i++){
+  float f=phase(rnd(395+i)+t*.053f);
+  V p=bez(a,b,c,d,f)+rv(i*12+2)*spread*rnd(i*23+121);
+  float h=sm(f-.076,f+.03,end)*(.72f+.28f*sinf(i+t*5.f));
+  if(h>.01f)s.sparkle(p,(.018f+.083f*powf(rnd(i*7+12),7))*h,12*sinf(t+i),light);
+ }
+}
+inline void feathers(M m,float t,float len,float width,Brush c=red,int n=16){
+ auto pos=[=](float u,float k){
+  float span=powf(fmaxf(.0001f,sinf(pi*powf(k,.84f))),.68f);
+  float a=(2*u-1)*span*width;
+  return V{a+.12f*len*sinf(k*3.14f)+k*k*.13f*len*sinf(t*1.1f),k*len-.44f*fabsf(a)+.025f*width*sinf(233.f*k)*u,.22f*len*k*k+.4f*a*a/width+.14f*a*sinf(19*k+t)};
+ };
+ G&g=art.dyn();g.grid(8,44,pos);g.add(m,c.pattern(18));
+ curve(m,28,.018f*width,gilt,[&](float u){return pos(.5f,u)+.012f*Z;});
+ if(n>0)for(int i=2;i<n;i++)for(float j:{0.f,1.f}){
+  float k=(float)i/n;
+  curve(m,7,width*.0101f,gold,[&](float q){return pos(.5f+(j-.5f)*q,k-(1-q)*.027f)+.012f*Z;},true,4);
+ }
+}
+inline void leaf(M m,float l,float w,Brush b,float arc=.23f,int kind=0){
+ int id=art.cached("fol"+std::to_string(kind),[=](G&g){
+  g.grid(5,12,[=](float a,float s){
+   float x=(a-.5f)*2.f*powf(fmaxf(.00001,sinf(s*pi)),kind==0?.81f:.42f);
+   return V{x,s,.21f*x*x-.33f*s*s+.025f*sinf(4*a+8*s)};
+  });
+ });
+ draw(id,m*RX((arc-.23f)*41.f)*S(w,l,l),b);
+}
+inline void bloom(M m,float r,float open,Brush b=Brush(0xe23422,3,.057),bool ember=true,int n=12){
+ for(int k=0;k<n;k++){
+  float s=k%2==0?1.f:.82f;
+  leaf(m*RY(k*360.f/n)*RX(22+open*(k%2==0?62:39)),r*s,r*.358f,b.tint(.77f+.22f*rnd(k+72)),.19f,1);
+ }
+ bulb(m*T(0,.216f*r,0),r*.184f,ember?light:gold);
+ for(int j=0;j<7;j++)bead(m*RY(j*(360.f/7.f))*T(0,.31*r,r*.23f),r*.049,gilt);
+}
+inline void flower(M p,float t,float height,float r,float bend,Brush c=red,int style=1){
+ V a=V{bend*sinf(t*1.2f),height,bend*.12f};
+ cubic(p,O,Y*(height*.58f),a-Y*(height*.48f),a,r*.027f,gold,23);
+ if(style){
+  for(int i=0;i<5;i++)
+   leaf(p*T(0,i*.052f*height,0)*RY(137*i-40+t*.73f)*RX(8+i*9),height*(.46-.04*i),r*.31f,Brush(i%2?0x205f4c:0x418873,5,.016,.13,.68));
+ }
+ bloom(p*T(a)*RZ(-bend*12*sinf(t*1.2f)),r,.37f+.18f*sinf(2*t),c);
+}

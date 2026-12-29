@@ -1,0 +1,124 @@
+"""60p，所有剪点精确到整数帧。shift(t) 将配音秒换到观看秒。"""
+import math,csv,json,os
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1];os.chdir(ROOT)
+import bisect
+S=48000;F=60;Z=800
+# 口播和手机对白分别处理，区间按原母带语音角色。所有新增气口只改这张表。
+R3=326.546
+TEMPO=1.15
+GAPS=[(36.33,35.5-40.35/TEMPO,'三连问后的一声疑惑'),(40.35,12.,'两部完整样片'),(43.,.52,'让观众选'),(95.18,.14,'不知道正确措辞'),(117.25,.24,'泪滴落地'),(144.,.64,'把要求发给我之后的笑'),(196.92,.25,'没有参考'),(225.65,1.08,'五种画面同台'),(239.98,.39,'进第三条'),(253.,.17,'风声停下'),(256.05,.90,'同一只猫打喷嚏'),(258.55,.74,'小鱼出现后的小笑声'),(279.65,.16,'自选C')]
+def write(p,d):Path(p).write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
+def roles():
+ with open('edit/源切点.csv',encoding='utf-8-sig') as f:
+  rows=list(csv.reader(f))[1:]
+ return [dict(n=int(r[0]),kind=r[3],text=r[4],a=int(r[6])/S,b=int(r[7])/S) for r in rows]
+RS=roles()
+def timeline():
+ delta=0;rows=[];cursor=0
+ cuts={0.,R3,*[k for k,_,_ in GAPS]}
+ # 优先使用原声道边界，速度变化在静音帧或零交越附近。
+ actors=[r for r in RS if r['kind']!='耳朵旁白']
+ for r in actors:cuts.update([r['a'],r['b']])
+ for a,b in zip(sorted(cuts),sorted(cuts)[1:]):
+  role=next((r['kind'] for r in actors if r['a']<b-1e-6 and r['b']>a+1e-6),'耳朵旁白')
+  speed=TEMPO if role=='耳朵旁白' else 1.
+  i,j=round(a*S),round(b*S)
+  start=cursor
+  cursor+=round((j-i)/speed)
+  rows.append({'role':role,'in':[i,j],'out':[start,cursor],'speed':speed})
+  for k,g,p in GAPS:
+   if b==k:
+    end=cursor+round(g*S)
+    rows.append({'role':p,'in':None,'out':[cursor,end],'hold':k});cursor=end
+ return rows
+TABLE=timeline()
+D=math.ceil(TABLE[-1]['out'][1]/S+.37);N=D*F
+TABLE.append({'role':'尾声','in':None,'out':[TABLE[-1]['out'][1],D*S],'hold':R3})
+def map_time():return TABLE
+SEG=[row for row in TABLE if row['in']]
+ENDS=[r['in'][1] for r in SEG]
+MASTERS=[r['out'][1] for r in TABLE]
+def shift(t):
+ x=t*S;i=min(len(ENDS)-1,bisect.bisect_left(ENDS,x))
+ row=SEG[i];a,b=row['in'];c,d=row['out']
+ return (c+(x-a)*(d-c)/(b-a))/S
+def position(s):
+ x=s*S;i=min(len(MASTERS)-1,bisect.bisect_left(MASTERS,x))
+ row=TABLE[i]
+ if not row['in']:return row['hold']
+ a,b=row['in'];c,d=row['out'];return (a+(x-c)*(b-a)/(d-c))/S
+def tick(t):return round(shift(t)*F)
+A=shift(40.35);B=A+6.
+assert abs(A-35.5)<1e-8
+def make():
+ import numpy as np,soundfile as sf,subprocess,glob
+ def read(f):
+  a,s=sf.read(f,dtype='float32');assert s==S
+  return a
+ raw=read('source/旁白及对话-r3.wav')
+ parts=[read(f) for f in sorted(glob.glob('source/0*.wav'))]
+ assert len(parts)==3 and all(len(a)==len(raw) for a in parts)
+ tab=map_time()
+ write('edit/映射.json',dict(rate=S,duration_sec=D,frames=N,fps=F,map=tab))
+ rs=roles()
+ for r in rs:r.update(first=tick(r['a']),end=tick(r['b']))
+ write('edit/分句角色.json',rs)
+ x=np.zeros((D*S,3),np.float32)
+ idx=['耳朵旁白','耳朵微信','朋友微信']
+ test=[];pad=round(.115*S)
+ def tempo(w,dn):
+  inp=np.pad(w.astype('<f4'),(pad,pad))
+  aa=subprocess.check_output(['ffmpeg','-v','error','-f','f32le','-ar','48000','-ac','1','-i','pipe:0','-af','atempo=1.15','-f','f32le','pipe:1'],input=inp.tobytes())
+  r=np.frombuffer(aa,dtype='<f4');begin=round(pad/TEMPO)
+  out=r[begin:begin+dn].copy();assert len(out)==dn
+  return out
+ assert abs(sum(parts)-raw).max()<1.e-5
+ for obj in tab:
+  if not obj['in']:continue
+  a,b=obj['in'];c,d=obj['out'];h=idx.index(obj['role'])
+  w=raw[a:b]
+  assert abs(w-parts[h][a:b]).max()<.00002
+  y=tempo(w,d-c) if h==0 else w.copy()
+  e=round(.003*S)
+  y[:e]*=np.linspace(0,1,e)
+  y[-e:]*=np.linspace(1,0,e)
+  x[c:d,h]=y
+  test.append([h,round(a/S,5), round(b/S,5),round(c/S,6),round(d/S,6),round((b-a)/(d-c),6),round(float(np.abs(y).max()),4)])
+ write('review/原声段核对.json',test)
+ for i in range(3):
+  sf.write('build/voice%d.wav'%i,x[:,i],S,'FLOAT')
+ y=np.zeros((D*S,2),np.float32)
+ for v,a,lev in [('A',A,-.15),('B',B,-2.4)]:
+  # 不裁掉段内动作或声音，抑制解码端的切边爆音
+  o=subprocess.check_output(['ffmpeg','-v','error','-i','source/'+v+'.mp4','-vn','-ar','48000','-ac','2','-t','6','-f','f32le','-'])
+  seg=np.frombuffer(o,np.float32).reshape(-1,2).copy()
+  assert len(seg)==6*S
+  n=round(a*S)
+  seg[:100]*=np.linspace(0,1,100)[:,None];seg[-400:]*=np.linspace(1,0,400)[:,None]
+  y[n:n+len(seg)]=seg*10**(lev/20)
+ sf.write('build/samples.wav',y,S,'FLOAT')
+ sf.write('edit/声音粗剪.wav',y+x.sum(axis=1)[:,None]*.94,S,'PCM_24')
+ layout={'narration_ranges':[],'blank_ranges':[],'ink_ranges':[],'english_baseline':2064,'scale_percent':90}
+ intervals=[]
+ for r in rs:
+  if r['kind']!='耳朵旁白':continue
+  t,a=r['a'],r['b']
+  cuts=[t]+[k for k,_,_ in GAPS if t<k<a]+[a]
+  for p,q in zip(cuts,cuts[1:]):
+   begin=math.ceil((shift(p+1e-7)-1e-7)*F-.00005)
+   end=math.floor(shift(q)*F+1e-5)
+   intervals.append([begin,end])
+ # keep only the narrator's extents. gaps at 43s, 225.65, 256.05 and 258.55 remain empty
+ for a,b in intervals:
+  if b<=a:continue
+  if layout['narration_ranges'] and a-layout['narration_ranges'][-1][1]<23:
+   layout['narration_ranges'][-1][1]=b
+  else:layout['narration_ranges'].append([a,b])
+ last=0
+ for a,b in layout['narration_ranges']:
+  if last<a:layout['blank_ranges'].append([last,a])
+  last=b
+ layout['blank_ranges'].append([last,N]);write('edit/旁白区间.json',layout)
+ print(N,'frames',layout['narration_ranges'])
+if __name__=='__main__':make()

@@ -1,0 +1,91 @@
+#import <Metal/Metal.h>
+#import <Foundation/Foundation.h>
+#include <vector>
+#include <unordered_map>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+using namespace std;
+static id<MTLDevice> dev;
+static id<MTLCommandQueue> queue_;
+static id<MTLRenderPipelineState> pso,post,accum;
+static id<MTLTexture> mainRT, sampleRT, finalRT;
+static id<MTLBuffer> cmds;
+static unordered_map<int,id<MTLTexture>> tex;
+static vector<int> mips;
+static int W,H;
+static void fatal(NSString* reason){fprintf(stderr,"Metal: %s\n",reason.UTF8String); abort();}
+static id<MTLTexture> newRT(MTLPixelFormat fmt) {
+ auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:fmt width:W height:H mipmapped:NO];
+ d.usage=MTLTextureUsageRenderTarget|MTLTextureUsageShaderRead;
+ d.storageMode=fmt==MTLPixelFormatRGBA8Unorm?MTLStorageModeShared:MTLStorageModePrivate;
+ return [dev newTextureWithDescriptor:d];
+}
+static id<MTLRenderPipelineState> pipeline(id<MTLLibrary> lib,NSString *v,NSString *f, int blend){
+ NSError *err=nil;
+ auto d=[[MTLRenderPipelineDescriptor alloc] init];
+ d.vertexFunction=[lib newFunctionWithName:v]; d.fragmentFunction=[lib newFunctionWithName:f];
+ auto rt=d.colorAttachments[0];
+ rt.pixelFormat=blend?MTLPixelFormatRGBA16Float:MTLPixelFormatRGBA8Unorm;
+ if(blend){rt.blendingEnabled=YES;
+  rt.sourceRGBBlendFactor=rt.sourceAlphaBlendFactor=MTLBlendFactorOne;
+  rt.destinationRGBBlendFactor=rt.destinationAlphaBlendFactor=(blend==1?MTLBlendFactorOneMinusSourceAlpha:MTLBlendFactorOne);}
+ auto p=[dev newRenderPipelineStateWithDescriptor:d error:&err];if(!p)fatal([err description]); return p;
+}
+extern "C" int openStudio(int w,int h,const char* source){
+ @autoreleasepool{
+ dev=MTLCreateSystemDefaultDevice();if(!dev)return 0;
+ W=w;H=h; queue_=[dev newCommandQueue];
+ NSError* err=nil;id<MTLLibrary> lib=[dev newLibraryWithSource:[NSString stringWithUTF8String:source] options:nil error:&err];
+ if(!lib){fprintf(stderr,"%s\n",err.localizedDescription.UTF8String);return -1;}
+ pso=pipeline(lib,@"vs",@"ps",1);post=pipeline(lib,@"screen",@"finish",0);accum=pipeline(lib,@"screen",@"add",2);
+ mainRT=newRT(MTLPixelFormatRGBA16Float); sampleRT=newRT(MTLPixelFormatRGBA16Float);finalRT=newRT(MTLPixelFormatRGBA8Unorm);
+ cmds=[dev newBufferWithLength:8*1024*1024 options:MTLResourceStorageModeShared];
+ return 1;
+ }}
+extern "C" void upload(int no,int w,int h,const void* pixels,int mipped){
+ @autoreleasepool{
+ auto a=tex[no];
+ if(!a||a.width!=w||a.height!=h){
+  auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:mipped];
+  d.usage=MTLTextureUsageShaderRead;d.storageMode=MTLStorageModeShared;
+  a=[dev newTextureWithDescriptor:d];if(!a)fatal(@"texture alloc");tex[no]=a;
+ }
+ [a replaceRegion:MTLRegionMake2D(0,0,w,h) mipmapLevel:0 withBytes:pixels bytesPerRow:w*4];if(mipped)mips.push_back(no);
+ }}
+extern "C" void drop(int no){tex.erase(no);}
+static id<MTLRenderCommandEncoder> startpass(id<MTLCommandBuffer> buf,id<MTLTexture> rt,id<MTLRenderPipelineState> pipeline,bool clear){
+ auto d=[MTLRenderPassDescriptor renderPassDescriptor];auto a=d.colorAttachments[0];a.texture=rt;
+ a.loadAction=clear?MTLLoadActionClear:MTLLoadActionLoad; a.clearColor=MTLClearColorMake(0,0,0,0); a.storeAction=MTLStoreActionStore;
+ id<MTLRenderCommandEncoder> e=[buf renderCommandEncoderWithDescriptor:d];[e setRenderPipelineState:pipeline];return e;
+}
+extern "C" void expose(int n,float *list,int stride,int sub,int count,float *settings,void* out){
+ @autoreleasepool{
+ if(n*stride*4>cmds.length)fatal(@"Too many layers");
+ memcpy(cmds.contents,list,n*stride*4);
+ auto b=[queue_ commandBuffer];
+ if(mips.size()){
+   auto bl=[b blitCommandEncoder];for(int i:mips){if(tex.count(i))[bl generateMipmapsForTexture:tex[i]];}[bl endEncoding];mips.clear();
+ }
+ auto e=startpass(b,mainRT,pso,true);
+ [e setVertexBuffer:cmds offset:0 atIndex:0];[e setFragmentBuffer:cmds offset:0 atIndex:0];
+ [e setVertexBytes:settings length:sizeof(float)*8 atIndex:1];[e setFragmentBytes:settings length:sizeof(float)*8 atIndex:1];
+ int prev=-1;
+ for(int i=0;i<n;){
+   int t=list[i*stride+0],gr=list[i*stride+1];int j=i+1;
+   for(;j<n && list[j*stride]==t && list[j*stride+1]==gr;j++){}
+   if(prev!=t){[e setFragmentTexture:tex.at(t) atIndex:0];[e setVertexTexture:tex.at(t) atIndex:0];prev=t;}
+   [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:6*gr*gr instanceCount:j-i baseInstance:i]; i=j;
+ }
+ [e endEncoding];
+ if(count>1){
+  auto a=startpass(b,sampleRT,accum,sub==0);[a setFragmentTexture:mainRT atIndex:0];
+  float norm=1.f/count;[a setFragmentBytes:&norm length:4 atIndex:0];[a drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; [a endEncoding];}
+ if(sub==count-1){
+  auto p=startpass(b,finalRT,post,true);[p setFragmentTexture:count>1?sampleRT:mainRT atIndex:0];
+  [p setFragmentBytes:settings length:sizeof(float)*8 atIndex:0];[p drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];[p endEncoding];}
+ [b commit]; [b waitUntilCompleted];if(b.error)fatal([b.error description]);
+ if(sub==count-1)[finalRT getBytes:out bytesPerRow:W*4 fromRegion:MTLRegionMake2D(0,0,W,H) mipmapLevel:0];
+ }}
+
+#include "../stage/render.mm"

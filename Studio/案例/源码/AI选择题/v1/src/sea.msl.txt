@@ -1,0 +1,76 @@
+// 海面仅用于第三条的构想。二维水平坐标反投影到起伏水面，按重力色散率给出不同波长的相速。
+float3 swellW(float2 xy,float t,float wind,int count){
+ float2 q=xy;
+ float2 d=float2(.422,-.907);
+ float2 slope=float2(0.);
+ float h=0.;
+ float k=.272,A=.47;
+ for(int i=0;i<count;i++){
+   float fi=float(i);
+   float a=dot(q,d)*k-sqrt(9.81*k)*t+.913*fi;
+   float co=cos(a),si=sin(a);
+   float amp=A*(.3+.72*wind);
+   h+=amp*(si+.112*si*si);
+   slope+=d*amp*k*co*(1.+.22*si);
+   q-=.425*amp*co*d;
+   d=float2(.7445*d.x-.6676*d.y,.6676*d.x+.7445*d.y);
+   if(i%3==1)d.x=-d.x;
+   if(d.y>.26)d.y=-d.y;
+   k*=1.723;A*=.536;
+ }
+ return float3(h,slope);
+}
+float4 tempest(float2 uv,float4 args,float4 col){
+ float t=args.x,wind=args.y,light=args.z,offset=args.w;
+ float far=uv.y+.015+offset;
+ float3 rd=normalize(float3((uv.x-.5)*1.84,-far*.368,1.));
+ float height=2.13+.23*cos(t*.79);
+ float2 eye=float2(1.83*t,3.32*t);
+ float l0=max(.032,-rd.y);
+ float hit=height/l0;
+ for(int i=0;i<4;i++){
+  float2 u=eye+hit*rd.xz;
+  float h=swellW(u,t,wind,5).x;
+  hit=mix(hit,(height-h)/l0,.49);
+ }
+ float2 at=eye+hit*rd.xz;
+ float3 g=swellW(at,t,wind,11);
+ float2 slope=g.yz;
+ float2 m=at*3.29+float2(3.731*t,-2.56*t);
+ float st=noise(m);
+ float st2=noise(2.39*m+st*1.51);
+ slope+=.115*float2(st-.5,st2-.5)*wind;
+ float3 n=normalize(float3(-slope.x,1.,-slope.y));
+ float face=saturate(dot(n,-rd));
+ float F=.086+.914*pow(1.-face,4.12);
+ float3 refl=reflect(rd,n);
+ float warm=pow(saturate(dot(refl,normalize(float3(-.65,.16,1.)))),26.);
+ float3 sky=mix(float3(.28,.391,.453),float3(.083,.153,.201),saturate(refl.y*1.27));
+ sky+=float3(.423,.256,.056)*warm + float3(.5,.63,.72)*light;
+ float3 dep=mix(float3(.021,.063,.088),float3(.104,.206,.249),saturate(.5+.57*g.x));
+ float3 base=mix(dep,sky,F);
+ float foam1=smoothstep(.26,.94,.78*g.x+.46*slope.y+st2*.37)*smoothstep(.08,.84,st);
+ float vert=saturate((g.x-(height-hit*l0))*.56);
+ float foam=min(1.,foam1+vert*.33)*(.35+.65*wind);
+ base=mix(base,float3(.58,.678,.724)+.24*light,.76*foam*st2);
+ base+=mix(.022,.112,light)*st2;
+ float fog=saturate(hit/99.);
+ base=mix(base,float3(.28,.37,.409)+light*.2,fog*.77);
+ float a=smoothstep(.014,.274,uv.y);
+ return float4(base,a);
+}
+// 雨线来自三层不同速度的雨幕。保持黑位与原片的暗部，视野中间疏一些。
+float squall(float2 uv,float t,float wind){
+ float a=0.;
+ for(int i=0;i<3;i++){
+  float k=float(i);
+  float2 p=(uv+float2(0.,0.5))*float2(2.,1.);
+  p.x+=.45*p.y+.038*t+.096*sin(p.y-t*.27)*wind;
+  p*=float2(248.-66.*k,12.-k*2.5);
+  p.y-=t*(10.+k*1.03);
+  float r=hash21(floor(p)+float2(k*81.,1.));
+  float2 q=fract(p)-.5;
+  a+=smoothstep(.76-.08*wind,1.,r)*exp(-q.x*q.x*99.-q.y*q.y*21.)*(.185+.1*k);
+ }
+ return a*wind*(.4+.6*smoothstep(.04,.56,length(uv-.5)));
+}

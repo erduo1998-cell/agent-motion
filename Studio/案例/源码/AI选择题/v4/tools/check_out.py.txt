@@ -1,0 +1,48 @@
+"""Final local package sanity check. Hash the actual deliverables and parse every user-facing link."""
+import json,re,sys,hashlib,subprocess
+from pathlib import Path
+from urllib.parse import unquote
+def digest(path):
+    with open(path,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def get(path):return json.load(open('review/'+path+'.json'))
+docs=[Path('说明.md'),*Path('plan').glob('*.md'),*Path('mix').glob('*.md'),*Path('music').glob('*.md'),*Path('review').glob('*.md')]
+broken=[];links=0
+for f in docs:
+    for u in re.findall(r'\]\(([^)]+)\)',f.read_text()):
+        if u.startswith('https:'):continue
+        p=f.parent/unquote(u.split('#')[0])
+        if not p.exists():broken.append(str(p))
+        links+=1
+page=Path('delivery/分段审看.html').read_text()
+for to in re.findall(r'(?:src|href|poster)="([^"]+)"',page):
+    if to.startswith('data:'):continue
+    if not (Path('delivery')/to).exists():broken.append(to)
+    links+=1
+print('links',links,'unresolved',broken,flush=True)
+assert not broken
+check=get('画面沿用校验');items=get('交付文件')
+assert len(check)==4 and len(items)==3 and all(k['identical'] for k in check.values())
+hashes={}
+for f,b in list(items.items())+[(Path(get('审听版')['file']).name,get('审听版'))]:
+    path=Path(check[f]['file'])
+    assert path.is_file() and path.stat().st_size==b['bytes'] and (h:=digest(path))==b['sha256']
+    hashes[str(path)]=h
+    assert all(abs(q["rising_ms"])<1000/60 and abs(q['peak_ms'])<1000/60 for q in get('对拍-'+path.stem)['rows'])
+for q in get('连续试听'):
+    assert (h:=digest(q['clip']))==q['sha256'];hashes[q['clip']]=h
+for f in Path('delivery/字幕').glob('*.srt'):
+    assert digest(f)==digest(Path('../v3')/str(f).replace('-v4-','-v3-'))
+    hashes[str(f)]=digest(f)
+for f in ['delivery/封面-让AI给你出选择题.jpg','AI选择题-v4-剪辑.blend','delivery/分段审看.html','mix/05-配乐.wav','mix/09-完整混音.wav']:hashes[f]=digest(f)
+q=get('声画落点')
+assert max(abs(r['lag_samples']) for r in q['aac_windows'])==0
+assert len(q['foley']['presses'])==9 and len(q['foley']['keys'])==97
+assert get('闪帧快检')['review']==0 and get('闪帧快检')['frames']==19080 and len(get('双版差异')['spot_comparison'])==56
+assert get('声音还原')['max_error']==0 and get('人声与配乐')['stem_recovery']['max_error']==0
+p=get('放映页检查')
+assert not p['errors'] and p['nonlocal_requests']==0 and len(p['quick_access'])==6 and len(p['reviewed_chapters'])==34
+assert get('工程检查')['missing']==0 and get('工程检查')['reopened']
+print('28 AAC positions: worst correlation',min(v['correlation'] for v in q['aac_windows']))
+assert '%%' not in page and '-v3-' not in page
+Path('review/交付摘要.sha256').write_text(''.join(f'{v}  {k}\n' for k,v in hashes.items()))
+print('verified local outputs',len(hashes),flush=True)

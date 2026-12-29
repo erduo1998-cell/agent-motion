@@ -1,0 +1,107 @@
+"""Check actual encoded A/V and region use. Compare every copied packet to the same V6 at the same time."""
+from v7 import *
+import numpy as np, soundfile as sf, re, math
+import cv2 as cv
+cv.setNumThreads(2)
+def dbfs(a):
+ return round(float(10*np.log10(np.maximum(np.mean(np.square(a,dtype='d')),1.e-24))),4)
+def audio_inspect():
+ s=load('edit/音频保留.json')
+ wav=lambda f:sf.read(f,dtype='float32')[0]
+ px=wav('mix/总混.wav');px0=wav('../v6/mix/总混.wav')
+ z=wav(PD/'成片音轨.wav');old=wav('../v6/review/4K/成片音轨.wav')
+ assert z.shape==old.shape==px.shape==px0.shape==(N*1000,2)
+ i,j=load('edit/音频更改.json')['actual_change']
+ assert i>=round(47.4*48000) and j<=round(48.63*48000)
+ assert np.array_equal(px[:i],px0[:i]) and np.array_equal(px[j:],px0[j:])
+ for f in sorted(Path('mix').glob('0*.wav')):
+  if f.name[:2] in ('01','04'):continue
+  assert digest(f)==digest(Path('../v6/mix')/f.name)
+ dots={}
+ for t in [44.625,46.95,47.005,47.4375,47.6875,47.815,47.882,48.3,48.645,48.768,49.6,55,238,278.5]:
+  k=round(t*48000)
+  x=z[k-6850:k+6850];y=px[k-6850:k+6850]
+  lag=max((float(np.sum(x[72:-72]*y[72+b:len(y)-72+b])),int(b))for b in range(-64,65))[1]
+  assert abs(lag)<=1 and abs(x).max()<.957,(t,lag)
+  dots[t]=dict(lag_samples=lag,decoded_vs_pcm=dbfs(x-y),peak=float(abs(x).max()))
+ comp={}
+ for t,u in [(0,46.9),(48.83,279),(0,10),(258,279)]:
+  a,b=round(t*48000),round(u*48000)
+  x=z[a:b];y=old[a:b]
+  comp[t,u]=dict(diff_dbfs=dbfs(x-y),correlation=float(np.corrcoef(x.ravel(),y.ravel())[0,1]))
+  assert comp[t,u]['correlation']>.99986 and comp[t,u]['diff_dbfs']< -54
+ mix=z[round(46.9*48000):round(48.8*48000)]
+ level=20*np.log10(np.sqrt(np.mean(mix.reshape(-1,960,2)**2,axis=(1,2))))
+ assert level.min()>-69
+ save(PD/'声音复核.json',dict(pcm_changed_samples=[i,j],duration=len(z)/48000,window_min_20ms=float(level.min()),encoded_join_sec=s['time_in_seconds'],av=dots,compared_v6={str(k):v for k,v in comp.items()}))
+ print('Sound OK',i,j,level.min(),list(comp.values()),flush=True)
+def packets():
+ p=load(PLAN)
+ assert p['reference_sha']==digest(CC)
+ vc,vb,ac,ab=probe(MASTER,'v',True),probe(CC,'v',True),probe(MASTER,'a',True),probe(CC,'a',True)
+ alt=probe(AAC,'a',True)
+ assert alt==ac and len(ab)==len(ac)==13080
+ assert len(vc)==len(vb)==N
+ i,j=load('edit/音频保留.json')['actual']
+ assert ac[:i]==ab[:i] and ac[j:]==ab[j:]
+ keep=np.ones(N,bool)
+ for seg in p['video']:
+  a,b=seg['start'],seg['end']
+  seq=probe(seg['path'],'v',True)
+  assert len(seq)==b-a
+  keep[a:b]=False
+  for l0,u in enumerate(seq):
+   h=vc[a+l0]
+   assert all(h[k]==u[k]for k in ['data_hash','duration','flags'])
+   assert all(h[k]==u[k]+a*1000 for k in ['pts','dts'])
+ for id0 in np.flatnonzero(keep):assert vc[id0]==vb[id0]
+ assert keep[:2067].all() and keep[11608:].all()
+ cues=load(catalog);base=load('../v6/edit/字幕.json')
+ assert len(cues)==len(base)==118 and [k for k,(u,v)in enumerate(zip(cues,base),1)if u!=v]==[19]
+ assert len([x for x in cues if re.search('AI\\s*(?:创作|Creation)',x['zh']+x['en'],re.I)])==0
+ assert all(x['end']<=y['start'] for x,y in zip(cues,cues[1:]))
+ assert cues[18]['start']==2253 and cues[18]['end']==2323 and cues[19]['start']==2337 and cues[0]['start']==480
+ for k,n in [('中文',1),('中英',2),('英文',1)]:
+  y=(Path('delivery/字幕')/('豆包工作-v7-'+k+'.srt')).read_text(encoding='utf-8-sig').strip().split('\n\n')
+  assert len(y)==len(cues)
+  def ft(t):
+   h,m,s,ms=map(int,re.split('[,:]',t))
+   return round(((h*60+m)*60+s+ms/1000)*48)
+  for r,c in zip(y,cues):
+   ls=r.splitlines()
+   assert list(map(ft,ls[1].split(' --> ')))==[c['start'],c['end']]
+   clean=''.join(ls[2:]).replace(' ','')
+   expect=(c['zh'] if k!='英文' else '')+(c['en'] if k!='中文' else '')
+   assert clean==expect.replace(' ','')
+ s1=load(PD/'规格核验.json')
+ assert digest(MASTER)==s1['sha256']
+ save(PD/'片段和字幕核验.json',dict(reference_sha256=p['reference_sha'],verified_master_sha256=s1['sha256'],all_frames=N,reused_frames=int(keep.sum()),rendered_frames=int((~keep).sum()),total_aac=len(ac),approved_copy_before_and_after=len(ac)-(j-i),changed_caption_numbers=[19],subtitle_count=len(cues),revised_cue=cues[18],start_clear_frames=480,opening_unchanged=True,tail_unchanged=True))
+ print('A/V OK',len(vc),sum(keep),len(ac)-(j-i),len(cues),flush=True)
+def compare_sidebar():
+ v6=np.load('../v6/review/4K/画面亮度.npy',mmap_mode='r')
+ v7=np.load(PD/'画面亮度.npy',mmap_mode='r')
+ assert v7.shape==v6.shape==(13392,120,160)
+ # Use measured navigation brightness patterns from the previous and current deliveries.
+ def features(m):
+  z=m[:,23:31,7:18].astype('f').reshape(len(m),-1)
+  z-=z.mean(1,keepdims=True)
+  return z/np.maximum(.001,np.linalg.norm(z,axis=1,keepdims=True))
+ old=features(v6);now=features(v7)
+ def hits(base,test):
+  return (test@base[[2705,11448,7157]].T).max(axis=1)
+ oldlike=hits(old,old)
+ newlike=hits(now,now)
+ test=hits(old,now)
+ reference=hits(now,old)
+ cases=np.flatnonzero((oldlike>.84)&(oldlike>reference+.028))
+ alert=[int(i)for i in np.flatnonzero((test>.83)&(test>newlike+.024))]
+ rounds=load('edit/关联侧栏.json')
+ chosen=[2705,3243,7157,7987,8792,9566,9982,11462]
+ health=[dict(k=int(k),vs_old=round(float(test[k]),4),vs_new=round(float(newlike[k]),4)) for k in chosen]
+ print('sidebar',len(cases),len(alert),alert[:18],health,flush=True)
+ save(PD/'侧栏比对.json',dict(frames=len(now),candidate_before=len(cases),candidate_after=len(alert),alert=alert,actual_related_screen_frames=rounds['frames'],representative=health))
+ assert len(alert)==0
+if __name__=='__main__':
+ if '--packets' in sys.argv:packets();audio_inspect()
+ elif '--rail' in sys.argv:compare_sidebar()
+ else:packets();audio_inspect();compare_sidebar()

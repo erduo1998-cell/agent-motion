@@ -1,0 +1,45 @@
+"""Render one independently addressable piece of the common timeline."""
+from director.stage import *
+from pathlib import Path
+import hashlib, time, argparse, importlib
+def provenance(part):
+ paths=[ROOT/'director/stage.py',ROOT/'director/render.py',ROOT/'edit/timeline.json',ROOT/'art/kit.py',ROOT/'art/titles.py',*list((ROOT/'shots'/part).glob('*.py'))]
+ return {str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+def render(part,scale=1,full=True):
+ a,b=RANGES[part]
+ k=Kit(scale)
+ p=Plates(k,full)
+ t=time.time()
+ module=importlib.import_module('shots.'+part+'.scene')
+ out=ROOT/'stage'/('native' if scale==1 else 'scale'+str(scale))
+ out.mkdir(exist_ok=True,parents=True)
+ name=out/(part+'.mkv')
+ tmp=out/(part+'.partial.mkv')
+ args=['ffmpeg','-v','error','-nostdin','-f','rawvideo','-framerate','30','-video_size',f'{k.W}x{k.H}','-pixel_format','rgb24','-i','-','-an','-c:v','libx264rgb','-threads','3','-preset','ultrafast','-crf','0','-g','45','-color_range','pc','-color_primaries','bt709','-color_trc','bt709','-colorspace','rgb','-y',str(tmp)]
+ v=subprocess.Popen(args,stdin=subprocess.PIPE)
+ card=provenance(part)
+ records=[]
+ try:
+  for f in range(a,b):
+   live=p(f)
+   im=module.render(k,f,live)
+   assert im.size==k.size and im.mode=='RGB',(f,im.size,im.mode)
+   im=lower(im,.8)
+   buf=im.tobytes()
+   if f%60==0 or f in (a,b-1):records.append([f,source(f),hashlib.sha256(buf).hexdigest()])
+   v.stdin.write(buf)
+   if (f-a)%450==0:print(part,f,b,round(time.time()-t,1),flush=True)
+ finally:
+  p.close();v.stdin.close();status=v.wait()
+ assert status==0
+ assert card==provenance(part),'Source changed during render'
+ tmp.replace(name)
+ info={'part':part,'a':a,'b':b,'n':b-a,'seconds':round(time.time()-t,2),'scale':scale,'source':str(SRC if full else PROXY),'files':card,'frame_hashes':records}
+ (out/(part+'.json')).write_text(json.dumps(info,indent=1,ensure_ascii=False))
+ print('READY',part,info['seconds'],flush=True)
+if __name__=='__main__':
+ ap=argparse.ArgumentParser()
+ ap.add_argument('part',nargs='+',choices=RANGES)
+ ap.add_argument('--scale',type=int,default=1)
+ opt=ap.parse_args()
+ for name in opt.part:render(name,opt.scale)

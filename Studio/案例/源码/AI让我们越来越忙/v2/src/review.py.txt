@@ -1,0 +1,52 @@
+"""Read the real render, collect motion and contrast tags, and cut review strips by decoded frame number."""
+import sys,os,subprocess,json,math,argparse
+from pathlib import Path
+import numpy as np,cv2
+from PIL import Image,ImageDraw,ImageFont
+os.chdir(Path(__file__).resolve().parents[1])
+def motion(clip,output):
+ c=subprocess.Popen(['ffmpeg','-v','error','-nostdin','-threads','6','-i',clip,'-vf','scale=192:144:flags=area,format=gray','-fps_mode','passthrough','-an','-f','rawvideo','-'],stdout=subprocess.PIPE)
+ rows=[];prev=None
+ while True:
+  b=c.stdout.read(192*144)
+  if not b:break
+  x=np.frombuffer(b,np.uint8).reshape(144,192)
+  if prev is None:prev=x
+  a=x[9:123,11:181]
+  d=cv2.absdiff(x,prev)
+  rows.append([len(rows),x.mean(),x.std(),a.mean(),a.std(),d.mean(),np.mean(d>=45),np.mean(a<9),np.mean(a>239),np.mean(np.abs(np.diff(a.astype('float32'),axis=1)))])
+  prev=x
+ assert c.wait()==0
+ d=np.array(rows)
+ assert len(d)==16200,len(d)
+ np.savetxt(output,d,fmt='%.5f',delimiter='\t',header='frame mean std fmean fstd motion rapid black white gradient')
+ def spans(sel):
+  mask=np.r_[0,sel,0]
+  return [(int(a),int(b)) for a,b in np.flatnonzero(np.diff(mask)).reshape(-1,2)]
+ print('Frames',len(rows),'Cuts',spans(d[:,5]>26))
+ print('Extreme fields',spans((d[:,4]<8)|(d[:,7]>.81)|(d[:,8]>.91)))
+ print('Holds',[(a,b) for a,b in spans(d[:,5]<.41) if b-a>=24])
+ print('Fast',[(a,b) for a,b in spans(d[:,5]>15) if b-a>=5])
+ print('High jumps',[(i,round(d[i,5],2)) for i in np.argmax(d[:,5].reshape(-1,120),axis=1)+np.arange(len(d)//120)*120 if d[i,5]>17])
+def grid(clip,dest,fs,cols,width):
+ # Only the few selected spans are decoded; seeks are to the preceding keyframe and then forward.
+ cap=cv2.VideoCapture(clip)
+ assert cap.isOpened()
+ n=round(cap.get(cv2.CAP_PROP_FRAME_COUNT));assert int(cap.get(cv2.CAP_PROP_FPS))==60
+ frames=[min(n-1,int(f)) for f in fs]; H=width*3//4
+ page=Image.new('RGB',(cols*width,math.ceil(len(fs)/cols)*(H+18)),(5,10,16));draw=ImageDraw.Draw(page)
+ font=ImageFont.truetype('/System/Library/Fonts/Menlo.ttc',12)
+ j=0
+ for i,f in enumerate(frames):
+  if f>=j+116 or j>f:
+   cap.set(cv2.CAP_PROP_POS_FRAMES,f);j=f
+  while j<=f:assert cap.grab();j+=1
+  ret,bgr=cap.retrieve();assert ret
+  assert round(cap.get(cv2.CAP_PROP_POS_FRAMES))==f+1
+  a=Image.fromarray(cv2.cvtColor(cv2.resize(bgr,(width,H),interpolation=cv2.INTER_AREA),cv2.COLOR_BGR2RGB))
+  x=i%cols*width;y=i//cols*(H+18);page.paste(a,(x,y))
+  draw.text((x+7,y+H+1),f'{f:05}    {f//3600:02}:{f%3600/60:06.3f}',font=font,fill='#f3c579')
+ page.save(dest,quality=93,subsampling=0)
+if __name__=='__main__':
+ if sys.argv[1]=='track':motion(sys.argv[2],sys.argv[3])
+ else:grid(sys.argv[2],sys.argv[3],sys.argv[6:],int(sys.argv[4]),int(sys.argv[5]))

@@ -1,0 +1,54 @@
+"""Check every decoded export frame against the independent per-caption alpha masks."""
+from pathlib import Path
+import subprocess as sp, numpy as np, json, sys
+root=Path(sys.argv[1]) if len(sys.argv)>1 else Path("delivery")
+states=json.loads(Path("captions/轨道/画面状态与测宽.json").read_text())["states"]
+def pipe(path,filters):
+ return sp.Popen(['ffmpeg','-nostdin','-v','error','-xerror','-threads','4','-i',str(path),'-vf',filters,'-fps_mode','passthrough','-pix_fmt','gray','-an','-f','rawvideo','-'],stdout=sp.PIPE)
+def read(p,n,h=80):
+ v=p.stdout.read(n*h*960)
+ assert len(v)==n*h*960
+ return np.frombuffer(v,dtype='uint8').reshape(n,h,960)
+alpha=pipe("edit/合字缓存.mov","alphaextract,format=gray")
+a,b=[pipe(root/('时间机器-v3-720P'+c+'预览.mp4'),'crop=960:80:0:640,format=gray') for c in ['','无字幕']]
+rows=[]; worst=1.; count=0; gaps=0
+for start,end,cue,*other in states:
+ mask=read(alpha,1,720)[0]
+ yy,xx=np.nonzero(mask>=20)
+ if cue:
+  assert len(xx)>100 and yy.min()>=640 and yy.max()<720
+  assert xx.min()>20 and xx.max()<940
+ else:assert not len(xx),start
+ mask=mask[640:]
+ use=mask>=30
+ core=mask>=175
+ min_strength=255.; min_cover=1.; worst_gap=0; total_inside=0
+ for n in range(start,end,24):
+  batch=min(end-n,24)
+  d=np.abs(read(a,batch).astype('int16')-read(b,batch))
+  big=d>48
+  if not cue:
+   worst_gap=max(worst_gap,int(big.sum(axis=(1,2)).max()))
+   gaps+=batch
+   continue
+  glyphs=d[:,core]
+  min_strength=min(min_strength,float(glyphs.mean(axis=1).min()))
+  where=(big & use).sum(axis=(1,2))
+  total=big.sum(axis=(1,2))
+  total_inside+=int(where.sum())
+  min_cover=min(min_cover,float((where/np.maximum(total,1)).min()))
+  count+=batch
+ rows.append(dict(start=start,end=end,caption=bool(cue),max_unexpected=worst_gap,min_mean_diff=round(min_strength,2) if cue else None,inside=round(min_cover,4) if cue else None))
+for stream in [alpha,a,b]:
+ assert not stream.stdout.read(1) and stream.wait()==0
+assert count+gaps==19039
+results=dict(states=len(states),frames_with_caption=count,frames_without_caption=gaps,
+ ink_min=min(z["min_mean_diff"] for z in rows if z["caption"]),
+ inside_min=min(z["inside"] for z in rows if z["caption"]),
+ worst_blank=max(z["max_unexpected"] for z in rows))
+print(results)
+Path('qa/逐帧核字幕.json').write_text(json.dumps(dict(results=results,checks=rows),indent=2))
+issues=[z for z in rows if (z['caption'] and (z['min_mean_diff']<25 or z['inside']<.75)) or z['max_unexpected']>=45]
+print("check",issues[:9])
+assert not issues
+

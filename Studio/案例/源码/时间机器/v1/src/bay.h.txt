@@ -1,0 +1,229 @@
+// The bay returns at three distances. Water and painted water have the same hue.
+Mat seaColor(0x0f829e,.33,.14,WATER);
+void leaves(M m,float s,int seed,int count,float size,int season=0){
+ int greens[]={0x566d30,0x488355,0x8eae46,0x204e44,0x91aa42,0x337050,0x578b44};
+ int fall[]={0xefab36,0x9d5723,0xb16120,0x812e12,0xb8a336,0xe79827,0x945214};
+ for(int k=0;k<count;k++){
+  int h=k*453+seed*16;
+  float a=k*2.39996+.048*sinf(s*1.92+h);
+  float y=rnd(h+2)-.47,b=rnd(h+1)*.53+.34;
+  float r=(.32+.48*rnd(h+4))*size;
+  V q=v(sinf(a)*b,y,cosf(a)*b)*size;
+  Mat c((season?fall:greens)[choice(h+11,7)],.81,0,LEAF);
+  ell(m*T(q)*Ry(-a)*Rx(.19-.39*rnd(h+14))*Rz(y*.39),O,v(.73*r,.55*r,.84*r),c,oliveID);
+ }
+}
+void sapling(M m,float s,int seed=1,int season=0,int how=0){
+ Mat bark=wood(0x5b3723);
+ V foot=v(0,-.027,0),tip=v(.09,1.78,0);
+ rod(m,foot,tip,.073,bark,taperID);
+ for(int j=0;j<5;j++){
+  M b=m*T(.066,1.13+j*.145,0)*Ry(j*2.4+seed)*Rz(.034*sinf(s*1.055+seed+j));
+  V to=v(0,.33+.13*j,.54-.078*j);
+  rod(b,O,to,.043,bark,cone2ID);leaves(b*T(to),s,j+seed,how==0?13:7,.428,season);
+ }
+}
+void cityTower(M m,int id,float h,float rad,float lit,bool near=false){
+ // Porcelain ring floors on a brushed blue core
+ float ang=.18*(id%3);
+ Mat wall=Mat(0x97c9ca,.33,.38,GLAZE);
+ Mat matte=Mat(0xf2e2bf,.52,.08,STONE);
+ m=m*Ry(ang)*S(rad,1,rad);
+ cyl(m,Y*(h*.5),.82,h,Mat(id%3==1?0x266380:0x345869,.31,.42,GLAZE),rodID);
+ int n=int(6+rnd(id+88)*7);float step1=h/n;
+ for(int j=0;j<n;j++){
+  float u=float(j)/n;M a=m*T(0,h*u+step1*.42,0)*Ry(.098*j);
+  float r=1+.071*sinf(u*5+id);
+  if(id%3==0)block(a,O,v(r*1.84,.162*step1,r*1.67),matte,.072);
+  else cyl(a,O,r,.141*step1,matte,rodID);
+  if(j%3==1)cyl(a,Y*(step1*.14),.961,step1*.23,Mat(0x55753a,.75,0,LEAF),rodID);
+  if(lit>.01&&j%2)cyl(a,Y*(step1*.24),.84,.076*step1,lamp(0xffd175,lit*(.61+.3*rnd(id+j))),rodID);
+ }
+ for(int j=0;j<8;j++){
+  M a=m*Ry(j*PI*.25);
+  block(a,v(0,h*.511,.849),v(.071,h*1.021,.105),j%2?brass:wall);
+ }
+ cyl(m,Y*h,.971,.228*step1,matte,rodID);cyl(m,Y*(h+.126*step1),.753,step1*.073,Mat(0x31724d),rodID);
+ if(id%2){
+  rod(m,v(.037,h,0),v(.037,h*1.283,0),.04,ivory,pinID);
+  ball(m,v(.037,h*1.283,0),.083,lamp(0xffbd62,.29+lit),tinyID);
+ }else{
+  for(int j=-2;j<3;j++){
+   ell(m,v(.31*j,h+.239*step1,.3*sin(j*2)),v(.29,.27*step1,.28),Mat(0x42653b,.74,0,LEAF),oliveID);
+  }
+ }
+}
+void yacht(M m,float wind){
+ M k=m*Rz(wind*.063);
+ ell(k,v(0,.001,0),v(.83,.147,.236),cream,oliveID);
+ ell(k,v(0,.037,0),v(.794,.122,.232),teal,oliveID);
+ rod(k,v(.011,.058,.008),v(.011,1.449,.008),.016,walnut);
+ emit(sailID,k*T(0,.163,0)*S(.72,1.262,.86),cream);
+ emit(sailID,k*T(-.032,.196,0)*Ry(PI)*S(.58,1.129,.96),Mat(0xffaa55));
+}
+void fastTrain(M m,float s,int cars=4){
+ // Gloss canopy, warm light strip. Local +X follows the track.
+ for(int j=0;j<cars;j++){
+  M b=m*T(-j*1.59,.174,0);
+  ell(b,O,v(.811,.19,.22),ivory,stackID);
+  ell(b,v(j==0?.025:0,.043,0),v(.816,.094,.229),night,stackID);
+  for(int i=0;i<7;i++)block(b,v(i*.166-.465,.045,.225),v(.141,.071,.013),lamp(0x88bac8,.11+.28*rnd(i+j)),.005);
+  for(int side:{-1,1})block(b,v(0,-.06,.217*side),v(1.329,.013,.014),lamp(0xf2a23b,.65));
+  if(j==0)for(int k:{-1,1})ball(b,v(.799,-.014,.083*k),.018,lamp(0xffdfae,3));
+ }
+}
+void seaTown(M m,float s,float lit=.2){
+ block(m,v(0,-.226,-33),v(137,.433,98),seaColor);
+ // Distant hills, several planes of haze
+ for(int j=0;j<15;j++){
+  M k=m*T((j-7)*6.84,-1.467,-46-rnd(j+6)*12)*Rz(.088*sinf(j));
+  ell(k,O,v(9.79,3.021+3.574*rnd(j+34),6.21),Mat(0x27526d,.91,0,PLAIN,.021),sphereID);
+ }
+ for(int j=0;j<15;j++){
+  float x=(j-7)*3.57;
+  if(j>3&&j<8)continue;
+  float z=-15.37+2.8*rnd(13+j);
+  M a=m*T(x,-.083,z);
+  ell(a,O,v(3.91,.346,4.137),Mat(0x447048),oliveID);
+  cityTower(a*T(0,.13,0),j+17,2.066+rnd(j+29)*5.377,1.05+.32*rnd(36+j),lit);
+  cityTower(a*T(-1.346,.14,2.13),j+39,2.37+rnd(j+76)*3.083,.733,lit);
+ }
+ for(int i=0;i<6;i++){
+  float z=-4.1-3.1*i;
+  M b=m*T(-7.334+21.33*frac(.538+i*.213+s*(.015-.001*i)),.031+.025*sin(i+s*1.4),z);
+  yacht(b*Ry(i*.313)*S(.612+.311*rnd(i+937)),sinf(i*2+s));
+ }
+ for(int j=0;j<29;j++){
+  int seed=99*j+10;
+  V p=v(rnd(seed)*37-19,.010,-1-rnd(seed+1)*14);
+  block(m,p,v(.08+.58*rnd(seed+3),.003,.012),lamp(0xffd893,.071+.32*sq(sinf(s*.67+j))));
+ }
+ M a=m*T(0,1.429,-3.87)*Ry(.085);
+ for(int i=-9;i<=9;i++)block(a,v(i*3.11,-.762,0),v(.295,1.539,.286),ivory,.043);
+ block(a,O,v(62,.182,.387),cream,.018);
+ block(a,v(0,-.021,.196),v(62,.052,.02),teal);
+ fastTrain(a*T(-19+38*frac((s-62.92)/17.89+.285),.113,0),s);
+}
+void triptych(M m,float s){
+ // Easel: the composition on the canvas is built with a second set of physical brush marks.
+ for(int j:{-1,1})
+  beam(m,v(j*.287,0,.13),v(j*.028,1.775,-.087),.043,.037,oak,.003);
+ beam(m,v(0,.006,-.466),v(0,1.67,-.079),.038,.04,oak,.004);
+ block(m,v(0,.911,.064),v(.718,.038,.134),walnut,.006);
+ block(m,v(0,.937,.128),v(.704,.027,.012),oak,.003);
+ M f=m*T(0,1.226,.055)*Rx(-.13);
+ block(f,O,v(.66,.584,.029),cloth(0xfff1d2),.004);
+ Mat sky=Mat(0x54a5b2,.74,0,PAPER);
+ block(f,v(0,.032,.015),v(.619,.479,.002),sky);
+ cyl(f*T(-.117,.119,.018)*Rx(PI/2),O,.093,.003,Mat(0xffc46c,.63,0,PAPER));
+ for(int j=0;j<22;j++){
+  float y=.017-j*.011;
+  M g=f*T(0,y,.019+j*.0001)*Rz(.005*sinf(j));
+  block(g,O,v(.619,.013,.0009),Mat(j%3?0x327590:0x286f84,.87,0,PAPER),.00043);
+  block(g,v(-.117+.021*sinf(j*6.21),0,.001),v(.019+.125*rnd(432+j),.008,.001),paper);
+ }
+ for(int i=0;i<8;i++){
+  float h=.076+.11*rnd(812+i);float x=.03+i*.036;
+  block(f,v(x,.016+h*.5,.02),v(.031,h,.005),i%3?ivory:Mat(0x32566b));
+  for(int j=0;j<int(h/.018);j++)block(f,v(x,.019+.018*j,.024),v(.033,.004,.001),teal);
+ }
+ for(int j=0;j<8;j++){
+  V pos=v(-.19+.347*rnd(95+j),.062+.06*rnd(j+73),.026);
+  beam(f,pos+v(-.02,.007,0),pos,.003,.003,ink);beam(f,pos,pos+v(.021,.009,0),.003,.003,ink);
+ }
+ block(f,v(0,-.21,.026),v(.619,.021,.003),Mat(0x153445,.52,0,FABRIC));
+ label(f,L::ART,v(.211,-.252,.016),.078,ink);
+ for(int j=0;j<4;j++){
+  M p=m*T(-.241+.057*j,.947,.097)*Ry(.36);
+  cyl(p,O,.019,.031,spine(j+3));cyl(p,Y*.016,.016,.005,brass);
+ }
+}
+void patio(M m,float s,bool late,bool painter=true){
+ floorBoards(m,0xa87544,7.2);
+ for(int i=-7;i<=7;i++)cyl(m,v(i*.52,.472,-2.34),.024,.949,night);
+ block(m,v(0,.966,-2.34),v(7.26,.07,.088),walnut,.009);
+ for(int j=0;j<3;j++)rod(m,v(-3.55,.223+.218*j,-2.34),v(3.55,.223+.218*j,-2.34),.007,chrome);
+ pot(m*T(-1.98,0,-1.51)*S(3.95),s);pot(m*T(-1.49,0,-1.9)*S(2.19),s,259);
+ M h=m*T(2.01,0,-1.618);
+ cyl(h,Y*.233,.43,.465,Mat(0xa35631),taperID);sapling(h*T(0,.427,0)*S(1.371),s,2);
+ M tea=m*T(1.216,0,-.157);
+ cyl(tea,Y*.678,.324,.052,walnut);cyl(tea,Y*.331,.029,.697,brass);cyl(tea,Y*.028,.199,.055,night);
+ mug(tea*T(.082,.706,-.058),teal);
+ for(int i=0;i<3;i++)bindBook(tea*T(-.105,.706+i*.03,.042)*Ry(i*.092),spine(i),.16,.222,.029,i==2?L::ART:-1);
+ if(!painter)return;
+ M set=m*T(-.212,0,-.053)*Ry(-1.082);
+ M art=set*T(0,0,.629)*Ry(PI);
+ triptych(art,s);
+ Pose p;p.age=late;p.time=s;p.look=1;
+ p.lean=.058+.026*sinf(s*2.04);
+ p.nod=.304+.09*sinf(s*1.42)-.456*e(late?292.15:68.61,late?294.23:70.52,s);
+ p.yaw=-.193+.126*sinf(s*.79)+1.21*e(late?292:68.3,late?294.74:70.82,s);
+ p.smile=.58;p.gaze=.226+.496*e(68.1,69.54,s);
+ float stroke=.091*sinf(6.47*s);
+ float lifting=e(late?292.19:68.19,late?294.04:69.61,s);
+ p.set(1,v(.093+stroke,1.255+.065*cosf(s*4.14),.433)-v(-.206,.195,.123)*lifting);
+ p.carry[1]=1;
+ p.set(0,v(-.238,1.04,.27));p.carry[0]=1;
+ Actor a=castMember(set,p);
+ V start=pt(a.hand[1],v(0,0,.051));V goal=mix(pt(set,v(.094+stroke,1.282+.061*cosf(s*4.18),.528)),start+vec(set,v(-.019,.155,.047)),lifting);
+ V dir=norm(goal-start);
+ rod(Id,start-dir*.109,goal-dir*.031,.0068,walnut);
+ rod(Id,goal-dir*.051,goal-dir*.021,.0074,brass);
+ rod(Id,goal-dir*.022,goal,.0094,teal,coneID);
+ M pal=T(pt(a.hand[0],v(0,.015,.028)))*Ry(-.81)*Rx(.187);
+ ell(pal,O,v(.157,.013,.091),oak);
+ for(int i=0;i<8;i++)ell(pal,v(.118*cosf(.79*i),.013,.067*sinf(.79*i)),v(.017,.01,.017),spine(i));
+}
+void bayView(int k,float s){
+ bool first=k==13,late=k==45;
+ float u=drift(shots[k].start-.3,shots[k+1].start+.36,s);
+ sunset(late?.83:.44,.71);C.rimDir=v(-.37,.21,-1);C.texture=.13;C.beam=.007;C.dust=.096;
+ C.ambient=rgb(0x9ce0ef)*.45;C.rim=rgb(late?0xffbe65:0xffddae)*1.36f;C.vignette=.48;
+ key(v(-5.17,6.79,3.17),v(0,1.236,0),late?0xffbe75:0xffdeaf,1.86,72,6.5,1.82);
+ C.ao=.413;C.lower=.52;C.density=.013;C.glow=.132;C.exposure=late?.86:.913;C.haze=rgb(late?0xffcb85:0x94cedd)*.384;C.sky=rgb(0x1a78b8)*.47;C.below=rgb(late?0xfac28b:0xb7d6da)*.74;C.sun=.571;
+ seaTown(T(0,-1.835,-3.37),s);patio(Id,s,late||!first,true);
+ if(first){
+  V from=bez(v(2.764,1.53,1.78),v(1.031,1.991,2.126),v(-.266,1.736,2.331),v(-1.761,2.62,3.137),u);
+  V target=mix(v(-.069,1.317,.212),v(-.71,1.637,-.568),u);
+  camera(from,target,34+7*u,.008-.005*u);
+  focus(mix(v(-.178,1.36,.03),v(-.415,1.62,-1.17),u));
+ }else if(!late){
+  float retract=e5(114.02,119.3,s);
+  camera(bez(v(-1.04,1.781,1.992),v(-.693,1.668,2.777),v(1.17,2.169,4.237),u)+v(-.41,-.671,5.861)*retract,
+  mix(v(-.358,1.477,-.475),v(-.29,1.31,.44),out(109.27,112.04,s)),39,.004+.008*retract);
+  // The bright part of the picture is an actual window in the dark wall.
+  M k=T(0,-.216,4.456);
+  for(int j:{-1,1}){
+   block(k,v(j*6.71,1.583,0),v(9.8,15,.073),night);
+   block(k,v(0,1.638+j*4.917,0),v(3.631,7.24,.073),night);
+   block(k,v(j*1.819,1.638,.05),v(.079,2.71,.131),brass,.012);
+   block(k,v(0,1.638+j*1.338,.05),v(3.73,.091,.131),brass,.012);
+  }
+  float avail=e(115.8,118.7,s);C.density=.014-.008*avail;
+ }else{
+  V from=bez(v(-1.28,2.61,3.819),v(-1.457,1.594,2.351),v(.76,1.676,2.807),v(1.8,1.745,.978),u);
+  camera(from,mix(v(-.711,1.59,-.54),v(-.221,1.471,.029),u),37-5*u,.004+.013*u);
+  focus(mix(v(-.61,1.27,-.41),v(-.259,1.566,.046),u));
+ }
+}
+void dawn(float s){
+ float u=drift(52.67,59.1,s),travel=e5(55.31,59.16,s);
+ sunset(.78,.61);C.ambient*=.64;C.rimDir=v(.226,.139,-1);C.density=.014;C.haze=rgb(0xf9e3d9)*.371;C.dust=.34;C.glow=.153;C.lower=.57;
+ key(v(3.163,4.47,-4.46),v(0,.86,0),0xffcc7e,4.13,59,4.411,2.23);
+ workDesk(Ry(PI),s);chair(Ry(PI),teal);
+ chronos(T(-.063,.764,-.587),.83,0,15,.76*s);
+ floorBoards(Id);
+ Pose p;p.sit=1;p.lean=.12-.057*u;p.nod=.216-.38*e(54.76,56.727,s);p.time=s;p.yaw=-.344*e(54.37,57.84,s);
+ p.set(1,v(.194,.81,.427));p.set(0,v(-.23,.81,.48));
+ castMember(Ry(PI),p);
+ window(T(.01,.841,-1.571),3.662,2.116,false,3,true,1.331-1.337*e(53.29,56.67,s));
+ block(Id,v(0,.411,-1.571),v(4.121,.822,.11),teal);
+ for(int side:{-1,1})wallTrim(T(3.203*side,0,-1.605),2.712);
+ seaTown(T(0,-1.645,-2.36),s);
+ C.bulb(0,v(.18,1.194,-.21),0xffb062,.591,.49);
+ V from=bez(v(-.635,1.23,.391),v(-.683,1.096,-.189),v(-.212,1.784,-.485),v(.183,2.072,-1.227),u);
+ V aim=mix(v(-.085,.916,-.646),v(.512,1.661,-4.13),e(54.29,58.62,s));
+ camera(from,aim,37+7*u,.025-.023*travel,0,.017-.029*u);
+ focus(mix(v(-.084,.914,-.584),v(.103,1.8,-2.62),e(54.563,57.8,s)));
+ C.wash=rgb(0xffaf51)*(.145*in(57.38,59.07,s));
+}

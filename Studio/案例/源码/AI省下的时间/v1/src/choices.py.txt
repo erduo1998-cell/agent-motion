@@ -1,0 +1,148 @@
+"""Change the seat, change the question."""
+from office import *
+from opening import duet,double
+from clockwork import MATT,HONEY,MINT
+def brasswords(p,m,text,t,q,scale=1.):
+ for i,ch in enumerate(text):
+  k=i-(len(text)-1)*.5
+  at=q+.124*i
+  f=overshoot(t,at,at+.46,1.21)
+  if f<.007:continue
+  start=m@T(k*.83,.61*(1-f),0.)@RX(-102*(1-f))@S(scale)
+  a='ffb24c' if ch=='？' else 'ffedc2'
+  for z in [0.,.022,.044]:
+   label(p,start@T(0,-.036+z,z),ch,.726 if ch!='？' else .693,a if z>.04 else '975034',weight=1.21,em=.47,flags=3)
+def sign(p,t,second):
+ u=sm(t,25.76,26.14)
+ n=E['second'][0]; angle=180*sm(t,n-.106,n+.622)
+ a=T(0,6.697+.58*(1-u),1.3)@RX(angle)
+ if t<25.7:return
+ if second:
+  a=a@RX(-180)
+ title='更向往？' if second else '更成功？'
+ for s in (-1,1):
+  p.box(a@T(2.23*s,0.,0.),(.773,.028,.029),GOLD,.01,seg=2,**BRASS)
+  p.ell(a@T(2.824*s,0,0),(.067,.067,.067),GOLD,kind=13,em=2.36,flags=3)
+ brasswords(p,a,title,t,31.188 if second else 25.82)
+def seat(p,m,side):
+ # seat seen from the aisle
+ wood='864023'
+ for s in [-1,1]:
+  p.rod((s*.66,.0,.476),(s*.66,1.112,-.358),.052,wood,m,detail=20)
+  p.rod((s*.66,.0,-.472),(s*.66,1.676,.463),.054,wood,m,detail=20)
+  carp(p,m@T(s*.70,.576,.054)@RZ(90),.077,.104,GOLD)
+  p.box(m@T(.664*s,1.157,.034),(.162,.086,.896),OAK,.041,kind=1)
+  p.rod((s*.66,.805,.344),(s*.66,1.866,.51),.056,OAK,m,detail=20)
+  carp(p,m@T(.661*s,1.89,.519),.066,.066,GOLD)
+ p.ell(m@T(0,.846,0.),(.652,.084,.529),'7e2529' if side==0 else '1e5857',e=.3,kind=11,rate=43)
+ a=m@T(0,1.557,.46)@RX(9.)
+ p.box(a,(1.338,.514,.124),['8c3825','105b5a'][side],.058,kind=11,rate=42.)
+ for s in [-1,1]:
+  p.box(a@T(0,.199*s,.064),(1.201,.016,.009),'eca746',.004,flags=3)
+ number(p,a@T(0,0,.072),'0'+str(1+side),.328,'fcd78d')
+def aisle(p,t):
+ # Project the back of two small chairs in front of the puppet theatre.
+ double(p,t)
+ k=sm(t,30.967,35.853)
+ w=sm(t,35.894,37.062)
+ e=(.035*sin(1.7*t),4.61+.5*k,22.7-3.399*k)
+ dest=(0.,2.564+.26*k,1.117)
+ p.camera(e,dest,32.97,(0.,1.79,10.074-9.08*sm(t,31.928,33.902)),.015+.013*(1-k),roll=0.)
+ sign(p,t,t>31.355)
+ for id in [0,1]:
+  s=2*id-1
+  a=T((1.803+.066*w)*s,.011,10.28)@RY(s*9)@S(1.349)
+  seat(p,a,id)
+ # shaft of light down the centre aisle
+ for s in (-1,1):
+  p.box(T(s*3.54,-.254,8.154),(.016,.041,10.4),'bf793e',.007,flags=3,**BRASS)
+def token(p,m,id,t):
+ if id==0:
+  # fluted bronze medallion with two ribbon tails
+  for s in (-1,1):
+   p.box(m@T(.13*s,-.252,-.086)@RZ(s*17),(.172,.511,.032),'ba311f',.013,kind=11,rate=41.)
+   p.box(m@T(.13*s,-.252,-.064)@RZ(s*17),(.035,.511,.009),'ef9c44',.003,**BRASS)
+  p.disk(m@RX(90),.362,.156,'c5862a',b=.05,detail=56,**BRASS)
+  p.ring(m@T(0,0,.078),.309,.032,'ffcc62',nn=64,**BRASS)
+  for j in range(24):p.ell(m@RZ(15*j)@T(0,.343,.035),(.012,.031,.04),'f4af40',detail=12,flags=3,**BRASS)
+  number(p,m@T(.0,.0,.089),'1',.442,c='fff2ac',weight=12)
+ else:
+  # Eight rays on a golden hour sun; no monetary value attached.
+  p.ell(m,(.286,.286,.18),'ffb542',rough=.423,em=.623)
+  for j in range(10):
+   n=m@RZ(36*j+18*t)
+   p.ell(n@T(0,.403,.0),(.032,.077,.04),'ffc152',em=.479,rough=.31,metal=.33)
+  for s in [-1,1]:p.ell(m@T(s*.089,.028,.175),(.023,.032,.017),'582518',detail=14)
+  p.cord(m,'sunmouth',bez2((-.059,-.059,.169),(0,-.122,.19),(.059,-.059,.169),15),.009,'6e331f',nn=8)
+def ponder(p,t,id):
+ s=1-2*id
+ n=sm(t,40.118+id*.365,41.441+id*.365)-sm(t,42.296,42.632)
+ b=gate(t,42.617,42.869,43.7,44.07)
+ q=43.594 if not id else 45.036
+ u=sm(t,q-.185,q+.447);tilt=sin(t*2.31+id)
+ v=overshoot(t,q+.028,q+.535)
+ arms=[]
+ for a in [-1,1]:
+  if a==s:
+   e=(s*.676,.34+.2*u,.09+.21*u)
+   w=(s*(.615+.234*u),.068+.506*u,.24+.316*u)
+   d=(72.-94.*u,-9*s,16*s)
+   arms.append((e,w,d,.047*u,.317))
+  else:
+   e=(a*.644,.251+n*.22,.116+n*.22)
+   w=(a*(.634-.501*n),.016+.933*n,.163+.589*n)
+   arms.append((e,w,(65-126*n,-14.*a,8.*a),0.,.66))
+ atmosphere(p,t,c=(0.,2.39,.2),width=8.1,warm=.38)
+ wall(p,I);room(p,I,t,id,header=False)
+ a=T(-.149*s,0.,.668)@RY(s*8.)
+ body,h,_=actor(p,a,id,t,look=(4.-9.*n+6.*u,6*s+9*s*b+12*s*u,-5*s*n+s*tilt*2.+u*5*s),gaze=(s*(.671*b+.32+.58*u),.626*n-.74*u),smile=.417-.64*n+.549*b+.47*u,tilt=.673*n,arms=arms,brow=n*.516+.542*u)
+ if v>.011:
+  # A light pendulum motion as the idea takes shape
+  root=body@T(s*.856,1.229+.029*cos(4*t)+.37*(v-1),.892)@RY(16*sin(4.047*t)+105*(1-v))@RZ(-s*7*hit(t,q+.393))@S(.993*v)
+  token(p,root,id,t)
+ eye=(.197*s,2.717,5.712+1.887*u-.12*n)
+ target=(.016*s+.211*u*s,2.689-.242*u,.829)
+ p.camera(eye,target,29.5+2.8*u,(0,2.697,1.396),.037*(1.-u*.56))
+def scale_scene(p,t):
+ k=sm(t,47.05,48.13)
+ p.camera((.46-.785*sm(t,47.15,54.31),2.54+.951*k,8.877+1.18*k),(0,1.921,.041),29.53,(0,2,.085),.022,roll=-.73*(1-k))
+ p.lighting(center=(0,2,0),width=8.045,key=(-.63,.79,.78),rim=(.68,.68,-.9),keyC=(.865,.71,.64),rimC=(1.89,1.21,.71),upper=(.243,.32,.449),lower=(.16,.094,.09),lamp=(1.6,2.7,.7,.29),lamp2=(-1.66,2.13,.85,.251),gain=.904,soft=(.157,.077),vignette=1.87,floor=.791,haze=(.047,.077,.082,.006),edge=1.2)
+ # The balance, an old jeweller's tool.
+ m=T(0.0,.07,-.108)
+ wall(p,I);p.box(T(0,0.016,0),(11.,.118,7.2),'683126',.052,kind=1)
+ p.box(T(0,2.721,-2.6),(13,6.7,.156),'11383c',.064,kind=5,rate=74.)
+ for i in range(3):p.ring(T(0,2.116,-2.386),2.596+i*.077,.012 if i!=1 else .026,'a97b43',nn=120,kk=8,**BRASS)
+ for i in range(33):
+  p.box(T(0,2.116,-2.378)@RZ(5.5*(i-16))@T(0,2.32,0),(.049 if i%4==0 else .024,.246 if i%4==0 else .124,.022),GOLD,.011,seg=2,**BRASS)
+ a=sm(t,48.127,49.749);b=sm(t,50.067,51.714)
+ angle=-5.*(1-k)+9.176*a-15.431*b+6.255*sm(t,52.24,53.817)+.9*sin(3.775*t)
+ p.disk(m@T(0,.128,0)@S(1.53,1,1),.499,.251,WALNUT,b=.23,kind=1)
+ p.disk(m@T(0,.229,0)@S(1.53,1,1),.448,.117,'dfa049',b=.23,**BRASS)
+ p.disk(m@T(0,1.68,0),.116,2.83,'bc7c39',top=.517,kind=10)
+ for y in [.397,.51,2.754,2.819,3.215]:carp(p,m@T(0,y,0.),.155,.074,GOLD)
+ p.ell(m@T(0,3.355,0),(.114,.152,.114),GOLD,**BRASS)
+ beam=m@T(0.,3.094,.001)@RZ(angle)
+ p.box(beam,(3.956,.131,.113),'be783b',.055,**BRASS)
+ p.box(beam@T(0.,.01,.059),(3.843,.031,.012),'ffc85d',.006,**BRASS)
+ carp(p,beam@T(0,0,.109)@RX(90),.182,.098,GOLD)
+ p.box(beam@T(0,-.369,.163),(.053,.623,.059),RED,.026)
+ for id in [0,1]:
+  s=2*id-1
+  anchor=beam@T(1.782*s,.0,0)@RZ(-angle+1.284*sin(3.67*t+id))
+  p.ring(anchor,.098,.027,'eeaa4b',**BRASS)
+  for j in range(3):
+   w=anchor@RY(120.*j+17.)
+   p.rod((0.,-.086,0),(.801,-1.892,-.03),.012,'aa723e',w,detail=12,**BRASS)
+  tray=anchor@T(0,-1.875,0)
+  p.disk(tray,.798,.109,'d48931',top=1.102,b=.146,**BRASS)
+  p.ring(tray@T(0,.059,0)@RX(90),.859,.034,'ffcd65',**BRASS)
+  token(p,tray@T(.0,.723,.411)@RY(sin(t*4.12)*7.65)@S(1.262),id,t)
+  panel=tray@T(.0,-.052,.872)@RX(-13)
+  p.box(panel,(1.327,.561,.091),['742d23','105357'][id],.044,kind=1)
+  label(p,panel@T(0,0,.051),['成功','向往'][id],.394,IVORY,weight=1.24)
+def questions(p,t):
+ if t<38.782:aisle(p,t)
+ elif t<47.118:return duet(p,t,ponder)
+ else:scale_scene(p,t)
+def draw(p,t):questions(p,t)
+

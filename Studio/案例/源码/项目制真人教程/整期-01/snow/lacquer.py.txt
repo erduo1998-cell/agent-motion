@@ -1,0 +1,96 @@
+"""Small paint primitives for rolled steel, glass and cast iron."""
+import re
+from paint import *
+from cottages import Card
+
+def path(s):
+    if not isinstance(s,str): return s
+    tokens=iter(re.findall('[MLCQZ]|-?[0-9.]+',s))
+    def point():
+        return (float(next(tokens)),float(next(tokens)))
+    out=[]
+    for it in tokens:
+        if it=='M' or it=='L': out.append(point())
+        elif it=='Q':
+            p0=out[-1]
+            p1,p2=point(),point()
+            for i in range(1,17):
+                t=i/16
+                out.append(tuple((1-t)**2*p0[j]+2*(1-t)*t*p1[j]+t*t*p2[j] for j in (0,1)))
+        elif it=='C':
+            p0=out[-1]
+            p1,p2,p3=point(),point(),point()
+            for i in range(1,25):
+                t=i/24
+                out.append(tuple((1-t)**3*p0[j]+3*(1-t)**2*t*p1[j]+3*(1-t)*t*t*p2[j]+t*t*t*p3[j] for j in (0,1)))
+        elif it=='Z': out.append(out[0])
+        else: out.append((float(it),float(next(tokens))))
+    return out
+
+def move(p,dx=0,dy=0):
+    return [(x+dx,y+dy) for x,y in path(p)]
+
+def zoom(p,sx,sy=None,center=None):
+    p=path(p)
+    if center is None:
+        ar=np.asarray(p)
+        center=(np.min(ar,axis=0)+np.max(ar,axis=0))*.5
+    x,y=center
+    return [(x+(u-x)*sx,y+(v-y)*(sy or sx)) for u,v in p]
+
+def ring(x,y,rx,ry=None):
+    return [(x+rx*math.cos(i*math.pi/36),y+(ry or rx)*math.sin(i*math.pi/36)) for i in range(73)]
+
+def rounded(x,y,w,h,r):
+    r=min(r,w/2,h/2)
+    p=[]
+    for k,(cx,cy) in enumerate([(x+w-r,y+r),(x+w-r,y+h-r),(x+r,y+h-r),(x+r,y+r)]):
+        for j in range(14):
+            phi=math.pi/2*(k-1+j/13)
+            p.append((cx+math.cos(phi)*r,cy+math.sin(phi)*r))
+    return p+[p[0]]
+
+class Studio(Card):
+    def shape(self,p,c):
+        self.poly(path(p),c)
+    def stroke(self,p,c,width=1):
+        self.line(path(p),c,width)
+    def mask(self,p,s=0):
+        ar=np.array(self.xy(path(p)))
+        x0,y0=ar.min(0)-int(s)-2
+        x1,y1=ar.max(0)+int(s)+3
+        m=Image.new('L',(int(x1-x0),int(y1-y0)))
+        ImageDraw.Draw(m).polygon([(int(x-x0),int(y-y0)) for x,y in ar],fill=255)
+        return m,(int(x0),int(y0),int(x1),int(y1))
+    def gradient(self,p,palette,axis='x',mode='normal',amt=1):
+        m,(x0,y0,x1,y1)=self.mask(p)
+        ix=np.arange(x0,x1,dtype=F)/self.s
+        iy=np.arange(y0,y1,dtype=F)/self.s
+        if axis=='x':
+            values=ix[None,:]
+        elif axis=='y':
+            values=iy[:,None]
+        elif callable(axis):
+            values=axis(ix[None,:],iy[:,None])
+        else:
+            values=ix[None,:]*axis[0]+iy[:,None]*axis[1]
+        colors=grad(values,palette)
+        out=np.broadcast_to(colors,(m.height,m.width,3))
+        if mode!='normal' or amt<1:
+            src=np.array(self.im.crop((x0,y0,x1,y1)).convert('RGB'),F)
+            if mode=='add':out=src+amt*out
+            elif mode=='multiply':out=src*(1-amt+amt*out/255)
+            else:out=mix(src,out,amt)
+        self.im.paste(img(out),(x0,y0),m)
+    def bevel(self,p,width,colors,tilt=-1):
+        pts=path(p)
+        for i,c in enumerate(colors):
+            self.stroke(move(pts,dy=tilt*i*.41),c,width*(1-i/len(colors)))
+    def inset(self,p,paint):
+        layer=Studio(*[v/self.s for v in self.im.size],self.s)
+        layer.im=self.im.copy()
+        layer.d=ImageDraw.Draw(layer.im)
+        paint(layer)
+        m,(x0,y0,x1,y1)=self.mask(p)
+        self.im.paste(layer.im.crop((x0,y0,x1,y1)),(x0,y0),m)
+        self.emit.extend(layer.emit)

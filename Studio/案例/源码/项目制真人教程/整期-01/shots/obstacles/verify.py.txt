@@ -1,0 +1,56 @@
+"""Shot-local checks. Use the TL01 proxy and the real plate-to-frame map."""
+from shots.obstacles.scene import *
+import time
+import hashlib
+import resource
+import sys
+def main():
+    k=Kit()
+    p=Plates(k)
+    samples=[3966,3973,3980,4107,4116,4123,4148,4185,4221,4239,4257,4276,4294,4312,4330,4385,4410,4435,
+             4455,4476,4494,4512,4530,4554,4603,4677,4683,4691,4781,4789,4796,4817,
+             4835,4853,4871,4889,4919,4943,4961,5032,5068,5111,5140,5167,5185,5198,
+             5212,5218,5230,5285,5287,5319,5355,5373,5408,5409,5445,5498,5510,5517,
+             5534,5570,5624,5642,5666,5695,5713,5731,5749,5766,5785,5803,5821,5839,5874,
+             5892,5910,5946,5982,6000,6036,6054,6072,6109,6164,6200,6234,6235,6292,6337,
+             6344,6351,6383,6402,6420,6457,6512,6548,6603,6621,6639,6657,6675,6729,6765,
+             6770,6801,6818,6836,6854,6872,6889,6895,6908,6926,6944,6962,6998,7028,7029,
+             7088,7141,7177,7186,7191,7213,7231,7249,7267,7285,7303,7339,7345,7356]
+    records=[];times=[];diff=[];last=None;records_by_f={}
+    st=time.perf_counter()
+    for f in range(3966,7357):
+        live=p(f)
+        t=time.perf_counter()
+        im=render(k,f,live)
+        times.append((time.perf_counter()-t)*1000)
+        assert im.mode=='RGB' and im.size==k.size, (f,im.mode,im.size)
+        small=np.asarray(im.resize((120,90)))
+        assert small.std()>10,f
+        if last is not None:diff.append((float(cv2.absdiff(last,small).mean()),f))
+        last=small
+        if f in samples:
+            records.append((f,lower(im,.8).resize((270,203),Image.Resampling.LANCZOS)))
+        if f in [3966,4211,4486,4789,4960,5642,5730,5866,5985,6023,6376,6611,6640,6826,6987,7263,7339,7356]:
+            records_by_f[f]=hashlib.sha256(im.tobytes()).hexdigest()
+        if f%500==0:print(f,'avg',round(np.mean(times),2),'ms',round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1e6),'MB',flush=True)
+    for f in reversed(tuple(records_by_f)):
+        im=render(k,f,p(f))
+        assert hashlib.sha256(im.tobytes()).hexdigest()==records_by_f[f],f
+    p.close()
+    for j in range(0,len(records),35):
+        batch=records[j:j+35]
+        im=Image.new('RGB',(270*5,221*math.ceil(len(batch)/5)))
+        d=ImageDraw.Draw(im)
+        for i,(f,img) in enumerate(batch):
+            x=i%5*270;y=i//5*221
+            im.paste(img,(x,y));d.text((x+3,y+205),str(f))
+        im.save(HERE/f'plate-{j//35+1}.jpg',quality=94)
+    data={'timeline':'TL01','interval':[3966,7357],'verified_frames':len(times),'size':k.size,'mode':'RGB',
+          'gap_frames':sum(1 for f in range(3966,7357) if source(f) is None),
+          'render_ms_quantiles':[round(float(v),3) for v in np.percentile(times,[50,95,99])],
+          'render_ms_mean':round(np.mean(times),3),'verify_elapsed_s':round(time.perf_counter()-st,2),
+          'reverse_order_rgb_checked':list(records_by_f),
+          'largest_interframe_deltas':[(f,round(val,3)) for val,f in sorted(diff,reverse=True)[:24]]}
+    print(data)
+    (HERE/'check.json').write_text(json.dumps(data,indent=2))
+if __name__=='__main__':main()

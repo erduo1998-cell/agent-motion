@@ -1,0 +1,58 @@
+"""Regenerate an audited local compositing index. Run after still and motion extraction."""
+from clips import *
+import concurrent.futures
+def sha(path):
+ with open(path,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+def verify_still(row):
+ name,r=row;image=cv2.imread(r['file'])
+ assert image.shape==(1898,3024,3) and r['sha256']==sha(r['file'])
+ pts,raw=read(r['source'],r['requested_s']);assert pts==r['pts']
+ diff=cv2.absdiff(raw,image);masked={}
+ for key,(x,y,w,h) in r['masks'].items():
+  roi=(slice(y,y+h),slice(x,x+w))
+  n=int(np.count_nonzero(diff[roi]));assert n>1000,(name,key,n)
+  masked[key]=n;diff[roi]=0
+ assert diff.max()==0 and np.array_equal(image,protect(raw,r['masks']))
+ exact=[]
+ for label,(x,y,w,h) in r['rois'].items():
+  assert 0<=x<x+w<=3024 and 0<=y<y+h<=1898
+  if label in v1 and v1[label]['pts']==r['pts'] and v1[label]['source']==r['source']:
+   old=cv2.imread('../../../v1/screen/entry/'+v1[label]['png']);d=cv2.absdiff(old,image[y:y+h,x:x+w])
+   assert d.max()==0,(name,label,int(d.max()))
+   exact.append(label)
+ return dict(id=name,src_pts_600=r['pts'],verified_v1_crops=exact,mask_changed_rgb_samples=masked,max_abs_diff_rgb_outside_masks=0)
+def mov(name):
+ rec=json.loads(Path(f'video/{name}.json').read_text())
+ check=json.loads(Path(f'review/check_{name}.json').read_text())
+ assert len(check)>=3
+ assert all([sha(rec[key])==rec[ext+'_sha256'] for key,ext in [('mp4','mp4'),('master','mkv')]])
+ source_error=max(a[0] for c in check for a in c['error_outside_privacy_mask'])
+ delivery_error=max(a[0] for c in check for a in c['error_mp4'])
+ assert source_error==0 and delivery_error<=2
+ assert all(c['pts']==rec['src_pts_600'][c['i']] for c in check)
+ assert all(min(vals[0] for vals in c['privacy'].values())>1000 for c in check)
+ for key in ['mp4','master']:
+  metadata=json.loads(subprocess.check_output(['ffprobe','-v','error','-count_packets','-show_entries','stream=codec_type,width,height,codec_name,pix_fmt,avg_frame_rate,color_space,color_range,color_transfer,color_primaries,nb_read_packets','-of','json',rec[key]]))['streams']
+  assert len(metadata)==1
+  m=metadata[0];assert int(m['nb_read_packets'])==rec['frames']
+  assert (m['width'],m['height'],m['avg_frame_rate'],m['codec_type'],m['pix_fmt'],m['color_range'],m['color_space'],m['color_primaries'],m['color_transfer'])==(3024,1898,'30/1','video','yuv420p','tv','bt709','bt709','bt709')
+ return rec,dict(id=name,metadata_check='pass',sampled_frames=[c['i'] for c in check],max_abs_diff_yuv_master_outside_masks=source_error,max_abs_diff_mp4_vs_master=delivery_error)
+if __name__=='__main__':
+ srcids=[]
+ for k,item in enumerate(src,1):
+  assert Path(item['path']).stat().st_size==item['bytes'] and sha(item['path'])==item['sha256']
+  srcids.append(dict(source=k,manifest_ref='../../../交接-1216/素材索引.json',json_pointer='/实操录屏/'+str(k-1),sha256=item['sha256'],bytes=item['bytes']))
+ stills=json.loads(Path('still/index.json').read_text())
+ with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+  images=list(ex.map(verify_still,stills.items()))
+ motion={};review=[]
+ for name,*rest in clips:
+  motion[name],report=mov(name);review.append(report)
+ for name,item in stills.items():
+  cursors=[v1[l]['cursor_approx_xy'] for l in item['rois'] if l in v1 and v1[l]['source']==item['source'] and v1[l]['pts']==item['pts'] and v1[l]['cursor_approx_xy']]
+  if cursors:item['cursor_approx_xy']=cursors[0]
+ info=dict(version='登月 v2 / deskA',sources=srcids,size=[3024,1898],coordinates='[x,y,width,height] in source pixels from top left',timebase='1/600 s',fps=30,clip_ranges='[start, end), zero based; src_pts_600 gives the actual source PTS for every output frame; cues override coarse rois',privacy={'all':MASKS,'extra_only_on_srt_wide_and_srt_reveal':SPECIAL},color='PNG RGB24 full-range from BT.709 source, or native limited-range YUV420P BT.709 video. All movie files silent.',stills=stills,clips=motion)
+ Path('index.json').write_text(json.dumps(info,ensure_ascii=False,indent=2)+'\n')
+ checks=dict(source_sha256_match=True,static_count=len(stills),matched_v1_crops=sum(len(i['verified_v1_crops']) for i in images),clip_count=len(motion),motion_frames=sum(r['frames'] for r in motion.values()),motion_samples=sum(len(c['sampled_frames']) for c in review),qa_max_diffs=dict(png_outside_masks=0,lossless_yuv_outside_masks=0,delivery_vs_lossless=max(c['max_abs_diff_mp4_vs_master'] for c in review)),stills=images,clips=review)
+ Path('verification.json').write_text(json.dumps(checks,ensure_ascii=False,indent=2)+'\n')
+ print({k:v for k,v in checks.items() if k not in ['stills','clips']})

@@ -1,0 +1,46 @@
+"""Read <=12s at a time. Prove revision 2 differs only where intended."""
+import numpy as np,soundfile as sf,json
+from render import sha,BASE,SPF,SR,SAMPLES
+PRE=BASE/'versions'/'01-bc35eac70cb1'
+def changes(fn):
+    hit=[]
+    with sf.SoundFile(PRE/fn) as x,sf.SoundFile(BASE/fn) as y:
+        assert x.frames==y.frames==SAMPLES and x.samplerate==y.samplerate==SR
+        for a in range(0,SAMPLES,SR*12):
+            n=min(SR*12,SAMPLES-a)
+            u=x.read(n,always_2d=True,dtype='int32')
+            v=y.read(n,always_2d=True,dtype='int32')
+            hit.append(a+np.flatnonzero(np.any(u!=v,axis=1)))
+        h=np.concatenate(hit)
+    if not len(h):return []
+    spans=np.split(h,np.flatnonzero(np.diff(h)>24000)+1)
+    return [dict(samples=[int(s[0]),int(s[-1])+1],frames=[round(float(s[0])/SPF,6),round(float(s[-1]+1)/SPF,6)],seconds=[round(float(s[0])/SR,7),round(float(s[-1]+1)/SR,7)],count=len(s)) for s in spans]
+def segment(which,f,c=3200,d=5000):
+    a=round(f*SPF)-c
+    with sf.SoundFile(which/'stems/fx.wav') as p:
+        p.seek(a)
+        x=p.read(c+d)
+    return x,(np.argmax(np.max(abs(x),axis=1))+a)/SPF
+def event(f,prev_f):
+    x,i=segment(PRE,prev_f)
+    y,j=segment(BASE,f)
+    return dict(old_frame=float(i),new_frame=float(j),peak_delta_db=round(float(20*np.log10(np.max(np.abs(y))/np.max(np.abs(x)))),4),corr=round(float(np.corrcoef(x.ravel(),y.ravel())[0,1]),7))
+report={}
+for x in ['voice','music','air']:
+    p='stems/'+x+'.wav'; a,b=sha(PRE/p),sha(BASE/p)
+    assert a==b
+    report[x+'_unchanged_sha256']=a
+report['before']=sha(PRE/'master.wav')
+report['after']=sha(BASE/'master.wav')
+for p in ['master.wav','stems/fx.wav']:
+    spans=changes(p)
+    assert len(spans)==3,spans
+    for span,(a,b) in zip(spans,[(194,195.50),(578.96,579.46),(749.865,750.01)]):
+        assert span['samples'][0]>=round(a*SR) and span['samples'][1]<=round(b*SR),(p,span)
+    report[p]=spans
+for f,prev_f in [(5826,5839),(17370,17370),(22497,22497)]:
+    report[str(f)]=event(f,prev_f)
+    assert report[str(f)]['new_frame']==f
+    assert report[str(f)]['old_frame']==prev_f
+print(json.dumps(report,indent=2))
+(BASE/'master_revision_02.json').write_text(json.dumps(report,indent=2)+'\n')

@@ -1,0 +1,51 @@
+"""交付核对。只比较两个版本共用的画面、预留区和声音；不作自动审美打分。"""
+import sys
+sys.path.insert(0,'src')
+from assemble import *
+import numpy as np
+from PIL import Image,ImageDraw
+def audio(f):
+ return sp.check_output(['ffmpeg','-v','error','-i',str(f),'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-']).decode().strip().split('=')[1]
+def at(f,fr):
+ b=sp.check_output(['ffmpeg','-v','error','-ss',f'{fr/F:.7f}','-threads','4','-i',str(f),'-frames:v','1','-an','-vf','scale=800:600:flags=area','-pix_fmt','rgb24','-f','rawvideo','-'])
+ return np.frombuffer(b,np.uint8).reshape(600,800,3)
+def compare():
+ muxcheck(CLEAN);muxcheck(SUB)
+ x=audio(CLEAN);assert x==audio(SUB)
+ a=json.load(open('edit/画面区间.json'))
+ mask=np.zeros(N,bool)
+ for l,r in a['narration_ranges']:mask[l:r]=True
+ c=json.load(open('edit/双语提示点.json'))
+ count=np.zeros(N,'i')
+ for t in c:count[t['start']:t['end']]+=1
+ assert (count==mask).all() and not mask[round(A*F):round((B+6)*F)].any()
+ for row in json.load(open('edit/分句角色.json')):
+  if row['kind']!='耳朵旁白':assert not mask[row['first']:row['end']].any(),row['n']
+ frs=[.33,.65,1.26,3.68,4.87,6.04,11.03,15.15,15.91,17.52,24.015,27.95,35.25,39.44,46.85,48.24,61.32,73.37,84.83,96.52,100.14,103.2,115.87,123.25,141.6,153.67,168.5,180.21,194.1,203.34,209.65,210.14,212.64,227.46,243.4,246.38,264.55,275.1,292.66,305.66]
+ output=[]
+ for i,t in enumerate(frs):
+  if i%8==0:sheet=Image.new('RGB',(1120,1752),'#161f1d');draw=ImageDraw.Draw(sheet)
+  fr=round(t*F)
+  lo=at(CLEAN,fr);hi=at(SUB,fr)
+  dif=np.abs(lo.astype('i')-hi)
+  base=dif[520:]
+  obj=dict(time=t,frame=fr,caption=bool(mask[fr]),mae_top=round(float(dif[:518].mean()),3),mae_text=round(float(base.mean()),3),bright_diff_pixels=int((base.max(-1)>45).sum()))
+  output.append(obj)
+  j=i%8;px=(j%2)*560;py=(j//2)*438
+  sheet.paste(Image.fromarray(hi).resize((560,420),Image.Resampling.LANCZOS),(px,py));draw.text((px+5,py+422),f'{t:07.3f}  |  {fr:05d}   '+('text' if mask[fr] else 'clean'),fill='#ffe098')
+  if j==7:sheet.save('review/排印实测%d.jpg'%(i//8+1),quality=95)
+  if obj['mae_top']>2.3 or (obj['bright_diff_pixels']>100)!=mask[fr]:print('复看',obj)
+ print('音轨一致',x,'抽查',len(output),'最大上区差',max(v['mae_top'] for v in output))
+ write('review/双版差异.json',dict(count=N,cues=len(c),vo_f=int(mask.sum()),blank_f=int((~mask).sum()),aac_payload_sha256=x,spot_comparison=output))
+def files():
+ j={}
+ for f in [CLEAN,SUB,LIGHT]:
+  v,a=probe(f)['streams']
+  j[f.name]=dict(bytes=f.stat().st_size,sha256=sha(f),width=v['width'],height=v['height'],fps=v['avg_frame_rate'],frames=int(v['nb_frames']),audio_codec=a['codec_name'],aac_sha256=audio(f),duration_s=float(a['duration']),audio_samples=a['duration_ts'])
+ assert len({v['aac_sha256'] for v in j.values()})==1
+ assert all(v['frames']==N and v['fps']=='60/1' and v['duration_s']==D and v['audio_samples']==S*D for v in j.values())
+ frames(LIGHT,N)
+ write('review/交付文件.json',j);print('三版同混',[(k,v['bytes']) for k,v in j.items()])
+if __name__=='__main__':
+ if 'pair' in sys.argv:compare()
+ if 'files' in sys.argv:files()

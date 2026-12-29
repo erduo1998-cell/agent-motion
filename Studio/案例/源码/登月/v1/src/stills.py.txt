@@ -1,0 +1,6 @@
+from pen import *
+import subprocess
+# Select real review frames relative to the movie on the issue intake form.
+for n,sec in enumerate((3.6,9.85,17.94,23.38,27.11,34.9,39.82)):
+ i=int(round(sec*30));s=(i-.08)/30
+ subprocess.run(['ffmpeg','-y','-v','error','-ss',str(s),'-i',str(FILM),'-frames:v','1','-vf','scale=in_color_matrix=bt709:out_range=full,format=rgb24','-compression_level','2',f'art/thumb-{n:02d}.png'],check=True)

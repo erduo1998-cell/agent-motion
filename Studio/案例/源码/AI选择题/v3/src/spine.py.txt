@@ -1,0 +1,119 @@
+"""可分轨重开的本期剪辑。以 Blender 5.2 后台独立构建，零基帧号在 VSE 内统一加一。"""
+import bpy,sys,os,json
+from pathlib import Path
+R=Path(__file__).resolve().parents[1];os.chdir(R)
+EDIT=json.load(open('edit/镜头表.json'))
+PARTS=EDIT['parts'];N=EDIT['frames'];F=EDIT['fps']
+DOC=R/'AI选择题-v3-剪辑.blend'
+TRACKS=json.load(open('mix/分轨.json'))['labels']+['09-完整混音']
+COLORS=[5,4,7,2,3,6,9,8,1]
+assert len(PARTS)==43 and len(TRACKS)==9 and (F,N)==(60,19080)
+ANCHORS=[(f/F,title) for f,title in [
+ (38,'眼神'),(74,'镜框跳开'),(290,'一眼'),(362,'退回'),(862,'高级一点'),
+ (1615,'删三问'),(1626,'思考滴答'),(1648,'思考二'),(1670,'思考三'),(1687,'换个问法'),(1707,'卷片先入'),(1890,'A 原声'),(2250,'B 原声'),(2610,'回到选择'),
+ (2729,'试选 A'),(2808,'试选 B'),(3476,'填空转选择'),(4403,'手机声先入'),(5572,'原话尾句起弦'),(5982,'不限主题'),
+ (6846,'眼泪'),(6974,'雪景弦乐'),(7211,'窗外'),(7572,'灯光亮齐'),(8329,'短笑'),
+ (8604,'完整提示之一'),(9022,'电影的质感'),(9394,'底线'),(9642,'发送'),
+ (10365,'点开第二条'),(10730,'登月样片用曲起'),(11115,'抽走参考'),(11345,'先听放映机'),(11656,'完整提示之二'),
+ (11731,'场记板'),(12462,'风格差异足够大'),(12536,'先别急着做'),(12725,'最精彩一帧'),(12962,'发送'),
+ *((f,'试镜 '+str(i+1)) for i,f in enumerate([13010,13057,13104,13151,13199])),
+ (13246,'五张合看'),(13484,'选中雨夜'),(14007,'想看第三条'),(14011,'风压先入'),(14146,'日蚀'),
+ (14820,'最后一闪'),(14833,'回雷'),(14930,'撤弦'),(15130,'喷嚏'),(15168,'鱼尾溅水'),(15310,'第二处短笑'),
+ (16300,'金鱼起笔'),(16412,'自己想出的 C'),(16680,'出水'),(17560,'想法'),
+ (18033,'回信敲字'),(18144,'你先让我看'),(18286,'发送'),(18892,'开始')]]
+def build():
+ s=bpy.context.scene;s.name='AI 选择题 · 耳朵　|　v3'
+ s.frame_start=1;s.frame_end=N;s.frame_step=1;s.sync_mode='AUDIO_SYNC'
+ r=s.render;r.resolution_x=3840;r.resolution_y=2880;r.resolution_percentage=100;r.fps=F;r.fps_base=1
+ r.use_sequencer=True;r.use_compositing=False;r.filepath='//build/剪辑复看-'
+ s.view_settings.view_transform='Standard';s.view_settings.look='None'
+ s.view_settings.exposure=0;s.view_settings.gamma=1;s.sequencer_colorspace_settings.name='sRGB'
+ try:r.image_settings.media_type='VIDEO'
+ except:pass
+ r.image_settings.file_format='FFMPEG'
+ ff=r.ffmpeg;ff.format='MPEG4';ff.codec='H264';ff.constant_rate_factor='PERC_LOSSLESS';ff.audio_codec='AAC'
+ ff.audio_bitrate=320;ff.audio_mixrate=48000;ff.audio_channels='STEREO'
+ se=s.sequence_editor_create();se.use_prefetch=True;assert not len(se.strips)
+ for i,k in enumerate(PARTS):
+  label=f"{i+1:02}  {k['name']}"
+  a=k['first']+1;b=k['end']+1
+  st=se.strips.new_movie(label,str(R/k['file']),10,a)
+  c={'first':5,'options':3,'chat':4,'reference':6,'audition':2,'twist':1,'end':5,'takes':7,'gag':5,'studio':3,'actor':8,'evidence':2,'prompts':7,'whiteout':1}[k['script'].split('.')[0]]
+  st.color_tag=f'COLOR_{c:02d}';st.blend_type='REPLACE';st.mute=False;st.select=False
+  if st.duration!=k['frames']:st.duration=k['frames']
+  assert st.left_handle==a and st.right_handle==b
+  s.timeline_markers.new(label,frame=a)
+ sub=se.strips.new_movie('11　双语 · 仅旁白',str(R/'captions/Alpha/中英字幕 Alpha.mov'),11,1)
+ sub.color_tag='COLOR_03';sub.blend_type='ALPHA_OVER';sub.select=False;sub.mute=False
+ if hasattr(sub,'alpha_mode'):sub.alpha_mode='STRAIGHT'
+ assert sub.duration==N
+ for ch,(key,c) in enumerate(zip(TRACKS,COLORS),1):
+  snd=se.strips.new_sound(key.replace('-','　'),str(R/'mix'/(key+'.wav')),ch,1)
+  snd.mute=ch!=9;snd.volume=1.;snd.select=False
+  if hasattr(snd,'show_waveform'):snd.show_waveform=True
+  snd.color_tag=f'COLOR_{c:02d}'
+  if snd.right_handle!=N+1:snd.duration=N
+ for no,name in enumerate([t[3:] for t in TRACKS]+['底片 · 43 段','旁白 · 中英'],1):
+  if len(se.channels)>no:se.channels[no].name=name
+ for t,title in ANCHORS:s.timeline_markers.new(title,frame=1+round(t*F))
+ note=bpy.data.texts.new('先读我 · AI 选择题')
+ note.write('''耳朵的 AI 选择题　　v3　　3840 × 2880　60 帧　05:18
+第 1 帧是成片 0 秒。第三版放映文件和三种 SRT 在同级 delivery 目录。
+第 11 轨开关旁白字幕。微信角色和两段完整放映不叠字幕。
+第 10 轨是 43 段渲染好的无声画面。UI 字形、光效和运动在同级 src 下维护，定位见 edit/镜头表.json。
+第 9 轨单独播放总混。先关闭第 9 轨，再一起开启第 1 至 8 轨可逐项调整。各分轨均为对齐的立体声，音量 1。
+A 和 B 首次放映的 12 秒仅听样片原声。第 34 至 35 段为想象的第三条，接 B 的镜头机位，换入本片制作的三维猫脸、海面与小金鱼。
+本片只读取白名单内的微信气泡和雪景切片。调画面不要用原录屏或带账号的整张截图替换。
+原 r3 的 30.96 至 36.33 秒已切去。同级 edit/映射.json 对应原口播、样片和静音时长。配乐取自乐器实录编曲及《登月》样片用曲，曲段和节点在 music 目录。
+需移交时保留本文件与 render、mix、captions 在当前相对路径下。''')
+ s.frame_set(1)
+ for w in bpy.context.window_manager.windows:
+  for a in w.screen.areas:
+   if a.type=='SEQUENCE_EDITOR':
+    try:a.spaces.active.render_size='PROXY_50'
+    except:pass
+ for item in se.strips:
+  ob=item if item.type=='MOVIE' else item.sound
+  ob.filepath='//'+str(Path(ob.filepath).relative_to(R))
+ temp=R/'_assemble-choices.blend'
+ bpy.ops.wm.save_as_mainfile(filepath=str(temp),compress=True,relative_remap=False)
+ os.replace(temp,DOC)
+def check():
+ bpy.ops.wm.open_mainfile(filepath=str(DOC),load_ui=True,use_scripts=False)
+ s=bpy.context.scene;se=s.sequence_editor
+ assert (s.frame_start,s.frame_end,s.render.fps,s.render.fps_base)==(1,N,F,1.)
+ assert (s.render.resolution_x,s.render.resolution_y,s.render.resolution_percentage)==(3840,2880,100)
+ pics=sorted([i for i in se.strips if i.channel==10],key=lambda i:i.left_handle)
+ audio=sorted([i for i in se.strips if i.type=='SOUND'],key=lambda i:i.channel)
+ sub,=[i for i in se.strips if i.channel==11]
+ assert len(pics)==len(PARTS) and len(audio)==9 and len(se.strips)==53
+ assert sub.blend_type=='ALPHA_OVER' and sub.left_handle==1 and sub.right_handle==N+1 and not sub.mute
+ paths=[]
+ for i in se.strips:
+  path=(i if i.type=='MOVIE' else i.sound).filepath
+  paths.append(path)
+  assert path.startswith('//') and Path(bpy.path.abspath(path)).is_file(),path
+  if i.type=='MOVIE':
+   assert (i.elements[0].orig_width,i.elements[0].orig_height)==(3840,2880)
+   assert abs(i.fps-F)<.001
+ for st,k in zip(pics,PARTS):
+  assert st.left_handle==k['first']+1 and st.right_handle==k['end']+1 and not st.mute
+  assert st.filepath=='//'+k['file']
+ for a,key in zip(audio,TRACKS):
+  assert a.left_handle==1 and a.right_handle==1+N and abs(a.volume-1)<1e-5
+  assert a.sound.filepath=='//mix/'+key+'.wav' and (a.channel==9)==(not a.mute)
+ details=dict(reopened=True,version=bpy.app.version_string,scene=s.name,frames=N,fps=F,frame_base=1,picture=len(pics),subtitles=dict(file=sub.filepath,frames=sub.duration,enabled=not sub.mute,mode=getattr(sub,'alpha_mode','default')),sound=len(audio),audible=[a.name for a in audio if not a.mute],markers=len(s.timeline_markers),missing=0)
+ print('工程重开',details)
+ details['files']=paths
+ Path('review/工程检查.json').write_text(json.dumps(details,ensure_ascii=False,indent=2)+'\n')
+ if '--proof' in sys.argv:
+  s.render.resolution_percentage=25
+  try:s.render.image_settings.media_type='IMAGE'
+  except:pass
+  s.render.image_settings.file_format='PNG'
+  for t,label in [(.28,'怪鱼'),(17.88,'亮底'),(101.62,'请求'),(143.68,'附件落稳'),(150.91,'电影质感'),(194.22,'场记入'),(212.13,'五种拍法'),(247.06,'反转'),(303.67,'回复'),(305.8,'过去')]:
+   s.frame_set(1+round(t*F))
+   s.render.filepath=str(R/'review'/('工程-'+label+'.png'))
+   bpy.ops.render.render(write_still=True)
+if '--verify' not in sys.argv:build()
+check()

@@ -1,0 +1,13 @@
+"""Optical proof at expected mobile display sizes, black-on-white and knockouts."""
+from bundle import *
+def mobile():
+ lookup={mark.name:mark for group in allwords().values() for mark in group}
+ navy=Glyph('@',448,(bar(0,0,448,95),))
+ slate=Mark('slate',448,95,[(navy,0,0,1)])
+ names=['AI口播动画','新一批宇航员踏上征程','宇航员','踏上征程','Paperstage','纸艺长镜头','口播节奏','火箭升空','豆包电脑版','老用户']
+ w=1088; h=1255; stage=[]
+ for i,word in enumerate(names):
+  y=37+i*119;mark=lookup[word]
+  stage.extend([fit(mark,100,y+14,346,65,NAVY),(slate,578,y,1,NAVY),fit(mark,629,y+14,346,65,'#FFFFFF')])
+ jpg(DIR/'proofs'/'反显小样.jpg',stage,w,h,DIR/'proofs'/'反显小样.png')
+if __name__=='__main__':mobile()

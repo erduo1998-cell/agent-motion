@@ -1,0 +1,9 @@
+import numpy as np,sys
+sys.path.append('LOCAL_ENV')
+from scipy.ndimage import gaussian_filter
+g=np.random.default_rng(6312);p=g.normal(0,1,(512,512,4))
+for j,n in enumerate([.65,.26,6.8,2]):
+ q=gaussian_filter(p[:,:,j],n,mode='wrap')
+ if j==2:q+=.28*gaussian_filter(p[:,:,j],1.73,mode='wrap')
+ p[:,:,j]=q/q.std()
+np.uint8(np.clip(127+p*52,0,255)).tofile('art/noise.bin')

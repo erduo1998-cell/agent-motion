@@ -1,0 +1,53 @@
+"""将校对过的台词按声音剪辑表定界。字幕只入旁白，不从成品倒推旁白区间。"""
+from timing import *
+import re,collections
+def normalize(s):return re.sub(r'[^0-9A-Za-z一-鿿]','',s)
+def track():
+ rs=roles()
+ source={r['n']:r for r in rs if r['kind']=='耳朵旁白'}
+ layout=json.load(open('edit/旁白区间.json'))
+ # 按无字母片逐帧下沿实测定深浅，不对临界处两帧重复换色
+ layout['ink_ranges']=json.load(open('review/下沿亮度.json'))['charcoal']
+ lines=Path('edit/中英分句.txt').read_text().splitlines()
+ cur=0;memo=collections.defaultdict(str)
+ items=[];last=-1
+ for row in lines:
+  if not row.strip():continue
+  a,zh,en=row.split('|')
+  if '.' in a:t=float(a)
+  else:
+   cur=int(a);t=source[cur]['a']
+  assert source[cur]['a']<=t<source[cur]['b'] and t>last,(cur,t,row)
+  memo[cur]+=zh;last=t
+  items.append((tick(t),dict(start=tick(t),zh=zh,en=en)))
+ for i,r in source.items():
+  assert normalize(memo[i])==normalize(r['text']),(i,normalize(memo[i]),normalize(r['text']))
+ out=[];ruler=[]
+ for a,b in layout['narration_ranges']:
+  cues=[cue for t,cue in items if a-1<=t<b]
+  assert cues and abs(a-cues[0]['start'])<=13,(a,b,cues[0] if cues else 'no line')
+  cues[0]['start']=a
+  for j,row in enumerate(cues):
+   row['end']=cues[j+1]['start'] if j+1<len(cues) else b
+   n=row['end']-row['start'];assert n>0
+   span=n/F
+   ruler.append((round(len(row['en'])/span,1),round(len(normalize(row['zh']))/span,1),row['start'],row['zh'],row['en']))
+  out+=cues
+ assert len(out)==len(items)
+ print(len(source),'完整旁白段',len(out),'字幕',len(rs)-len(source),'段角色留白')
+ print('读速较快',sorted(ruler,reverse=True)[:7])
+ write('edit/读速表.json',ruler)
+ write('edit/双语提示点.json',out);write('edit/画面区间.json',layout)
+ # 现场的完整台词另作检索。成片中只有上面 out 的旁白。
+ def stamp(f):
+  m,ms=divmod(round(1000*f/F),60000);h,m=divmod(m,60);s,t=divmod(ms,1000)
+  return f'{h:02}:{m:02}:{s:02},{t:03}'
+ allc=[(c['start'],c['end'],'耳朵旁白',c['zh']) for c in out]
+ for r in rs:
+  if r['kind']!='耳朵旁白':allc.append((math.floor(shift(r['a'])*F),math.ceil(shift(r['b'])*F),r['kind'],r['text']))
+ allc.sort()
+ for i,(_,b,_,_) in enumerate(allc[:-1]):
+  if b>allc[i+1][0]:print('核角色',i)
+ Path('edit/全台词对位-勿叠入画面.srt').write_text('\n'.join(f'{j+1}\n{stamp(a)} --> {stamp(b)}\n【{kind}】{text}\n' for j,(a,b,kind,text) in enumerate(allc)))
+ return out
+if __name__=='__main__':track()

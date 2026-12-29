@@ -1,0 +1,11 @@
+from pathlib import Path
+p=Path("src/cinema_people.h");x=p.read_text()
+x=x.replace('if(r==0&&c==-1)return 179.40f;','if(r==0&&c==-1)return 180.60f;')
+x=x.replace('o.head-=(g.first?.554f:g.lead?.401f:.424f)*arced;','o.head-=(g.first?.508f:g.lead?.399f:.396f)*arced;')
+x=x.replace('o.yaw+=.24f*arced*(.75-e(183.32,184.46,s));','o.yaw+=.204f*arced*(.75-e(183.32,184.46,s));')
+x=x.replace('  M ticket=m*T(o.root-Y*.698f)*o.card;', '  M ticket=m*T(o.root-Y*.698f)*o.card;')
+x=x.replace('v(sign*.265,.0,.0)','v(sign*.277,.0,.0)')
+p.write_text(x)
+p=Path("src/cinema.h");x=p.read_text()
+x=x.replace('C.lc[0]*=1.+.236*p;', 'C.lc[0]*=1.+.121*p;')
+p.write_text(x)

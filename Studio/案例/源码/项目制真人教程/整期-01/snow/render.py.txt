@@ -1,0 +1,17 @@
+"""Rebuild selected master plates and their animation layers locally."""
+from pathlib import Path
+import sys
+import subprocess
+import argparse
+
+ROOT=Path(__file__).resolve().parent
+STEPS={'01':['winter.py'],'02':['alpine.py','trees.py','village.py','cable.py','finish.py','scene.py'],'03':['balloon.py'],'sea':['coast.py','lighthouse.py']}
+if __name__=='__main__':
+    ap=argparse.ArgumentParser()
+    ap.add_argument('plate',nargs='?',choices=['all','01','02','03','sea','check'],default='all')
+    args=ap.parse_args()
+    files=[s for p in ['02','01','03','sea'] for s in STEPS[p] if args.plate in ['all',p]]
+    if args.plate in ['all','check']:files+=['verify.py']
+    for f in files:
+        print('Rebuilding',f,flush=True)
+        subprocess.run([sys.executable,str(ROOT/f)],cwd=ROOT,check=True)

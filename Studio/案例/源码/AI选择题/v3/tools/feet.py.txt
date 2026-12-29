@@ -1,0 +1,17 @@
+"""从实际输出取有字幕的下沿，核对转换前后画面。"""
+import sys,subprocess as sp
+from PIL import Image,ImageDraw
+from pathlib import Path
+sys.path.insert(0,'src')
+from assemble import *
+def inspect(file,at,path,width=650,cols=2):
+ h=round(width*.75*(1-.827))
+ out=Image.new('RGB',(width*cols,((len(at)+cols-1)//cols)*(h+14)),'#171e28')
+ draw=ImageDraw.Draw(out)
+ for j,f in enumerate(at):
+  data=sp.check_output(['ffmpeg','-v','error','-ss',f'{f/60:.8f}','-threads','5','-i',str(file),'-frames:v','1','-an','-vf',f'crop=iw:2*trunc(ih*0.173/2):0:ih-oh,scale={width}:{h}:flags=lanczos','-pix_fmt','rgb24','-f','rawvideo','-'])
+  ix=(j%cols)*width;iy=j//cols*(h+14)
+  out.paste(Image.frombytes('RGB',(width,h),data),(ix,iy))
+  draw.text((ix+3,iy+h),str(f)+'   '+f'{f/60:.4f}',font_size=10,fill='#ffa94a')
+ out.save(path,quality=95,subsampling=0)
+if __name__=='__main__':inspect(Path(sys.argv[1]),[int(f) for f in sys.argv[3:]],sys.argv[2],548)

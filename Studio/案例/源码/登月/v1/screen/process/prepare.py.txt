@@ -1,0 +1,75 @@
+from grab import *
+import hashlib, re
+import numpy as np
+here=Path.cwd()
+cropdefs=[
+   ('sent',3,.98,(1200,540,1326,420),'已发送的两份真实附件和指令。未显示头像、时间与无关消息。'),
+   ('attachments',3,.98,(1618,560,884,158),'仅两附件，原顺序从左到右为 SRT、配音。'),
+   ('request',3,.98,(1234,706,1268,192),'完整制作指令气泡。'),
+   ('work_stage',3,4.92,(602,276,600,1000),'分析语音、检查词级时间和美术制作。'),
+   ('word_time',3,4.92,(602,520,574,346),'语音识别、实测词点、节奏。'),
+   ('paper_build',3,4.92,(602,984,536,286),'素材贴图与纸件构建。'),
+   ('art',3,15.6,(602,318,554,530),'生图原件、抠图、墨量与预览。'),
+   ('camera',3,21.32,(602,486,528,474),'查看相机路径、台词与各站词点。'),
+   ('scale',3,31.82,(602,664,536,526),'远景、墨量与重渲。'),
+   ('blocking',3,41.31,(602,428,632,410),'计算机位、视角和纸件摆放。'),
+   ('before',3,51.91,(600,882,680,530),'手指悬停，查看静帧渲染进度尚未展开。'),
+   ('after',3,52.4,(600,882,680,530),'同位置已展开，返回111。右侧仅裁到命令开头。'),
+   ('after_full',3,52.4,(600,882,1900,680),'同位置已展开，完整命令与111。涉及 /tmp 无个人目录。'),
+   ('expanded',3,52.95,(600,892,1900,490),'稳定展开后完整面板与返回值111。'),
+   ('inspect',4,228.7,(602,968,696,544),'正式导出至成片自查。'),
+   ('files',4,231.4,(602,590,872,924),'本轮处理时长、确认交付和四文件卡。'),
+   ('files_only',4,231.4,(602,782,872,724),'四张工作文件卡。'),
+   ('content',4,231.4,(602,966,872,176),'content.json，原工程的来源记录就保存在该文件中。'),
+   ('files_audio',4,231.4,(602,1144,872,362),'voice.wav 和 narration.srt。'),
+   ('result',4,249.11,(602,294,1328,640),'成片导出说明和带播放键的封面。'),
+   ('cover',4,281.92,(602,174,708,550),'仅封面，真实缩略图为4:3。'),
+   ('report_111',4,280.8,(602,908,1330,96),'导出前另渲染111张静帧的回执整行，与前述展开对应。'),
+   ('report_head',4,280.8,(602,908,440,96),'回执前半句，导出前另渲染了111张静帧，末尾有原文逗号。'),
+   ('ready',4,283.69,(1638,676,1368,770),'首帧未开始，播放器原始UI。'),
+   ('playing',4,285.5,(1638,676,1368,770),'已按播放，原始UI。'),
+   ('lander',4,298.6,(1638,676,1368,770),'登月舱。'),
+   ('rocket',4,307.16,(1638,676,1368,770),'火箭与烟雾。'),
+   ('crew',4,309.4,(1638,676,1368,770),'火箭和四位宇航员，已播放约24秒。'),
+   ('orion',4,323.3,(1638,676,1368,770),'飞船与月面。'),
+]
+clipdefs=[
+ ('expand',3,51.0,53.5,(600,882,1900,680),'鼠标移至查看静帧渲染进度，展开后出现111。不是最外层折叠。',{'caret':52.100,'panel':52.208333,'value_111':52.308333}),
+ ('scroll',3,3.6,9.6,(602,180,696,1380),'首段真实处理列表向上滚动，避开光标。',{}),
+ ('cover_hover',4,281.6,283.0,(602,174,708,550),'预览缩略图悬停，切至右侧播放器前止。',{'hover':282.066667,'end_before_reflow':283.0}),
+ ('press_play',4,283.3,287.3,(1638,676,1368,770),'手指移到播放器并播放，起始和时长保留。',{'pause_icon':284.966667}),
+ ('player',4,306,314,(1638,676,1368,770),'实录播放火箭、宇航员，控制栏原样保留。',{}),
+]
+def get_times(i):
+ file=src[i-1]['path']
+ frames=json.loads(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','packet=pts_time','-of','json',file]))['packets']
+ return sorted(float(p['pts_time']) for p in frames)
+def create():
+ stills=[]; videos=[];tss={i:get_times(i) for i in [3,4]}
+ for name,i,t,xywh,note in cropdefs:
+  fp=Path(f'frames/{i}_{t:07.3f}.png')
+  if not fp.exists():grab(i,t)
+  x,y,w,h=xywh
+  assert x>=560 and x+w<=3024 and y>=0 and y+h<=1898
+  dest=Path('cut')/(name+'.png');im=Image.open(fp)
+  assert im.size==(3024,1898)
+  im.crop((x,y,x+w,y+h)).save(dest,compress_level=3)
+  pts=next(z for z in tss[i] if z>=t-1e-6)
+  stills.append(dict(id=name,file=str(dest),video=i,t=t,source_pts_s=pts,frame=str(fp),xywh=xywh,description=note))
+ for name,i,start,end,xywh,note,marks in clipdefs:
+  x,y,w,h=xywh;dest=Path('cut')/(name+'.mp4')
+  frames=round((end-start)*30)
+  cmd=['ffmpeg','-v','error','-threads','3','-ss',f'{start:.6f}','-i',src[i-1]['path'],'-map','0:v:0','-an','-vf',f'crop={w}:{h}:{x}:{y},fps=fps=30:start_time=0:round=near','-frames:v',str(frames),'-c:v','libx264','-qp','0','-threads','3','-preset','veryfast','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart','-y',str(dest)]
+  if not dest.exists() or name=="cover_hover":subprocess.run(cmd,check=True)
+  info=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_name,codec_type,width,height,pix_fmt,nb_frames,duration,r_frame_rate','-of','json',str(dest)]))['streams']
+  print(dest,info)
+  assert len(info)==1 and int(info[0]['nb_frames'])==frames and info[0]['width']==w and info[0]['height']==h
+  videos.append(dict(id=name,file=str(dest),video=i,range_s=[start,end],xywh=xywh,description=note,source_events_s=marks,local_events_s={k:round(v-start,6) for k,v in marks.items()},probe=info[0]))
+ d=json.load(open('../../../交接-1216/素材索引.json'))
+ fp=Path(next(q['directory'] for q in d['插片原始工程'] if q.get('directory','').endswith('/direction')))/'content.json'
+ raw=json.load(open(fp))
+ evidence=dict(source=str(fp),sha256=hashlib.sha256(fp.read_bytes()).hexdigest(),locator='story.sources[2]',value=raw['story']['sources'][2])
+ Path('artemis-source.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2))
+ index=dict(crop='x, y, width, height in pixels at 3024×1898. Times are seconds from source start. Uncropped frames contain private UI. Cut files are cropped; no audio.',recordings={'3':src[2],'4':src[3]},still=stills,video=videos,scroll=dict(file='cut/log_strip.png',sources='cut/log_sources.json',size=[696,15962],first_center=211,row_pitch=58,last_center=15813),evidence='artemis-source.json')
+ Path('index.json').write_text(json.dumps(index,ensure_ascii=False,indent=2))
+if __name__=='__main__':create()

@@ -1,0 +1,17 @@
+from conform4k import *
+spec=load(PD/'返修选段.json');f=spec['file']
+meta=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-show_chapters','-of','json',f]))
+v,u=meta['streams'][:2]
+assert (v['width'],v['height'],v['avg_frame_rate'],v['display_aspect_ratio'])==(1440,1080,'48/1','4:3')
+assert v['color_primaries']==v['color_space']==v['color_transfer']=='bt709'
+assert len(meta['chapters'])==8
+assert int(u['duration_ts'])==int(v['nb_frames'])*1000==spec['frames']*1000
+assert spec['source']==digest(MASTER)
+seq=np.load(PD/'画面亮度.npy',mmap_mode='r')
+target=np.vstack([seq[k['master_frame']:k['master_end']]for k in spec['segments']])
+test=np.frombuffer(sp.check_output(['ffmpeg','-nostdin','-v','error','-xerror','-threads','7','-i',f,'-vf','scale=160:120:flags=area,format=gray','-an','-fps_mode','passthrough','-f','rawvideo','-']),np.uint8).reshape(-1,120,160)
+assert test.shape==target.shape
+diff=np.abs(test.astype('f')-target).mean((1,2))
+print('review',test.shape,'peak',diff.max(),int(diff.argmax()),'mean',diff.mean())
+assert diff.max()<2.8
+save(PD/'选段对照.json',dict(source=MASTER.name,total=len(test),mean=float(diff.mean()),peak=float(diff.max()),chapter_count=len(meta['chapters']),color='bt709',sha256=digest(f)))

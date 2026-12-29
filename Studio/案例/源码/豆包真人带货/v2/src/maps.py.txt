@@ -1,0 +1,11 @@
+from PIL import Image,ImageDraw
+from pathlib import Path
+for j,arr in enumerate([[404,404.6,405.1,405.6,406,410,420,422,427,428.2,429,'menu'],[192,208,255,571,759,817,854,1000,1065,1137,1566,1624],[1629,1740,2515,2637,2910,3104,3129,3255,3318,3506,3759,3946]]):
+ sheet=Image.new('RGB',(1476,1336));d=ImageDraw.Draw(sheet)
+ for i,n in enumerate(arr):
+  x=i%3*492;y=i//3*334
+  im=Image.open('art/'+('desk'+str(n) if n!='menu' else n)+'.png').convert('RGB')
+  sheet.paste(im.resize((488,306)),(x,y))
+  d.text((x+25,y+307),str(n),'white',font_size=17)
+ sheet.save(f'review/ui{j}.jpg',quality=94)
+

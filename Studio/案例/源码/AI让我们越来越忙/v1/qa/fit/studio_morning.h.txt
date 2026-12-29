@@ -1,0 +1,215 @@
+#pragma once
+// Two mornings on exactly the same lens marks. The pointer is not pressed in either take.
+struct Morning {
+ float s,bell,rel,done,slide,hover,prod,bright,arm,still,doubt,held,listen;
+ bool late;
+ M timepiece,monitor;
+ V mouseAt;
+ Morning(float tm):s(tm){
+  late=s>=251.596f;
+  bell=late?253.31f:244.26f;rel=s-bell;
+  done=e((late?254.645:245.603),(late?254.80:245.78),s);
+  slide=e5(late?255.802:246.707,late?256.579:247.489,s);
+  hover=e(late?256.40:247.312,late?256.6:247.507,s);
+  prod=e5(bell+.614,bell+1.514,s);
+  bright=late?0:e5(248.169,248.782,s);
+  arm=late?0:e5(250.235,250.881,s);
+  still=late?e5(257.188,258.374,s):0;
+  doubt=late?e5(258.439,259.782,s):0;
+  held=late?e5(259.868,261.862,s):0;
+  listen=late?tap(s,262.776,.279,.576):0;
+  timepiece=T(.805,.801,.711)*Ry(-.297)*Rx(-.089)*S(.772);
+  monitor=T(-.792,1.263,.912)*Ry(2.668)*Rx(-.112);
+  mouseAt=v(-.364-.141*slide,.801,.428+.114*slide);
+ }
+};
+void alarm(M m,const Morning &r){
+ float s=r.s,rem=r.rel;
+ float h=1-e5(-.241f,.001f,rem);float signal=settle(s,r.bell,12.61,33);
+ block(m,v(0,.026,0),v(.884,.052,.355),wood(0x553222),.019);
+ M face=m*T(.0,.254,.019)*Rz(.016*signal);
+ block(face,O,v(.904,.432,.224),teal,.056);
+ rect(face,0,0,.104,.86,.382,brass,.042,.019);
+ rect(face,0,0,.124,.819,.342,black,.031,.015);
+ for(int j=0;j<4;j++){
+  float x=(j-1.5)*.176+(j<2?-.035:.035);
+  M slot=face*T(x,0,.144);
+  int i0=j==0?0:j==2?5:9;
+  int i1=j==0?1:0;
+  float q=e5(-.274+.043*j,-.09+.03*j,rem);
+  M tile=slot*Rx(PI*(q<.5?q:q-1));
+  rect(tile,0,0,0,.169,.277,night,.017,.008);
+  int num=q<.5?i0:i1;
+  txt(tile,digits[num],0,0,.013,num==1?.093:.132,chalk,.222);
+  rect(tile,0,.0,.015,.169,.006,ink);
+  for(int k:{-1,1})pin(slot,v(.079*k,0,.021),.005);
+ }
+ for(int k:{-1,1})disk(face,v(0,.061*k,.153),.016,.004,lamp(0xffbd58,1.163+.42*sin(s*tau)));
+ for(int k:{-1,1})for(int j:{-1,1})pin(face,v(.406*j,.167*k,.131),.009);
+ M page=face*T(0,.338,.047);
+ for(int j=0;j<5;j++){
+  M p=page*T(0,.002*j,.016*j)*Rz(.009*sin(7*j));
+  rect(p,0,0,0,.724,.251,j==4?cream:paper,.013,.005);
+ }
+ for(int j:{-1,1})bezel(page*T(j*.242,-.132,.041)*Ry(.5*PI),O,.051,.009,bright);
+ rect(page,-.248,0,.074,.209,.195,vino,.006,.003);
+ txt(page,ST_AM,-.248,0,.079,.14,chalk);
+ txt(page,r.late?ST_LAST:ST_NOW,.097,.001,.075,r.late?.405:.308,navy);
+ if(r.late&&s<252.213){
+  float a=e5(251.592,252.201,s);
+  float coast=in(251.81,252.21,s);
+  M out=page*T(.77*coast,-.124-1.081*coast,.094+.746*coast)*Rx(2.526*a)*Rz(.51*coast)*T(0,.124,0);
+  rect(out,0,0,0,.734,.262,vellum,.009,.004);
+  txt(out,ST_NOW,0,.002,.009,.32,redmark);
+ }
+ // A brass striker gives the clock a visible, single stroke on both mornings.
+ M bell=m*T(.538,.023,0);
+ cyl(bell,Y*.077,.087,.143,brass);
+ ell(bell,Y*.156,v(.094,.069,.094),bright);
+ ring(bell,Y*.142,.092,.008,oldBrass);
+ M strike=bell*Rz(.139+.129*signal);
+ rod(strike,v(-.069,.337,0),v(.137,.242,.022),.008,steel);
+ ball(strike,v(.137,.242,.022),.032,brass);
+ witness("TEN_AM_DIGITS",face,.867);
+}
+void movieUI(M m,const Morning& r){
+ M base=m*S(.789);
+ float u=r.done;
+ block(base,v(0,0,-.049),v(1.392,1.081,.083),wood(0x572e24),.034);
+ rect(base,0,0,-.026,1.349,1.047,brass,.048,.021);
+ rect(base,0,0,-.007,1.322,1.014,carbon,.021,.009);
+ Mat surface(0x0f2636,.583,0,PLAIN,.198);
+ rect(base,0,0,.005,1.279,.958,surface,.012,.004);
+ for(int i:{-1,1})for(int j:{-1,1})pin(base,v(i*.665,j*.511,.004),.008);
+ // A physically designed editor, not a claim about any commercial interface.
+ rect(base,-.279,.159,.016,.628,.474,steel,.009,.004);
+ filmScreen(base,v(-.279,.159,.022),.612,.459,121,.524);
+ rect(base,.292,.335,.013,.536,.003,steel);
+ txt(base,AI,.145,.241,.02,.154,lamp(0xc0ffed,.812));
+ txt(base,u>.78?ST_DONE:ST_WAIT,.392,.239,.02,.279,u>.78?green:chalk);
+ rect(base,.29,.133,.016,.483,.024,black,.009);
+ float line=.228+.226*r.prod;
+ rect(base,.077+.5*line,.133,.023,line,.019,green,.004,.002);
+ // The button surface only changes its hover state, without ever moving down.
+ M button=base*T(.301,-.009,.018);
+ Mat exportPaint(mix(rgb(0x13746f),rgb(0x2dc999),r.hover),.421,.111,ENAMEL,.308+.189*r.hover);
+ rect(button,0,0,0,.498,.173,exportPaint,.014,.006);
+ txt(button,ST_OUT,0,.003,.01,.205,lamp(0xfffbdb,1.041));
+ if(r.hover>.005)border(button,Z*.011,.491,.178,green.hot(.772*r.hover),.005);
+ M tl=base*T(0,-.272,.024);
+ rect(tl,0,0,.0,1.166,.251,Mat(0x0b1826,.5,.02,PLAIN,.12),.011,.004);
+ for(int j=0;j<39;j++)rect(tl,-.558+.0293*j,.112,.008,.0035,j%4?.014:.026,lamp(0x72939e,.441));
+ for(int i=0;i<4;i++){
+  float x=-.428+i*.285;
+  rect(tl,x,.034,.008,.277,.098,i==1?ocean.hot(.387):Mat(0x467ba1,.523,.058,ENAMEL,.383),.006,.003);
+  for(int j=0;j<6;j++)rect(tl,x-.108+.043*j,.067,.014,.014,.008,black);
+ }
+ for(int j=0;j<151;j++){
+  float p=.013+.035*sq(cos(.157*j))+.025*rnd(j);
+  rect(tl,-.561+.00748*j,-.068,.011,.005,p,Mat(0x62b68a,.5,.078,ENAMEL,.41));
+ }
+ rect(tl,.523-.911*(1-r.prod),0,.017,.007,.253,orange.hot(.928));
+ if(r.rel>1.038){
+  // Screen pointer and physical mouse share this single coordinate.
+  float u=r.slide;
+  V end=v(.447,-.057,.059);
+  V a=bez(v(-.178,-.286,.059),v(-.043,-.187,.059),v(.169,-.043,.059),end,u);
+  M arrow=base*T(a)*S(e(1.035,1.585,r.rel)*.998f+.002f);
+  txt(arrow,ST_EDGE,0,0,.002,.085,black);
+  txt(arrow,ST_ARROW,0,0,.004,.085,lamp(0xffefd5,1.152));
+  witness("EXPORT_CURSOR",arrow,.085);
+ }
+ witness("EXPORT_BUTTON",button,.498);
+ block(base,v(0,-.529,-.033),v(.281,.136,.061),steel,.014);
+ block(base,v(0,-.584,-.007),v(.713,.033,.286),spruce,.011);
+ // The back of the screen is visible over the editor's shoulder.
+ block(base,v(0,.009,-.103),v(1.187,.786,.07),teal,.032);
+ for(int j=-9;j<=9;j++)rect(base,j*.046,.217,-.142,.026,.162,carbon,.011,.005);
+ M back=base*T(0,-.117,-.153)*Ry(PI);
+ reel(back*S(.309),.314,brass,false);
+}
+#include "studio_mouse.h"
+void morning(float s){
+ Morning r(s);bool late=r.late;
+ float sun=late?.053:.418+.431*r.bright;
+ float cold=late?.972:0;
+ float intro=e5(237.553,241.607,s);
+ litRoom(s,sun,cold,true);windowLight(s,sun,cold);
+ C.beam=late?.086:.108;C.clock=late?-1.188:-1.227-.244*r.bright;C.vignette=.472;
+ C.rim*=1.116;C.ambient*=.895;C.lower=.741;
+ C.bulb(0,v(-.526,1.405,.746),0x8ee0ff,(late?1.096:1.281)+.391*r.done,.739);
+ C.bulb(1,v(.428,1.447,.793),late?0xf9ac58:0xffbc62,(late?.547:1.561)+.371*r.bright,.726);
+ desk(Id);
+ chair(Id,-.173-.129*r.bright-.071*r.doubt);
+ alarm(r.timepiece,r);
+ movieUI(r.monitor,r);
+ keys(T(.072,.801,.422)*Ry(-.038)*S(.867),s);
+ cup(T(1.274,.782,1.105)*Ry(2.69)*S(.747),s);
+ plant(T(1.238,.783,.329)*S(.867),s,sun);
+ for(int j=0;j<(late?7:2);j++)book(T(-1.196,.783+.091*j,.381)*Ry(-.123+.091*sin(j*3.62))*S(.695,.841,.638),colour(j),jobs[j]);
+ M hand=T(r.mouseAt)*Ry(.014);
+ mouseAndHand(hand,r);
+ Pose p;p.observer=true;p.time=s;p.sit=1;
+ p.nod=.134+.082*(1-intro)-.118*r.done-.162*r.bright+.127*r.arm+.077*r.still+.06*r.doubt-.125*r.held-.037*r.listen;
+ p.lean=.017+.052*(1-intro)-.124*r.bright+.146*r.arm+.02*r.still-.073*r.doubt+.047*r.held;
+ p.sway=.013-.059*r.arm+.036*r.doubt;
+ p.roll=.041-.05*r.done+.125*r.bright-.067*r.arm-.064*r.still+.121*r.doubt-.112*r.held+.042*r.listen;
+ p.yaw=-.367+.119*(1-intro)-.032*r.hover+.147*r.bright+.171*r.arm-.044*r.still+.114*r.doubt+.101*r.held+.068*r.listen;
+ float lookBack=tap(s,258.727,.14,.562),hesitate=tap(s,260.143,.312,.448);
+ p.gaze=-.419-.264*r.slide+.561*r.bright+.196*r.arm-.205*r.still+.558*lookBack+.57*r.doubt-.462*hesitate+.371*r.held+.612*r.listen;
+ p.eyeY=-.259+.216*r.done-.486*r.slide+1.264*r.bright-.496*r.arm-.291*r.still+.693*lookBack+.566*r.doubt-.496*hesitate+.243*r.held+.257*r.listen;
+ p.uneasy=late?.141+.314*r.still+.353*r.doubt+.202*r.held-.062*r.listen:.048-.163*r.bright;
+ p.smile=(late?.027:.185)+.161*r.done+.714*r.bright-.067*r.arm-.233*r.still-.497*r.doubt-.181*r.held;
+ p.open=1.+.126*r.bright-.137*r.still+.102*r.held-.987*tap(s,239.739,.083,.135)-.987*tap(s,248.312,.098,.124)-.974*tap(s,250.49,.067,.112)-.95*tap(s,258.984,.108,.184)-.82*tap(s,262.605,.053,.124);
+ p.carry[0]=2;
+ p.forearmRoom=.91;
+ p.set(0,r.mouseAt+v(.003+.14*r.arm,.133+.096*r.arm+.009*r.still,-.111-.269*r.arm),v(-.729,-.369,-.224));
+ p.set(1,v(.203+.012*sin(s)+.066*r.bright+.074*r.arm,.919+.079*r.bright-.048*r.arm,.308+.045*r.bright+.025*r.arm-.094*r.still),v(.83,-.391,-.064));
+ Actor h=castMember(Id,p);
+ float u=r.rel;
+ if(!late&&s<241.488){
+  V eye=rail(s,{{237.476,v(.383,1.72,1.921)},{238.177,v(.515,1.623,2.531)},{239.738,v(1.295,1.84,3.571)},{241.547,v(1.629,1.96,4.391)}});
+  V target=rail(s,{{237.476,v(0,1.284,.186)},{238.811,v(-.068,1.261,.219)},{241.586,v(.021,1.176,.441)}});
+  camera(eye,target,34,.016,0,.044*(1-intro));focus(h.eye);
+ }else if(u<.527){
+  float slow=drift(-2.83,.627,u);
+  M dial=r.timepiece;
+  V eye=pt(dial,v(.417-.574*slow,.673-.153*slow,1.997-.385*slow));
+  V target=pt(dial,v(.0,.368,.097));
+  camera(eye,target,32,.019,0,.059-.066*slow);focus(pt(dial,v(0,.297,.114)));
+  C.keyP=v(.896,2.441,1.786);C.keyAt=target;C.width=1.874;C.angle=24;C.key*=.647;C.clock=0;C.beam=.053;
+  C.bulb(1,pt(dial,v(.176,.65,.524)),late?0x89dafa:0xffb644,1.062,.567);
+ }else if(u<2.135||(u>=2.743&&u<3.977)||(late&&s>=259.911&&s<261.076)){
+  float close=late&&s>=259.911?1:e(2.17,3.71,u);
+  float finish=drift(.566,2.29,u);
+  M mon=r.monitor*S(.789);
+  V eye=pt(mon,v(.071+.029*finish+.178*close,.156-.092*finish-.042*close,.978-.062*finish-.452*close));
+  V target=pt(mon,v(.0+.305*close,.021+.027*(1-finish)+.023*close,.014));
+  camera(eye,target,62.8,.007,0,.043-.047*finish);
+  C.near=.007;C.glow=.072;C.clock=.0;C.beam=.02;C.key*=.071;C.rim*=.17;C.ambient*=.137;
+  C.bulb(0,v(1.259,2.067,-.535),0x6599ee,.087,1.42);
+  C.bulb(1,v(0,0,0),0x000000,0,1.);C.vignette=.391;
+ }else if(u>=2.135&&u<2.743){
+  float k=drift(2.121,2.821,u);
+  V eye=v(-.42,.801,.481)+v(.451-.21*k,.341,.369+.184*k);
+  V aim=mix(v(-.411,.801,.501),r.mouseAt,.271f)+v(.0,.071,.022);
+  camera(eye,aim,30,.02,0,.06-.079*k);
+  C.near=.007;C.clock=-.116;C.beam=.025;
+  C.bulb(0,r.mouseAt+v(-.394,.334,.242),late?0x77b9ef:0xffbc70,1.373,.509);
+  C.bulb(1,r.mouseAt+v(.046,.333,.334),0xffda9f,.674,.374);
+ }else{
+  float a=drift(3.958,7.379,u);
+  V goal=h.eye+v(-.023,-.051,.003);
+  if(!late){
+   V eye=rail(s,{{248.2,v(.392,1.47,2.22)},{249.088,v(.62,1.695,2.65)},{250.298,v(.729,1.789,2.728)},{251.677,v(.424,1.634,2.465)}});
+   camera(eye,goal+v(.019,-.095*a,-.056),33,.025,0,-.031+.036*a);
+  }else{
+   V eye=rail(s,{{257.271,v(.392,1.47,2.22)},{258.716,v(.213,1.428,1.947)},{259.918,v(.234,1.476,1.786)},{261.041,v(.207,1.485,1.769)},{263.99,v(.21,1.563,2.238)}});
+   camera(eye,goal+v(.016,.023,.007),33,.023+.006*a,0,-.032+.024*a);
+   C.rim*=.881;C.beam=.077;C.clock=-.729;C.glow=.149;C.vignette=.506;
+   C.lp[0].x-=.093;C.lc[1]*=.653;C.lc[0]*=1.131;
+  }
+  focus(h.eye);
+ }
+ if(late)C.fade=1-e5(263.181,263.92,s);
+}

@@ -1,0 +1,124 @@
+// The same close-up on either side of the fifteen years. Cut on the eyelid.
+void lookUp(int k,float s){
+ bool older=k==47;
+ float lift=out(302.075,303.594,s),youth=out(304.19,304.74,s);
+ float close=e5(302.64,304.145,s)*(1-e5(304.173,305.682,s));
+ float hear=out(306.616,307.208,s);
+ Pose p;p.time=s;p.age=older;p.sit=1;
+ p.lean=.118-.084*lift;p.nod=.284-.351*lift-.069*hear;
+ p.yaw=.036-.181*lift+.534*hear;p.gaze=-.517*lift+1.46*hear;
+ p.roll=.061*lift-.143*hear;p.eyeY=-.59+.726*lift;
+ p.smile=-.113+.179*lift+.22*youth+.163*hear;p.uneasy=.617-.213*lift-.391*youth;
+ p.open=1-.99*pulse(304.024,304.34,.114,s)-.934*pulse(301.364,301.582,.089,s);
+ p.set(0,v(-.227,.849,.392));p.set(1,v(.211,.842,.41));
+ Actor a=castMember(Id,p);
+ chair(Id,teal);workDesk(Id,s);studyBehind(Id,s);
+ if(older)chronos(T(.005,.764,.56)*Ry(PI),.36,0,15,s*.2,1,true,false);
+ else {
+  // The surface the machine once occupied is now free for a ping-pong ball.
+  float roll=out(305.22,306.93,s);
+  ball(Id,v(.328-.273*roll,.792,.571+.104*roll),.029,ivory);
+ }
+ stage(v(0,1.33,.12),.79,.82);
+ C.rim=rgb(older?0x63ccff:0xffac52)*2.46f;C.rimDir=v(.99,.29,-.74);C.beam=.024;C.dust=.19;
+ key(v(-1.9,2.68,1.12),v(.03,1.43,.17),older?0xffc488:0xffddaa,1.96,26,1.71,3.82);
+ C.bulb(0,v(.671,1.411,.387),older?0x5fc8ff:0xffc781,.68+lift*.31,.546);
+ C.bulb(1,v(-.411,1.024,.64),0xff953e,.49,.426);
+ C.ambient=rgb(0x94abc7)*.214;C.lower=.414;C.texture=.147;C.exposure=.92;
+ V eye=mix(v(.184,1.351,2.063),v(-.446,1.338,1.852),lift)+v(.824,-.114,.462)*youth;
+ V aim=v(.0,1.127+.151*lift-.134*youth+.123*hear,.144);
+ camera(mix(eye,v(-.131,1.316,.914),close),mix(aim,v(-.066,1.291,.322),close),37,.018,0,.037-.064*lift+.04*youth);
+ focus(mix(v(.0,1.25,.36),a.eye,lift));
+}
+void doorUnit(M m,bool school,float s,float aperture,float warmth=1){
+ Mat woodTrim=wood(school?0xaf6737:0x583022),color=school?Mat(0x2d5b57,.57,0,ENAMEL):wood(0x934f29);
+ for(int j:{-1,1}){
+  M h=m*T(.682*j,0,0);
+  block(h,v(0,1.183,0),v(.131,2.366,.22),woodTrim,.009);
+  block(h,v(j*.047,1.18,.11),v(.064,2.36,.068),woodTrim,.008);
+  block(h,v(-j*.038,1.17,.111),v(.012,2.34,.011),oldBrass,.003);
+  wallTrim(m*T(j*2.248,0,-.032),3,school);
+ }
+ block(m,v(0,2.375,0),v(1.51,.143,.23),woodTrim,.012);block(m,v(0,2.951,0),v(1.495,1,.129),school?paper:night);
+ block(m,v(0,.012,0),v(1.26,.025,.279),woodTrim,.003);
+ M d=m*T(.607,.022,-.083)*Ry(aperture);
+ block(d,v(-.603,1.133,0),v(1.206,2.266,.076),color,.012);
+ for(int j=0;j<3;j++){
+  M g=d*T(-.603,.409+j*.727,.041);
+  block(g,O,v(.962,.616,.021),woodTrim,.007);
+  block(g,v(0,0,.012),v(.919,.563,.021),color,.011);
+ }
+ for(int j=0;j<3;j++)cyl(d,v(0,.267+j*.892,.037),.022,.152,oldBrass);
+ M knob=d*T(-1.076,1.032,.049)*Rx(PI*.5);
+ cyl(knob,O,.052,.025,oldBrass);cyl(knob,Y*.034,.018,.054,brass);ball(knob,Y*.061,.038,brass);
+ if(school){
+  M tag=m*T(-.963,1.91,.038);
+  block(tag,O,v(.371,.136,.035),teal,.008);
+  label(tag,L::SENIOR,Z*.018,.321,cream.hot(.53));
+ }
+}
+void invitingFriend(float s,bool youth,M m,float ready,float tap){
+ Pose p;p.friendship=1;p.glasses=false;p.backpack=youth;p.child=youth;
+ p.time=s+1.22;p.lean=.065+.062*ready;p.roll=.042+.09*ready;
+ p.smile=.38+.47*ready;p.yaw=.118-.189*ready;p.nod=.026+.118*pulse(310.26,310.97,.31,s);
+ p.open=1-.97*pulse(309.58,309.75,.074,s);
+ p.gaze=-.31+.69*ready;
+ float lower=e(.08,.96,ready);
+ p.carry[0]=1;p.carry[1]=1;
+ p.set(0,mix(v(-.514+.059*(1-tap),1.094-.011*tap,.313+.012*tap),v(-.332,.761,.225),lower),v(-.541,-.925,.205));
+ p.set(1,mix(v(.334,.758,.225),v(.259,1.006,.443),ready)+Y*(.018*sinf(10*ready)),v(.639,-.864,.011));
+ Actor a=castMember(m,p);
+ V g=pt(a.hand[1],v(.0,.008,.044));
+ M b=T(g)*Ry(-.342+.216*ready)*Rx(.28-.529*ready);
+ bat(b*Rz(.064-.71*ready)*S(1.45),0);bat(b*T(-.015,.004,-.053)*Rz(.33+.371*ready)*S(1.45),1);
+}
+void returnDoor(float s,bool youth){
+ float up=e(311.186,312.122,s),openHand=e(311.39,312.667,s);
+ float q=out(311.139,313.394,s),nodding=pulse(311.476,312.114,.306,s);
+ floorBoards(Id);doorUnit(Id,youth,s,-1.791+.044*sin(s*1.84));
+ M m=T(-.093,0,-.473);
+ Pose p;p.time=s;p.friendship=1;p.child=youth;p.backpack=youth;
+ p.lean=.049+.038*up;p.smile=.322+.382*openHand;p.nod=.056+.118*nodding;
+ p.yaw=.077+.071*up;p.roll=-.086+.137*up;p.gaze=.12-.24*openHand;p.eyeY=.107;
+ p.open=1-.99*pulse(311.762,311.979,.084,s);
+ p.set(0,v(-.482,1.078,.414)+v(.214,-.323,-.24)*up);
+ p.set(1,v(.305,.948,.43)+v(-.145,-.004,.195)*openHand);p.carry[1]=true;
+ Actor a=castMember(m,p);
+ M paddles=T(pt(a.hand[1],v(.0,.011,.04)))*Ry(-.09+.189*up)*Rx(-.012+.16*up);
+ bat(paddles*Rz(-.526-.395*openHand)*S(1.39),0);
+ float pass=out(312.724,313.388,s);
+ M spare=paddles*T(-.028-.058*openHand-.09*pass,-.011-.025*openHand+.02*pass,-.058+.116*openHand+.15*pass)*Rz(.391+.263*openHand-.376*pass)*Rx(-.388*openHand)*S(1.39);
+ bat(spare,1);
+ wallTrim(T(0,0,-3.91),7,true);
+ for(int j=0;j<9;j++){
+  M light=T(-1.874+j*.477,1.62,-3.81);
+  block(light,O,v(.363,1.62,.055),lamp(0xffc684,.82+.055*j),.016);
+ }
+ pot(T(-.829,0,-1.91)*S(3.79),s);pot(T(1.447,0,.315)*S(2.696),s);
+ key(v(1.211,2.18,1.862),v(0,1.281,-.11),0xffe9c8,2.033,32,2.533,3.7);
+ C.bulb(0,v(-.496,1.29,.373),0xffbb6b,.691,.57);C.bulb(1,v(-.613,1.723,-1.33),0xff9a3c,4.193,.928);
+ C.rim=rgb(0xffb460)*2.47;C.rimDir=v(-.54,.369,-1);C.beam=.039;
+ C.ambient=rgb(0x92c1d0)*.205;C.texture=.311;C.lower=.353;C.dust=.619;
+ C.density=.052;C.haze=rgb(0xffb65b)*.248f;C.glow=.194;
+ V eye=bez(v(-.218,1.332,1.888),v(-.037,1.374,2.442),v(.391,1.201,1.961),q);
+ camera(eye,v(-.013,1.277-.034*q,-.142),36,.018,0,-.021+.032*q);
+ focus(mix(v(.04,1.367,-.117),v(.194,1.169,.32),openHand));
+ if(s>312.084){
+  // Viewer reaches out for the offered second paddle. Match the turquoise sleeve.
+  float a=e5(312.079,312.794,s);
+  V dir=norm(v(.321,.121,-.448));
+  V wrist=bez(v(-.661,.661,1.49),v(-.302,.817,.857),pt(spare,v(0,-.029,.006))-dir*.064,a);
+  M h=look(wrist,wrist-dir,Y)*Rz(-.674);
+  handSimple(h,toySkin(),true);
+  // Soft fingers wrap just below the ferrule.
+  for(int j=0;j<3;j++){
+   float curl=e(312.52+.021*j,312.798+.021*j,s);
+   ell(h,v(.03*(j-1),-.014+.021*curl,.084-.011*curl),v(.025,.048,.034),toySkin());
+  }
+  softly(h,v(0,0,-.48),v(0,0,-.029),.112,.114,cloth(0x1c8689),limbID,.121);
+  cyl(h*Rx(PI*.5),-Y*.052,.109,.07,cloth(0x11434c));
+  cyl(h*Rx(PI*.5),-Y*.041,.11,.016,floss);
+ }
+ C.fade=1-e(313.186,313.709,s);
+}
+void doorFriend(float s){returnDoor(s,false);}

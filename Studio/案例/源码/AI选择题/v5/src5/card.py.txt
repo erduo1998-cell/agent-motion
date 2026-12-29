@@ -1,0 +1,53 @@
+"""保留过审的字形、行距和颜色。口播挪位时换字幕，消息原声不叠旁白。"""
+from cut import *
+import bisect
+from label import Captions
+from functools import lru_cache
+class Caption(Captions):
+ def __init__(self,w=3840,h=2880):
+    self.w=w;self.h=h
+    folder=V4/'captions'/'Alpha'
+    self.file=folder/'中英字幕 Alpha.mov'
+    self.states=json.loads((folder/'画面状态与测宽.json').read_text())['states']
+    self.starts=[s[0] for s in self.states]
+    self.new=json.load(open('edit/双语提示点.json'))
+    self.ns=[s['start'] for s in self.new]
+ def ink_id(self,f):
+    n=bisect.bisect_right(self.ns,f)-1
+    if n<0 or f>=self.new[n]['end']:return None
+    leg=legacy(f);assert leg!=None
+    i=bisect.bisect_right(self.starts,leg)-1
+    a,b,c,*_=self.states[i]
+    assert a<=leg<b and c!=None,(a,b,c,leg)
+    assert c['zh']==self.new[n]['zh'] and c['en']==self.new[n]['en']
+    return i
+ @lru_cache(maxsize=8)
+ def overlay(self,i):
+    import numpy as np
+    pix=np.asarray(self.ink(i))
+    x=pix[:,:,3].astype(bool);row,col=np.nonzero(x)
+    rs=slice(row.min(),row.max()+1);cs=slice(col.min(),col.max()+1)
+    from PIL import Image
+    return (rs,cs,Image.fromarray(pix[rs,cs]))
+ def burn(self,img,f):
+    i=self.ink_id(f)
+    if i is None:return img
+    rs,cs,layer=self.overlay(i)
+    h=round(self.h*384/2880)
+    crop=img[-h:,:,:][rs,cs]
+    from PIL import Image
+    patch=Image.fromarray(crop)
+    patch.alpha_composite(layer)
+    crop[:]=patch
+    return img
+if __name__=='__main__':
+    cap=Caption()
+    ids=[cap.ink_id(i) for i in range(N)]
+    for i,k in enumerate(ids):
+        if i in range(931,1147):assert k==None
+        g=legacy(i)
+        if g==None:continue
+        s=cap.states[bisect.bisect_right(cap.starts,g)-1][2]
+        assert (s==None or s['start'] in REMOVED)==(k==None)
+    print(len(cap.new),'pairs',len(ids),'frames',len(set(ids)))
+

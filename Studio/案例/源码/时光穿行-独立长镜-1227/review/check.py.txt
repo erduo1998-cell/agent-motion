@@ -1,0 +1,125 @@
+"""Measurement of this review print. No remote analysis."""
+import numpy as np,subprocess as sp,soundfile as sf
+from pathlib import Path
+from fractions import Fraction as frac
+import csv,json,sys,hashlib,os,re,itertools
+P=Path(__file__).resolve().parents[1];os.chdir(P);sys.dont_write_bytecode=True
+sys.path[:0]=[str(P/'src'),str(P/'titles')]
+from conform import main,clean,probe,V,T,A
+from cues import cueList,engine
+S=48000;F=60;N=18085;b=800
+D=Path("交付")
+def H(path):
+ h=hashlib.sha256()
+ with open(path,'rb') as f:
+  for buf in iter(lambda:f.read(1024*512),b''):h.update(buf)
+ return h.hexdigest()
+def rows(x):return list(csv.DictReader(open(x),delimiter='\t'))
+def dump(k,summary):
+ Path('review/'+k+'.json').write_text(json.dumps(summary,ensure_ascii=False,indent=1)+'\n')
+ print(k,summary)
+def vtimeline():
+ j=json.load(open('edit/time.json'));m=json.load(open('review/mix.json'))
+ assert S==j['fs'] and N==j['frames'] and j['N']==N*b and j['fps']==F
+ assert j['source']==H('source/02-播客版.wav') and j['voice']==H('mix/01-旁白.wav')
+ assert len(j['lines'])==40 and len(j['holds'])==25
+ # Compare each actual spoken sample to the time-scaled voice and all inserted frame ranges.
+ with sf.SoundFile('mix/01-旁白.wav') as voice,sf.SoundFile('edit/tempo.wav') as orig:
+  t0=0;u0=0
+  spans=[]
+  for line in j['cuts']:
+   x,y=line['tempo_samples'];a,z=line['movie_samples'];r,t=line['original_samples']
+   assert x==t0 and y-x==z-a and r==u0 and line['rate']==1.18 and (z-a)<=S*30
+   t0=y;u0=t;voice.seek(a)
+   assert np.array_equal(orig.read(y-x,dtype='float32'),voice.read(z-a,dtype='float32'))
+   spans.append((a,z))
+  assert t0==len(orig) and u0==sf.info('source/02-播客版.wav').frames
+  for hold in j['holds']:
+   a,z=hold['movie']
+   voice.seek(a);assert np.count_nonzero(voice.read(z-a))==0
+   spans.append((a,z))
+  pos=0
+  for a,z in sorted(spans):assert a==pos and z>a;pos=z
+  assert pos==N*b and len(voice)==pos
+ # Do all four post-fader stems reconstruct the master?
+ sums=[];quiet=0;qq=[]
+ channels=sorted(Path('mix/调后分轨').glob('*.wav'))
+ assert len(channels)==4
+ files=[sf.SoundFile(f) for f in channels+[Path('mix/总混.wav')]]
+ for f in files:assert f.channels==2 and f.samplerate==S and len(f)==N*b
+ for start in range(0,N*b,S*10):
+  n=min(N*b-start,S*10)
+  mats=[f.read(n,dtype='float32') for f in files]
+  diff=np.max(abs(sum(mats[:4])-mats[-1]))
+  assert diff<2.4e-7,diff
+  sums.append(float(diff));qq.append(np.mean(np.square(mats[-1]).reshape(-1,b,2),axis=(1,2)))
+ for f in files:f.close()
+ quiet=[(int(i),int(k)) for i,k in np.flatnonzero(np.diff(np.r_[0,(np.concatenate(qq)<1e-8)*1,0])).reshape(-1,2) if k-i>=4]
+ # Fully compare cue ordering, script, bilingual SRT and design ink to independent voice layout.
+ cues,_=cueList();check=json.load(open('titles/cues.json'))
+ assert cues==check
+ layout=json.load(open('titles/layout.json'));checked,ink=engine.read_input(Path('titles/cues.json'),layout,N)
+ states=engine.timeline(checked,ink,N)
+ info=json.load(open('titles/R1/画面状态与测宽.json'))
+ assert info['states']==states and sum(z-a for a,z,*_ in states)==N
+ assert len(cues)==156 and len(info['design_widths'])==156
+ for nm,fm in [('中文','zh'),('英文','en'),('中英','both')]:
+  out=D/'字幕'/(nm+'.srt');blocks=out.read_text().strip().split('\n\n')
+  assert len(blocks)==len(cues) and H(out)==H('titles/R1/'+nm+'.srt')
+  for ii,(x,r) in enumerate(zip(cues,blocks)):
+   i,tc,*words=r.splitlines();assert int(i)==ii+1
+   assert words==([x['zh'],x['en']] if fm=='both' else [x[fm]])
+   for code,t in zip(tc.split(' --> '),[x['start'],x['end']]):
+    hh,mm,ss,ms=map(int,re.split('[:,]',code))
+    assert round((((hh*60+mm)*60+ss)*1000+ms)*.06)==t
+ notes=rows('plan/乐队演奏.tsv')
+ samples=json.load(open('score/catalog.json'));played=set(n['file'] for n in notes)
+ assert all(H('score/'+p['file'])==p['sha256'] for p in samples) and played.issubset({p['file'] for p in samples})
+ fx=rows('foley/音效来源.tsv');events=rows('foley/声画定位.tsv');cues3=rows('edit/取点.tsv')
+ assert all(H(e['工程位置'])==e['SHA256'] for e in fx)
+ assert sum(int(e['次数']) for e in fx)==len(events)
+ hit=[i for i in events if i['动作'].startswith(('球拍接触','球桌反弹'))]
+ assert len(hit)==9
+ err=[]
+ for v,h in zip(cues3[:9],hit):
+  assert h['格']==v['帧']
+  err.append(abs(float(v['秒'])-float(h['成片响峰秒']))*1000)
+ assert max(err)<3
+ assert all(not (238.06<float(h['画面秒'])<239.44) for h in events if h['层']=='拟音')
+ lit=[p for p in cues3 if p['点位'].startswith('点灯')]
+ hplayed=[float(n['s']) for n in notes if n['inst']=='hp']
+ dif=[min(abs(t-float(p['秒'])) for t in hplayed) for p in lit]
+ assert len(lit)==15
+ alpha,=probe(T)
+ assert alpha['pix_fmt'].startswith('yuva') and int(alpha['nb_frames'])==N and alpha['start_pts']==0
+ dump('源与装配',dict(original=u0,tempo=t0,ratio=u0/t0,preserved=True,sections=len(j['lines']),voice_slices=len(spans)-len(j['holds']),holds=len(j['holds']),hold_seconds=round((N*b-t0)/S,6),samples=N*b,stem_residual=max(sums),below80dB4frames=quiet,subs=len(cues),max_sub_width=round(max(max(r[1:]) for r in info['design_widths'])/1620,5),substates=len(states),blank_frames=sum(b-a for a,b,c,*_ in states if not c),files_used=len(played),sample_count=len(samples),notes=len(notes),foley_sources=len(fx),fx=len(events),beds=sum(e['层']=='环境' for e in events),contacts=len(hit),max_bounce_ms=round(max(err),3),lamps=len(lit),harp_peak_distance_sec=[round(d,4) for d in dif]))
+def audioHash(f):
+ return sp.check_output(['ffmpeg','-v','error','-i',str(f),'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-']).decode().strip()
+def export():
+ masterhash=audioHash(A);pr={}
+ for f in [main,clean]:
+  file=D/f
+  v,a=probe(file)
+  assert v['codec_name']=='h264' and v['pix_fmt']=='yuv420p' and v['width']==864 and v['height']==1152 and v['sample_aspect_ratio']=='1:1'
+  assert int(v['nb_frames'])==N and v['r_frame_rate']==v['avg_frame_rate']=='60/1' and v['start_pts']==a['start_pts']==0
+  assert a['channels']==2 and a['sample_rate']=='48000' and a['codec_name']=='aac'
+  assert v['color_space']==v['color_primaries']==v['color_transfer']=='bt709'
+  assert v['duration_ts']*frac(v['time_base'])==a['duration_ts']*frac(a['time_base'])==frac(N,F)
+  assert audioHash(file)==masterhash
+  packets=sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','packet=pts,duration','-of','csv=p=0',file],text=True)
+  cl=sorted(tuple(map(int,line.split(',')[:2])) for line in packets.strip().splitlines())
+  assert len(cl)==N and all((p,d)==(i*1000,1000) for i,(p,d) in enumerate(cl))
+  with open(file,'rb') as fobj:
+   head=fobj.read(1024)
+   assert b'moov' in head and b'mdat' not in head
+  pr[f]=dict(sha256=H(file),size=file.stat().st_size,frames=len(cl),videoBitrate=int(v['bit_rate']),audioBitrate=int(a['bit_rate']),length=v['duration'],continuous=True)
+ # Streaming meter only. Reuse one AAC stream proven byte-identical to both movies.
+ ebu=sp.run(['ffmpeg','-hide_banner','-nostats','-v','info','-i',str(D/main),'-map','0:a:0','-vn','-af','ebur128=peak=true:framelog=verbose','-f','null','-'],capture_output=True,text=True,check=True).stderr
+ report=ebu.split('Summary:')[-1].strip()
+ Path('review/R128.txt').write_text(report+'\n')
+ value=lambda key:float(re.search(key+r':\s+(-?[.\d]+)',report).group(1))
+ assert -17<value('I')<-14.6 and value('Peak')<-1.0
+ dump('编码交付',dict(files=pr,aac=masterhash,I=value('I'),peak=value('Peak'),LRA=value('LRA')))
+if __name__=='__main__':
+ if '--prints' in sys.argv:export()
+ else:vtimeline()

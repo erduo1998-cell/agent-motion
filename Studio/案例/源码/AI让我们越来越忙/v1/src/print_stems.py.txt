@@ -1,0 +1,30 @@
+"""Split the two automated buses back into independently adjustable parts at unity gain."""
+from pathlib import Path
+import numpy as np
+import soundfile as sf
+import json
+from mix import N,sr,level,db,ride,wav
+conf=json.loads(Path('mix/终混说明.json').read_text())
+assert conf['samples']==N
+info=conf['手动音量曲线dB']
+out=Path('edit/可编辑分轨')
+out.mkdir(parents=True,exist_ok=True)
+layers=[Path('mix/分轨/01-口播.wav')]
+for key,folder in [('音乐','score/tracks'),('拟音','sound/stems')]:
+ factor=ride(info[key])
+ if key=='音乐':
+  factor[-2160:,0]*=np.linspace(1,0,2160)
+ else:
+  factor[-16800:,0]*=(.5+.5*np.cos(np.linspace(0,np.pi,16800)))
+ factor*=db(conf['增益dB'])
+ for file in sorted(Path(folder).glob('*.wav')):
+  dest=out/f"{1+len(layers):02d}-{file.name.split('-',1)[1]}"
+  sf.write(dest,wav(file)*factor,sr,subtype='FLOAT')
+  layers.append(dest)
+assert len(layers)==16
+sum16=np.zeros((N,2),np.float64)
+for file in layers:sum16+=wav(file)
+err=level(wav('mix/终混.wav')-sum16)
+print('16 faders vs PCM24, peak error',round(err,3),'dBFS')
+assert err < -123
+Path('edit/可编辑分轨.json').write_text(json.dumps(dict(sr=sr,samples=N,compared='mix/终混.wav',max_error_dbfs=float(err),layers=[str(f) for f in layers]),ensure_ascii=False,indent=2))

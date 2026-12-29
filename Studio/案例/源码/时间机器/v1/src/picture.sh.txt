@@ -1,0 +1,9 @@
+#!/bin/zsh
+set -euo pipefail
+mkdir -p edit qa build
+/bin/zsh src/build.sh
+clang++ -std=c++20 -O3 -Wno-deprecated-anon-enum-enum-conversion src/audit.cpp -o build/audit
+build/audit > qa/三维轨迹.csv 2> qa/轨迹检查.log
+build/film 3840 4 - range 0 18715 1 2>qa/渲染日志.txt | ffmpeg -n -hide_banner -nostdin -loglevel error -f rawvideo -pixel_format bgra -video_size 3840x2880 -framerate 60 -i pipe:0 -vf "scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=lanczos,format=yuv420p" -c:v hevc_videotoolbox -b:v 91M -g 90 -tag:v hvc1 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -an -video_track_timescale 60000 -movflags +faststart 'edit/时间机器·底片.mp4'
+ffprobe -v error -select_streams v -show_entries stream=width,height,r_frame_rate,nb_frames,pix_fmt,duration,codec_tag_string -of json 'edit/时间机器·底片.mp4' > qa/底片.json
+cat qa/轨迹检查.log qa/底片.json

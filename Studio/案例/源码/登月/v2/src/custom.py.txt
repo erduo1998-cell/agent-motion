@@ -1,0 +1,46 @@
+from pen import *
+from timebase import T,film_sample,demo_frame,leaf_frame,local
+# Hand drawn outlines stored as coverage fields. The same glyph edges drive pigment and light.
+def word(p,string,x,y,w,col=INK,a=1,h=None,align='c',**kw):
+ if a<.0003 or w<.1:return
+ path=Path(f'art/letters/composite/words/{string}.png')
+ if not path.is_file():path=Path(f'art/letters/extra/composite/words/{string}.png')
+ tx=p.load(str(path))
+ bx=x+w*(.5 if align=='l' else -.5 if align=='r' else 0)
+ p.img(tx,bx,y,w,h,mask=True,c=col,a=a,**kw)
+def letter(p,string,x,y,h,col=INK,a=1,**kw):
+ if a<.0003 or h<.1:return
+ tx=p.load(f'art/letters/composite/glyphs/{string}.png')
+ p.img(tx,x,y,h*tx.w/tx.h,h,mask=True,c=col,a=a,**kw)
+def still(p,name):
+ # A screen-filling excerpt. Keep the original moon visible at the left edge when the shot allows it.
+ t=p.tick/30;fr=film_sample(name,t)
+ ox=0
+ if name=='demo':
+  ox=136*swell(fr,3.05,4.22,6.02,8.73)-123*swell(fr,6.1,8.88,12.03,13.68)-91*swell(fr,13.03,14.25,17.91,19.28)
+ scale=1.+.04*ease(fr,22.5,24.99)
+ p.img(p.film(fr),800+ox,600,2133.333333*scale,1200*scale)
+def openingTitle(p,t):
+ # 108 bpm, one flick of blue on each syncopation. The shape stays still to read before folding.
+ if not (.21<t<2.91):return
+ e=ease(t,2.18,2.81)
+ orig=json.load(open('art/letters/headline.json'))['words']['AI口播动画']
+ w=1325;ratio=w/orig['box'][0]
+ for i,d in enumerate(orig['letters']):
+  cx=(d['cell_xywh'][0]+d['cell_xywh'][2]*.5)*ratio-.5*w
+  tm=[.543,.683,.821,.956,1.093,1.232][i]
+  u=pop(t,tm,tm+.414,.63)
+  if u<=.001:continue
+  kk=sm(t,tm,tm+.22)*(1-sm(e,.18,.78))
+  with p.group(800+cx*(.84+.16*u)*(1-.12*e),529+(1-u)*147-e*104,z=62*bump(t,tm+.26,.14),rx=59*(1-u)-56*e,ry=(1-u)*-30,rz=-5.5*(1-u),s=(.74+.26*u)*(1-.39*e),a=kk):
+   col=('#2C9CF9' if i<2 else '#13223F')
+   c2=('#3632E4' if i<2 else '#09142C')
+   letter(p,d['glyph'],0,6*(1-u)+2,ratio*1000,'#3864DF',.24)
+   letter(p,d['glyph'],0,0,ratio*1000,col,1.,to=c2,ang=63,shine=.165 if i<2 else .045,shx=1.8*sm(t,.26+i*.09,1.71+i*.06)-.4)
+def question(p,t,leave):
+ for i,c in enumerate('什么画面'):
+  tm=18.63+i*.098
+  e=pop(t,tm,tm+.538,.52)
+  with p.group(722+(i-1.5)*207,596+83*(1-e)-24*leave,rx=36*(1-e),a=sm(e,0.,.75)*(1-leave)):
+   letter(p,c,0,0,192,'#F7FBFF' if i<2 else '#71BCFF',to='#D9E5FF' if i<2 else '#4D76FF',ang=75)
+ v=pop(t,19.016,19.58,.53);p.txt('?',1244,592+77*(1-v)-24*leave,213,'#F6F8FF','eb',v*(1-leave),res=460)

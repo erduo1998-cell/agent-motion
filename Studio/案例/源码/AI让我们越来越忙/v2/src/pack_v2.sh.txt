@@ -1,0 +1,9 @@
+#!/bin/zsh
+set -euo pipefail
+cd "${0:A:h:h}"
+f='edit/AI让我们越来越忙·混音.m4a'
+if [[ ! -f "$f" ]]; then
+ ffmpeg -hide_banner -nostdin -n -v error -i 'mix/终混.wav' -ar 48000 -c:a aac -b:a 320k -ac 2 -movie_timescale 240000 -movflags +faststart "$f"
+fi
+if [[ 'mix/终混.wav' -nt "$f" ]]; then echo '请使用本版最新混音另起版本。'; exit 1; fi
+python3 src/assembly.py mux

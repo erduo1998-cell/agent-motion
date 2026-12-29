@@ -1,0 +1,118 @@
+#pragma once
+// Press and returning tickets. The die leaves ink at the mechanical limit of the stroke.
+void proof(M m,int k,float s){
+ int mark=k?ST_MINUS:ST_PLUS;
+ int action=k?ST_NONE:ST_WITH;
+ int tense=k?ST_NEW:ST_BEFORE;
+ float hit=k?12444.f/60.f:12320.f/60.f;
+ Mat signal=k?Mat(0xb3231b,.71,.013,PAPER,.206):Mat(0x017161,.74,.011,PAPER,.24);
+ float place=k?e5(205.744,206.519,s):e5(201.497,203.686,s);
+ M h=m*Rz((k?.012:-.015)+.018*settle(s,hit,13,31));
+ block(h,v(0,0,-.036),v(1.847,1.843,.061),vellum,.022);
+ for(float j:{-1.f,1.f}){
+  rect(h,0,.84*j,0,1.671,.011,redmark);
+  rect(h,.841*j,0,0,.01,1.681,redmark);
+  rect(h,0,.815*j,0,1.631,.005,redmark);
+ }
+ for(int i=-4;i<=4;i++){
+  disk(h,v(-.88,.175*i,0),.027,.014,night,rodID);
+  disk(h,v(.88,.175*i,0),.027,.014,night,rodID);
+ }
+ M ticker=h*T(-.403,.068,.021)*Rz(-.115+.133*place);
+ if(k || s>=203.889f) scoreTicket(ticker,.748);
+ rect(h,0,.632,.0,1.507,.296,k?redmark:tile,.007,.003);
+ txt(h,tense,0,.636,.009,.49,chalk);
+ txt(h,action,0,-.538,.013,1.029,navy);
+ float x=.402,y=.084;
+ border(h,v(x,y,.001),.733,.496,redmark,.011);
+ if(!k){
+  M flight=h*T(x,y,.012);
+  // A three dimensional enamel souvenir, from the two seconds of flying.
+  rect(flight,0,0,0,.701,.472,Mat(0x1f7986,.57,.0,PAPER,.431),.007);
+  for(int i=0;i<3;i++)rect(flight,-.095+i*.037,-.117+.07*i,.019,.39-.065*i,.009,ivory);
+  Air::plane(flight*T(.043,.013,.183)*Ry(-.376)*Rz(.134)*Rx(-.27)*S(.346),s);
+ }else{
+  for(int i=0;i<5;i++)for(int j:{-1,1})rect(h,x+.133*(i-2),y+.184*j,.009,.076,.026,adobe);
+  rect(h,x,y,.011,.297,.041,redmark);
+ }
+ // Moving designation under each ticket remains readable as the die passes.
+ if(s>=hit){
+  M stamp=h*T(.027,-.016,.378)*Rz(k?-.152:.148)*S(.958);
+  rect(stamp,0,0,0,1.519,.63,vellum,.042,.012);
+  border(stamp,Z*.026,1.47,.586,signal,.026);
+  border(stamp,Z*.028,1.379,.511,signal,.009);
+  txt(stamp,mark,.191,0,.039,.827,signal);
+  rect(stamp,-.41,0,.043,.292,.079,signal);
+  if(!k)rect(stamp,-.41,0,.043,.077,.294,signal);
+  for(int j=0;j<42;j++)rect(stamp,-.596+1.202*rnd(78*j),-.197+.395*rnd(77*j),.048,.007+.022*rnd(j),.003,paper);
+  witness(k?"MINUS_IMPRESS":"PLUS_IMPRESS",stamp,1.466);
+ }
+}
+void die(M m,int k,float s){
+ float hit=k?12444.f/60.f:12320.f/60.f;
+ if(s<hit-.641||s>hit+.656)return;
+ float slide=e5(hit-.637,hit-.137,s)*(1-e5(hit+.041,hit+.561,s));
+ float q=in(hit-.27,hit,s)*(1-out(hit,hit+.531,s));
+ float z=1.716*(1-q)+.488;
+ M h=m*T(.024,2.643*(1-slide),z)*Rz((k?-.152:.148)+.35*(1-slide));
+ Mat pad=k?vino:spruce;
+ block(h,-Z*.036,v(1.443,.566,.099),pad,.022);
+ block(h,Z*.036,v(1.566,.657,.099),wood(0x773e25),.028);
+ rect(h,0,0,.086,1.447,.568,brass,.041,.017);
+ rect(h,0,0,.117,1.416,.537,pad,.027,.012);
+ for(int i:{-1,1}){
+  disk(h,X*(.542*i)+Z*.172,.123,.126,brass);
+  disk(h,X*(.542*i)+Z*.236,.068,.254,steel);
+  pin(h,X*(.542*i)+Z*.363,.062);
+ }
+ rect(h,0,0,.262,1.261,.147,brass,.086,.026);
+ block(h,v(0,.996,.306),v(.166,2.367,.153),teal,.041);
+ rect(h,0,0,.405,.656,.406,pad,.048,.016);
+ txt(h,k?ST_MINUS:ST_PLUS,0,0,.431,.564,chalk);
+ witness(k?"MINUS_DIE":"PLUS_DIE",h,1.46);
+}
+void press(float s){
+ float feed=e5(205.764,206.472,s),both=e5(207.684,208.543,s);
+ float plate=e5(201.964,203.889,s),enter=e5(200.713,201.974,s);
+ float jig=.061*settle(s,12320.f/60)+.073*settle(s,12444.f/60);
+ M bench=Id;
+ block(bench,v(0,0,-.272),v(17,5,.309),wood(0x4b241e));
+ rect(bench,0,0,-.132,12,2.465,river,.127,.052);
+ for(int j:{-1,1}){
+  M rail=bench*T(0,j*1.092,0);
+  block(rail,O,v(12,.199,.14),brass,.029);
+  rect(rail,0,0,.069,12,.105,carbon,.022,.01);
+  for(int i=-19;i<=19;i++){
+   float x=.239*i-.239*frac(8.715*feed);
+   cyl(rail*T(x,0,.083),O,.061,.126,steel,rodID);
+  }
+ }
+ for(int j:{-1,1}){
+  M h=T(1.598*j,1.478,-.035);
+  cog(h,.352,.57*j+plate*3.54+feed*4.18,oldBrass,27);
+  cog(h*T(-j*.516,.09,.009),.224,-6.138*plate-feed*6.741,brass,18);
+  block(h*T(0,.337,.0),O,v(.259,.415,.064),steel,.03);
+  M n=T(1.869*j,-1.521,0);
+  reel(n*S(.979),-2.143*feed,brass);
+ }
+ float shift=-2.04*feed+1.013*both-.984*(1-enter);
+ for(int i=0;i<2;i++){
+  M m=T(shift+2.042*i,0,0);
+  if(i==0&&s<203.889f){
+   // The very same 80 point ticket is drawn back into the press.
+   M token=T(-.564*(1-plate)-.401*plate,.124-.05*plate,.76*(1-plate)+.021)*Rz(.102-.099*plate);
+   scoreTicket(token,.748+.548*(1-plate));
+  }
+  if(i==1||plate>.002)proof(m*T(0,-2.377*(1-plate),0),i,s);
+  die(m,i,s);
+ }
+ // Sight lines from the brass rails take the eye up to the descending stamp.
+ V aim=rail(s,{{200.60,v(-.571,.136,.762)},{201.842,v(-.557,.118,.63)},{203.523,v(-.131,.077,.156)},{204.328,v(.009,.027,.11)},{205.51,v(.022,-.052,.237)},{206.513,v(.009,-.054,.114)},{207.409,v(.006,-.061,.173)},{208.721,v(.03,-.152,0)},{209.39,v(-.094,-.182,0)}});
+ V eye=rail(s,{{200.6,v(-.792,-.121,2.769)},{201.85,v(-.146,-.433,3.014)},{203.54,v(.449,-.867,3.775)},{204.616,v(.217,-.491,3.684)},{205.343,v(-.317,-.389,3.531)},{206.59,v(-.178,-.488,3.686)},{207.43,v(.407,-.659,3.482)},{208.816,v(.081,-.359,5.49)},{209.358,v(-.364,-.114,5.726)}});
+ camera(eye+v(.01,.016,.981)*jig,aim+v(-.007,.517,.24)*jig,36,.011,0,-.063+.064*plate+.014*jig);
+ key(v(-1.449,2.459,3.598),v(.006,.17,0),0xffdaa7,1.535,31,3.31,1.503);
+ C.cone=.54;C.rim=rgb(0xffbd62)*1.79;C.rimDir=v(.971,.376,-.167);
+ C.ambient=rgb(0x95c5ed)*.168;C.vignette=.512;C.glow=.069;C.grain=.01;C.beam=.038;C.exposure=.875;C.dust=.349;C.place=.37;C.lower=.785;
+ C.bulb(0,v(.789,.263,1.317),0xf9ba6a,.686,.659);
+ C.bulb(1,v(-.817,.043,.882),0xa3d4ff,.582,.598);
+}

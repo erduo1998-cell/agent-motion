@@ -1,0 +1,33 @@
+from pathlib import Path
+import json,hashlib,numpy as np, soundfile as sf
+W=Path(__file__).resolve().parents[2]
+c=json.loads((W/'edit/v11/patch.json').read_text())
+p,q=W/'edit/voice.wav',W/'edit/v11/voice.wav'
+print('patch sha256',hashlib.sha256((W/'edit/v11/patch.json').read_bytes()).hexdigest())
+for f,k in [(p,'source_sha256'),(q,'result_sha256')]:
+ with f.open('rb') as fhd: h=hashlib.file_digest(fhd,'sha256').hexdigest()
+ print(f.name,k,h);assert h==c[k]
+ with sf.SoundFile(str(f)) as y:
+  print(y.frames,y.samplerate,y.channels,y.subtype);assert (y.frames,y.samplerate,y.channels,y.subtype)==(40348800,48000,1,'PCM_24')
+assert [(i['cue'],i['region_frames']) for i in c['patches']]==[(142,[8229,8251]),(152,[8888,8900])]
+with sf.SoundFile(str(p)) as a,sf.SoundFile(str(q)) as b:
+ idx=[];k=0
+ while k<a.frames:
+  v=a.read(480000,dtype='int32');w=b.read(480000,dtype='int32')
+  d=np.flatnonzero(v!=w)
+  if len(d):idx.append(d+k)
+  k+=len(v)
+ idx=np.concatenate(idx); print('all changed samples',len(idx))
+ inside=0
+ for r in c['patches']:
+  start,end=np.array(r['region_frames'])*1600;assert [start,end]==r['region_samples']
+  hits=idx[(idx>=start)&(idx<end)]; print('cue',r['cue'],'changed',len(hits),hits[0],hits[-1]);inside+=len(hits)
+  a.seek(start);v=a.read(end-start);b.seek(start);w=b.read(end-start)
+  def db(x):return np.round(20*np.log10(np.maximum(np.abs(x),1e-10)),2)
+  def rms(x):return np.mean(x**2)**.5
+  print('rms before / after',db(rms(v)),db(rms(w)),'peak',db(max(abs(w))),'max_sample_at',np.argmax(abs(w))/48000+start/48000)
+  for j in [start,end]:
+   b.seek(j-1);t=b.read(2);print('edge step in dBFS',db(t[1]-t[0]))
+  print('10ms peak RMS', max(db(rms(w[j:j+480])) for j in range(0,len(w)-479,480)))
+ print('outside changes',len(idx)-inside)
+ assert inside==len(idx)==54394

@@ -1,0 +1,109 @@
+// Local +Y follows the paddle handle. Its wide end is above the hand.
+// The same rigid transform locates wood, contact pads, thumb, and sleeve attachment.
+V gripWrist(M h,int side=1){return pt(h,v(side*.017,-.01,-.101));}
+void setWrist(Pose &p,int j,M actorRoot,V wrist,V bend){
+ p.carry[j]=2;
+ p.set(j,pt(simd_inverse(actorRoot),wrist),bend);
+}
+void closeFingers(M h,Mat skin,float side=1,float amount=1,float rad=.02){
+ // The palm stops just behind the wood. Three pads hook around the near edge.
+ float spread=1-amount;
+ float edge=rad+.024;
+ float radius=.022f;
+ ell(h,v(-.005*side,-.005,-rad-.045),v(.066,.06,.049),skin,faceID);
+ ell(h,v(.015*side,-.005,-.092),v(.065,.056,.035),skin,faceID);
+ for(int i=0;i<3;i++){
+  float y=.023-.033*i;
+  float bend=spread*(.798+.07*i);
+  V sidePt=v(-side*(edge+.007),y,-.032);
+  V middle=v(-side*(edge+.023*spread),y,.017-.023*bend);
+  V end=v(-side*(.003+.049*bend),y+.003+.003*i,rad+.019+.039*bend);
+  softly(h,sidePt,middle,radius,.020,skin,oliveID,.034);
+  ball(h,middle,.02,skin);
+  softly(h,middle,end,.020,.019,skin,oliveID,.036);
+  ell(h,end,v(.022,.018,.0195),skin);
+ }
+ V root=v(side*(edge+.003),.009,-.037);
+ V knuckle=v(side*(edge+.038*spread),.032,.012-.017*spread);
+ V tip=v(side*(.024+.057*spread),.005+.031*spread,rad+.028);
+ softly(h,root,knuckle,.028,.028,skin,oliveID,.046);
+ ball(h,knuckle,.029,skin);
+ softly(h,knuckle,tip,.024,.024,skin,oliveID,.04);
+ ball(h,tip,.023,skin);
+}
+void paddleInHand(M h,int color,bool freckled,float scale,float side=1){
+ witness("clasp",h,scale);
+ bat(h*S(scale),color);
+ closeFingers(h,toySkin(freckled),side,1,.014f*scale);
+}
+// A separate grip on the blade keeps its wooden handle free for the receiver.
+V edgeWrist(M rim){return pt(rim,v(-.047,.012,-.076));}
+void gripBlade(M rim,float release){
+ witness("bladeHand",rim,1-release);
+ Mat skin=toySkin(true);
+ ell(rim,v(-.033,.001,-.041),v(.055,.063,.039),skin,faceID);
+ for(int i=0;i<3;i++){
+  M ph=rim*T(-.028,.027-.028*i,-.024);
+  ell(ph*T(.034,0,-.008-.009*release)*Ry(.076),O,v(.067,.017,.019),skin);
+ }
+ ell(rim,v(-.027,0,-.006),v(.029,.057,.044),skin);
+ V thumb=v(.038-.038*release,.005+.016*release,.033+.016*release);
+ softly(rim,v(-.023,.025,.022),thumb,.024,.021,skin,oliveID,.044);
+ ball(rim,thumb,.021,skin);
+}
+void receiver(M frame,float reach,float close){
+ witness("takingHand",frame,close);
+ V wr=gripWrist(frame,1);
+ V from=wr+v(-.377,-.236,.683);
+ M sleeve=look(wr,from,Y)*Rz(-.21);
+ softly(sleeve,v(0,0,-.93),v(0,0,-.047),.097,.095,cloth(0x1c8689),limbID,.091);
+ cyl(sleeve*Rx(PI*.5),-Y*.054,.097,.087,cloth(0x11434c));
+ cyl(sleeve*Rx(PI*.5),-Y*.079,.098,.017,floss);
+ closeFingers(frame,toySkin(),1,close,.0205);
+}
+
+// Pencil and brush share a much smaller pinch. Y is the shaft, Z faces away
+// from the wrist, so changing the aim never slides the stick out of its fingers.
+V pinchWrist(M pin){return pt(pin,v(.009,-.009,-.103));}
+void pencilPinch(M pin, Mat skin){
+ ell(pin,v(.003,-.008,-.068),v(.065,.06,.045),skin,faceID);
+ ell(pin,v(-.02,-.023,-.049),v(.045,.044,.033),skin);
+ for(int i=0;i<3;i++){
+  V joint=v(-.034-.003*i,.019-.033*i,-.005);
+  V tip=v(-.017+.004*i,.027-.035*i,.018);
+  softly(pin,v(-.042,.025-.031*i,-.054),joint,.022,.02,skin,oliveID,.034);
+  softly(pin,joint,tip,.018,.018,skin,oliveID,.035);
+  ball(pin,joint,.021,skin);ball(pin,tip,.0176,skin);
+ }
+ softly(pin,v(.046,.003,-.056),v(.029,.005,.002),.026,.022,skin,oliveID,.043);
+ ell(pin,v(.028,.006,.005),v(.022,.027,.025),skin);
+}
+
+// A 15 cm pencil is scaled once for these toy hands. Its tip is the origin.
+// The wrist is derived from the shaft so the point can follow a line on paper.
+M writingHand(Pose &p,M root,V localTip,float turn=0){
+ V tip=pt(root,localTip);
+ V d=norm(vec(root,v(-.463,.804,.242+.115*turn)));
+ M pin=pointY(tip+d*.043f,tip+d*.168f,vec(root,v(.58,-.084,.945)));
+ setWrist(p,0,root,pinchWrist(pin),v(-.787,-.54,-.782));
+ return pin;
+}
+void writeLine(M pin,bool buddy,bool fountain){
+ witness("pencilPoint",pin*T(0,-.1055,0));
+ pencilPinch(pin,toySkin(buddy));
+ pencil(pin*T(0,-.1055,0)*S(1.52),fountain);
+}
+
+// The line appears immediately under the point in the paper's coordinate
+// space. The final rest never erases a mark or teleports the nib.
+V traceInk(M leaf,float q,float direction=1){
+ auto p=[=](float u){
+  float a=u*6.84*tau;
+  return v(direction*(-.035+.077*u+.00391*sinf(a)),.0006,.0079*cosf(a)+.002*sinf(31*u));
+ };
+ int n=119;
+ for(int i=0;i<n&&i<q*n;i++){
+  rod(leaf,p(float(i)/n),p(min((i+1.f)/n,q)),.00085,ink);
+ }
+ return pt(leaf,p(q));
+}

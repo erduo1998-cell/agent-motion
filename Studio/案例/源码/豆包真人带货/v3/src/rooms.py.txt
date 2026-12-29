@@ -1,0 +1,69 @@
+"""Ring out the actual players, then send the last voicing to short stereo returns."""
+from common import *
+# Each lead-out was heard in the voice edit. Seconds are relative to the original dry downbeat cut.
+bridges=[
+ (1.31,-32.1,'问完要先学什么，贝斯先收，右侧疑问声接住'),
+ (.71,-31.2,'复制成功留吉他泛音，接回同一首'),
+ (1.62,-31.9,'照片收拢，应用开启前让键盘和和弦交叠'),
+ (1.07,-33.2,'提示发出以后保留一声轻拨'),
+ (1.29,-32.7,'怪吓人的，观众接一句，纸面收读'),
+ (.76,-33.6,'打卡钟响，余韵在下一拍前退开'),
+ (1.45,-33.5,'高架的低频先进入，镜头接住铜管余音'),
+ (.71,-34.8,'让快门占住瞬态'),
+ (.88,-33.1,'色彩和弦托住换参考图'),
+ (.54,-35.8,'两支音乐在附件落下时换拍'),
+ (1.75,-32.3,'九张图收成一张，弦尾交给街道，留出观察银扣的时间'),
+ (1.50,-32.7,'回执退场，在提问前只保留电钢琴的尾音'),
+ (.99,-32.8,'试片过渡到拍摄指令'),
+ (.98,-33.1,'回执到面部特写，切分尾声接下段'),
+ (.67,-33.8,'从动作因果交到手机'),
+ (1.43,-32.0,'手机接手后只听邀请，原片放映前收完'),
+ (.045,-52.0,'最后一次亮起，片尾保留完整衰减')]
+def unit(x):return x/max(1e-10,float(x.std()))
+def ripple(x,sec,index,lo=152,hi=8400):
+ r=np.random.default_rng(291+index)
+ n=s(sec);u=np.arange(n)/S
+ ret=[]
+ for channel in [0,1]:
+  h=r.normal(size=n).astype('f')*np.minimum(1,np.maximum(0,u-.023)*24)*np.exp(-6.26*u/sec)
+  h=clean(h,lo,hi);h/=np.linalg.norm(h)+1e-9
+  for dt,k in [(.0219,.23),(.0432,.17),(.083,-.08),(.124,.08)]:h[min(n-1,s(dt+.0062*channel))]+=k
+  ret.append(signal.oaconvolve(.73*x[:,channel]+.27*x[:,1-channel],h))
+ return np.column_stack(ret).astype('f')
+def exits(tracks,source,start,end,index,attack,release,shape,bpm):
+ tail,target,why=bridges[index]
+ length=end-start;w=round(length*S);right=s(tail)
+ if index==16:
+  fade(source,attack,.85)
+  return source,dict(reason=why,after_s=0,ringout_from=round(end-.85,3))
+ chord=np.zeros_like(source)
+ # Recover the last actual unattenuated guitar/key/counterline, without a new drum or bass hit.
+ low=np.zeros_like(source)
+ for lane,tr in tracks.items():
+  if lane in ('kit','bass','tops'):low+=tr
+  else:chord+=tr
+ beat=60/bpm
+ ramp=min(.73,max(.41,1.18*beat))
+ dry=np.zeros((len(source)+right,2),'f')
+ attack_drum=max(.045,attack)
+ stem=low*curves(low,[(0,0),(length-ramp*1.44,0),(length-ramp*.64,-2.4),(length-.038,-15),(length,-49)])[:,None]
+ dry[:w]+=fade(stem,attack_drum,.14)
+ # Don't let the old collective fader choke the treble on the last half beat.
+ lift=np.minimum(11.,np.maximum(0.,-env(chord,shape)-11.))
+ bright=chord*db(lift*np.clip(np.linspace(0,length,w)-(length-ramp),0,ramp)/ramp)[:,None]
+ dry[:w]+=fade(bright,max(attack,.077),.184)
+ # Feed two different acoustic spaces. Close reflections define the last note, the return dies in the pause.
+ pad=s(min(1.26,length))
+ sent=fade(clean(bright[-pad:],148,6820),.23,.032)
+ if float(sent.std())<.001:sent=fade(clean(source[-pad:],190,2950),.23,.045)
+ wet=ripple(sent,tail*1.17+.83,index,166,5780)[:pad+right]
+ wet=clean(wet,157,6240)
+ for n,gain in [(1,.38),(2,.17)]:
+  off=s(.5*beat*n)
+  if off<right: wet[off:off+pad]+=sent[:,::-1]*gain if n==1 else sent*gain
+ # Use the heard tail as the reference, limit contrast to dry and allow it to decay naturally.
+ ref=float(wet[pad:pad+s(.22)].std());mx=float(wet[:pad].std())
+ gain=min(db(target)/(ref+1e-8),db(-30.2)/(mx+1e-8))
+ wet=fade(wet*gain,.31,min(tail*.72,.78));dry[w-pad:]+=wet
+ return dry,dict(reason=why,after_s=tail,ringout_from=round(end-ramp*1.44,3),drum_fall=round(ramp*1.44,4),room_return_db=round(float(lvl(wet[pad:pad+s(.22)].std())),2),release_end=round(end+tail,3))
+

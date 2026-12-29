@@ -1,0 +1,45 @@
+"""《今天下午干嘛去？》V1  60 fps / 48000 Hz / 每帧800个采样。"""
+from pathlib import Path
+import json,csv
+ROOT=Path(__file__).resolve().parents[1]
+FPS=60
+SR=48000
+DUR=213
+N=FPS*DUR
+# 源完整句后的气口，新增秒数
+GAPS=[(29.968,1.),(36.518,1.),(76.641,8.5),(95.916,1.5),(145.440,.6),(156.150,.9),(192.950,.8)]
+def timeline(t):return round(t+sum(add for cut,add in GAPS if t>=cut),6)
+def src(t):
+ for cut,add in GAPS:
+  if t<cut:break
+  if t<cut+add:return cut
+  t-=add
+ return t
+def rows():
+ with (ROOT/'source/角色切点.csv').open(encoding='utf-8-sig') as fh:
+  for i,r in enumerate(list(csv.reader(fh))[1:],1):
+   a,b=[int(n)/SR for n in r[-2:]]
+   yield dict(id=i,role=r[1],line=r[4],src=[a,b],start=timeline(a),end=timeline(b),frames=[round(timeline(t)*FPS) for t in (a,b)])
+if __name__=='__main__':
+ import numpy as np,soundfile as sf,subprocess as sp
+ x,sr=sf.read(ROOT/'source/02-播客版.wav')
+ assert sr==SR
+ y=np.zeros(SR*DUR)
+ segs=[]
+ d=i=0
+ for stop,add in GAPS+[(len(x)/sr,0.)]:
+  j=round(stop*sr); assert not add or abs(x[j-1200:j+1200]).max()<.00002
+  y[i+d:j+d]=x[i:j]
+  segs.append(dict(source=[i,j],film=[i+d,j+d],after=round(add*sr),speed=1))
+  i=j;d+=round(add*sr)
+ rr=list(rows())
+ assert all(int(a['id'])==i+1 for i,a in enumerate(rr)) and len(rr)==71
+ for p in rr:
+  a,b=(round(s*SR) for s in p['src'])
+  assert np.array_equal(y[round(p['start']*sr):round(p['end']*sr)],x[a:b])
+ sf.write(ROOT/'mix/voice.wav',y,sr,subtype='PCM_24')
+
+ (ROOT/'edit/时间映射.json').write_text(json.dumps(dict(fps=FPS,frames=N,sr=SR,samples=len(y),gaps=GAPS,origin='02-播客版.wav',segments=segs),indent=2,ensure_ascii=False))
+ (ROOT/'edit/实声.json').write_text(json.dumps(rr,indent=2,ensure_ascii=False))
+ (ROOT/'edit/实声.tsv').write_text('\n'.join(f"{p['id']:2} {p['start']:7.3f} {p['end']:7.3f} {p['role']} {p['line']}" for p in rr))
+ print('已按采样逐句核对',len(rr),'句',len(y),'samples',N,'frames')

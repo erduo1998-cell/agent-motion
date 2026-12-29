@@ -1,0 +1,114 @@
+"""时钟是从 0 起的成片帧。预览、剪辑片段和双版共享本模块。"""
+from design import *
+from timing import write
+import argparse,bisect,importlib,subprocess as sp
+# chapter, source second, program function
+BANDS=[
+('一眼看出不对',0,'first.hook'),('白猫六秒钟',18.48,'first.proof_photo'),('需要学什么',27.66,'first.load'),
+('换个问法',37.18,'options.exchange'),('完整放映',40.35,'options.screen'),('你选哪条',40.351,'options.choose'),
+('填空变选择',51.44,'options.switch'),('朋友的两条片子',62.62,'options.friends'),
+('措辞',74.02,'chat.talk'),('原话',95.36,'chat.origin'),('小金鱼',106.20,'chat.result'),
+('窗外小镇',119.17,'reference.window'),('随便',131.43,'reference.anything'),('照片给了谁',138.996,'reference.people'),
+('要的是质感',148.73,'reference.mood'),('说感受',168.09,'reference.send'),('猫眼',181.04,'reference.second'),
+('没有参考',188.62,'audition.nothing'),('试镜的要求',202.40,'audition.direction'),('五种拍法',214.67,'audition.options'),
+('想看第三条',230.35,'audition.third'),('风暴',240.04,'twist.surge'),('意外',253.05,'twist.achoo'),
+('凭空想象',261.22,'twist.imagine'),('自己创造C',270.80,'twist.third'),('见过才会想',279.75,'end.new'),
+('回到开头',293.70,'end.ask'),('我也不知道',306.34,'end.answer'),('从这一刻开始',313.38,'end.begin')]
+START=[tick(row[1]) for row in BANDS]+[N]
+assert all(a<b for a,b in zip(START,START[1:]))
+def index(f):return min(len(BANDS)-1,max(0,bisect.bisect_right(START,f)-1))
+def describe():
+ doc={'fps':F,'frames':N,'parts':[dict(name=row[0],first=START[i],end=START[i+1],frames=START[i+1]-START[i],time=START[i]/F,script=row[2],file='render/%02d.mp4'%i) for i,row in enumerate(BANDS)]}
+ write('edit/镜头表.json',doc);return doc
+@lru_cache(None)
+def getfn(i):
+ a,b=BANDS[i][2].split('.')
+ return getattr(importlib.import_module(a),b)
+def draw(p,f,mb=1):
+ i=index(f);fn=getfn(i);tt=f/F
+ p.f=f;p.ft=tt
+ if i==4:mb=1
+ if mb>1:
+  fast=any(a<=tt<=b for a,b in FAST)
+  mb=mb if fast else 1
+ for j in range(mb):
+  a=max(START[i]/F,min((START[i+1]-.01)/F,tt+(.5+j-mb/2)*.50/mb/F))
+  p.begin(a);p.v=position(a)
+  fn(p,p.v)
+  assert p.n>0 and .1<p.focal<1e5
+  frame=p.flush(j,mb)
+ return frame
+FAST=[(.08,1.7),(1.9,3.45),(5.18,6.71),(7.28,9.71),(11.25,12.77),(13.42,14.43),(15.45,18.68),(19.72,21.17),(22.06,26.57),(27.25,28.55),(30.61,35.1),(36.91,40.96)]
+FAST+=[(52.95,53.91),(54.15,55.92),(58.,59.64),(63.77,65.28),(65.49,66.88),(67.90,69.22),(70.31,71.55),(72.16,73.21),(73.6,75.41)]
+FAST+=[(shift(a),shift(b)) for a,b in [(64.04,65.32),(66.94,68.1),(68.89,70.1),(71.01,72.17),(74.08,74.94),(75.83,76.54),(77.42,79.08),(79.55,81.89),(83.38,83.93),(85.44,87.14),(87.95,88.4),(90.34,92.63),(95.51,96.93),(96.99,98.51),(105.98,107.36),(112.21,115.27),(117.54,118.61)]]
+FAST+=[(shift(a),shift(b)) for a,b in [(119.17,120.59),(121.09,122.81),(131.44,133.32),(135.88,136.94),(139.09,140.97),(141.03,143.61),(144.42,146.58),(147.30,148.94),(150.62,153.28),(154.16,155.54),(156.92,157.81),(161.14,162.51),(163.11,164.32),(165.75,166.85),(167.34,168.64),(169.22,169.63),(170.81,171.22),(172.74,173.27),(174.03,175.17),(176.57,178.10),(179.47,181.03)]]
+FAST+=[(shift(a),shift(b)) for a,b in [(188.78,190.52),(190.58,192.18),(193.64,195.19),(197.38,198.75),(199.58,200.84),(201.61,203.58),(204.41,205.99),(208.44,209.94),(210.48,213.24),(213.71,216.81),(217.09,219.71),(220.11,220.57),(221.19,221.67),(222.27,222.74),(223.44,223.93),(224.59,225.64),(226.36,228.59),(229.39,230.61),(232.87,234.87),(236.21,236.85),(237.43,239.4)]]
+FAST+=[(shift(a),shift(b)) for a,b in [(240.04,241.23),(253.07,253.736),(255.86,256.22),(261.25,265.34),(265.52,266.42),(267.27,268.36),(269.86,271.94),(272.02,273.67),(273.8,275.41),(275.49,278.75),(278.93,279.36)]]
+FAST+=[(shift(a),shift(b)) for a,b in [(279.88,281.01),(281.398,285.04),(285.09,286.21),(287.91,289.94),(290.61,294.45),(295.42,297.53),(297.84,298.37),(301.82,302.34),(302.43,303.63),(306.35,307.82),(308.26,309.11),(309.82,312.12),(313.51,314.87),(315.38,317.06),(318.78,320.58),(323.58,326.92)]]
+def render(p,start,end,to,mb=1,final=False):
+ width=p.w;height=p.h
+ tm=to.replace('.mp4','.render.mp4')
+ vf='scale=in_range=full:out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p'
+ cmd=['ffmpeg','-v','error','-nostdin','-y','-f','rawvideo','-video_size',f'{width}x{height}','-pix_fmt','rgba','-r',str(F),'-i','pipe:0','-an','-vf',vf,'-c:v','libx264','-preset','veryfast' if not final else 'fast','-crf','15' if not final else '12.4','-threads','10','-g','120','-keyint_min','15','-x264-params','aq-mode=3:aq-strength=0.8:deblock=-1,-1','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv','-video_track_timescale','60000',tm]
+ proc=sp.Popen(cmd,stdin=sp.PIPE)
+ tr=time.monotonic()
+ try:
+  for j,f in enumerate(range(start,end)):
+   frame=draw(p,f,mb)
+   proc.stdin.write(frame.data)
+   if j%180==179:print(f'{to} {j+1}/{end-start} {(j+1)/(time.monotonic()-tr):.2f} fps',flush=True)
+ finally:
+  proc.stdin.close();ret=proc.wait()
+ assert not ret
+ cnt=int(sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=nb_frames','-of','csv=p=0',tm]));assert cnt==end-start,(cnt,start,end)
+ os.replace(tm,to)
+ print(to,cnt,'frames',round(time.monotonic()-tr,2),'s',flush=True)
+def main():
+ q=argparse.ArgumentParser()
+ q.add_argument('--width',type=int,default=1200)
+ q.add_argument('--sheet',type=float,nargs='+')
+ q.add_argument('--layer',action='store_true')
+ q.add_argument('--src',action='store_true')
+ q.add_argument('--name',default='test');q.add_argument('--cols',type=int,default=3);q.add_argument('--size',type=int,default=476)
+ q.add_argument('--movie',nargs=2,type=float);q.add_argument('--part',type=int,nargs='+')
+ q.add_argument('--mb',type=int,default=1)
+ q.add_argument('--final',action='store_true');q.add_argument('--overwrite',action='store_true')
+ q.add_argument('--list',action='store_true')
+ args=q.parse_args();doc=describe()
+ if args.list:
+  for i,j in enumerate(doc['parts']):print(i,j['name'],j['time'],j['frames'])
+  return
+ width=3840 if args.final else args.width
+ if args.final:args.mb=max(3,args.mb)
+ assert width%8==0
+ p=Pen(width,width*3//4)
+ def fs(k):return max(0,min(N-1,tick(k) if args.src else round(k*F)))
+ if args.sheet:
+  cols=min(len(args.sheet),args.cols)
+  w=args.size;h=w*3//4
+  page=Image.new('RGB',((w+3)*cols,(h+25)*math.ceil(len(args.sheet)/cols)),'#151919')
+  d=ImageDraw.Draw(page)
+  if args.layer:
+   from label import Captions
+   caps=Captions(p.w,p.h,N)
+  for j,t in enumerate(args.sheet):
+   f=fs(t)
+   frame=draw(p,f,args.mb)
+   if args.layer:frame=caps.burn(frame,f)
+   im=Image.fromarray(frame).convert('RGB')
+   if len(args.sheet)==1:im.save('review/'+args.name+'.png')
+   im=im.resize((w,h),Image.Resampling.LANCZOS)
+   x=j%cols*(w+3);y=j//cols*(h+25);page.paste(im,(x,y))
+   d.text((x+5,y+h+3),f'{f/F:07.3f}  /  {f:05d}',fill='#EAC47D',font_size=14)
+  page.save('review/'+args.name+'.jpg',quality=96,subsampling=0)
+ elif args.movie:
+  a,b=map(fs,args.movie);render(p,a,b,'review/'+args.name+'.mp4',args.mb)
+ else:
+  for i in (args.part or range(len(BANDS))):
+   j=doc['parts'][i];f=j['file']
+   if not args.final:f='build/%02d.mp4'%i
+   if Path(f).exists() and not args.overwrite:continue
+   render(p,j['first'],j['end'],f,args.mb,args.final)
+   p.purge()
+ p.purge()
+if __name__=='__main__':main()

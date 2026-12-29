@@ -1,0 +1,28 @@
+import sys,os,subprocess as sp, time, pathlib,math
+from cut import *
+from pathlib import Path
+bounds=[0,232,468,777,953,1231,1544,1830,2180,2407,2795,3176,3545,3741,3966,4346,4620,4985,5311,5672,5975,6120]
+def shot(t):
+ if t<39.6975:return intro(t)
+ if t<64.328:return ui1(t)
+ if t<132.321:return photo(t)
+ if t<181.0725:return board(t)
+ if t<214.03375:return motion(t)
+ return finale(t)
+def run(i):
+ aa,bb=bounds[i:i+2];T=time.time();name=f'edit/c{i:02d}.mp4'
+ cmd=f'ffmpeg -nostdin -v error -y -f rawvideo -pix_fmt bgr24 -s {W}x{H} -r 24 -i - -filter_threads 2 -vf scale=out_color_matrix=bt709:flags=fast_bilinear,format=yuv420p -c:v libx264 -threads 4 -preset veryfast -crf 14 -g 48 -colorspace bt709 -color_trc bt709 -color_primaries bt709 -an'.split()+[name]
+ proc=sp.Popen(cmd,stdin=sp.PIPE)
+ try:
+  for n in range(aa,bb):
+   x=shot(n/24)
+   proc.stdin.write(memoryview(x))
+ finally:proc.stdin.close()
+ assert proc.wait()==0
+ print('完成',name,bb-aa,'frames',round(time.time()-T,2),'s',flush=True)
+if __name__=='__main__':
+ from concurrent.futures import ThreadPoolExecutor
+ def process(q):
+  sp.run([sys.executable,'-c',f'from render import run; run({q})'],env=dict(os.environ,PYTHONPATH='src'),check=True)
+ with ThreadPoolExecutor(max_workers=3) as pool:list(pool.map(process,map(int,sys.argv[1:])))
+

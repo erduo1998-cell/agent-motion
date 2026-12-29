@@ -1,0 +1,478 @@
+from stage import *
+L='c5d7ff'
+def intro(t):
+ a=Art(0)
+ if t<3.7:
+  # Open on actual skin and wind, then split to the three locations
+  q=e(t,1.25,2.02)
+  a.pic(frame(6,11.34+t*.88),720,540,1440-q*958,1080,z=1.03+.04*t,v=.375+.105*q)
+  if q:
+   for j,num,ph in [(-1,4,.3),(1,0,5.75)]:
+    a.pic(frame(num,t+ph),720+j*(969-q*485),540,476,1080,u=.5)
+  a.floor()
+ elif t<6:
+  a.pic(frame(6,t-3.7),720,540,1440,1080,v=.79-.48*e(t,3.90,4.68),z=1.03)
+  a.floor()
+ elif t<9.5:
+  q=e(t,6,6.67)
+  a.pic(frame(6,5.4+t-6),mix(720,1116,q),540,mix(1440,648,q),1080,v=.395+.10*q)
+  a.txt('豆包工作',71,215,43,WHITE,'cn','l',q,4)
+  a.line(70,274,70+653*q,274,'61718a',1)
+  a.txt('FASHION  IN  MOTION',724,223,17,SKY,'m','r',q,1)
+  a.wordmark(400,476,218,t-6.87)
+  a.txt('服装带货视频',71,684,73,WHITE,'song','l',out(t,7.74,8.28),8)
+  a.floor()
+ elif t<15:
+  k=frame(3,3.03+t-9.5)
+  a.pic(k,418,475,585,815,r=9,z=1.045,v=.405,drop=True)
+  a.bracket(418,475,611,840,ICE,28,2)
+  a.txt('拍一条广告，需要会',788,217,38,GRAY,'reg','l',out(t,9.54,10.33))
+  for i,(s,inpt) in enumerate(zip(['摄影','布光','审美'],[11.23,12.16,13.23])):
+   q=out(t,inpt,inpt+.48)
+   a.txt(s,790+60*(1-q),361+181*i,112,WHITE,'song','l',q)
+   a.txt('?',1198,361+181*i,129,SKY,'i','c',q)
+   a.line(790,451+181*i,790+492*q,451+181*i,'415575')
+ elif t<16.25:
+  q=out(t,15,15.37)
+  a=Art(2)
+  a.txt('完全不需要',720,478,186+round(18*(1-q)),WHITE,'song','c',1,5)
+  a.bracket(720,482,1172,323,SKY,36,3)
+ elif t<19.5:
+  for j,num in enumerate([0,6,4]):
+   q=out(t,16.247+.08*j,16.98+.08*j)
+   w=[351,465,351][j];x=[274,720,1166][j]
+   a.pic(frame(num,t-16.23+[.22,5.19,.0][j]),x,487+200*(1-q),w,804 if j==1 else 622,r=10,o=q,drop=True)
+  a.floor()
+ elif t<25.77:
+  q=e(t,20.9,22.53);r=e(t,22.62,23.48)
+  x=720-403*q-230*r
+  a.pic('product',x,485,620-225*q,r=12,drop=True,o=1-r)
+  if q:
+   a.pic('model',720-100*r,485,368+64*r,r=10,o=q*(1-r),drop=True)
+   a.pic(frame(6,max(0,t-22.18)),1123-403*r,485,385+r*580,685+r*230,r=10,o=q,z=1.0,v=.43,drop=True)
+  if r>.8:a.bracket(720,485,1000,942,SKY,30,2)
+ elif t<32.37:
+  a.tag('01 — 03','提示词')
+  for i,(k,title,bl) in enumerate([('model','人物和场景','01'),('g3','分镜选片','02'),('f09','动作与运镜','03')]):
+   q=out(t,25.77+.19*i,26.5+.19*i);u=e(t,28.54+i*.28,29.08+i*.28)
+   x=280+440*i;y=458+130*(1-q)-u*19
+   a.pic(k,x,y,398,515,r=8,o=q,z=1.04+.025*math.sin(t+i),v=.36,drop=True)
+   a.txt(bl,x-195,y+317,45,SKY,'m','l',q)
+   a.txt(title,x+193,y+315,44,WHITE,'cn','r',q)
+   a.box(x-195,y+370,max(.5,u*390),4,B)
+  q=out(t,30.55,31.31)
+  if q:
+   a.box(605,844,230,66,B,33,q)
+   a.txt('复制粘贴',720,877,32,WHITE,'cn','c',q,2)
+ elif t<36.6:
+  a.pic('f07',1005,485,641,852,r=7,z=1.01+.018*(t-32.37),v=.42,drop=True)
+  a.txt('一套公式',90,224,91,WHITE,'song','l',out(t,32.38,33.15))
+  for j,(s,b) in enumerate([('拍谁','01'),('在哪拍','02'),('怎么拍','03')]):
+   y=421+145*j;q=out(t,34.12+.29*j,34.83+.29*j)
+   a.txt(b,90,y,25,SKY,'m','l',q)
+   a.txt(s,184,y,58,WHITE,'cn','l',q,4);a.line(90,y+70,90+485*q,y+70,'536482')
+ else:
+  sh=(t-36.6)*130
+  for j,k in enumerate([6,4,1,0,3]):
+   x=27+j*399-sh
+   if x<-205 or x>1650:continue
+   a.pic(frame(k,1.5+t-36.6),x,484,386,777,r=6)
+  a.floor()
+ return a.a
+
+def ui1(t):
+ a=Art(0)
+ if t<43.45:
+  k=404 if t<41.28 else 404.6 if t<42.47 else 405.1 if t<42.57 else 405.6
+  q=e(t,40.67,41.62)*(1-e(t,42.99,43.45))
+  a.focus(k,(1370,450,2222,1015),q,920,720,492,edge=False)
+ elif t<51.28:
+  # Menu captured in the previous desktop recording. Only show actual items.
+  q=e(t,43.79,44.62)*(1-e(t,50.76,51.28))
+  a.desk(406,.72*q)
+  if q:
+   w=mix(250,626,q);x=mix(1100,720,q);y=mix(710,502,q)
+   a.pic('menu',x,y,w,box=(1857,810,2408,1560),r=18,o=q,drop=True)
+   v=e(t,45.46,46.25)*(1-e(t,50.1,50.76))
+   if v:
+    yy=mix(387,459,v);ww=mix(615,1112,v)
+    a.box(x-ww/2-2,yy-ww*38/536-2,ww+4,ww*76/536+4,'648ef1',21,v)
+    a.pic('menu',x,yy,ww,box=(1864,1046,2400,1122),r=20)
+ elif t<55.45:
+  q=e(t,51.31,52.01);ex=e(t,54.77,55.45)
+  a.desk(406,.85*q)
+  for i,(k,txt) in enumerate([('product','产品图'),('scene','摄影参考图')]):
+   u=out(t,51.69+1.36*i,52.49+1.36*i)
+   x=451+545*i;y=453+(1-u)*112
+   a.pic(k,x,y,458,572,r=10,v=.42,o=u,drop=True)
+   a.txt(txt,x,y+345,43,WHITE,'cn','c',u)
+  if ex:a.fade(bg(0),ex)
+ elif t<58.36:
+  q=out(t,55.45,55.98)
+  a.pic('scene',959,478,467,830,r=6,o=q,drop=True)
+  a.txt('摄影参考',109,305,87,WHITE,'song','l',q)
+  for i,s in enumerate(['城市高架下','黄昏，巴士驶过','冷色阴影，硬闪']):
+   v=out(t,55.82+.28*i,56.46+.28*i);a.txt(s,115,461+89*i,44,ICE,'reg','l',v)
+  a.bracket(959,478,502,866,SKY,23)
+ elif t<61.46:
+  k=422 if t<60 else 427 if t<60.23 else 428 if t<60.38 else 428.2 if t<60.52 else 429
+  if t<60.38:a.focus(k,(775,1461,2814,1889),e(t,58.36,58.9),1260,720,493,'第一组提示词','人物与场景')
+  else:a.focus(k,(1512,130,2786,455),e(t,60.39,60.89)*(1-e(t,61.08,61.46)),1120)
+ elif t<64.33:
+  a.desk(208,.62*e(t,61.59,62.01))
+  for i,k in enumerate(['model','place']):
+   q=e(t,61.55+i*1.22,62.21+i*1.22)
+   x=mix([432,1142][i],448+554*i,q);y=mix([225,480][i],459,q)
+   w=mix([176,298][i],[525,405][i],q)
+   a.pic(k,x,y,w,r=9,o=q,drop=True)
+   a.txt(['模特白底图','场景图'][i],x,861,36,WHITE,'cn','c',q)
+ return a.a
+
+
+def photo(t):
+ a=Art(0)
+ if t<70.12:
+  a.tag('01   /   PROMPT','摄影参考图的生图原词')
+  q=e(t,64.49,65.5);g=e(t,66.15,69.78)
+  a.pic('scene',300,508,428,743,r=7,z=1+g*.09,drop=True)
+  a.box(555,140,822,745,'10141f',16)
+  import textwrap
+  lines=[]
+  for piece in P('art/scene.txt').read_text().strip().split('\n\n'):
+   lines+=textwrap.wrap(piece,26,break_long_words=True)+['']
+  for j,ln in enumerate(lines):
+   y=201+j*46-g*(len(lines)*46-671)
+   if 162<y<863:
+    strength=lim((y-163)/69)*lim((863-y)/66)
+    a.txt(ln,595,y,28,ICE if j<10 else WHITE,'reg','l',strength*q,maxw=737)
+  a.box(1354,190+g*491,5,139,'7096e8',2,q)
+ elif t<76.23:
+  a=Art(1)
+  a.tag('01   /   FORMULA','摄影风格',True)
+  a.txt('一张图，拆成三个问题',76,212,65,BLACK,'song','l',out(t,70.15,70.8))
+  for i,(k,head,sub) in enumerate([('f07','拍谁','短发，墨镜'),('place','在哪拍','黄昏的高架桥下'),('f02','怎么拍','广角，硬闪')]):
+   x=274+446*i;q=out(t,70.28+i*.14,71.27+i*.14);o=out(t,[72.1,73.18,74.64][i],[72.62,73.76,75.24][i])
+   a.pic(k,x,506+(1-q)*130,412,395,r=7,v=[.435,.38,.3][i],z=[1.03,1.0,1.52][i]+.045*o,o=q)
+   a.txt('0'+str(i+1),x-203,776,32,B,'m','l',q)
+   a.txt(head,x-124,774,54,BLACK,'cn','l',o)
+   a.txt(sub,x-125,866,33,'475161','reg','l',o)
+ elif t<81.28:
+  a=Art(1); a.pic('product',380,488,617,r=12,drop=True)
+  a.txt('这套西装，谁会穿？',767,274,57,BLACK,'song','l',out(t,76.27,77.1))
+  a.line(765,360,765+554*e(t,77.19,77.94),360,'818ba0')
+  q=out(t,78.72,79.57)
+  a.txt('09',802,522,196,BLACK,'cond','l',q)
+  a.txt('00',1038,522,196,BLACK,'cond','l',q)
+  for j in [486,548]:a.dot(1004,j,12,B if t>78.98 else 'e6eaf1')
+  a.txt('上班打卡',768,715,66,B,'cn','l',out(t,79.63,80.15),6)
+ elif t<84.64:
+  a.pic(frame(6,.85+(t-81.28)*.54),720,540,1440,1080,v=.27+.039*e(t,81.4,84.6))
+  q=out(t,82.34,82.89)
+  a.box(0,562,1440,288,'091021',0,.44*q)
+  a.txt('收购这家公司',720,706+48*(1-q),129,WHITE,'song','c',q,5)
+  a.floor()
+ elif t<90.82:
+  q=e(t,86.92,87.59);s=e(t,88.17,89.32)
+  a.pic('f03' if t<87.47 else 'f02',926+100*s,464,705-207*s,831,r=6,z=1.89-.13*q-.76*s,v=.235+.23*s,drop=True)
+  a.txt('人物',80,211,31,SKY,'reg',track=4)
+  a.txt('利落短发',78,331,84,WHITE,'song','l',out(t,84.8,85.52))
+  a.txt('深色墨镜',78,461,84,WHITE,'song','l',q)
+  a.line(80,561,80+468*s,561,'626e84')
+  a.txt('环境',80,643,31,SKY,'reg','l',s,4)
+  a.txt('黄昏的高架桥下',78,760,74,WHITE,'song','l',s)
+ elif t<95.68:
+  a.tag('01   /   PROMPT','摄影参考图的生图原词 · 节选')
+  a.pic('scene',1111,521,458,779,r=6,z=1+.1*e(t,90.85,95.68))
+  a.txt('怎么拍？',82,226,83,WHITE,'song','l',out(t,90.85,91.5))
+  for i,txt in enumerate(['90 年代独立时装杂志的黄昏快照，','低照度，环境比人物受光面明显更暗，','冷蓝深影、微暖高光、强反差，','细密彩色负片颗粒。','局部硬闪只擦亮朝光的皮肤和衣料边缘，','暗面保留深黑，亮点略微晕开。']):
+   y=391+i*76
+   if i==0:a.box(71,y-34,589*e(t,92.68,93.51)+1,67,B,4)
+   a.txt(txt,85,y,37,WHITE if i==0 else ICE,'reg','l',out(t,91.38+i*.05,92.09+i*.05),maxw=752)
+ elif t<100.3:
+  a.pic('f02',450,474,660,850,r=7,v=.44,z=1.32-.32*e(t,96.65,98.76),drop=True)
+  a.txt('FUJIFILM',860,214,34,SKY,'m',track=2)
+  a.txt('X-T5',852,342,159,WHITE,'b','l',out(t,95.87,96.38))
+  q=out(t,97,97.65)
+  a.txt('28',850,555,170,WHITE,'b','l',q)
+  a.txt('mm',1077,587,69,WHITE,'i','l',q)
+  a.txt('广角',1213,591,50,SKY,'cn','l',q)
+  a.line(862,688,862+449*q,688,'61748c')
+  a.txt('闪光灯',854,792,86,WHITE,'song','l',out(t,98.58,99.31))
+ elif t<108.68:
+  # A single photograph stays under the crop all the way from a tight shot to a long shot.
+  q=e(t,100.35,102.86);r=e(t,103.66,106.68)
+  x=716-289*r; y=465; w=755+410*q-663*r;h=856
+  z=1+1.91*q*(1-r)
+  a.pic('f02',x,y,w,h,z=z,u=.466,v=.25+.25*r,r=8,drop=True)
+  a.bracket(x,y,w+28,h+28,SKY,25)
+  if r>.05:
+   a.pic('f02',1047,469,578,501,z=1.74,u=.14,v=.389,r=4,o=r)
+   a.txt('28 mm',761,144,62,WHITE,'i','l',r)
+   a.txt('人离得近，街道还在',761,810,43,WHITE,'cn','l',r)
+   if r>.9:
+    a.bracket(274,373,170,194,WHITE,15)
+    a.line(359,382,742,382,SKY,2);a.dot(742,382,5,SKY)
+ elif t<116.45:
+  a.pic('f02',401,480,478,850,r=5,drop=True)
+  a.txt('硬闪',743,174,81,WHITE,'song')
+  a.txt('FLASH',1326,181,24,SKY,'m','r',1,3)
+  a.line(745,258,1326,258,'5d6c86')
+  for j,(name,uv,zoom,at) in enumerate([('脸',(.47,.212),3.4,110.48),('驳领',(.555,.319),3.2,111.95),('银扣',(.44,.379),5.1,113.5)]):
+   q=out(t,at,at+.52);y=379+j*206
+   if q:
+    a.pic('f02',927+45*(1-q),y,368,180,z=zoom,u=uv[0],v=uv[1],r=5,o=q)
+    a.txt(name,1322,y,48,ICE,'cn','r',q)
+    if q>.6:
+     xx=162+478*uv[0];yy=55+850*uv[1]
+     a.bracket(xx,yy,[86,92,83][j],[79,58,42][j],SKY,11,2)
+     a.line(xx+47,yy,681,yy,SKY,1);a.line(681,yy,723,y,SKY,1);a.dot(723,y,4,SKY)
+  if t<110.58:
+   a.txt('桥下的暗部',757,570,60,ICE,'reg','l',1-e(t,110,110.56))
+   a.bracket(401,131,422,110,SKY,17)
+ elif t<120.19:
+  a.pic(frame(6,(t-116.45)*.78+3.93),720,540,1440,1080,v=.355+.072*e(t,116.49,120.18))
+  a.floor()
+ elif t<124.11:
+  a=Art(1)
+  a.txt('找一张你喜欢的照片',716,163,66,BLACK,'song','c',out(t,120.24,120.9))
+  for j,k in enumerate(['f04','f02','scene','f06','f07']):
+   r=e(t,122.56,123.8);x=134+293*j;r1=out(t,120.31+j*.12,121.27+j*.12)
+   w=273+(122*r if j==2 else -126*r)
+   x+=(j-2)*41*r
+   a.pic(k,x,589+(1-r1)*147,w,w*1.54,r=6,o=r1*(1 if j==2 else 1-.68*r),drop=True)
+   if j==2 and r>.8:a.bracket(x,589,w+24,w*1.54+24,B,27,3)
+ else:
+  a=Art(1)
+  q=e(t,128.18,129.6)
+  a.pic('scene' if t<129 else 'f02',351,480,466,818,r=7,v=.486,z=1.02+.015*(t-124.11),drop=True)
+  a.txt('拆解参考图' if t<129 else '替换人物设定',686,182,76,BLACK,'song')
+  for j,(k,h) in enumerate([('人物','银色短发'),('环境','黄昏的高架桥下'),('拍法','广角，硬闪')]):
+   r=out(t,124.62+j*.56,125.39+j*.56);y=380+j*174
+   a.line(685,y+84,685+634*r,y+84,'8b95a9')
+   a.txt(k,686,y,32,'465066','reg','l',r)
+   if j==0:
+    a.box(818,318,487*q+.1,115,B,8,q)
+    if t>129:h='黑色短发，墨镜'
+   a.txt(h,839,y,49,WHITE if j==0 and t>129 else BLACK,'cn','l',r,maxw=457)
+ return a.a
+
+
+def board(t):
+ a=Art(0)
+ if t<136.5:
+  a.tag('02   /   INPUT','分镜参考')
+  for j,(k,title) in enumerate([('product','产品图'),('model','模特白底图'),('place','场景图')]):
+   q=out(t,132.36+j*.78,132.98+j*.78);r=e(t,135.63,136.49)
+   x=mix(267+454*j,648+j*72,r);y=mix(467+119*(1-q),464,r)
+   a.pic(k,x,y,mix(413,64,r),mix(565,64,r),r=12,o=q,drop=not r)
+   a.txt(title,x,828,41,WHITE,'cn','c',q*(1-r))
+ elif t<139.84:
+  if t<138.66:
+   a.focus(759,(573,1125,1877,1883),out(t,136.46,136.91),1152,720,525,'第二组提示词','分镜')
+  else:a.focus(1566,(616,958,1844,1495),out(t,138.66,139.06),1162,720,499,'拆成 8 张分镜','')
+ elif t<147.7:
+  a.tag('02   /   CONTACT SHEET','分镜初选')
+  for j in range(8):
+   x=179+j%4*218;y=317+j//4*382
+   q=out(t,139.81+j*.098,140.46+j*.098)
+   a.pic('g%d'%(j+1),x,y+100*(1-q),199,352,r=6,o=q)
+   a.box(x-88,y-165,55,33,'040917',6,.72*q)
+   a.txt('%02d'%(j+1),x-60,y-149,21,WHITE,'m','c',q)
+   if j in (0,2,3,5,6):
+    u=e(t,145.4+j*.182,145.72+j*.182)
+    if u:a.bracket(x,y,204,358,SKY,20*u,4)
+  a.txt('这次生成',994,266,36,ICE,'reg')
+  a.txt('08',976,467,237,WHITE,'cond','l',out(t,140,140.48))
+  a.txt('张',1245,528,51,WHITE,'cn','l',out(t,140,140.48))
+  a.line(993,635,1356,635,'5c6c85')
+  q=out(t,141.83,142.55)
+  a.txt('也可以出 12 张',991,725,45,SKY,'cn','l',q)
+ elif t<152.2:
+  a.tag('02   /   SELECTS','试作选片')
+  q=e(t,149.26,150.73)
+  for j,n in enumerate([1,3,4,6,7]):
+   x=mix(205+257*j,167+211*j,q)
+   w=mix(243,196,q);y=461
+   r=out(t,147.7+j*.076,148.3+j*.076)
+   a.pic('g%d'%n,x,y+(1-r)*109,w,w*1.77,r=7,o=r,drop=True)
+   a.txt('%02d'%n,x,y+w*.89+38,25,SKY,'m','c',r)
+  a.pic('portrait',1245+120*(1-q),462,254,454,r=8,o=q)
+  a.txt('面部特写',1245,745,34,ICE,'cn','c',q)
+  a.txt('保留 5 张',720-290*q,849,50,WHITE,'cn','c',1)
+  a.txt('另加 1 张收尾',954,849,50,SKY,'cn','c',q)
+ elif t<155.86:
+  q=e(t,152.35,153.13)
+  a.focus(2637,(611,437,1824,941),q,1289,720,499,'8 秒试作 · 参考图上限','')
+  if q>.97:a.box(93,237,792*e(t,153.39,154.7),61,B,6,.35)
+ elif t<165.39:
+  r=e(t,157.45,158.53);q=e(t,159.41,160.75);h=685-149*q;w=523+82*q
+  a.tag('02   /   CHECK','检查商品细节')
+  for j,(k,tx) in enumerate([('product','商品原图'),('error','分镜 06')]):
+   x=mix(720,384,r) if j==0 else 1056+137*(1-r);y=505
+   sy=[.246,.536][j]
+   z=1+(1.84 if j==0 else .73)*q
+   v=mix(.5,sy,q)
+   a.pic(k,x,y,w,h,z=z,v=v,r=9,o=1 if j==0 else r,drop=True)
+   a.txt(tx,x,900-49*q,40,WHITE,'cn','c',1 if j==0 else r)
+   if q>.96:
+    xx=x+(-.062 if j==0 else .139)*w*z
+    for top in range(271,746,24):a.line(x,top,x,top+11,'8996a5',1.6)
+    u=out(t,160.36+.16*j,160.98+.16*j)
+    if u:
+     a.bracket(xx,505,139+80*(1-u),100+74*(1-u),SKY if j==0 else TANG,20,4)
+     a.txt('画面左侧' if j==0 else '画面右侧',x,170,39,SKY if j==0 else TANG,'cn','c',u)
+     if t>162.38:a.dot(xx,620,6,SKY if j==0 else TANG)
+ elif t<168.32:
+  if t<167.5:a.focus(3104,(575,1553,1876,1880),e(t,165.4,166.15),1250,720,546,'告诉豆包，先修分镜','')
+  else:a.focus(3129,(608,844,1842,1085),e(t,167.51,167.98),1230)
+ elif t<170.93:
+  q=e(t,168.32,168.95);a.focus(3255,(601,588,1849,1276),q,1142,720,530,'只改腰扣','')
+  if q>.98:
+   a.box(179,528,880*e(t,168.98,169.45)+1,47,TANG,4,.26)
+   a.box(179,700,1064*e(t,169.51,170.04)+1,96,B,4,.29)
+ elif t<174.6:
+  a.tag('02   /   RETOUCH','分镜 06')
+  for j,(k,tx) in enumerate([('error','修正前'),('fixed','修正后')]):
+   q=out(t,170.91+j*.18,171.53+j*.18)
+   x=407+626*j
+   a.pic(k,x,491,548,660,r=8,v=.393,z=1.065,o=q)
+   a.txt(tx,x,880,40,TANG if j==0 else SKY,'cn','c',q)
+   if t>171.84:a.bracket(x+(81 if j==0 else -40),638,97,74,TANG if j==0 else SKY,17,3)
+ elif t<178.84:
+  a.tag('02   /   PLAYBACK','修正前的试片')
+  a.pic('error',350,515,409,727,r=7)
+  u=out(t,174.62,175.13);a.pic(frame(7,min(t-174.6,2.83)),1049,515,409,727,r=7,o=u)
+  a.txt('分镜',656,387,41,GRAY,'reg','c')
+  a.txt('视频',753,613,41,WHITE,'cn','c')
+  a.line(616,515,781,515,SKY,3);a.line(781,515,759,495,SKY,3);a.line(781,515,759,535,SKY,3)
+  if t>177.36:
+   a.bracket(406,540,87,67,TANG,15,3)
+   a.bracket(1109,533,87,67,TANG,15,3)
+ else:
+  a.pic('f05',1016,475,487,862,r=7,z=1+.038*(t-178.84),drop=True)
+  a.txt('先核对分镜',78,348,92,WHITE,'song','l',out(t,178.84,179.19))
+  a.txt('再生成视频',78,533,92,SKY,'song','l',out(t,179.34,179.94))
+  a.line(80,674,80+529*e(t,179.38,180.48),674,B,4)
+ return a.a
+
+
+def motion(t):
+ a=Art(0)
+ if t<183.66:
+  q=e(t,181.15,181.91)
+  a.focus(1000,(583,1129,1872,1881),q,1178,720,523,'第三组提示词','8 秒试作')
+ elif t<185.44:
+  a.focus(3506,(590,653,1413,1380),out(t,183.65,184.15),824,720,515,'确认分镜','')
+ elif t<189.01:
+  a.tag('03   /   MOTION','人物与镜头')
+  q=out(t,185.45,186.26);r=out(t,187.05,187.81)
+  a.pic(frame(6,1.03+.64*(t-185.44)),366,489,496,707,v=.381,r=8,o=q)
+  a.txt('人物',704,226,37,SKY,'reg','l',q)
+  a.txt('迎面走来',700,368,87,WHITE,'song','l',q)
+  a.line(707,491,705+566*q,491,'4e6080')
+  a.txt('摄影机',704,578,37,SKY,'reg','l',r)
+  a.txt('后退跟拍',700,722,87,WHITE,'song','l',r)
+ elif t<192.51:
+  q=e(t,189.02,189.72)
+  a.focus(1137,(605,368,1267,540),q,1099,720,476,'生成视频','')
+  if q>.99:
+   a.box(191,508,697*e(t,189.79,190.88)+.1,78,B,4,.36)
+ elif t<195.94:
+  a.pic('f09',720,540,1440,1080,v=.37,z=1.16-.146*e(t,192.5,195.94))
+  a.box(0,516,1440,407,'050916',0,.43)
+  a.wordmark(503,727,217,t-192.8)
+  a.floor()
+ elif t<199.51:
+  a.pic('f08',485,483,728,852,r=7,v=.4,z=1+.08*e(t,195.96,199.45),drop=True)
+  a.bracket(485,483,758,882,SKY,32,3)
+  q=out(t,196.19,197.24)
+  a.txt('面部特写',927,297,47,GRAY,'reg','l',q)
+  a.txt('撩头发',918,499,106,WHITE,'song','l',out(t,197.54,198.66))
+  a.line(924,660,925+362*e(t,198.33,199.13),660,SKY,3)
+ elif t<207.7:
+  # Analytical slow replay. Preserve source frame order, no optical flow.
+  rawtime=np.interp(t,[199.48,201.52,202.9,205.02,206.42,207.7],[11.18,11.42,11.87,13.1,14.21,14.97])
+  a.pic(frame(6,rawtime),487,479,756,874,r=6,v=.421,z=1.03)
+  a.txt('慢放',930,155,28,SKY,'reg',track=3)
+  a.line(932,213,1356,213,'56617b')
+  for j,(at,text) in enumerate(zip([199.65,202.08,203.78,205.79],['风吹发丝','抬手','捋到耳后','抬眼'])):
+   u=out(t,at,at+.37);y=300+j*137
+   if u:a.dot(953,y,7,SKY)
+   a.txt(text,994+32*(1-u),y,56,WHITE,'cn','l',u)
+  a.box(931,848,409,3,'5d6980');a.box(931,848,409*t01(t,199.5,207.69)+1,4,SKY)
+ elif t<214.04:
+  a=Art(1)
+  a.tag('03   /   MOTION','动作设计',True)
+  for j,(tm,name) in enumerate(zip([11.27,11.94,14.74],['发丝挡住脸','伸手去捋','看向镜头'])):
+   q=out(t,207.73+.32*j,208.57+.32*j)
+   x=270+450*j
+   a.pic(frame(6,tm),x,440+80*(1-q),421,514,v=.368,r=5,z=1+.024*(t-207.7),o=q)
+   a.txt(name,x,750,40,BLACK,'cn','c',q)
+  q=out(t,210.05,210.82)
+  a.txt('给动作一个理由',720,879,61,B,'song','c',q,5)
+ return a.a
+
+def finale(t):
+ f=round(t*24)
+ if f<5311:
+  a=Art(0)
+  q=e(t,215.53,217.84);r=e(t,218.87,220.85)
+  a.desk(3946,.07+.8*q)
+  x=mix(1171,720,q);y=mix(405,481,q)+59*r;w=322+142*q+143.5*r;h=w*16/9
+  if q:
+   a.box(x-w/2-10,y-h/2-10,w+20,h+20,'bfc6d1',42,q*(1-r))
+   a.box(x-w/2-7,y-h/2-7,w+14,h+14,'06090e',40,q*(1-r))
+   a.pic(frame(6,0),x,y,w,h,r=36*(1-r),o=q)
+  if q>.57:
+   op=e(t,216.71,217.57)*(1-r)
+   a.txt('电脑',275,465,73,WHITE,'song','c',op)
+   a.txt('手机',1165,465,73,WHITE,'song','c',op)
+   a.txt('多端互通',1166,569,36,ICE,'cn','c',op)
+   a.txt('生成任务',274,569,36,ICE,'cn','c',op)
+  if r:
+   # the preview leaves the handset. End with the same source image and clean aperture.
+   a.fade(bg('000000'),r)
+   a.pic(frame(6,0),x,y,w,h,r=36*(1-r))
+  return a.a
+ if f<5672:
+  a=Art('000000');a.pic(frame(6,(f-5311)/24),720,540,607.5,1080);return a.a
+ if t<236.67:
+  a=Art('000000');a.pic(frame(6,15),720,540,607.5,1080,o=1-e(t,236.37,236.67));return a.a
+ a=Art(1)
+ if t<249.49:
+  a.pic('logo',540,145,102,102,r=51)
+  a.txt('豆包电脑版',623,145,57,BLACK,'cn')
+  q=out(t,236.69,237.42);r=e(t,238.62,239.4);g=e(t,242.49,243.29);u=e(t,245.5,246.24)
+  if r<1:
+   for j,k in enumerate(['f01','f02','f05','f09']):
+    x=248+j*315;v=out(t,236.67+j*.09,237.4+j*.09)
+    a.pic(k,x,567+146*(1-v)+119*r,298,507,r=7,o=v*(1-r),drop=True)
+  if r and g<1:
+   a.txt('新用户',913,365-74*g,58,B,'cn','l',r*(1-g))
+   a.txt('免费领',902,521-74*g,104,BLACK,'song','l',r*(1-g))
+   a.txt('体验套餐',900,685-74*g,89,BLACK,'cn','l',r*(1-g))
+   z=out(t,239.53,240.78)
+   a.txt('30',212,561+111*(1-z),495,B,'cond','l',r*(1-g))
+   a.txt('天',617,688+111*(1-z),107,BLACK,'cn','l',r*(1-g))
+  elif g>=1 and u<1:
+   a.txt('老用户',720,317,58,B,'cn','c',1-u)
+   a.txt('签到、做任务',720,535,128,BLACK,'song','c',1-u,3)
+   a.txt('也能获得额度',720,751,71,B,'cn','c',1-u)
+  if u:
+   a.txt('签到',180,542,87,BLACK,'cn','l',u)
+   a.txt('30',408,520,293,B,'cond','l',u)
+   a.txt('天',667,552,88,BLACK,'cn','l',u)
+   a.line(863,360,863,360+316*u,'9aabc7',2)
+   a.txt('拿到的额度',933,431,56,BLACK,'reg','l',u)
+   a.txt('比会员还多',925,605,72,B,'cn','l',out(t,246.85,247.31))
+ else:
+  a=Art(0)
+  for j,k in enumerate(['f02','f07','f09']):
+   v=out(t,249.5+.09*j,250.22+.09*j)
+   a.pic(k,233+j*104,451+(1-v)*170+j*32,384,622,r=10,o=v,drop=True)
+  a.txt('原提示词和流程',713,352,72,WHITE,'song','l',out(t,249.82,250.63))
+  a.line(717,466,717+566*e(t,250.22,250.96),466,'51698b')
+  a.txt('评论区自取',709,604,110,SKY,'cn','l',out(t,251.58,252.67))
+  a.fade('020308',e(t,254.31,255))
+ return a.a
+

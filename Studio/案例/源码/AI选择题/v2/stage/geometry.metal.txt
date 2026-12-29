@@ -1,0 +1,86 @@
+vertex Raster vertex3d(uint vert [[vertex_id]],uint i [[instance_id]],const device Point *a [[buffer(0)]],const device Model *models [[buffer(1)]],constant Ground& u [[buffer(2)]]){
+ const device Model &m=models[i];
+ float3 q=a[vert].p.xyz;
+ float4 st=a[vert].uv,w=float4(0.);
+ float3 n=a[vert].n.xyz;
+ int k=int(m.meta.y);
+ if(k>=11&&k<=16){
+  float dx=q.x-974.,dy=q.y-534.,ur=dx<0?m.p.x:m.p.y;
+  float twitch=m.p.z,jaw=m.p.w;
+  float motion=q.z;
+  if(k==11||k==12){
+   float by=st.z*ur;
+   q.y+=by;
+   float orb=1.-min(1.,pow((abs(abs(dx)-326.)/215.),2.0)+pow(abs(q.y-210.)/192.,2.0));
+   float target=-31.+218.*sqrt(max(0.,orb))+16.7;
+   float mask=smoothstep(0.,.113,orb);
+   motion=mix(motion,max(q.z+by*.037,target),mask);
+   float ed=bell(st.w/29.)*smoothstep(.1,12.,abs(st.z));
+   q.z=motion+2.93*ed;
+   w=float4(ed,ur,by,0);
+  }
+  float mu=spot(dx/218.,dy/152.);
+  if(k!=14&&k!=16){
+   float nose=m.p.z*mu;
+   float flex=bell(dx/314.)*bell((dy+39.)/128.);
+   q.y-=30.*nose+9.*flex*twitch;
+   q.x+=dx*.064*nose;
+   q.z+=18.*nose;
+   float pad=bell((abs(dx)-185.)/177.)*bell((dy-108.)/120.);
+   q.y-=twitch*18.*pad;
+   q.x+=twitch*10.*sign(dx)*pad;
+   float shut=exp(-pow(abs(dx)/139.,3.2));
+   if(k==12)q.y-=jaw*23.4*bell((q.y-697.)/110.)*shut;
+   if(k==13){q.y+=jaw*(94.1*shut+6.5*bell(dx/153.));q.z-=jaw*15.*shut;}
+   if(k==15)q.y+=37.*jaw*shut;
+  }
+  if(k==16){
+   float W=st.y;float lag=u.extra.x-W*.091;
+   q.y+=W*(17.*sin(lag*6.7+st.z*.47)-44.*bell((lag-.15)/.091)+42.*bell((lag-.27)/.189)+3.*sin(st.z+lag*13.1))-twitch*15.;
+   q.x+=st.w*W*9.2*sin(lag*5.+st.z);
+  }
+  q.xy=(q.xy-float2(960,402))*(1.-q.z/3300.);
+ }
+
+ if(k==21||k==22){
+  float t=m.p.x;
+  float tail=1.-smoothstep(-151.,22.,q.x);
+  q.z+=sin(t+q.x*.021)*49.*tail;
+  q.x+=11.*tail*sin(2.*t+q.y*.023);
+  q.y+=4.*tail*sin(t*.86+q.z*.086);
+  if(k==22){
+   float a=sin(t*1.07+q.y*.042+2.*st.x)*st.x;
+   q.z+=sign(st.z)*16.*a;
+   q.y+=7.4*a;
+  }
+ }
+ if(k==25){
+  float t=m.p.x;
+  float2 xy=q.xz;float peak=0.,foam=0.,slope=0.;
+  float2 slopeXY=float2(0.);
+  float growth=m.p.y;
+  for(int j=0;j<9;j++){
+   float ii=float(j);float s=cos(ii*11.65)*.72;
+   float2 dir=normalize(float2(s,1.));
+   float f=.0074*pow(1.685,ii);
+   float phase=dot(dir,xy)*f+14.5*s-sqrt(1088.*f)*t;
+   float amp=68.*pow(.455,ii)*growth;
+   float sn=sin(phase);float cs=cos(phase);
+   float crest=sn+.217*sin(2.*phase-.5*PI);
+   peak+=amp*crest;
+   foam+=pow(saturate(sn),4.)*pow(.61,ii);
+   slopeXY+=dir*(amp*f)*(cs+.434*cos(2.*phase-.5*PI));
+   q.xz+=dir*amp*.405*cs;
+  }
+  q.y-=peak;
+  n=normalize(float3(-slopeXY.x,-1.,-slopeXY.y));
+  w=float4(peak,foam,slopeXY.x,slopeXY.y);
+ }
+ // RIG
+ float3 p=(m.T*float4(q,1.)).xyz;
+ n=normalize((m.N*float4(n,0.)).xyz);
+ float rel=1.-p.z/u.dim.z;Raster out;
+ out.pos=float4((p.x-800.)/800.,(600.-p.y)/600.,rel-.043,rel);
+ out.point=q;out.world=p;out.normal=n;out.uv=st;out.w=w;out.idx=i;
+ return out;
+}

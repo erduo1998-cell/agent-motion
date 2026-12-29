@@ -1,0 +1,174 @@
+"""The next episode, a wave-swept blue coastal headland at dusk."""
+from paint import *
+from trees import curve
+from lacquer import Studio,path,ring,move,rounded
+
+SEA_Y=933
+
+def heavens():
+    rng=np.random.default_rng(5349)
+    r=random.Random(7712)
+    x=np.arange(W,dtype=F)[None,:]/W
+    y=np.arange(H,dtype=F)[:,None]/H
+    pos=y+.022*np.sin(5*x+.35)+.014*fbm(W,H,1263,rng,4,.43)
+    field=grad(pos,[(0,'030e2c'),(.16,'0b2049'),(.29,'103765'),(.398,'1d5588'),(.489,'5394bc'),(.522,'8badc9'),(.55,'d3a9bc'),(.576,'ffc997'),(.595,'f8bd9b'),(.65,'b5a6ba')])
+    field+=np.exp(-((x-.296)/.43)**2-((y-.432)/.31)**2)[:,:,None]*a('1a3451')
+    field-=np.exp(-((x-.76)/.3)**2-((y-.31)/.18)**2)[:,:,None]*a('071b29')
+    fog=fbm(W,H,805,rng,8,.57,118)
+    mist=fbm(W,H,406,rng,7,.52,37)
+    cum=fbm(W,H,374,rng,8,.61,71)
+    p=(y-.499)*41+fog*.83+mist*.49
+    band=smooth((cum+.67*mist+.24*p-.59)*.85)*np.exp(-((p+.3)/2.7)**2)
+    glow=np.exp(-((x-.57)/.32)**2-((y-.537)/.073)**2)
+    field+=glow[:,:,None]*a('4d190d')
+    field+=fog[:,:,None]*a('030509')
+    field+=mist[:,:,None]*a('020204')
+    field=mix(field,a('3e5c87'),band[:,:,None]*.68)
+    lit=np.maximum(0,band-np.roll(band,8,axis=0))
+    field+=np.roll(lit,5,axis=0)[:,:,None]*a('603b2a')
+    field+=np.exp(-((x-.614)/.209)**2-((y-.575)/.041)**2)[:,:,None]*a('251b0c')
+    for j in range(815):
+        xx=r.uniform(0,W);yy=r.uniform(0,.452*H)
+        rad=r.uniform(.38,1.35)
+        b=r.uniform(.13,.74)*(1-yy/H*1.99)
+        softlight(field,xx,yy,rad,rad,'b7d9f6',b)
+    field+=rng.normal(0,1.16,(H,W,1)).astype(F)
+    return field
+
+def waves():
+    # World-space wave slopes, perspectively resampled from a common ocean plane.
+    rng=np.random.default_rng(4908)
+    d=H-SEA_Y
+    h=21
+    w=W
+    x=np.arange(W,dtype=F)[None,:]
+    y=np.arange(d,dtype=F)[:,None]
+    v=(y+.5)/d
+    f=1900
+    Z=(h*f)/(y+6)
+    X=(x-W*.50)*Z/f
+    def nmap(dx,dy):
+        m=rng.standard_normal((512,1024),dtype=F)
+        return cv2.remap(m,(X/dx)%1024,(Z/dy+0*X)%512,cv2.INTER_CUBIC,borderMode=cv2.BORDER_WRAP)
+    ups=nmap(25,15)
+    bend=nmap(16,6)
+    cross=nmap(4,3)
+    a0=Z*.60+X*.089+ups*.67+bend*.37
+    a1=Z*1.38-X*.21+bend*.75+cross*.33
+    surface=np.sin(a0)+.42*np.sin(a1)+.18*cross
+    slope=.83*np.cos(a0)+.61*np.cos(a1)+.27*cross
+    strip=nmap(2.9,1.35)
+    ripple=nmap(1.6,.49)
+    shimmer=nmap(.53,.19)
+    slope+=.38*strip+.40*ripple+.21*shimmer
+    slope+=noise(W,d,81,rng,2)*.19
+    splinter=fbm(W,d,41,rng,4,.56,6)
+    # Rolling crests turn from lead-blue to teal at grazing angles.
+    c0=mix(a('122b53'),a('052550'),v[:,:,None])
+    c1=mix(a('91bacc'),a('1c7897'),v[:,:,None])
+    ar=mix(c0,c1,clamp(.36+.28*slope+.11*ups+.05*splinter)[:,:,None])
+    high=clamp(.25+surface*.32+strip*.12)
+    ar+=high[:,:,None]*a('031826')
+    ar+=np.maximum(0,slope+shimmer*.34-1.1)[:,:,None]*a('112434')
+    # Whitecaps and drift foam, more visible toward the shore.
+    crest=clamp(surface*.75+slope*.22+.21*ripple+.28*shimmer-1.01)
+    wisps=clamp((surface+.33*strip+.26*shimmer+.1*splinter-.96)*.8)
+    surf=clamp(np.exp(-((x-1196)/544)**2-((y-542)/161)**2)*1.14 +.27*np.exp(-((x-2280)/612)**2-((y-520)/282)**2))
+    foam=clamp(crest*.67+surf*(.1+.24*high+.89*wisps+.24*shimmer))
+    ar=mix(ar,a('cde4eb'),foam[:,:,None]*smooth(v*4)[:,:,None])
+    # Light reflected from the western sky.
+    dx=(x-W*.61)/(400+v*274)
+    gold=np.exp(-dx**2)*np.exp(-v*4)
+    ar+=gold[:,:,None]*a('60362b')
+    spec=np.exp(-dx**2*3)*np.exp(-v*2)*clamp((slope+shimmer*.22-.64)*1.47)
+    ar+=spec[:,:,None]*a('ad6940')
+    ar=mix(ar,a('7b91ae'),(.49*np.exp(-v*12))[:,:,None])
+    ar+=np.exp(-v*26-dx**2)[:,:,None]*a('4a2914')
+    # The dense far-field spectrum is filtered in screen space near the horizon.
+    far=blur(ar,3.3)+noise(W,d,34,rng,1.6)[:,:,None]*a('080911')
+    ar=mix(ar,far,(1.-smooth((v-.018)/.23))[:,:,None])
+    ar+=rng.normal(0,1.6,(d,W,1)).astype(F)
+    return ar
+
+def shores(ar):
+    rng=np.random.default_rng(4389)
+    r=random.Random(414)
+    y=np.arange(H,dtype=F)[:,None]
+    x=np.arange(W,dtype=F)[None,:]
+    for ridge,peak,c1,c2 in [
+        ([(0,766),(603,789),(836,889),(1094,912),(1420,969),(2124,963),(2270,913),(2534,886),(2726,830),(2880,786)],944,'637da2','9689a3'),
+        ([(0,827),(575,891),(965,941),(1194,979),(2127,990),(2350,943),(2659,848),(2880,797)],969,'324f7b','617395'),
+        ([(0,838),(320,853),(840,963),(1085,1008),(1493,1092),(2411,1083),(2636,939),(2752,916),(2880,872)],1008,'182e54','394d71')]:
+        h=curve(ridge)
+        n=fbm(W,1,126,rng,7,.59)[0]
+        lo=peak+noise(W,1,143,rng)[0]*4
+        outline=h+n*8+noise(W,1,18,rng)[0]*2
+        m=clamp(y-outline[None,:])*clamp(lo[None,:]-y)
+        tone=mix(a(c1),a(c2),clamp((y-outline[None,:])/104)[:,:,None])
+        tone+=n[None,:,None]*a('020204')
+        tone+=np.exp(-((x-1763)/671)**2)[:,:,None]*a('633637')
+        ar=mix(ar,tone,m[:,:,None])
+        for k in range(79):
+            xx=r.choice([r.randrange(650),r.randrange(2490,W)])
+            yy=min(lo[xx]-r.uniform(3,14),outline[xx]+r.uniform(14,107))
+            if yy>outline[xx]+5:
+                softlight(ar,xx,yy,.87,.64,'ffac47',r.uniform(.21,.83))
+                softlight(ar,xx,yy,3.8,2.3,'f49b2c',.19)
+                for j in range(3):
+                    softlight(ar,xx+r.gauss(0,5),lo[xx]+r.uniform(3,64),r.uniform(1,5),.72,'e89742',r.uniform(.17,.42))
+    return ar
+
+def crags(ar):
+    # Weathered granite shelf, fractured into angular blocks.
+    rng=np.random.default_rng(11973)
+    y0=1080
+    h=H-y0
+    y=np.arange(y0,H,dtype=F)[:,None]
+    x=np.arange(W,dtype=F)[None,:]
+    base=curve([(0,1167),(194,1169),(377,1273),(550,1306),(757,1315),(998,1340),(1106,1355),(1260,1420),(1366,1494),(1527,1520),(1636,1557),(1788,1577),(1873,1621),(2880,1701)])
+    slope=fbm(W,1,97,rng,7,.59)[0]
+    turbulent=fbm(W,h,136,rng,7,.61,39)
+    edges=fbm(W,h,29,rng,5,.54,15)
+    finer=fbm(W,h,7,rng,4,.59)
+    crest=base[None,:]+slope[None,:]*17+turbulent*6+edges*2
+    mask=clamp(y-crest)
+    # Distance to the two nearest stone cells provides strata and joints.
+    px=x+.32*y+turbulent*7
+    py=y*1.29+.04*x+edges*5
+    cell=123
+    ix=(px//cell).astype(int)
+    iy=(py//cell).astype(int)
+    u,v=rng.random((2,64,64)).astype(F)
+    d1=np.ones((h,W),F)*1e7
+    d2=d1.copy()
+    face=d1.copy()
+    for j in [-1,0,1]:
+        for i in [-1,0,1]:
+            xx=ix+j
+            yy=iy+i
+            dx=px-cell*(xx+u[yy,xx])
+            dy=py-cell*(yy+v[yy,xx])
+            dist=(np.abs(dx)**1.34+np.abs(dy)**1.34)**.746
+            face=np.where(dist<d1,u[yy,xx]-.35*dy/cell,face)
+            d2=np.minimum(np.maximum(d1,dist),d2)
+            d1=np.minimum(d1,dist)
+    gap=clamp((d2-d1)/19)
+    lit=clamp(.53*gap+.48*face+.1*turbulent+.15*edges+.10*finer-.24)
+    stone=mix(a('08132d'),a('4f5f84'),lit[:,:,None])
+    weather=clamp((26+turbulent*19-y+crest)/36)
+    stone+=weather[:,:,None]*mix(a('1a1116'),a('6e412f'),lit[:,:,None])
+    stone+=np.maximum(0,(lit-.59)*.57)[:,:,None]*a('34291f')
+    ar[y0:]=mix(ar[y0:],stone,mask[:,:,None])
+    return ar
+
+def sea_base():
+    ar=heavens()
+    ar[SEA_Y:]=waves()
+    ar=shores(ar)
+    ar=crags(ar)
+    im=img(ar)
+    save(im,'coast_raw')
+    preview(im,'coast',1280)
+    return im
+
+if __name__=='__main__':sea_base()

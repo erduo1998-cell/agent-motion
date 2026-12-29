@@ -1,0 +1,35 @@
+from pathlib import Path
+import numpy as np, cv2,json
+from PIL import Image,ImageDraw
+def sheet(arr,name,w=416,h=312,c=3):
+ out=Image.new('RGB',((w+2)*c,(h+22)*((len(arr)+c-1)//c)),'#101521');d=ImageDraw.Draw(out)
+ for i,(k,img) in enumerate(arr):
+  im=Image.fromarray(cv2.cvtColor(img,cv2.COLOR_BGR2RGB));im.thumbnail((w,h));x=i%c*(w+2);y=i//c*(h+22)
+  out.paste(im,(x+(w-im.width)//2,y));d.text((x+6,y+h+2),k,fill='#ffffff',font_size=14)
+ out.save(name,quality=95,subsampling=0)
+def frame(cap,f):
+ cap.set(1,f);ok,img=cap.read();assert ok;return img
+def source():
+ arr=[]
+ for n,fs in [('toggle',[0,47,49,50,51,53,60,96]),('models',[0,24,37,86,150,179]),('send_install',[46]),('install_steps',[0])]:
+  cap=cv2.VideoCapture(f'screen/deskA/video/{n}.mp4')
+  for f in fs:
+   im=frame(cap,f)
+   arr.append((f'{n}-{f}',im[400:1030,1280:2330]))
+  cap.release()
+ sheet(arr,'preview/headers.jpg',384,236,4)
+def home():
+ a=[];b=[]
+ for pre,files in [('deskA',['srt_request','attach_srt','generation_capsule']),('deskB',['work_stage','files','report_111','camera'])]:
+  for fname in files:
+   path=Path(f'screen/{pre}/'+('still' if pre=='deskA' else 'stills')+'/'+fname+'.png')
+   im=cv2.imread(str(path));a.append((fname,im))
+ for f in ['toggle','models','install_steps','send_install','drop','voice','sent_rest','artemis','search_result','expand','scroll','player']:
+  path=next(Path('screen').glob('desk*/video/'+f+'.mp4'))
+  v=cv2.VideoCapture(str(path))
+  for j in ([0,25,105,176] if f=='models' else [0,round(v.get(7)*.68)]):
+   im=frame(v,j);label=f'{f}/{j}';a.append((label,im));b.append((label,im[:540,:640]))
+  v.release()
+ sheet(a,'preview/screens.jpg',335,211,5)
+ sheet(b,'preview/corner.jpg',208,176,6)
+if __name__=='__main__':source();home()

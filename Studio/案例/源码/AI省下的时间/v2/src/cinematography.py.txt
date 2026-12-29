@@ -1,0 +1,85 @@
+from stage import *
+# Direction of daylight, colour of the room and exposure are all judged from the seat by the window.
+def photometry(p,s):
+ g=p.g
+ office=1.-sm(s,19.4,20.8)
+ Q=gate(s,22.7,25.3,47.32,49.91)
+ child=gate(s,52.3,53.8,56.25,57.28)
+ dusk=gate(s,68.47,69.032,76.51,78.54)
+ rain=gate(s,76.55,79.37,93.82,95.11)
+ proof=gate(s,93.66,95.33,144.89,147.68)
+ fever=gate(s,147.19,150.68,163.31,165.82)
+ noon=sm(s,164.21,172.2)
+ stage=sm(s,90.981,91.52)*(1.-sm(s,93.98,94.61))
+ # Gentle shoulder with a lowered toe. Light levels, hue and negative space carry the turns.
+ sat=.782+.063*office-.039*Q+.079*child-.086*rain-.043*proof+.065*fever+.036*noon-.126*stage
+ exp=.922-.144*Q-.112*proof+.13*child+.076*noon-.088*rain
+ gains=vec((.965-.094*rain+.067*child,.996+.018*rain,1.037+.082*rain-.085*child-.072*noon))
+ g[35]=[*(gains*exp),.84]
+ g[32,3]=sat
+ g[27,3]*=1.145
+ g[27,1]*=.81
+ g[27,2]*=.79
+ if 82.18<s<91.06:
+  # Bring in the cool window light gently once the room is fully revealed.
+  g[20,:3]*=mix(vec((1.,1.,1.)),vec((.80,.84,.945)),gate(s,82.18,82.697,90.488,91.06))
+ if 93.89<s<95.23 and getattr(p,'show_card',False):
+  z=1.-sm(s,94.128,95.19)
+  g[35]=mix(g[35],vec([1,1,1,0]),z)
+  g[32,3]=mix(g[32,3],1./g[31,2],z)
+  g[27,1]*=1.-z
+ if dusk>0.:
+  g[35]=mix(g[35],vec([1,1,1,0]),dusk)
+  g[32,3]=mix(sat,1./g[31,2],dusk)
+  g[27,3]/=1.+.145*dusk
+ if 56.5<s<64.3:
+  u=gate(s,56.5,57.99,60.5,64.3)
+  g[35,:3]*=mix(vec((1,1,1)),vec((.73,.83,.98)),u)
+  g[32,3]*=1.-u*.18
+ if 122.<s<146.9:
+  u=gate(s,122.,123.4,125.45,126.16)+gate(s,131.25,133.99,136.18,137.14)+gate(s,139.33,140.25,145.56,146.9)
+  g[35,:3]*=mix(vec((1,1,1)),vec((.737,.81,.902)),u)
+  g[32,3]*=1.-u*.125
+ if stage>.0:g[27,2]*=1.-stage*.43
+def focuslamp(p,target,aperture,position,off,spot,rays,split=0.):
+ g=p.g
+ g[32,:3]=[off,spot,split]
+ g[33]=[*target,aperture]
+ g[34]=[*position,rays]
+ # Cast from the same direction as the visible cone. The beam moves before the lamps fall away.
+ k=unit(mix(g[18,:3],unit(vec(position)-vec(target)),off))
+ g[18,:3]=k
+ center=vec(target)
+ g[8:12]=orth(center+k*30,center,mix(9.84,6.7,off) if not split else 18.).T
+ g[18,3]=mix(g[18,3],.014,off)
+ g[27,1]*=1.-.63*off
+ g[30,3]*=1.-off
+def solitary(p,s,face):
+ drop=sm(s,91.017,91.485)
+ light=sm(s,91.078,91.484)
+ # A long, decelerating move. The audience discovers an empty theatre around the same person.
+ u=ramp(s,91.085,93.733)
+ u=1.-(1.-u)**3*(1.+3.*u)
+ eye=mix(vec((-1.129,2.875,5.23)),vec((-.856,3.61,13.212)),u)
+ axis=mix(vec((-.113,2.574,.32)),vec((-.428,2.23,.44)),u)
+ p.camera(eye,axis,32.55-1.89*u,focus=face,dof=.044-.030*u)
+ pos=(-1.86,8.23,2.57)
+ center=(-.437,2.53,.591)
+ width=.926+.208*(1.-u)
+ focuslamp(p,center,width,pos,drop,light,.0241*light)
+ if not light:return
+ rng=np.random.default_rng(117)
+ for i in range(142):
+  y=rng.uniform(.74,5.79)+.23*sin(.986*s+i*2.721)
+  k=(pos[1]-y)/(pos[1]-center[1])
+  a=rng.uniform(0,2*pi)+s*.112
+  r=rng.uniform(.04,.985)*width*k
+  xx=mix(pos[0],center[0],k)+r*cos(a)+.063*sin(s+i)
+  zz=mix(pos[2],center[2],k)+r*sin(a)
+  d=rng.uniform(.0016,.0057)
+  p.ell(T(xx,y,zz),(d,d,d),'fce1b8',kind=21,em=.12+.46*abs(cos(3.*a+i)),detail=8,flags=3)
+def draw(p,s):
+ import rain,beat
+ p.film_time=s
+ t=beat.clock(s);p.begin(t)
+ return rain.draw(p,t)

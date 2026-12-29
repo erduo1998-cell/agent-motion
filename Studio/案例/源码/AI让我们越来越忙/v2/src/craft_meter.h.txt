@@ -1,0 +1,141 @@
+#pragma once
+namespace Craft {
+namespace Meter {
+int body;
+void build(){
+ beginShape();
+ const V a[4]={v(-.163,0,0),v(.163,0,0),v(.163,0,-.202),v(-.163,0,-.202)};
+ const V b[4]={v(-.041,.394,0),v(.041,.394,0),v(.041,.394,-.08),v(-.041,.394,-.08)};
+ for(int k=0;k<4;k++){
+  int j=(k+1)%4;
+  grid(1,1,[&](float u,float t){
+   V n=norm(cross(a[j]-a[k],b[k]-a[k]));
+   V p=mix(mix(a[k],a[j],u),mix(b[k],b[j],u),t);
+   return Vertex{w(p,u),w(n,1-t)};
+  });
+ }
+ body=endShape();
+}
+const V base=v(-.405,.946,.523);
+inline float ringAt(float f){
+ float val=0;
+ for(float h:{4414.f,4438.f,4462.f})val+=pulse(h-5,h+10,5,f);
+ return val;
+}
+void pendulum(float f){
+ // The little brass register behind the two-second space is a concert metronome.
+ float up=elastic(f,4333,4387,.035);
+ if(up<.001)return;
+ float turn=.533*(f<4414?e(4393,4414,f):f<4462?cosf((f-4414)*PI/24):1-e(4462,4480,f));
+ float flash=ringAt(f);
+ M m=T(base+v(0,-.595*(1-up),0))*Ry(.085);
+ Mat warm=wood(0x874229,3),red=Mat(0xb33123,.36,.23,ENAMEL);
+ block(m,v(0,.014,-.09),v(.392,.041,.275),oldBrass,.013);
+ block(m,v(0,.039,-.089),v(.381,.024,.261),bright,.011);
+ block(m,v(0,.096,-.089),v(.363,.114,.249),warm,.014);
+ block(m,v(0,.15,-.091),v(.366,.014,.247),oldBrass,.004);
+ block(m,v(0,.102,.037),v(.255,.088,.009),brass,.004);
+ block(m,v(0,.102,.042),v(.245,.076,.006),aoBlack,.002);
+ label(m,L::CR_BEAT,v(0,.101,.046),.128,ivor.hot(.315));
+ for(float sd:{-1.f,1.f}){
+  stud(m,v(.103*sd,.102,.046),.008,.22*sd);
+  coin(m,v(.145*sd,.102,.036),.0128,.009,oldBrass);
+  coin(m,v(.145*sd,.102,.042),.009,.008,lamp(0xffaf3d,.186+1.02*flash));
+ }
+ M house=m*T(0,.153,.014);
+ emit(body,house,warm);
+ emit(body,house*T(0,.006,.003)*S(.918,.936,.052),aoBlack);
+ block(house,v(0,.39,-.038),v(.103,.03,.108),warm,.007);
+ block(house,v(0,.407,-.038),v(.089,.01,.1),bright,.003);
+ block(house,v(0,.211,.007),v(.06,.33,.006),ivor,.002);
+ for(float sd:{-1.f,1.f}){
+   beam(house,v(.163*sd,.0,.003),v(.041*sd,.394,.003),.01,.012,bright,.0027);
+   beam(house,v(.131*sd,.016,.005),v(.03*sd,.358,.005),.002,.002,oldBrass);
+   for(int i=0;i<27;i++){
+    float d=i%4?.012:.021;
+    block(house,v(sd*(.03-.5*d),.069+i*.0114,.011),v(d,.0023,.002),i%4?warmInk:red);
+   }
+ }
+ M p=house*T(0,.034,.026)*Rz(turn);
+ block(p,v(0,.158,0),v(.011,.401,.011),chrome,.003);
+ block(p,v(0,.158,.0055),v(.004,.398,.002),ivor);
+ coin(p,v(0,.365,0),.031,.017,oldBrass);
+ coin(p,v(0,.365,.009),.026,.006,bright);
+ coin(p,v(0,.365,.014),.022,.005,red.hot(.024+.463*flash));
+ block(p,v(0,.223,.003),v(.079,.066,.041),rimGold,.008);
+ block(p,v(0,.223,.024),v(.06,.035,.009),bright,.003);
+ for(int k:{-1,1})for(int r=-2;r<=2;r++)block(p,v(k*.031,.223+r*.009,.023),v(.011,.003,.002),oldBrass);
+ coin(p,O,.032,.033,oldBrass);
+ stud(p,v(.0,.0,.018),.023,-.368);
+}
+void card(float f){
+ if(f<4486)return;
+ float air=1-e(4481,4531,f);
+ float settle=shock((f-4531)*.0166667,24,8.3);
+ float pulse=e(4639,4649,f);
+ float sky=e(4663,4701,f);
+ M frame=gate*T(.854*air-.01*settle,.193*air,.036+.262*air+.082*sinf(air*PI)+.003*abs(settle))*Rz(-.284*air+.013*settle)*Ry(-.187*air)*Rx(-.233*air);
+ block(frame,O,v(.454,.336,.009),warmWhite,.004);
+ block(frame,Z*.0046,v(.422,.32,.0012),aoBlack);
+ int index=f<4649?121:24+int(f-4649);
+ filmScreen(frame,v(.0,.0,.0061),.409,.30675,index,.216+.053*sky);
+ // Registration claws lower on the margin. The spring drive catches on ‘动’.
+ if(f>=4523)for(int side:{-1,1}){
+  M pin=gate*T(.251*side,0,.024);
+  float close=e(4618,4649,f)+.055*shock((f-4649)/60,33,8.2f);
+  block(pin,O,v(.026,.132,.031),brass,.005);
+  stud(pin,Z*.018,.008,.247);
+  for(int j:{-1,1}){
+    M arm=pin*T(0,.061*j,.019)*Rz(side*j*1.49*(1-close));
+    block(arm,v(-.018*side,0,.003),v(.041,.018,.009),bright,.003);
+    stud(arm,Z*.009,.006,j*.519);
+  }
+  for(int j=0;j<7;j++){
+   float hit=pulse*e(4649+j*2,4653+j*2,f);
+   coin(pin,v(0,(j-3)*.036,-.007),.0074,.005,hit>.5?on:oldBrass,1);
+  }
+ }
+}
+// The passing cloud is modelled in the same space as the lens. A moving cut
+// at the centre of the cloud lets us move from a tabletop lens to an air chase.
+void cloudMirror(float f,float anchor,float scale=1.f){
+ float d=(f-anchor)/60;
+ if(fabsf(d)>.212f)return;
+ M m=look(C.eye,C.target,C.cameraUp,C.roll)*S(scale)*T(-d*5.83,-.068+.08*d,-.69)*Rz(-.24);
+ C.wash=rgb(0xffe5c0)*(.36*(1-e(0,.123,fabsf(d))));
+ Air::puff(m*S(.322,.55,.261),864,true);
+ Air::puff(m*T(.066,-.216,.072)*S(.38,.42,.273),866,true);
+}
+void setup(float f){
+ ground(f);Pause::cutStrip(f);pendulum(f);
+ if(f<4486){
+  float turn=e5(4321,4394,f);
+  V aim=tracking(f,{{4275,v(.0,.957,1.01)},{4316,v(-.027,.957,.971)},{4367,v(-.278,1.071,.73)},{4397,v(-.392,1.19,.53)},{4486,v(-.417,1.21,.48)}});
+  V from=tracking(f,{{4276,v(.228,1.937,1.576)},{4320,v(.284,1.864,1.787)},{4364,v(.038,1.552,1.771)},{4414,v(-.158,1.397,1.636)},{4473,v(-.413,1.332,1.539)},{4486,v(-.47,1.297,1.542)}});
+  camera(from,aim,38.75,.012+.008*turn,0,-.086+.108*turn);
+  focus(mix(v(0,.958,.979),v(-.405,1.23,.57),e5(4345,4388,f)));
+  key(mix(v(-.681,2.026,.216),v(-1.434,1.938,-.114),turn),aim,0xffc46f,3.45+1.978*turn,23,1.291,1.7);
+  C.place=mix(.058f,C.place,turn);C.vignette=mix(.14f,C.vignette,turn);
+  C.ambient=mix(rgb(0xa2c9ec)*.34,C.ambient,turn);C.shaft=3.23*(1-turn);
+  C.rim=rgb(0x80cfff)*1.572;C.beam=.246-.114*turn;C.exposure=.876+.033*ringAt(f);
+  C.bulb(0,v(-.526,1.485,.217),0xffb35a,1.23+.421*ringAt(f),.47);
+  C.bulb(1,mix(v(.121,1.167,1.171),v(-.181,1.225,.823),turn),0xffdfaf,.828,.648);
+ }else{
+  card(f);
+  V target=tracking(f,{{4486,v(.191,.067,.074)},{4513,v(.045,.009,.04)},{4540,v(.005,-.024,.039)},{4597,v(.013,-.013,.038)},{4643,v(.0,-.012,.038)},{4702,v(.0,.0,.04)}});
+  V from=tracking(f,{{4486,v(.227,-.68,1.295)},{4531,v(-.178,-.499,.792)},{4584,v(-.126,-.341,.638)},{4648,v(.041,-.119,.568)},{4702,v(.0,.0,.453)}});
+  float jump=e5(4649,4702,f),settle=e(4516,4626,f);
+  Pause::tapeCam(from,target,39.7,.009-.006*jump,-.095+.11*settle-.015*jump);
+  focus(pt(gate,target));
+  Pause::tapeLight(target,.778);
+  C.place=.525-.411*jump;
+  C.key=rgb(0xffe8bf)*(1.297-.391*jump);
+  C.bulb(0,pt(gate,v(.316,.166,.377)),0xa0d8ff,.624,.48);
+  C.bulb(1,pt(gate,v(-.24,.135,.314)),0xffd794,.421,.395);
+  C.vignette=.591-.456*jump;C.lower=.796-.676*e(4690,4701,f);C.exposure=.887+.127*jump;
+  C.glow=.07+.04*jump;
+  cloudMirror(f,4702,.373);
+ }
+}
+}
+}

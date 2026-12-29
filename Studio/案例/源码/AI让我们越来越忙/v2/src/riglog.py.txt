@@ -1,0 +1,25 @@
+import numpy as np,sys,collections
+from pathlib import Path
+data=Path('qa/poses')/sys.argv[1]
+A=collections.defaultdict(dict)
+B=collections.defaultdict(dict)
+for l in data.with_suffix('.world.tsv').read_text().splitlines()[1:]:
+ v=l.split();A[v[2]][int(v[0])]=np.array(v[-12:],float).reshape(4,3)
+for l in data.with_suffix('.skin.tsv').read_text().splitlines()[1:]:
+ v=l.split();B[v[2]][int(v[0])]=float(v[3])
+spans=[(0,227),(1128,1290),(1932,2135),(2135,2226),(2226,2502),(2502,2754),(2754,3005),(3005,3199),(3199,3428),(3787,3948),(4119,4276),(5222,5880),(14251,14950),(14950,15400),(15400,16801)]
+for x,y in spans:
+ fs=sorted(f for f in A['BEND_R'] if x<=f<y)
+ if not fs:continue
+ print(x,'..',y,len(fs))
+ for sd in ['L','R']:
+  def pts(tag):return np.array([A[tag+'_'+sd][j][-1] for j in fs])
+  def length(p):return np.linalg.norm(p,axis=1)
+  a,b,c,d=[pts(k) for k in ['REST','CLAV','BEND','WRIST']]
+  up=length(b-c);down=length(c-d);ang=np.rad2deg(np.arccos(np.clip(((b-c)*(d-c)).sum(axis=1)/up/down,-1,1)))
+  vel=length(np.diff(d,axis=0))
+  elbow=length(np.diff(c,axis=0))
+  print(sd,'max arm %.3f %.3f @%d lift %.3f bend %.1f..%.1f delta (w %.3f @%s / e %.3f @%s)'%(up.max(),down.max(),fs[np.argmax(up)],length(b-a).max(),ang.min(),ang.max(),max(vel,default=0),fs[int(vel.argmax())] if len(vel) else 0,max(elbow,default=0),fs[int(elbow.argmax())] if len(elbow) else 0))
+ for key,vals in B.items():
+  Q=[(f,round(d,4)) for f,d in vals.items() if x<=f<y and d<-.0007]
+  if Q:print(' ',key,len(Q),min(Q,key=lambda q:q[1]))

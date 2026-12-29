@@ -1,0 +1,42 @@
+"""在发生变化的段落上检查实际下沿，复用未变分段的数据。"""
+import sys
+sys.path.insert(0,'src')
+from assemble import *
+import numpy as np
+regions=[(.4,2.46),(18.19,18.3),(40.51,40.73),(53.94,54.3),(120.28,120.97),(133.92,134.6),(183.1,183.38),(204.2,204.47),(220.72,221.1),(229.76,230.31),(234.36,234.9),(246.45,247.12),(252.1,252.42),(293,293.7),(302.63,303.1),(312.46,313.27)]
+def data(item):
+ path=Path(item['file'])
+ out=Path('review')/('下沿片'+path.stem+'.npy')
+ if out.is_file() and out.stat().st_mtime>path.stat().st_mtime:return np.load(out)
+ a=sp.Popen(['ffmpeg','-v','error','-threads','4','-i',str(path),'-an','-vf','crop=3840:384:0:2496,scale=144:14:flags=area:in_range=tv:out_range=full,format=gray','-fps_mode','passthrough','-f','rawvideo','-'],stdout=sp.PIPE)
+ buf=a.communicate()[0];assert not a.returncode
+ dat=np.frombuffer(buf,np.uint8).reshape(item['frames'],14,144)
+ np.save(out,dat);return dat
+def run(parts):
+ tab=json.load(open('edit/镜头表.json'))['parts']
+ st=json.load(open('edit/画面区间.json'))
+ isvo=np.zeros(N,bool);ink=np.zeros(N,bool)
+ for a,b in st['narration_ranges']:isvo[a:b]=1
+ for a,b in st['ink_ranges']:ink[a:b]=1
+ initial=np.load('../v1/review/下沿测试.npy')
+ d=initial.copy()
+ for i in parts:
+  item=tab[i];sl=slice(item['first'],item['end']);d[sl]=data(item)
+  print('f',i,'pixel Δ',np.mean(d[sl]!=initial[sl]).round(4),flush=True)
+ if len(parts)>9:np.save('review/下沿测试.npy',d)
+ bright=d[:,3:10,36:-36]
+ hot=bright.mean((1,2))
+ for a in [12262,14067]:
+  print('亮度',[(i,round(hot[i])) for i in range(a-6,a+8)])
+ obj=np.where(ink[:,None,None],255-bright,bright)
+ risk=((obj>=93).mean((1,2))>.024)&isvo
+ ind=np.where(risk)[0]
+ for s in np.split(ind,np.where(np.diff(ind)>1)[0]+1):
+  if len(s):print('风险',round(s[0]/60,2),round(s[-1]/60,2),len(s),np.round((obj[s]>=93).mean((1,2)).max(),2))
+ out=[]
+ for a,b in regions:
+  sl=slice(round(a*60),round(b*60)+1)
+  out.append(dict(interval=[a,b],frames_risk=int(risk[sl].sum()),max_brightness_std=round(float(bright[sl].std((1,2)).max()),2)))
+ if len(parts)>9:write('review/转场风险.json',out)
+if __name__=='__main__':run([int(x) for x in sys.argv[1:]] or [0,3,5,6,10,11,14,15,17,18,19,20,24,25,26,28])
+

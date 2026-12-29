@@ -1,0 +1,263 @@
+from photo import *
+KEEP=[0,2,3,5,6]
+CHOICE=[174.74,175.11,175.56,175.97,176.36]
+def invite(p,t):
+ dark=accent(t,163.51,164.72)
+ if dark<1:light(p)
+ if dark:deep(p,a=dark)
+ en=accent(t,164.06,164.99)
+ q=accent(t,164.8,165.58)
+ xmit=accent(t,166.33,166.94)
+ reply=accent(t,166.84,167.65)
+ retract=accent(t,168.17,169.09)
+ if dark:
+  with p.group(800,537,ry=-22*(1-en),s=.71+.29*en,a=dark,anchor=(800,537)):
+   inset(p,759 if t<166.5 else 1566,.81*q,a=1-retract)
+ if en<1:
+  for j,key in enumerate(('product','model','place')):
+   u=accent(t,161.04+.929*j,161.76+.929*j)
+   if j==2:u=accent(t,163.17,163.77)
+   own=accent(t,163.9+j*.113,164.74+j*.11)
+   x=mix(362+440*j,355+j*67,own);y=mix(528,831,own)-52*sin(u*pi)-151*sin(pi*own)
+   with p.group(x,y,ry=10*sin(pi*u)-25*sin(pi*own),a=1-sm(own,.76,1),s=1-.84*own):
+    soft(p,key,0,0,410,610,47,v=.5)
+    if u:
+     p.edge(0,0,410,610,47,5,sin(pi*u),t*.224)
+     bx(p,0,378,['产品图','模特白底图','场景图'][j],h=93,fs=46,c=W,tone=SAPPHIRE,alpha=u*(1-own))
+ if en:
+  refmark(p,2,'分镜',sm(q,.46,.95)*(1-xmit),134)
+  if q and xmit<1:
+   tx=action(p,'brief',int((t-166.24)*24),17)
+   x,y,w,h=floatui(p,759,(572,1114,1310,778),q,800,573-391*xmit,1298-259*xmit,tilt=8*sin(pi*q),rx=12*xmit,gl=.37,a=(1-xmit)*sm(q,0,.22),tx=tx)
+   flashring(p,x+.44*w,y+.39*h,t,166.34,129)
+  if .0<xmit<1:ribbon(p,t,xmit,12,.51*sin(pi*xmit))
+  if reply:
+   v=swell(t,167.36,167.75,168.16,168.68)
+   x,y,w,h=floatui(p,1566,(602,1018,1245,462),reply,800,490+108*retract,1402,tilt=-11*sin(pi*reply),rx=-33*retract,gl=.2,a=reply*(1-retract))
+   ink(p,x-w*.134,y-h*.228,w*.232,h*.129,v,t,r=17)
+   if v:bx(p,800,863,'8 张分镜',w=339,h=113,fs=53,c=W,tone=SAPPHIRE,alpha=v)
+def selected(p,x,y,wh,hh,val,r=24):
+ if val<=.003:return
+ p.box(x,y,wh,hh,'#5bacff',r,val,stroke=6)
+ with p.group(x+wh*.325,y-hh*.401,s=val,a=val):
+  p.circle(0,0,47,SAPPHIRE)
+  tick(p,0,0,33,1)
+def pick(p,t):
+ deep(p)
+ emerge=accent(t,168.85,169.71)
+ spare=accent(t,170.51,171.55)*(1-accent(t,172.62,173.54))
+ sweep=accent(t,173.11,174.4)
+ shuffle=accent(t,176.41,177.51)
+ add=accent(t,178.52,179.68)
+ nine=accent(t,181.02,182.08)
+ if emerge<1:ribbon(p,t,emerge,-19,.31*(1-emerge))
+ if shuffle<1:
+  # 12 is explicitly a possibility. The only image thumbnails are the eight real outputs.
+  x=1252+644*shuffle
+  with p.group(x,530+137*(1-emerge),a=emerge*(1-shuffle)):
+   p.txt('这次生成',0,-238,53,PALE,'pm')
+   p.txt('8',-48,-24,267,W,'em')
+   p.txt('张',107,34,54,W,'pm')
+   if spare:bx(p,0,215,'也可以出 12 张',h=97,fs=43,c='#1a2c48',tone='#c7e4ff',alpha=spare)
+   if sweep:bx(p,0,215,'挑出想要的',h=97,fs=43,c='#1a2c48',tone='#c7e4ff',alpha=sm(sweep,.38,1))
+ for j in range(8):
+  u=accent(t,168.76+j*.072,169.49+j*.068)
+  if not u:continue
+  keep=j in KEEP
+  if not keep and shuffle>=1:continue
+  ind=KEEP.index(j) if keep else None
+  ch=accent(t,CHOICE[ind]-.19,CHOICE[ind]+.24) if keep else 0.
+  x0=226+(j%4)*219;y0=333+(j//4)*396
+  if keep:
+   x1=mix(265+ind*266,208+ind*237,add)
+   xx=mix(x0,x1,shuffle)
+   yy=mix(y0,465+59*add,shuffle)-128*sin(shuffle*pi)
+   ww=mix(205,245-27*add,shuffle);hh=ww*16/9
+   a=u
+   if nine:
+    xx=mix(xx,800+(ind+3-4)*145,nine)
+    yy=mix(yy,763,nine);ww=mix(ww,132,nine);hh=ww*16/9
+  else:
+   xx=x0;yy=y0+(j//4-.5)*1031*shuffle;ww=205;hh=ww*16/9;a=u*(1-shuffle)
+  x=mix(725,xx,u);y=mix(514,yy,u)
+  size=1+(bump(t,CHOICE[ind],.14)*.099 if keep else -.12*shuffle)
+  with p.group(x,y,ry=28*(1-u)+17*sin(shuffle*pi),rz=(j-4)*7*(1-u),s=size,a=a):
+   pic(p,'g%d'%(j+1),0,0,ww,hh,24)
+   if nine<1:
+    p.box(-ww*.32,-hh*.389,54,43,'#020c1a',14,.73*(1-nine))
+    p.txt('%02d'%(j+1),-ww*.32,-hh*.386,24,W,'em',1-nine)
+   if ch:selected(p,0,0,ww,hh,ch*(1-shuffle))
+  if keep and 174.29<t<176.7:
+   flashring(p,x+ww*.325,y-hh*.401,t,CHOICE[ind],89)
+ if shuffle and nine<1:
+  with p.group(800,822+31*(1-shuffle),a=shuffle*(1-nine)):
+   bx(p,-214*add,0,'留下 5 张',h=105,fs=52,c=W,tone=SAPPHIRE)
+   if add:bx(p,207,0,'加 1 张面部特写',h=105,fs=47,c=DARK,tone='#cee4ff',alpha=add)
+ if add:
+  x=mix(1393,1380,nine);y=mix(524,763,nine);w=mix(218,132,nine)
+  with p.group(x,y-533*(1-add),s=.68+.32*add,a=add,ry=-29*(1-add)):
+   pic(p,'portrait',0,0,w,w*16/9,24)
+   p.edge(0,0,w,w*16/9,24,4,(1-nine)*.87,t*.17)
+ if nine:
+  for j,key in enumerate(['product','model','place']):
+   x=800+(j-4)*145
+   with p.group(x,763-541*(1-nine),a=nine,ry=41*(1-nine)):
+    pic(p,key,0,0,132,132*16/9,24)
+  p.txt('3 张底图  +  5 张分镜  +  1 张特写',800,350+47*(1-nine),58,W,'pm',nine)
+def count(p,t):
+ deep(p)
+ take=accent(t,182.05,182.93)
+ back=accent(t,181.91,182.82)
+ lift=accent(t,182.36,183.45)
+ end=accent(t,185.33,186.28)
+ if back:inset(p,2637,lift*.92,a=sm(back,.46,1)*(1-end))
+ if lift<1:
+  scale=accent(t,181.02,182.08)
+  with p.group(800,763-117*take,ry=-16*take,s=1-.72*take,a=1-sm(take,.28,.84)):
+   for j,key in enumerate(['product','model','place']+['g%d'%(i+1) for i in KEEP]+['portrait']):
+    x=(j-4)*145
+    pic(p,key,x,0,132,132*16/9,24)
+  p.txt('3 张底图  +  5 张分镜  +  1 张特写',800,350-259*take,58,W,'pm',1-take)
+ if lift:
+  with p.group(800,537,ry=21*end,s=1-.38*end,anchor=(800,537),a=1-end):
+   refmark(p,2,'8 秒试作的参考图',lift,153)
+   x,y,w,h=floatui(p,2637,(611,437,1213,504),lift,800,551,1394,tilt=8*sin(pi*lift),gl=.37,a=sm(lift,.05,.41))
+   a=accent(t,183.39,184.14)
+   ink(p,x-.138*w,y-.381*h,.701*w,.133*h,a,t,r=21)
+ if end:ribbon(p,t,end,-9,.68*sin(pi*end))
+def board(p,t,k):
+ if k<168.76:invite(p,t)
+ elif k<169.08:
+  invite(p,t)
+  with p.group(a=sm(t,168.76,169.07)):pick(p,t)
+ elif k<182.08:pick(p,t)
+ elif k<186.25:count(p,t)
+ elif k<198.22:compare(p,t)
+ elif k<203.44:edit(p,t)
+ else:trial(p,t)
+
+TORCH='#ffb959';BLUE2='#87c4ff'
+def guide(p,x,y,h,a,light=False):
+ if a<.002:return
+ for u in np.arange(-.46*h,.455*h,25):
+  p.line(x,y+u,x,y+u+11,2.3,'#327be6' if light else W,a*.74)
+def compare(p,t):
+ deep(p)
+ start=accent(t,186.24,187.28)
+ split=accent(t,188.29,189.67)
+ zoom=accent(t,190.08,191.49)
+ marks=accent(t,191.98,192.7)
+ back=accent(t,195.16,196.52)
+ release=accent(t,197.42,198.33)
+ z=zoom*(1-back)
+ if release:inset(p,3104,.72,a=release)
+ with p.group(800,523,ry=9*sin(release*pi),rx=-21*release,s=1-.69*release,a=1-release):
+  # The same vertical axis, with the two image-space sides clearly distinguished.
+  if split<1:p.txt('留意这件西装',0,-380,60,C,'pm',start*(1-split))
+  for j,key in enumerate(['product','error']):
+   if j==1 and split==0:continue
+   x= -366*split if not j else 366+466*(1-split)
+   w=mix([539,434][j],653,z)
+   h=mix([674,772][j],496,z)
+   y=(1-split)*57
+   raiseit=split if j else start
+   focus=mix(.5,[.246,.536][j],z)
+   mag=1+z*[1.94,.81][j]
+   with p.group(x,y+354*(1-raiseit),ry=(1-2*j)*28*(1-raiseit),a=raiseit,s=.76+.24*raiseit):
+    soft(p,key,0,0,w,h,45,v=focus,z=mag)
+    title=['商品原图','分镜 06'][j]
+    p.txt(title,0,h/2+65,45,W,'pm',split)
+    color=[BLUE2,TORCH][j]
+    guide(p,0,0,h,z*.91,not j)
+    gx=w*mag*[-.062,.139][j]
+    gy=h*(1-z)*[-.254,.036][j]
+    if j==0 and back:gy=h*(1-z)*(-.254)
+    a=sm(t,191.39+.39*j,191.94+.48*j)*(1-sm(back,0,.76))
+    if a:
+     bracket(p,gx,gy,176+107*(1-a),105+90*(1-a),[SAPPHIRE,TORCH][j],a,6,29)
+     p.arc(gx,gy,211*(1+bump(t,192.22,.184)),3,[SAPPHIRE,TORCH][j],a=sin(a*pi))
+     bx(p,0,-h*.5-94,['画面左侧','画面右侧'][j],h=89,fs=46,c='#091830',tone=color,alpha=a)
+    if back:
+     k=sm(back,.697,1)
+     bracket(p,gx,gy,99,79,[SAPPHIRE,TORCH][j],k,4,20)
+     if k and back>.93:flashring(p,gx,gy,t,196.65+j*.19,106,[SAPPHIRE,TORCH][j])
+def edit(p,t):
+ deep(p)
+ q=accent(t,198.22,199.08);dispatch=accent(t,199.63,200.17);done=accent(t,200.47,201.14);close=accent(t,202.88,203.57)
+ inset(p,3104 if t<199.75 else 3129 if t<200.79 else 3255,.73+.17*q,a=1-close)
+ if q and done<1:
+  u=sm(t,198.7,199.1)*(1-done)
+  p.txt('先修分镜',800,244,64,W,'pm',u)
+  if dispatch<1:
+   tx=action(p,'fix2',int((t-198.69)*24),33)
+   # Remove only the unrelated time and commands above the input control.
+   with p.group(800,573,anchor=(800,573),a=1-dispatch):
+    x,y,w,h=floatui(p,3104,(570,1553,1314,342),q,800,586+172*dispatch,1421-307*dispatch,tilt=-6*sin(pi*q),r=51,gl=.39,tx=tx,a=sm(q,0,.28),trim=42/384)
+    ink(p,x+w*.117,y-h*.276,w*.349,h*.14,swell(t,198.92,199.18,199.47,199.73),t,r=13)
+    flashring(p,x+.436*w,y+.254*h,t,199.69,139)
+  if dispatch:
+   floatui(p,3129,(608,844,1234,241),1,800,520+203*(1-dispatch)-349*done,1372,rx=-25*done,gl=.26,a=dispatch*(1-done))
+ if done:
+  with p.group(800,520,rx=22*close,a=1-close,s=1-.46*close,anchor=(800,520)):
+   x,y,w,h=floatui(p,3255,(601,588,1248,688),done,800,517,1353,tilt=7*sin(pi*done),a=done,gl=.28)
+   ink(p,x-.122*w,y+.057*h,w*.653,h*.091,swell(t,200.83,201.1,201.53,201.92),t,r=11)
+   ink(p,x,y+.38*h,w*.96,h*.16,swell(t,201.49,201.93,202.93,203.38),t,r=17)
+def trial(p,t):
+ deep(p)
+ in0=accent(t,203.39,204.08)
+ in1=accent(t,203.73,204.61)
+ before=accent(t,206.53,207.45)
+ show=accent(t,207.27,208.13)
+ pull=accent(t,211.69,212.79)
+ away=accent(t,214.57,215.37)
+ if away:inset(p,1000,0,a=away)
+ if not pull:
+  p.txt('分镜 06',800,139,47,C,'pm',in0*(1-before))
+ if before:
+  p.txt('修正前',800,117,53,W,'pm',before*(1-pull))
+ # Real screen take. Pause at frame 68, before the original monochrome cut, with badge on the playback side.
+ if show:
+  frameid=min(68,max(0,(p.tick-round(207.47*F))//2))
+  tx=raw(p,7,frameid)
+ if pull<1:
+  for i,key in enumerate(('error','fixed')):
+   if i and before>=1:continue
+   a=in0 if i==0 else in1
+   w=mix(544,430,before);h=mix(624,764,before)
+   x=mix(491+i*618,392+i*809,before)
+   with p.group(x-774*pull,535+(1-a)*362,ry=(-1+2*i)*(1-a)*18,a=a*(1-pull)*(1-before if i else 1)):
+    soft(p,key,0,0,w,h,47,v=mix(.417,.5,before))
+    gx=[.14,-.062][i]*w
+    gy=mix([.536,.538][i]-.417,[.036,.038][i],before)*w*16/9
+    u=accent(t,204.31+i*.263,205.03+i*.263)
+    c=[TORCH,BLUE2][i]
+    bracket(p,gx,gy,101,74,c,u*(1-sm(before,.2,.95)),4,20)
+    p.txt(['修正前','修正后'][i],0,h*.5+59,46,c,'pm',(1-before)*a)
+    if not i and before:
+     p.txt('分镜',0,h*.5+50,41,W,'pm',before)
+     v=sm(t,210.17,210.69)
+     bracket(p,gx,gy,98,77,TORCH,v,5,19)
+  if show:
+   with p.group(1201+871*pull,535,ry=-18*(1-show),s=.74+.26*show,a=show*(1-pull)):
+    soft(p,tx,0,0,430,764,42)
+    p.txt('试片',0,432,41,W,'pm')
+    v=sm(t,210.38,210.92)
+    bracket(p,57,22,98,77,TORCH,v,5,19)
+  if before:
+   o=accent(t,207.08,208.05)
+   p.line(679,535,679+211*o,535,8,PALE,o*(1-pull))
+   if o:
+    w=679+211*o
+    p.line(w,535,w-31,504,8,PALE,o*(1-pull));p.line(w,535,w-31,566,8,PALE,o*(1-pull))
+ if pull:
+  with p.group(800,527,rz=3.7*away,rx=-18*away,s=.83+.17*pull-.52*away,a=pull*(1-away)):
+   soft(p,'fixed',-319,0,470,833,55,v=.466)
+   bracket(p,-348,31,99,77,BLUE2,1,4,18)
+   for i,txt in enumerate(('先核对分镜','再生成视频')):
+    a=accent(t,211.97+i*.627,212.74+i*.627)
+    if not a:continue
+    y=-108+i*211
+    p.txt(txt,284,y+86*(1-a),101,W if not i else PALE,'pm',a)
+   l=accent(t,213.24,214.17)
+   p.line(46,210,46+501*l,210,7,SAPPHIRE,l)
+

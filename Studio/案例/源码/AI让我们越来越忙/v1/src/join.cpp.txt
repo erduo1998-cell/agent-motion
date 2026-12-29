@@ -1,0 +1,110 @@
+// Cut at closed GOPs only. Preserve every unaffected coded frame, replace a whole, independently decodable group at a time.
+// Refuse mixed SPS/PPS, time bases, key boundaries, or a broken PTS/DTS sequence. Output is the silent 4:3 picture.
+extern "C" {
+#include <libavformat/avformat.h>
+#include <libavcodec/avcodec.h>
+#include <libavutil/avutil.h>
+}
+#include <vector>
+#include <string>
+#include <memory>
+#include <map>
+#include <cstdio>
+#include <iostream>
+#include <filesystem>
+#include <set>
+#include <cstring>
+#include <cassert>
+#include <cstdlib>
+using namespace std;
+void okay(int r){if(r<0){char msg[256];av_strerror(r,msg,sizeof(msg));cerr<<msg<<endl;exit(1);}}
+struct Input{
+ AVFormatContext* ctx=nullptr;
+ int idx=-1,count=0;
+ AVStream* track=nullptr;
+ AVPacket* pkt=nullptr;
+ vector<int> seen;
+ string path;
+ explicit Input(const char* fn):path(fn){
+  okay(avformat_open_input(&ctx,fn,nullptr,nullptr));okay(avformat_find_stream_info(ctx,nullptr));
+  idx=av_find_best_stream(ctx,AVMEDIA_TYPE_VIDEO,-1,-1,nullptr,0);okay(idx);
+  track=ctx->streams[idx];auto c=track->codecpar;
+  assert(c->codec_id==AV_CODEC_ID_H264 && c->width==3840 && c->height==2880 && c->format==AV_PIX_FMT_YUV420P);
+  assert(track->time_base.num==1 && track->time_base.den==60000 && track->nb_frames>0 && track->start_time==0);
+  seen.assign(track->nb_frames,0);pkt=av_packet_alloc();
+ }
+ void compare(Input& base){
+  auto p=track->codecpar,b=base.track->codecpar;
+  if(p->extradata_size!=b->extradata_size || memcmp(p->extradata,b->extradata,p->extradata_size)!=0){
+   cerr<<path<<" codec configuration differs from "<<base.path<<endl;
+   for(auto x:{p,b}){for(int i=0;i<x->extradata_size;i++)fprintf(stderr,"%02x",x->extradata[i]);cerr<<endl;}
+   exit(2);
+  }
+ }
+ void next(){
+  for(;;){
+   av_packet_unref(pkt);int rc=av_read_frame(ctx,pkt);okay(rc);
+   if(pkt->stream_index==idx)break;
+  }
+  assert(pkt->duration==1000 && pkt->dts==(count-2LL)*1000 && pkt->pts%1000==0 && pkt->pts>=0 && pkt->pts/1000<seen.size());
+  assert(!(pkt->flags&AV_PKT_FLAG_CORRUPT));assert(!seen[pkt->pts/1000]++);
+  count++;
+ }
+ bool key(){return (pkt->flags&AV_PKT_FLAG_KEY) && pkt->pts==(count-1LL)*1000;}
+ void done(){assert(count==track->nb_frames);for(auto i:seen)assert(i==1);}
+ ~Input(){av_packet_free(&pkt);avformat_close_input(&ctx);}
+};
+bool idr(AVPacket*p){
+ unsigned i=0;
+ while(i+5<=p->size){
+  uint32_t l=0;for(int j=0;j<4;j++)l=(l<<8)|p->data[i++];
+  if(l<1||i+l>p->size)return false;
+  if((p->data[i]&31)==5)return true;
+  i+=l;
+ }
+ return false;
+}
+int main(int argc,char**argv){
+ if(argc<5||argc%2!=1)return 4;
+ Input base(argv[1]);assert(base.track->nb_frames==15840);
+ if(filesystem::exists(argv[2])){cerr<<"keeping existing output"<<endl;return 4;}
+ map<int,unique_ptr<Input>> cuts;set<int> joins;
+ int last=0;
+ for(int i=3;i<argc;i+=2){
+  int a=atoi(argv[i]);auto q=make_unique<Input>(argv[i+1]);q->compare(base);
+  assert(a>=last);last=a+q->track->nb_frames;assert(last<=15840);
+  joins.insert(a);joins.insert(last);
+  cuts[a]=move(q);
+  cout<<"ready "<<a<<".."<<last<<endl;
+ }
+ AVFormatContext*out=nullptr;okay(avformat_alloc_output_context2(&out,nullptr,"mp4",argv[2]));
+ AVStream*st=avformat_new_stream(out,nullptr);assert(st);
+ okay(avcodec_parameters_copy(st->codecpar,base.track->codecpar));
+ st->time_base=base.track->time_base;st->avg_frame_rate=base.track->avg_frame_rate;st->sample_aspect_ratio=base.track->sample_aspect_ratio;
+ okay(avio_open(&out->pb,argv[2],AVIO_FLAG_WRITE));
+ AVDictionary* opts=nullptr; av_dict_set(&opts,"video_track_timescale","60000",0);av_dict_set(&opts,"movie_timescale","240000",0);
+ okay(avformat_write_header(out,&opts));assert(st->time_base.den==60000&&st->time_base.num==1);av_dict_free(&opts);
+ int start=0,replaced=0;Input* chosen=nullptr;vector<int> pts(15840,0);
+ for(int i=0;i<15840;i++){
+  base.next();
+  if(joins.count(i)){
+   assert(base.key() && idr(base.pkt));
+   if(chosen)chosen->done();
+   chosen=cuts.count(i)?cuts.at(i).get():nullptr;start=i;
+   cout<<"IDR "<<i<<" "<<(chosen?"replaced":"kept")<<endl;
+  }
+  AVPacket* sel=base.pkt;
+  if(chosen){
+   chosen->next();if(i==start)assert(chosen->key() && idr(chosen->pkt));
+   sel=chosen->pkt;sel->dts+=1000LL*start;sel->pts+=1000LL*start;replaced++;
+  }
+  assert(sel->dts==(i-2LL)*1000 && sel->pts%1000==0 && sel->pts/1000<15840);
+  assert(!pts[sel->pts/1000]++);
+  sel->pos=-1;sel->stream_index=0;
+  okay(av_interleaved_write_frame(out,sel));
+ }
+ if(chosen)chosen->done();
+ base.done();for(int v:pts)assert(v==1);
+ okay(av_write_trailer(out));okay(avio_closep(&out->pb));avformat_free_context(out);
+ cout<<"frames 15840, rendered "<<replaced<<", unchanged "<<15840-replaced<<endl;
+}

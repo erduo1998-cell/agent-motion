@@ -1,0 +1,391 @@
+"""TL01 | 12791:16206 | Two routes from professional sources to a project."""
+from director.stage import *
+from art.kit import *
+from .draft import *
+from .plan import blueprint
+cv2.setNumThreads(1)
+
+def reveal(k,im,txt,x,y,size,lo,hi,f,alpha=1,col=WHITE,wgt='medium',cursor=True):
+ p=phase(f,lo,hi)
+ if f<lo or alpha<.002:return
+ text=txt[:int(p*len(txt)+.45)]
+ if text:k.text(im,text,x,y,size,col,wgt,'lm',alpha)
+ tx=x+k.tw(text,size,wgt)+5
+ if cursor and f<hi+14:k.rect(im,(tx,y-size*.54,tx+2.4,y+size*.54),1,col,alpha*(1-u(f,hi+9,hi+14)))
+def header(k,im,txt,alpha=1):
+ if alpha>.002:label(k,im,txt,alpha=alpha)
+def open_search(k,f):
+ im=k.bg(f/30)
+ push=u(f,12797,12823)
+ disappear=u(f,12824,12844)
+ if f<12844:
+  k.text(im,'开源流程',269+211*push,306-54*disappear,42+15*push,GOLD,'bold','mm',1-disappear)
+  k.text(im,'行业资料',691+252*push,306,42,ICE,'bold','mm',1-push)
+ if f<12812:return im
+ p=u(f,12818,12857); shrink=u(f,13010,13034); handoff=u(f,13066,13093)
+ header(k,im,'GitHub  ·  检索示意',u(f,12837,12857)*(1-handoff))
+ a=u(f,12843,12858)*(1-u(f,13006,13023))
+ if a>0:k.text(im,'GitHub',480,194-42*shrink,63,WHITE,'bold','mm',a)
+ boxw=674*math.sqrt(p)*(1-.18*shrink);yc=375-39*p-165*shrink
+ h=mix(49,35,shrink)*p
+ if boxw>1:
+  b=(480-boxw/2,yc-h,480+boxw/2,yc+h)
+  k.shadow(im,b,h,24,12,.42*(1-handoff))
+  k.gradient(im,b,[(255,240,219),WHITE,(214,223,255)],h,1-handoff,12)
+ if f<12855:return im
+ tx=mix(222,268,shrink);s=mix(36,28,shrink)
+ reveal(k,im,'图像生成',tx,yc,s,12861,12889,f,1-handoff,INK,'bold')
+ reveal(k,im,'workflow',tx+mix(218,175,shrink),yc,s,12905,12945,f,1-handoff,INK,'bold')
+ pt=win(f,13004,13008,13009,13015)
+ gx=mix(752,700,shrink)
+ pen=Pen(k,im)
+ glass(pen,gx,yc-3,mix(15,11,shrink)*(1-.16*pt),1-handoff)
+ if f<13027:
+  for j,(start,xx,txt) in enumerate([(12884,293,'业务关键词'),(12936,523,'工作流')]):
+   b=u(f,start,start+10)*(1-u(f,13003,13018))
+   pen.line([(xx,397),(xx,397+23*b)],ICE,1.5,b)
+ pen.flush()
+ for j,(start,xx,txt) in enumerate([(12884,293,'业务关键词'),(12936,523,'工作流')]):
+  b=u(f,start,start+10)*(1-u(f,13003,13018))
+  if b>0:k.text(im,txt,xx,450,25,GOLD if j==0 else ICE,'medium','mm',b)
+ if f>=12965 and f<13026:
+  q=out(phase(f,12965,13004));ptx=756+95*(1-q);pty=339+206*(1-q)-40*sin(q*pi)
+  k.cursor(im,ptx,pty,pt,win(f,12965,12975,13009,13022))
+ if f>=13011:
+  q=out(phase(f,13011,13042));away=u(f,13065,13094)
+  sx=480-254*away;sy=538-190*q-33*away;sr=62*(.48+.52*q)*(1-.32*away)
+  k.glow(im,sx,sy,141+41*q,GOLD,.38*q)
+  pen=Pen(k,im)
+  for j in [-1,1]:
+   lift=q*(1-away);fx=sx+j*142*lift
+   fileicon(pen,fx,sy+9,89*lift,115*lift,.55*lift,WHITE,(133,153,201))
+   for i in range(3):pen.line([(fx-28*lift,sy+(-9+17*i)*lift),(fx+(20-i*5)*lift,sy+(-9+17*i)*lift)],SKY,2,.8*lift)
+  star(pen,sx,sy,sr,q*(1-u(f,13086,13098)),-.46*(1-q))
+  pen.flush()
+  k.text(im,'先按星标初筛',480,487+10*(1-q),32,GOLD,'bold','mm',win(f,13016,13035,13071,13088))
+  if f>13082:k.glow(im,sx,sy,47,GLOW,u(f,13082,13095)*.85)
+ return im
+
+def domains(k,f):
+ im=k.bg(f/30)
+ alpha=u(f,13249,13275)
+ collapse=u(f,13415,13457)
+ center=(480,318+78*(1-alpha))
+ # Draw an open fan of professions from the host's upturned hand. The four
+ # grooves point back to a single folded page, then close on "工作流程".
+ pen=Pen(k,im)
+ cx,cy=center
+ for i in range(4):
+  xend=168+208*i
+  show=out(phase(f,13258+i*6,13296+i*6))*(1-collapse)
+  x=cx+(xend-cx)*show
+  y=cy-(101+23*(1 if i in (1,2) else 0))*show
+  high=win(f,[13315,13353,13372,13391][i],[13326,13362,13380,13397][i],[13351,13371,13389,13415][i],[13365,13380,13399,13430][i])
+  y-=13*high
+  t=np.linspace(0,1,35)
+  path=[(cx+(x-cx)*(t0*t0*(3-2*t0)),cy+90-(cy+90-y-54)*t0) for t0 in t]
+  pen.line(path,cmix(MUTED,GOLD,high),1.3+high,show*.54)
+  pen.dot(x,y+60,3.5,cmix(ICE,GOLD,high),show)
+  pictogram(pen,x,y,i,(1.21+.19*high)*max(.02,show),show,cmix(SKY,GOLD,high))
+ fileicon(pen,cx,cy+103*alpha,125*alpha,150*alpha,alpha,PAPER,(163,181,225))
+ for i in range(4):
+  y=cy+82+20*i
+  pen.line([(cx-37,y),(cx+(25 if i!=3 else -6),y)],INK2,4,.65*alpha,u(f,13271+4*i,13299+4*i))
+ pen.flush()
+ if f>13390:k.text(im,'开源工作流',480,541,29,WHITE,'bold','mm',u(f,13391,13421))
+ return im
+
+def investigate(k,f):
+ im=k.bg(f/30)
+ header(k,im,'GitHub  ·  检索示意',u(f,13453,13474))
+ expansion=u(f,13444,13483)
+ box=(mix(417.5,115,expansion),mix(346,132,expansion),mix(542.5,845,expansion),mix(496,541,expansion))
+ l,t,r,b=box
+ base=cmix((163,181,225),PAPER,expansion)
+ k.shadow(im,box,22*expansion,23,14,.43)
+ k.gradient(im,box,[cmix(base,WHITE,expansion),base,cmix(base,(204,216,247),expansion)],20*expansion,1,92)
+ pen=Pen(k,im)
+ if f<13472:
+  t0=1-u(f,13443,13470)
+  pen.face([(r-27,t),(r,t),(r,t+27)],PAPER,t0)
+  for j in range(4):pen.line([(443,400+20*j),(505 if j!=3 else 474,400+20*j)],INK2,4,.65*t0)
+ add=u(f,13470,13490);star_hi=win(f,13513,13536,13557,13589)
+ if add>0:
+  star(pen,189,195,23+7*star_hi,add,-.16*star_hi)
+  pen.line([(166,240),(797,240)],DENIM,1.4,.34*add,add)
+ checks=[('README','步骤和输入写清了吗'),('示例成果','符合你的需求吗'),('许可条款','允许这样使用吗'),('实际流程','小样能跑通吗')]
+ cue=[13576,13622,13668,13710]
+ for i,(txt,detail) in enumerate(checks):
+  yy=286+i*66; active=win(f,cue[i]-6,cue[i]+5,cue[i+1]-6 if i<3 else 13774,cue[i+1]+5 if i<3 else 13787)
+  show=u(f,13483+i*5,13499+i*5)
+  if show<.01:continue
+  ps=boxpath(155,yy-27,650,54,11)
+  pen.face(ps,(165,201,245),active*.85)
+  pen.line([(183,yy),(194,yy)],BLUE,2.3,show*.85)
+  pen.dot(188.5,yy,5,BLUE,active)
+ pen.flush()
+ if f<13472:k.text(im,'开源工作流',480,541+27*expansion,29,WHITE,'bold','mm',1-u(f,13441,13460))
+ if add>0:
+  k.text(im,'星标只作初筛',240,195,36,INK,'bold','lm',add)
+  k.text(im,'再看这四项',784,197,24,BLUE,'medium','rm',u(f,13499,13519))
+ for i,(txt,detail) in enumerate(checks):
+  yy=286+i*66; show=u(f,13483+i*5,13499+i*5)
+  if show<.01:continue
+  k.text(im,txt,220,yy,26,INK,'bold','lm',show)
+  k.text(im,detail,449,yy,26,BLUE,'medium','lm',show)
+ if f>=13555:
+  y=ramp(f,(13555,196),(13581,286),(13615,286),(13627,352),(13662,352),(13673,418),(13704,418),(13715,484))
+  k.cursor(im,mix(824,733,out(phase(f,13555,13581))),y+1,0,win(f,13555,13571,13743,13765))
+ return im
+
+def art_strip(p,xx,yy,i,s,a,progress=1):
+ # Four pages extracted from the same source file. The image is a diagram
+ # of title placement, not a fabricated example from the search.
+ w=116*s;h=84*s
+ def P(dx,dy):return xx+dx*s,yy+dy*s
+ def L(pts,c=INK,w=2,a0=1):p.line([P(x,y) for x,y in pts],c,w*s,a*a0,progress)
+ if i==0:
+  for j,hj in enumerate([35,28,18]):
+   L([(-38,-21+21*j),(-30,-21+21*j)],BLUE,4)
+   L([(-16,-21+21*j),(hj,-21+21*j)],BLUE,3)
+ elif i in (1,2):
+  if i==2:
+   p.face([P(-46,-31),P(46,-31),P(46,31),P(-46,31)],BLUE,a)
+   p.face([P(-46,24),P(-5,-13),P(19,10),P(31,-2),P(46,13),P(46,31),P(-46,31)],SKY,a)
+  L([(-46,-31),(46,-31),(46,31),(-46,31),(-46,-31)],BLUE)
+  L([(-46,24),(-5,-13),(19,10),(31,-2),(46,13)],WHITE if i==2 else BLUE)
+  L([(-46,-23),(-5,-30)],BLUE if i==1 else WHITE)
+  L([(-27,-26),(-27,-18)],BLUE if i==1 else WHITE)
+  p.face([P(-34,-18),P(-20,-18),P(-20,-7),P(-34,-7)],(212,64,64),a)
+  L([(7,-20),(37,-20)],DENIM if i==1 else WHITE,3)
+ elif i==3:
+  p.line(ellipse(xx,yy,32*s,32*s,n=42),BLUE,2*s,a,progress)
+  L([(-16,-1),(-5,12),(18,-13)],BLUE,4)
+def remix(k,f):
+ im=k.bg(f/30)
+ # The portrait is replaced at the start of the physical download.
+ header(k,im,'Codex  ·  协作示意',win(f,13955,13973,14353,14374))
+ pull=out(phase(f,13951,13986))
+ to_center=u(f,13988,14029)
+ x=mix(247,480,to_center)
+ y=333+105*(1-pull)-95*sin(to_center*pi)-57*to_center
+ if f<14098:
+  rect=(x-94,y-114,x+94,y+114)
+  opacity=pull*(1-u(f,14076,14098))
+  k.shadow(im,rect,14,24,15,.42*opacity)
+  k.gradient(im,rect,[WHITE,PAPER,(175,191,238)],14,opacity,109)
+  pen=Pen(k,im)
+  for i in range(3):
+   pen.line([(x-57,y+3+i*23),(x+(52 if i!=2 else 19),y+3+i*23)],DENIM,4,.71*opacity)
+  pen.flush()
+  k.text(im,'开源流程',x,y-50,28,INK,'bold','mm',opacity)
+  if f<14039:
+   a=win(f,13953,13970,13992,14007)
+   k.text(im,'按许可下载资料',630,315,33,WHITE,'bold','mm',a)
+   pen=Pen(k,im)
+   v=phase(f,13965,13989); y0=366+23*out(v)
+   pen.line([(630,y0-19),(630,y0+9)],ICE,3,a)
+   pen.line([(618,y0-2),(630,y0+10),(642,y0-2)],ICE,3,a)
+   pen.line([(602,397),(602,409),(658,409),(658,397)],ICE,3,a)
+   pen.flush()
+   v=out(phase(f,13966,13988))
+   k.cursor(im,x+33+(1-v)*108,y+57+(1-v)*95,win(f,13984,13988,14026,14029),win(f,13966,13975,14029,14039))
+ if 14029<=f<14156:
+  a=1-u(f,14124,14156)
+  k.text(im,'请拆解这份流程',359,457,34,WHITE,'bold','lm',a*u(f,14029,14039))
+  reveal(k,im,'每步要什么、交什么、怎么验收？',270,520,27,14039,14086,f,a,ICE)
+ # Fan to the four pre-existing work stages. A large aperture travels to
+ # the second drawing, aligning its title clearance with the real task.
+ pick=win(f,14117,14139,14256,14277)
+ pages=('需求','构图','出图','验收')
+ if f>=14076:
+  a=u(f,14076,14103)
+  for j in (0,2,3,1):
+   v=out(phase(f,14076+j*2,14120+j*2))
+   fly=out(phase(f,14256+9*j,14309+9*j))
+   flyend=u(f,14283+j*9,14311+j*9)
+   show=a*(1-flyend)
+   if show<.003:continue
+   # Lift the selected drawing while the others stay filed behind.
+   x=480+(j-1.5)*200*v
+   x=mix(x,480,fly)
+   y=276+v*11-(17 if j==1 else -7)*pick
+   y=mix(y,302,fly)-129*sin(pi*fly)
+   s=(.83+.17*v+(.27 if j==1 else -.07)*pick)*(1-.6*fly)
+   b=(x-77*s,y-97*s,x+77*s,y+97*s)
+   edge=cmix((185,204,242),GOLD,pick if j==1 else 0)
+   k.shadow(im,b,17*s,17,11,.33*show)
+   k.gradient(im,b,[WHITE,edge],17*s,show,95)
+   pen=Pen(k,im)
+   art_strip(pen,x,y-23*s,j,s,show)
+   pen.flush()
+   k.text(im,pages[j],x,y+48*s,27*s,INK,'bold','mm',show)
+  if f>14154 and f<14256:
+   a=win(f,14154,14171,14239,14256)
+   k.rich(im,[('构图时，给',WHITE),('片名',GOLD),('留位置',WHITE)],480,484,32,'bold','mm',a)
+  if f>=14256:
+   v=out(phase(f,14256,14297))
+   sign=u(f,14313,14332)
+   hold=u(f,14337,14350)
+   yy=449-66*v-31*hold
+   k.folder(im,480,yy,298+10*hold,openness=1-hold,alpha=v)
+   k.text(im,'生图项目',480,yy+44,32,INK,'bold','mm',sign)
+ return im
+
+def browse(k,f):
+ im=k.bg(f/30)
+ header(k,im,'Codex  ·  协作示意',u(f,14516,14540))
+ a=u(f,14512,14543);move=u(f,14546,14581)
+ cx=mix(480,258,move);cy=302;rr=126*a
+ k.glow(im,cx,cy,245,ICE,.21*a)
+ pen=Pen(k,im)
+ pen.line(ellipse(cx,cy,rr,rr),SKY,2,a)
+ pen.line(ellipse(cx,cy,rr*1.06,rr*1.06),SKY,1,.26*a)
+ rot=phase(f,14512,14699)*2.37
+ for i in range(10):
+  th=rot+2*pi*i/10
+  path=[(cx+cos(t)*rr*cos(th),cy+rr*sin(t)) for t in np.linspace(-pi/2,pi/2,46)]
+  pen.line(path,ICE,1.4,(.63 if sin(th)>0 else .12)*a)
+ for i in range(-3,4):
+  th=pi*i/8
+  pen.line([(cx-rr*cos(th),cy+rr*sin(th)),(cx+rr*cos(th),cy+rr*sin(th))],SKY,1,.5*a)
+ for j in (0,1):
+  show=u(f,14556+j*23,14585+j*23)
+  if not show:continue
+  xx=426+24*j;yy=255+90*j
+  angle=rot*1.8+1.3*j-2.09
+  p0=(cx+rr*cos(angle)*.7,cy+rr*sin(angle)*.7)
+  path=[((1-t)**2*p0[0]+2*t*(1-t)*(cx+176)+t*t*xx,(1-t)**2*p0[1]+2*t*(1-t)*(yy-86)+t*t*yy) for t in np.linspace(0,1,53)]
+  pen.line(path,GOLD,2,show,show)
+  pen.dot(*path[0],4,GOLD,show)
+  pen.dot(*path[round(show*(len(path)-1))],6,GLOW,show)
+ pen.flush()
+ k.text(im,'先确认有网页浏览权限',480,498,31,WHITE,'bold','mm',win(f,14519,14543,14608,14626))
+ if f>=14559:
+  k.text(im,'查找行业资料',493,250,36,WHITE,'bold','lm',u(f,14559,14584))
+  k.text(im,'查找专业课程',493,348,36,ICE,'bold','lm',u(f,14582,14605))
+ if f>=14626:k.text(im,'核对来源后再搭项目',480,498,31,GOLD,'bold','mm',u(f,14626,14642))
+ return im
+
+ROWS=tuple((ROOT/'demo/指令.txt').read_text(encoding='utf-8').splitlines())
+
+@lru_cache(maxsize=3)
+def prompt_page(k):
+ # Exact local source, no line numbers. Static so a paused frame is legible
+ # throughout the entire hold including the text's first and last letters.
+ im=k.bg(15568/30)
+ k.shadow(im,(43,70,917,622),29,23,14,.36)
+ k.gradient(im,(43,70,917,622),[(39,42,67),(23,27,47),(29,31,54)],29,1,71)
+ k.rect(im,(43,70,917,622),29,None,1,(100,108,144),1)
+ k.text(im,'项目搭建指令',81,126,32,WHITE,'bold')
+ k.text(im,'暂停截图',872,126,23,ICE,'bold','rm')
+ k.rect(im,(81,175,877,176),0,MUTED,.32)
+ k.rect(im,(737,116,741,135),1,ICE)
+ k.rect(im,(745,116,749,135),1,ICE)
+ for i,row in enumerate(ROWS):
+  y=227+70*i
+  k.text(im,row,82,y,29,WHITE,'medium')
+  if i==0:
+   # Colour the two placeholders from the same complete line to preserve
+   # the baseline and punctuation bearings of the Chinese font.
+   alt=im.copy()
+   k.text(alt,row,82,y,29,GOLD,'medium')
+   for start,stop in ((3,7),(10,14)):
+    b=tuple(round(v*k.s) for v in (82+29*start,y-20,82+29*stop,y+20))
+    im.paste(alt.crop(b),b)
+ k.text(im,'替换括号里的内容',83,566,20,MUTED,'medium')
+ return im
+
+def prompt(k,f):
+ page=prompt_page(k)
+ v=win(f,15508,15520,15854,15868)
+ if v>.9999:return page.copy()
+ # The hand offered to the viewer hands off one, undivided page.
+ return transfer(k,k.bg(f/30),page,v,mode='focus')
+
+def skeleton(k,f):
+ im=k.bg(f/30)
+ header(k,im,'项目结构  ·  示意',win(f,15878,15900,16057,16078))
+ keep=1-u(f,15917,15936)
+ enter=out(phase(f,15868,15889))
+ gather=u(f,15918,15939)
+ lay=u(f,15945,15976)
+ if keep>.001:
+  for i,(txt,c) in enumerate([('开源流程',GOLD),('行业资料',ICE)]):
+   x=480+(2*i-1)*(224-77*gather);y=240+47*(1-enter)+9*gather
+   k.text(im,txt,x,y,38,c,'bold','mm',keep*enter)
+  k.text(im,'或',480,240+47*(1-enter),24,MUTED,'medium','mm',keep*enter)
+  k.text(im,'搭建指令',480,395-49*gather,30,WHITE,'bold','mm',keep*u(f,15888,15908))
+  pen=Pen(k,im)
+  for j,c in enumerate((GOLD,ICE)):
+   x=480+(2*j-1)*222
+   t=np.linspace(0,1,40)
+   pts=[(x+(480-x)*t0,283+63*math.sin(pi*.5*t0)) for t0 in t]
+   a=u(f,15891,15916);pen.line(pts,c,1.3,a*keep,a)
+   pen.dot(*pts[round(39*a)],4,c,keep*a)
+  pen.flush()
+ if f>=15936:
+  a=out(phase(f,15936,15959))
+  x=480-254*lay;y=322-4*lay
+  w=203+40*lay
+  if f>15963:
+   pen=Pen(k,im)
+   for j in range(2):
+    show=u(f,15962+j*11,15996+j*11)
+    pts=[(326,319),(396,319),(396,214+193*j),(470,214+193*j)]
+    pen.line(pts,ICE,2,.77*show,show)
+    pen.dot(470,214+193*j,3,ICE,show)
+   last=u(f,16011,16038)
+   pen.line([(607,407),(752,407)],GOLD,2,.82*last,last)
+   pen.dot(752,407,3,GOLD,last)
+   pen.flush()
+  k.folder(im,x,y,w,openness=.2+.8*lay,alpha=a)
+  k.text(im,'生图项目',x,y+36,28,INK,'bold','mm',a)
+  if f>15974:
+   show=out(phase(f,15974,16000))
+   pen=Pen(k,im)
+   fileicon(pen,543,214+26*(1-show),69,88,show,WHITE,PAPER)
+   for j in range(3):pen.line([(523,211+26*(1-show)+12*j),(557,211+26*(1-show)+12*j)],BLUE,2,.76*show)
+   pen.flush()
+   k.text(im,'AGENTS.md',621,215+26*(1-show),33,WHITE,'bold','lm',show)
+   k.text(im,'项目规则',622,261+26*(1-show),21,MUTED,'medium','lm',show)
+  if f>15988:
+   show=out(phase(f,15988,16015))
+   k.folder(im,543,407+29*(1-show),129,.83,alpha=show)
+   k.text(im,'去看雪',543,494+29*(1-show),25,WHITE,'bold','mm',show)
+  if f>16023:
+   show=out(phase(f,16023,16047))
+   pen=Pen(k,im)
+   fileicon(pen,817,407+26*(1-show),69,88,show,PEACH,GLOW)
+   for j in range(3):pen.line([(797,404+26*(1-show)+12*j),(831,404+26*(1-show)+12*j)],(122,80,41),2,.76*show)
+   pen.flush()
+   k.text(im,'交接单',817,494+26*(1-show),25,GOLD,'bold','mm',show)
+ if f>=16074:return transfer(k,im,k.bg(f/30),phase(f,16074,16086),mode='focus')
+ return im
+
+LIVE=((13098,13273),(13773,13966),(14378,14530),(14680,14800),(15365,15507))
+def render(k,f,live):
+ if f<13098:return open_search(k,f)
+ if f<13251:return crop(live,1+.065*(1-u(f,13098,13194)))
+ if f<13445:
+  im=domains(k,f)
+  return transfer(k,live,im,phase(f,13251,13273),center=(478,478)) if f<13273 else im
+ if f<13773:return investigate(k,f)
+ if f<13952:return crop(live,1.105 if f<13853 else 1.)
+ if f<14378:
+  im=remix(k,f)
+  return transfer(k,live,im,phase(f,13952,13966),mode='swipe') if f<13966 else im
+ if f<14512:return live.copy()
+ if f<14680:
+  im=browse(k,f)
+  return transfer(k,live,im,phase(f,14512,14530),mode='focus') if f<14530 else im
+ if f<14790:return crop(live,1.09)
+ if f<15363:
+  im=blueprint(k,f)
+  return transfer(k,crop(live,1.09),im,phase(f,14790,14800),mode='swipe') if f<14800 else im
+ if f<15365:return blueprint(k,f)
+ if f<15507:return transfer(k,live,k.bg(f/30),phase(f,15499,15507),mode='focus') if f>=15499 else live.copy()
+ if f<15508:return k.bg(f/30)
+ if f<15868:return prompt(k,f)
+ if f<16086:return skeleton(k,f)
+ return slate(k,f,16086,16206,'怎么改')

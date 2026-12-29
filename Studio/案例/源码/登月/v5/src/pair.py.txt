@@ -1,0 +1,90 @@
+"""独立解码两版，核对时钟、同源画面、题字原件、字幕位置、声轨和福利段留空。"""
+from common import *
+from PIL import Image
+from finish import MP4,CLEAN,MASTER,SRT,probe,REVIEW
+from timebase import N,CUTINDEX
+from checklock import check_audio
+import cv2
+cv2.setNumThreads(1)
+W,H=640,480
+floor=H*9//10
+tiles=read('captions/贴片表.json')
+def geometry():
+ layout=read('captions/画面区间.json')
+ assert layout['vertical_offsets']==[] and layout['ink_offset']==0 and layout['scale_percent']==85 and layout['english_baseline']==2120
+ forms=read('captions/Alpha/画面状态与测宽.json')['states']
+ assert len(forms)==len(tiles)
+ seen=set();ink=0;white=0;dark=0;bounds=[];chars=0;allframes=[]
+ for (a,b,p,box,n),(u,v,c,style,offset) in zip(tiles,forms):
+  assert [u,v]==[a,b] and a==len(allframes)
+  if not p:
+   assert not c
+   allframes.extend([0]*(b-a));continue
+  assert n==c['n'] and offset==0 and c.get('scale_percent',85)==85
+  assert style in ('ink','white')
+  allframes.extend([(1 if style=='white' else -1)]*(b-a))
+  seen.add(n)
+  x,y,l,t=box
+  assert 2592<y<t<2880
+  bounds.append([y,t]);im=Image.open(p).convert('RGBA')
+  assert im.size==(l-x,t-y)
+  if style=='ink':
+   scan=np.asarray(im)
+   valid=scan[:,:,3]>0
+   assert np.all(scan[valid,:3]==[42,38,36])
+   chars+=int(np.sum(valid));ink+=1;dark+=b-a
+  else:white+=1
+ assert len(allframes)==N and len(seen)==108
+ return np.array(allframes),dict(pairs=len(seen),ink_tiles=ink,white_tiles=white,ink_frames=dark,checked_ink_pixels=chars,ink_rgb=[42,38,36],no_light_outline=True,offsets=[0],bottom_region_y=[min(x[0] for x in bounds),max(x[1] for x in bounds)],scale_percent=85,en_baseline_in_design=2120)
+def stream(movie):
+ out=probe(movie);vid,aud=out['streams']
+ assert (vid['codec_name'],vid['width'],vid['height'],vid['avg_frame_rate'],vid['display_aspect_ratio'],vid['sample_aspect_ratio'],vid['time_base'])==('h264',3840,2880,'30/1','4:3','1:1','1/90000')
+ assert (vid['color_range'],vid['color_space'],vid['color_primaries'],vid['color_transfer'])==('tv','bt709','bt709','bt709')
+ assert vid['duration_ts']==N*3000 and int(vid['nb_frames'])==N
+ assert aud['codec_name']=='aac' and aud['duration_ts']==N*1600 and aud['time_base']=='1/48000' and aud['start_pts']==0 and aud['channels']==2
+ rows=probe(movie,'packet=pts,dts,duration,flags','-select_streams','v:0')['packets']
+ assert sorted(int(z['pts']) for z in rows)==list(range(0,N*3000,3000))
+ assert all(int(z['duration'])==3000 and int(z['dts'])==3000*(j-2) for j,z in enumerate(rows))
+ with movie.open('rb')as f:d=f.read(2000000)
+ assert 0<d.find(b'moov')<d.find(b'mdat')
+ return {'duration':vid['duration'],'frames':int(vid['nb_frames']),'size':movie.stat().st_size,'samples':aud['duration_ts'],'streams':len(out['streams']),'pts_contiguous':True,'faststart':True,'has_subtitle_stream':False}
+def decode(movie):
+ return subprocess.Popen(['ffmpeg','-nostdin','-v','error','-xerror','-threads','5','-i',str(movie),'-an','-vf','scale=640:480:flags=area,format=gray','-fps_mode','passthrough','-threads','2','-f','rawvideo','-'],stdout=subprocess.PIPE,bufsize=2*W*H)
+def readone(p):
+ k=p.stdout.read(W*H);assert len(k)==W*H
+ return np.frombuffer(k,np.uint8).reshape(H,W)
+def pixels(styles):
+ rows=[];notebox=[]
+ with decode(CLEAN) as clean,decode(MP4) as text:
+  for j in range(N):
+   x=readone(clean);y=readone(text)
+   delta=cv2.absdiff(x,y)
+   upper=delta[:floor];lower=delta[floor:]
+   mask=upper>22
+   rows.append([j,int(styles[j]),float(upper.mean()),int(np.count_nonzero(mask)),int(upper.max()),float(lower.mean()),int(np.count_nonzero(lower>28))])
+   if 223.35<=j/30<230.58:
+    band=x[434:457,192:448]
+    notebox.append([j,float(band.std()),int(band.min()),int(band.max()),int(np.max(cv2.absdiff(band[:,1:],band[:,:-1])))])
+  for d in [clean,text]:
+   assert d.stdout.read(1)==b'' and d.wait()==0
+ m=np.array(rows)
+ np.savetxt('review/逐帧双版差异.csv',m,delimiter=',',fmt=['%d','%d','%.5f','%d','%d','%.5f','%d'],header='frame,style,upper_mae,upper_count_over_22,upper_max,bottom_mae,bottom_count_over_28')
+ note=np.array(notebox)
+ figures=dict(decoded_pairs=len(rows),upper_mae_max=round(float(m[:,2].max()),5),upper_mae_avg=round(float(m[:,2].mean()),5),upper_peak_outliers_22=int(m[:,3].max()),upper_peak_outlier_frame=int(m[m[:,3].argmax(),0]),bottom_glyph_changed_min=int(m[styles!=0,6].min()),bottom_gap_changed_max=int(m[styles==0,6].max()),captioned_frames=int(np.count_nonzero(styles)),offer_footnote_window_frames=len(notebox),offer_lowest_luma=int(note[:,2].min()),offer_peak_adjacent_difference=int(note[:,4].max()))
+ save('review/逐帧比对.json',figures);print(figures,flush=True)
+ assert m[:,2].max()<1 and m[:,3].max()<200
+ assert m[styles!=0,6].min()>40 and m[styles==0,6].max()<100
+ assert note[:,2].min()>175 and note[:,4].max()<16
+ return figures
+if __name__=='__main__':
+ styles,region=geometry()
+ print(region,flush=True)
+ details=dict(captioned=stream(MP4),clean=stream(CLEAN))
+ assert not list(CLEAN.parent.glob('*.srt'))
+ audio=check_audio()
+ assert sha(SRT)==sha(next(Path('../v4/delivery/字幕').glob('*-中英.srt')))
+ assert all(sum(1 for t in Path('delivery/字幕').glob('*'+s+'.srt'))==1 for s in ['中英','中文','英文'])
+ print(details,audio,flush=True)
+ pix=pixels(styles)
+ details.update(audio_identical=True,audio_packet_sha256=audio,captioned_sha256=sha(MP4),clean_sha256=sha(CLEAN),subtitles=region,pixels=pix,frames=N)
+ save('review/双版检查.json',details)

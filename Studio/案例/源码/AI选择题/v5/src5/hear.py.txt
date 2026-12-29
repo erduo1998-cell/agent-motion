@@ -1,0 +1,72 @@
+from cut import *
+import numpy as np,soundfile as sf,scipy.signal as sig,sys,csv,json,subprocess as sp
+def offset(ref,record,center,other=None,size=.4,pad=512):
+ # 在正负 pad 样本内匹配，不使用容器给出的估计编码延迟。
+ j=round(center*S)
+ k=j if other is None else round(other*S)
+ n=round(size*S/2)
+ x=ref[j-n:j+n].mean(axis=1,dtype='float64')
+ y=record[k-n-pad:k+n+pad].mean(axis=1,dtype='float64')
+ assert len(x)==2*n and len(y)==2*n+2*pad and np.max(abs(x))>.0001
+ z=sig.correlate(y,x,mode='valid',method='fft')
+ yy=np.r_[0.,np.cumsum(y*y)]
+ scores=z/np.sqrt((x*x).sum()*(yy[2*n:]-yy[:-2*n]))
+ p=int(scores.argmax())
+ corr=scores[p]
+ return {'s':round(k/S,6),'lag_samples':p-pad,'correlation':round(float(corr),6)}
+
+def pcm(no):
+    p=next(Path('mix').glob('%02d-*.wav'%no))
+    y,s=sf.read(p,dtype='float32',always_2d=True)
+    assert s==48000 and y.shape==(N*Z,2)
+    return y
+def flux(x,fs):
+    w=1728;hop=120;times=[];peaks=[]
+    for f in fs:
+        base=int(f*Z-.22*S)
+        y=x[base:base+int(.44*S)].mean(1,dtype='float64')
+        frames=np.lib.stride_tricks.sliding_window_view(y,w)[::hop]
+        m=abs(np.fft.rfft(frames*np.hanning(w)))[:,3:355]
+        z=np.maximum(np.diff(m,axis=0),0).sum(axis=1)
+        r=(np.arange(len(z))*hop+w/2+hop/2+base-f*Z)/48
+        ids=np.flatnonzero(abs(r)<90)
+        pk=ids[np.argmax(z[ids])];l=pk
+        while l>ids[0] and z[l]>=.5*z[pk]:l-=1
+        peaks.append(dict(f=f,ms=round(float(r[l+1]),2),peak=round(float(r[pk]),2)))
+    return peaks
+if __name__=='__main__':
+    x=pcm(9)
+    yt=np.zeros_like(x)
+    for i in range(1,9):yt+=pcm(i)
+    err=float(np.max(np.abs(yt-x)));print('8 tracks -> mixed peak deviation',err)
+    assert err<1.5e-6
+    del yt
+    y=np.frombuffer(sp.check_output(['ffmpeg','-v','error','-xerror','-nostdin','-i',str(DELIVER),'-map','0:a:0','-ac','2','-ar','48000','-f','f32le','-']),'<f4').reshape(-1,2)[:len(x)]
+    assert len(y)==len(x)
+    pos=[.7,7.,14.66,15.5,16.05,16.7,17.47,18.2,18.8,19.78,23,32,38,47,55,82.98,88.2,89.2,92.93,93.55,96.96,99.2,104,111.8,112.55,115.61,116.7,121,161.1,171.93,187.43,188.57,189.28,190.37,216.88,218.1,220.12,222.26,246,249.3,286.77,299.77,312,317.45]
+    alignment=[offset(x,y,t,size=.47) for t in pos]
+    print('AAC sync',len(pos),'max lag',max(abs(t['lag_samples']) for t in alignment),'min corr',min(t['correlation'] for t in alignment))
+    assert max(abs(t['lag_samples']) for t in alignment)<6 and min(t['correlation'] for t in alignment)>.969
+    m=pcm(5)
+    timings=[934,952,970,988,1006,1024,1042,1078,1096,1132,1201,6691,6739,6847,6935,11304,11352]
+    f1=flux(m,timings);f2=flux(y,timings)
+    print('music rise, AAC rise',[(a['f'],a['ms'],b['ms']) for a,b in zip(f1,f2)])
+    narration=pcm(1)
+    voices=narration+pcm(2)+pcm(3)
+    gaps=[[924,1165],[13010,13246]]
+    guard=[float(np.max(abs(voices[a*Z:b*Z]))) for a,b in gaps]
+    print('空拍人声峰值',guard)
+    assert max(guard)<.007
+    for a,b in [(5057,5798),(6739,7025)]:
+        print(a,b,'解说轨舍去转述后的峰值',float(np.max(abs(narration[a*Z:b*Z]))))
+    # 同一场戏的配音和对白确实来自未改速的旧微信，逐采样比对八段原声。
+    sys.path.insert(0,str(P/'music'))
+    from meter import read
+    exact=[]
+    for i,a,b in [(3,4850,5099),(2,5151,5408),(3,5480,5643),(3,5837,6292),(3,6708,6895),(2,6956,7025),(5,12996,13292),(9,12900,13460)]:
+        old=read(V4/'mix',[i],a/F,b/F)
+        actual=read(P/'mix',[i],remap(a)/F,remap(b)/F)
+        assert np.array_equal(old,actual),(i,a,b)
+        exact.append([i,a,b,remap(a),remap(b)])
+    save('review/对白与弓点.json',dict(track_sum_error=err,voice_gaps=gaps,max_in_gap=guard,music=f1,AAC=f2,sync=alignment,unaltered=exact))
+

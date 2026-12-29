@@ -1,0 +1,62 @@
+"""Compare selected encoded subtitle crops against a numerical composite of the very same source pictures."""
+from assemble import *
+from collections import defaultdict
+from PIL import ImageDraw
+# Deliberately includes a before / after pair at the very first cue, both sides of the
+# documentary, interspersed dialogue, very short '他说', the return from the printout and the last cue.
+checks=[7,8,35,85,86,1713,1816,2230,2831,3736,3982,4672,4702,4703,4791,5088,5240,5243,5244,5596,5647,5826,5827,5866,5910,5911,5929,5930,6030,6117,6241,6282,6283,6524,7223,7722,8716,9046,9436,9472,9668,9957,10312,11105,11806,12045,12273,12361,12493,12623,12624,12751]
+def decode(path,ids):
+ ids=sorted(set(ids))
+ chunks=[]
+ for i in ids:
+  if not chunks or i-chunks[-1][-1]>=35:chunks.append([])
+  chunks[-1].append(i)
+ for group in chunks:
+  i=group[0]
+  sel='+'.join(f'eq(n,{k-i})' for k in group)
+  vf=f"select='{sel}',crop=3840:384:0:2496,extractplanes=y"
+  buff=sp.check_output(['ffmpeg','-v','error','-nostdin','-ss',f'{max(0,(i-.12)/60):.8f}','-threads','5','-i',str(path),'-vf',vf,'-an','-filter_threads','1','-frames:v',str(len(group)),'-fps_mode','passthrough','-f','rawvideo','-pix_fmt','gray','-'])
+  for index,y in zip(group,np.frombuffer(buff,np.uint8).reshape(len(group),384,3840)):yield index,y
+def presample():
+ groups=defaultdict(list)
+ for i,a,b,m,title in ranges():
+  for f in checks:
+   if a<=f<b:groups[(i,a)].append(f-a)
+ for (i,start),items in groups.items():
+  for f,y in decode(f'render/s{i:02d}.mp4',items):np.save(f'tmp/y-{f+start}.npy',y)
+  print(i,start,len(items),flush=True)
+def verify(trial=False):
+ source='review/codec-test.mp4' if trial else FINAL
+ ids=checks[:5] if trial else checks
+ shade=np.asarray(Image.open('art/下沿.png'))[-384:,:,3].astype('f')/255.
+ report=[]
+ for f,y in decode(source,ids):
+  yy=np.load(f'tmp/y-{f}.npy').astype('f')
+  if 6480<=f<9660 or 10190<=f<11502:yy=16+(yy-16)*(1-shade)
+  cue=next((o for o in CAP if o['start']<=f<o['end']),None)
+  rawerr=np.abs(y-yy)
+  out={'frame':f,'second':round(f/60,5),'active':bool(cue),'background_change_mae':round(float(rawerr.mean()),3)}
+  if cue:
+   rgba=np.asarray(Image.open(CROOT/cue['png'])).astype('f')
+   a=rgba[:,:,3]/255
+   Y=16.+(219./255.)*((.2126*rgba[:,:,0]+.7152*rgba[:,:,1]+.0722*rgba[:,:,2]))
+   want=yy*(1-a)+a*Y
+   white=(a>.927)&(Y>200)
+   er=np.abs(y-want)
+   out.update(cue=cue['png'],white_pixels=int(white.sum()),mean_white_level=round(float(y[white].mean()),3),within10=round(float(np.mean(er[white]<10.)),4),mae=round(float(np.mean(er[white])),4))
+   out['pass']=bool(out['mean_white_level']>205 and out['within10']>.86 and out['mae']<7.5)
+  else:
+   out.update(bright_excess_pixels=int(np.sum(y-yy>60)),mae=out['background_change_mae'])
+   out['pass']=bool(out['bright_excess_pixels']<600 and (out['mae']<5.5 or f>=12729))
+  if f==12751:out['pass']=bool(np.mean(y)<np.mean(yy) and not cue)
+  report.append(out)
+  if not out['pass']:print('REVIEW',out,flush=True)
+ passed=all(o['pass'] for o in report)
+ summary=dict(frames=len(report),captions=sum(o['active'] for o in report),empty=sum(not o['active'] for o in report),min_fidelity=min(o['within10'] for o in report if o['active']),ok=passed)
+ print(summary,flush=True)
+ if not trial:(ROOT/'review/交付字幕像素.json').write_text(json.dumps(dict(summary=summary,samples=report),ensure_ascii=False,indent=2))
+ assert passed and len(report)==len(ids)
+if __name__=='__main__':
+ if '--sample' in sys.argv:presample()
+ else:verify('--trial' in sys.argv)
+

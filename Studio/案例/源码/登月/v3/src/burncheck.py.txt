@@ -1,0 +1,45 @@
+"""Check projected glyph coverage on the decoded MP4, including both rows at every emitted frame."""
+from common import *
+from PIL import Image
+import cv2
+class Burn:
+ def __init__(self):
+  self.idx=read('captions/贴片表.json');self.states=read('captions/Alpha/画面状态与测宽.json')['states']
+  self.ix=[None]*7103;self.rows=[];self.targets=[]
+  for i,(a,b,src,rect,n)in enumerate(self.idx):
+   if not src:continue
+   s=self.states[i]
+   assert [a,b,n]==[s[0],s[1],s[2]['n']]
+   self.ix[a:b]=[i]*(b-a)
+  self.last=None
+ def check(self,k,pix):
+  i=self.ix[k]
+  if i is None:return
+  if i!=self.last:
+   a,b,src,(x,y,u,v),n=self.idx[i]
+   self.last=i;self.n=n
+   exp=Image.new('RGBA',(3840,2880))
+   with Image.open(src)as img:exp.paste(img,(x,y))
+   small=np.asarray(exp.resize((960,720),Image.Resampling.BOX))
+   white=self.states[i][3]=='white'
+   self.white=white
+   # Retain core ink, not the fringe of the shadow or any contrasting glow.
+   core=(small[...,3]>174)&((small[...,1]>224) if white else (small[...,1]<68))
+   row=np.flatnonzero(core.any(axis=1))
+   gap=int(row[np.diff(row).argmax()])
+   assert gap>row[0] and gap<row[-1]
+   ys,xs=np.where(core);ids=ys*960+xs
+   self.targets=[ids[ys<=gap],ids[ys>gap]]
+   assert min(map(len,self.targets))>15
+  vals=[float(pix.ravel()[s].mean())for s in self.targets]
+  self.rows.append([k,self.n,int(self.white),*vals])
+ def end(self):
+  arr=np.array(self.rows)
+  np.savetxt('review/逐帧两行字.csv',arr,fmt=['%d','%d','%d','%.1f','%.1f'],delimiter=',',header='frame,subtitle,light,zh,en')
+  w=arr[arr[:,2]==1];b=arr[arr[:,2]==0]
+  out=dict(decoded_subtitle_frames=len(arr),source_pairs=len(np.unique(arr[:,1])),dark_highest_mean=b[:,3:].max(axis=0).round(1).tolist(),light_lowest_mean=w[:,3:].min(axis=0).round(1).tolist())
+  print('burn check',out)
+  save('review/逐帧字幕检查.json',out)
+  assert len(arr)==sum(q[1]-q[0] for q in self.idx if q[2]) and out['source_pairs']==len(read('captions/双语提示点.json'))
+  assert b[:,3:].max()<112 and w[:,3:].min()>175
+  return out

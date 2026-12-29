@@ -1,0 +1,45 @@
+"""Presentation-time maps and the local delivery manifest. Base files are intentionally on V4 time."""
+from cc4k import *
+from pathlib import Path
+import numpy as np
+def relay():
+ a=load('edit/开场分镜.json')
+ assert a[0]['start']==0 and a[-1]['end']==480
+ parts=[dict(name=q['label'],first_frame=q['start'],end_frame=q['end'],v4_first_frame=q['from_frame'],frames=q['end']-q['start'])for q in a]
+ for v4 in load('../v4/edit/镜头表.json')['parts'][4:]:
+  name=v4['name'] if v4['id']!=8 else '点击左侧的 AI 创作'
+  parts.append(dict(name=name,first_frame=v4['first_frame']-768,end_frame=v4['end_frame']-768,v4_first_frame=v4['first_frame'],frames=v4['frames']))
+ for i,v in enumerate(parts):v['id']=i+1
+ assert all(x['end_frame']==y['first_frame'] for x,y in zip(parts,parts[1:])) and parts[-1]['end_frame']==13392
+ save('edit/V5-成片镜头表.json',dict(fps=48,frames=13392,parts=parts))
+ prev=load('../v4/edit/声音时间映射.json')
+ audio=load('edit/音频更改.json')
+ rows=[]
+ for r in prev['rows'][1:]:
+  rows.append(dict(r,index=len(rows)+1,why=('打开豆包工作电脑版，点击左侧的 AI 创作' if r.get('why')=='工作模式展开' else r.get('why','')),dst=[v-768000 for v in r['dst']],next=r['next']-768000))
+ inherited=[]
+ for r in load('../v4/edit/旁白替换.json'):
+  inherited.append(dict(r,cue=r['cue']-2,zone=[v-768000 for v in r['zone']],first=r['first']-768000,through=r['through']-768000))
+ save('edit/V5-声音时间映射.json',dict(rate=48000,fps=48,samples=13392000,origin=prev['source_sha'],opening=[0,480000],rows=rows,prior_voice_repairs=inherited,new_voice_repair=audio['changed_ranges'][1],material=audio['narration'],tracks='mix',detail=audio))
+ c=load('edit/V5-成片字幕.json');lay=load('edit/V5-成片时轴.json');_,typeset=ra.load_type()
+ widths=[];scale=lay['scale_percent']/100
+ for i,item in enumerate(c,1):
+  zh,en,_=typeset(item['zh'],item['en'])
+  assert (max(zh[1].width,en[1].width)+32)*scale<=2880*.88
+  widths.append([i,round(zh[2]*scale),round(en[2]*scale)])
+ save('edit/V5-字幕测宽.json',dict(source='edit/V5-成片镜头表.json',design_widths=widths,states=ra.timeline(c,lay['ink_ranges'],13392)))
+ orig=load('edit/原件索引.json')
+ for x in [orig['wav']]+orig['video']:
+  if 'sha256' in x:assert digest(x['used'])==x['sha256'],x['used']
+  assert Path(x['used']).exists()
+ print('reopened',len(orig['video']),'rolls, caption count',len(widths),'scenes',len(parts),'timing',rows[-1]['next'])
+def checksumfiles(folder,ext):
+ return {str(f):dict(sha256=digest(f),bytes=f.stat().st_size)for f in Path(folder).rglob('*') if f.is_file() and f.suffix in ext}
+if __name__=='__main__':
+ relay()
+ meta=load('review/4K/规格核验.json')
+ assert meta['sha256']==load('review/4K/返修选段.json')['source']==digest(Path('delivery')/meta['name'])
+ desk=Path('LOCAL_ROOT/Desktop/视频/豆包商务-真人带货视频/输出/真人带货视频定稿-V5-4K中英字幕.mp4')
+ assert digest(desk)==meta['sha256']
+ save('review/4K/文件清单.json',dict(delivery=checksumfiles('delivery',['.mp4','.srt']),desktop_output={str(desk):meta['sha256']},tracks=checksumfiles('mix',['.wav']),patches=checksumfiles('edit/patches',['.mp4']),capture_sources=checksumfiles('ui',['.png','.jpg'])))
+ print('Verified both V5 locations.')

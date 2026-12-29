@@ -1,0 +1,210 @@
+#pragma once
+// The calculating machine has three real faces around the same vertical axle.
+// It is possible to see both the previous and next setting during a turn.
+void cog(M m,float r,float a,Mat c,int n=24){
+ m=m*Rz(a)*S(r);
+ disk(m,O,.853,.168,c);bezel(m,Z*.085,.732,.037,c);bezel(m,Z*.093,.224,.051,brass);
+ disk(m,Z*.105,.15,.108,night);
+ for(int i=0;i<n;i++)rect(m*Rz(tau*i/n),0,.894,0,.678*PI/n,.225,c,.122,.029);
+ for(int j=0;j<6;j++)disk(m*Rz(j*tau/6),v(0,.492,.083),.142,.018,carbon,rodID);
+ pin(m,Z*.156,.122);
+}
+void dial(M m,float angle,float h,Mat c=paper){
+ disk(m,-Z*.026,.49,.184,oldBrass);
+ disk(m,Z*.066,.454,.026,c);bezel(m,Z*.073,.47,.019,bright);
+ for(int j=0;j<60;j++){
+  M n=m*Rz(j*tau/60);
+  bool tick=j%5==0;
+  block(n,v(0,tick?.381:.397,.085),v(tick?.023:.005,tick?.098:.044,.004),night);
+ }
+ for(int i:{0,3,6,9}){
+  if(i==0){
+   txt(m,ST_D1,-.03,.261,.088,.047,night);txt(m,ST_D2,.027,.261,.088,.049,night);
+  }else txt(m,digits[i],.269*sin(tau*i/12),.269*cos(tau*i/12),.09,.056,night);
+ }
+ rect(m*Rz(h),0,.081,.102,.035,.219,night,.018,.006);
+ rect(m*Rz(angle),0,.138,.119,.022,.371,orange,.019,.008);
+ pin(m,Z*.144,.043);
+}
+void cabinet(M m,int face){
+ Mat outside=wood(0x703621),rim=brass,centre=face==0?wood(0x472522):face==1?spruce:navy;
+ block(m,-Z*.142,v(3.388,1.826,.284),outside,.086);
+ block(m,-Z*.02,v(3.311,1.713,.085),rim,.041);
+ block(m,Z*.015,v(3.268,1.673,.066),centre,.028);
+ for(int j:{-1,1}){
+  for(int k:{-1,1})pin(m,v(j*1.569,k*.758,.055),.028);
+  rect(m,0,.775*j,.05,2.961,.009,oldBrass);
+  rect(m,0,.744*j,.05,2.961,.004,oldBrass);
+  for(int a=0;a<7;a++)rect(m,1.58*j,.128*a-.362,.052,.037,.067,oldBrass,.026,.011);
+ }
+}
+void brassEngine(M m,float s){
+ cabinet(m,0);
+ M a=m*T(-.803,.124,.147);
+ float now=step(3.799,7.32,s);
+ float ticks=floorf(now*34.f)+e(.17,.965,frac(now*34.f));
+ float q=now*11.5+.026*ticks+.133*settle(s,7.32);
+ float fault=e(6.963,7.323,s);
+ cog(a*T(-.362,.269,.001),.346,q,oldBrass,22);
+ cog(a*T(-.512,-.136,.008),.169,-2.03*q,bright,11);
+ cog(a*T(.342,.251,.021),.316,q,brass,16);
+ cog(a*T(.225,-.446,.017),.258,-q,oldBrass,18);
+ dial(a*T(0,0,.129)*S(1.036),-tau*.51*q,1.044-q*.33,vellum);
+ M b=m*T(.548,.073,.067);
+ rect(b,0,.398,0,1.592,.31,tile,.08,.033);
+ txt(b,ST_WHEN,.02,.393,.05,1.195,chalk);
+ rect(b,0,-.067,.025,1.598,.613,brass,.148,.043);
+ rect(b,0,-.067,.091,1.542,.556,carbon,.104,.049);
+ const int count=4;
+ for(int j=0;j<count;j++){
+  float spin=(3.13f*now+.0444f*ticks)*float(j+1);
+  float a=spin+e(6.381,7.328,s)*(ceilf(4.65*(j+1)+.65)-4.6396*(j+1));
+  int n=floorf(a);
+  float q=frac(a);
+  float rol=e(.096,.903,q)*(1-e(6.924,7.132,s));
+  M tile=b*T((j-1.5)*.344+(j<2?-.042:.042),-.059,.127);
+  rect(tile,0,0,0,.321,.473,night,.051,.022);
+  for(int k=0;k<2;k++){
+   float dy=k-rol;
+   if(abs(dy)>.804)continue;
+   int ix=(n+k)%10;
+   float f=s>7.132?1.f:0.f;
+   M face=tile*T(0,.203*sin(1.95*dy),.085-.036*dy*dy)*Rx(-.56*dy);
+   txt(face,f?ST_QT:digits[ix],0,0,0,f?.171:.177,f?lava:chalk,.303*powf(max(0.0001f,cosf(1.95*dy)),2.43f));
+  }
+  rect(tile,0,0,.094,.334,.009,ink,.002);
+ }
+ for(int j:{-1,1})disk(b,v(0,-.062+.091*j,.177),.017,.011,lamp(0xffdc8b,.68));
+ M base=m*T(0,-.536,.099);
+ for(int j=0;j<15;j++){
+  M g=base*T(-1.309+j*.188,0,0)*Rx(-.055);
+  float u=powf(max(0.f,cos(s*17+j*6.74f)),12.f)*(1-fault);
+  block(g,v(0,0,.079-.032*u),v(.153,.148,.168),j==14?lava:tile,.024);
+  if(j<10)txt(g,digits[j],0,0,.166-.032*u,.057,chalk,.081);
+  else rect(g,0,0,.166-.032*u,.082,.018,toast);
+ }
+ M stop=m*T(.581,-.021,.463)*Rz(.151+.121*settle(s,7.315));
+ if(fault>.01){
+  M x=stop*S(fault);
+  disk(x,O,.371,.097,lava);bezel(x,Z*.055,.328,.016,bright);
+  for(int i:{-1,1})block(x*Rz(i*.786),Z*.06,v(.104,.496,.051),chalk,.018);
+ }
+}
+void wrongModel(M m,float s){
+ cabinet(m,1);
+ for(int i=0;i<2;i++){
+  int j=i?-1:1;
+  float to=i?10.38:9.2,open=e5(to-.584,to,s);
+  M g=m*T(0,.343*j,.049);
+  rect(g,0,0,.041,2.871,.566,brass,.074,.033);
+  rect(g,0,0,.077,2.802,.518,black,.041,.018);
+  for(int q=0;q<24;q++)rect(g,(q-11.5)*.105,.112,.111,.05,.091,steel);
+  if(s<to-.6)continue;
+  M h=g*T(-j*3.214*(1-open)+.054*j*settle(s,to),0,.135);
+  rect(h,0,0,0,2.684,.461,i?vellum:tile,.068,.029);
+  for(int r:{-1,1})pin(h,v(1.271*r,0,.038),.021);
+  if(!i){
+   for(int q=0;q<7;q++)for(int z:{1,-1})rect(h,-.884+.057*(q-3),z*.191,.053,.019,.079,bright,.012);
+   rect(h,-.884,0,.067,.454,.314,brass,.052,.021);
+   rect(h,-.884,0,.089,.419,.263,navy,.033,.016);
+   txt(h,AI,-.884,0,.111,.253,green);
+  }else{
+   M box=h*T(-.847,-.146,.105)*Ry(-.067)*S(.588,.643,.642);
+   for(int q=0;q<4;q++)book(box*T(0,q*.109,0)*Ry(.158*sin(q*4)),colour(q),-1,true);
+  }
+  txt(h,i?ST_LOAD:ST_TECH,.291,0,.04,i?1.534:1.316,i?redmark:chalk);
+  witness(i?"YESTERDAY_LOAD":"TODAY_TECH",h,2.68);
+ }
+}
+void border(M m,V center,float size,float h,Mat c,float d=.012){
+ for(int i:{-1,1}){
+  block(m,center+X*(i*.5*size),v(d,h,d),c);
+  block(m,center+Y*(i*.5*h),v(size,d,d),c);
+ }
+}
+void readTime(M m,int n,float x,float y,Mat col,float size){
+ int ix=n==8?ST_H8:n==7?ST_H7:ST_H1;
+ M num=m*T(x,y,.094)*S(size);
+ txt(num,ix,-.178,0,.004,.251,col,.362);
+ txt(num,ST_TIME,.182,-.05,.001,.344,col);
+}
+void hours(M m,float s){
+ cabinet(m,2);
+ float show=e5(11.71,12.368,s),eight=bounce(12.808,13.36,s),one=e5(14.073,14.898,s);
+ float g=e5(15.987,17.947,s);
+ M a=m*T(0,0,.051);
+ // The title and time are presented on the adjacent pair of rotating flaps.
+ M h=a*T(-.246,.413,.046);
+ if(s<14.271){
+  float turn=e(14.05,14.27,s);
+  M r=h*Rx(1.57*turn);
+  txt(r,ST_EDIT,-.519,0,.012,1.28,chalk);readTime(a,8,.793,.413,toast,max(.001f,eight*(1-turn)));
+ }
+ if(s>=14.271){
+  float turn=e(14.27,14.63,s);
+  M r=h*Rx(-1.565*(1-turn));
+  txt(r,AI,-.998,0,.022,.276,green);
+  txt(r,ST_WORK,-.509,0,.022,.445,chalk);readTime(a,1,.79,.413,green,max(.001f,turn));
+ }
+ rect(a,0,-.028,.004,2.937,.518,brass,.066,.027);
+ rect(a,0,-.028,.046,2.881,.45,carbon,.042,.017);
+ float first=-1.204,dist=.344;
+ for(int j=0;j<8;j++){
+  float pos=first+dist*j;
+  M slot=a*T(pos,-.035,.081);
+  rect(slot,0,0,.003,.311,.371,Mat(0x0f5154,.387,.27,ENAMEL,.828*g),.029,.013);
+  border(slot,v(0,0,.017),.296,.349,j>0?ocean.hot(g):oldBrass,.006);
+  for(int k:{1,-1})pin(slot,v(.122*k,.141,.019),.008);
+  float q=out(12.302+j*.068,12.812+j*.078,s);if(q<.001)continue;
+  float r=e5(14.16+j*.013,14.944-j*.037,s);
+  // The hour blocks physically concertina into the first cell.
+  M b=slot*T(-j*dist*r,.681*(1-q)+.022*sin(r*PI)*j,.049+j*.012*r+.196*(1-q))*Rx((1-q)*1.338);
+  float wide=1-.136*r;
+  rect(b,0,0,.013,.302*wide,.369,one>.796?ocean:mustard,.042,.019);
+  for(int k:{-1,1})for(int n=-2;n<=2;n++)
+   rect(b,n*.053*wide,.142*k,.037,.025,.026,carbon,.004);
+  if(!j||r<.98)txt(b,digits[j+1],0,0,.041,.085,navy,.159);
+  else if(j==7)txt(b,AI,0,0,.041,.193,chalk);
+ }
+ M bracket=a*T(.172,-.353,.062);
+ if(g>.0001){
+  rect(bracket,0,0,.006,2.352*g,.015,green,.005);
+  for(int z:{-1,1})rect(bracket,1.176*g*z,.035,.007,.016,.078,green);
+  float k=e5(16.535,17.814,s);
+  if(k>.001){
+   M free=bracket*T(0,-.203,.011)*S(k);
+   readTime(free,7,-.431,0,green,.873);txt(free,ST_SPARE,.367,0,.102,.736,chalk);
+  }
+ }
+}
+void abacus(float s){
+ float a=e5(7.87,8.727,s),b=e5(11.08,12.042,s),sun=e5(15.94,18.219,s);
+ float angle=(-a-b)*tau/3;
+ M m=T(0,1.19,-1.16)*Ry(angle);
+ // Every effect originates in a bearing, motor, slot or pawl.
+ for(int i=0;i<3;i++){
+  M f=m*Ry(tau*i/3)*T(0,0,1.0);
+  if(!i&&a<.96)brassEngine(f,s);
+  if(i==1&&a>.046&&b<.949)wrongModel(f,s);
+  if(i==2&&b>.057)hours(f,s);
+ }
+ for(int j:{-1,1}){
+  M cap=m*T(0,j*.952,0);
+  cyl(cap,O,1.987,.11,wood(0x3d1716));ring(cap,Y*(.047*j),1.941,.033,brass);
+ }
+ cyl(m,v(0,-1.074,0),.533,.289,steel);ring(m,Y*(-1.144),.516,.042,brass);
+ block(Id,-Y*.028,v(18,.056,18),Mat(0x412728,.48,.11,BOARDS));
+ V lightAt=v(.045,1.312,-.166);
+ stage(lightAt,1.02);
+ key(v(-1.794,4.351,2.162),lightAt,0xffdfa5,4.936,25.18,3.313,1.514);
+ C.cone=.478;C.place=.189;C.beam=.078;
+ C.rim=rgb(0xff913c)*3.365;C.rimDir=v(.697,.283,-1);
+ C.bulb(0,v(-1.354,1.198,1.043),0x78baf8,1.078,.905);
+ C.bulb(1,v(1.144,1.574,.768),0xff9843,1.287,.956);
+ C.lower=.708;C.glow=.117;C.vignette=.391;C.dust=.569;C.grain=.009;
+ V target=rail(s,{{3.766,v(-.783,1.312,.13)},{4.656,v(-.68,1.298,.161)},{5.56,v(.372,1.411,.064)},{6.981,v(.507,1.345,.049)},{7.493,v(.317,1.331,.166)},{8.422,v(-.058,1.174,.205)},{9.229,v(-.07,1.313,.121)},{10.45,v(.063,1.168,.119)},{11.469,v(.045,1.201,.31)},{12.16,v(.047,1.18,.052)},{14.55,v(-.004,1.071,.056)},{17.882,v(.02,1.097,0)},{18.9,v(.049,1.176,0)}});
+ V eye=rail(s,{{3.768,v(-1.242,1.515,1.659)},{4.333,v(-.926,1.379,2.18)},{5.852,v(.706,1.598,2.681)},{6.961,v(1.091,1.227,2.858)},{7.714,v(.122,1.47,4.405)},{8.323,v(-1.071,1.718,5.59)},{8.994,v(-.897,1.726,4.392)},{10.62,v(.36,1.403,4.563)},{11.459,v(1.223,1.323,5.28)},{12.287,v(.446,1.783,4.699)},{13.662,v(-.34,1.374,4.233)},{15.35,v(-.637,1.326,4.142)},{17.875,v(.164,1.583,4.513)},{19.029,v(.438,1.816,4.719)}});
+ camera(eye,target,33.6,.012+.016*(1-e(4,5.238,s)),0,-.059*(1-a)+.021*sin(s*.9));
+ C.bulb(1,v(1.144,1.574,.768),0xffbe66,1.26+1.068*sun,1.06);C.rim+=rgb(0xffcf81)*sun;
+ C.glow+=.04*sun;
+}

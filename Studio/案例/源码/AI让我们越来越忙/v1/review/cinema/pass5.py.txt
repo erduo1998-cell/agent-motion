@@ -1,0 +1,44 @@
+from pathlib import Path
+p=Path('src/cinema.h');x=p.read_text()
+x=x.replace('168.76,v(.117,.496,.445)},{169.17,v(.11,.71,.414)},{169.653,v(.067,1.548,.191)},{170.083,v(.354,2.683,1.137)', '168.76,v(.102,.515,.415)},{169.17,v(.11,.71,.357)},{169.575,v(.089,1.497,.127)},{169.798,v(.139,2.118,.184)},{170.116,v(.364,2.737,1.123)')
+x=x.replace('176.599,v(-.731,.227,.216)},{177.224,v(-.786,.606,.355)},{177.79,v(-.825,1.535,2.605)', '176.599,v(-.702,.25,.583)},{177.196,v(-.712,.585,.632)},{177.456,v(-.593,.89,1.115)},{177.79,v(-.725,1.535,2.605)')
+x=x.replace('42+11*e(175.27,176.6,s)','42+11*e(175.27,176.6,s)')
+x=x.replace('camera(eye,goal,49+12*e(177.13,177.92,s),.006','camera(eye,goal,55+6*e(177.13,177.92,s),.006')
+x=x.replace('  if(shot==1){C.glow=', '  if(shot==1){C.glow=')
+x=x.replace(' C.day=shot==1?', ''' if(shot==14){
+  float p=e(182.69,183.88,s);
+  C.lp[0]+=v(0,-1.061,1.304)*p;
+  C.lc[0]*=1.+.236*p;
+  C.lr[0]+=.672*p;
+  C.density-=.003*p;
+ }
+ C.day=shot==1?''')
+p.write_text(x)
+p=Path('src/cinema_people.h');x=p.read_text()
+x=x.replace(' for(int j=0;j<2;j++){\n  float sign=j?1:-1;\n  V place=', ''' // The plane banks up across the screen, prompting an answering sweep
+ // of faces, with the spectators at the rear catching it a moment later.
+ float cueUp=182.12f+.094f*g.r+.381f*rnd(g.n+32);
+ float arced=e(cueUp,cueUp+1.076f,s)*(1-e(188.95,190.79,s));
+ o.head-=(g.first?.554f:g.lead?.401f:.424f)*arced;
+ o.look+=.243*arced;o.gaze+=.082*arced;
+ o.yaw+=.24f*arced*(.75-e(183.32,184.46,s));
+ for(int j=0;j<2;j++){
+  float sign=j?1:-1;
+  V place=''')
+x=x.replace(' hairAndFace(g,o,skull,hi);',''' if(g.first)witness("CINEMA_FIRST",skull,.856f);
+ if(g.lead)witness("CINEMA_LEAD",skull,.873f);
+ hairAndFace(g,o,skull,hi);''')
+x=x.replace(' if(g.lead&&s>194.02)scoreTicket(m*T(o.root-Y*.698f)*o.card,.546f);',''' if(g.lead&&s>194.02){
+  M ticket=m*T(o.root-Y*.698f)*o.card;
+  witness("CINEMA_TICKET",ticket,.546f);
+  scoreTicket(ticket,.546f);
+ }''')
+x=x.replace(' if(!o.reveal)return;', ''' if(!o.reveal)return;
+ if((g.lead&&o.s<168.7)||(g.first&&o.s>=168.7)){
+  witness("CINEMA_LADDER",m*o.prop*T(0,ladderTop(o.open,o.extend)*.5f,0),.718f);
+  witness("CINEMA_LADDER_TOP",m*o.prop*T(0,ladderTop(o.open,o.extend),0),.718f);
+ }''')
+p.write_text(x)
+p=Path('src/cinema_auditorium.h');x=p.read_text()
+x=x.replace('  int names[]={L::CI_T0', '  if(s>142.25f)witness("CINEMA_TITLE",title*T(0,0,.06),6.056f);\n  int names[]={L::CI_T0')
+p.write_text(x)

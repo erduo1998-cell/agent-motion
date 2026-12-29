@@ -1,0 +1,30 @@
+"""Product names use the four cut-paper glyphs already drawn for this episode."""
+from pen import *
+from custom import letter
+centers=(487,1505,2525.5,3542.5)
+def logotype(p,t,couple,collide):
+ # Let the first word open on the foley contact. Retain the exact tracking from the outlined word.
+ w=870-334*couple
+ ax=800-350*couple*(1-collide)
+ ay=578+9*couple+13*collide
+ for i,ch in enumerate('豆包工作'):
+  start=29.505+i*.046
+  local=lin(t,start,start+.55)
+  lift=rise(local,k=3.7)
+  opacity=sm(local,0,.43)*(1-sm(collide,.39,.82))
+  if opacity<.0001:continue
+  cx=(centers[i]/4037-.5)*w
+  with p.group(ax,ay,s=1-.84*collide,a=opacity):
+   with p.group(cx*(1+.13*(1-lift)),94*(1-lift),rx=54*(1-lift),rz=-4*(1-lift)):
+    letter(p,ch,0,0,w*1000/4037,'#14213E',to='#1D407D',ang=15)
+def toggled(raw,n,width,height):
+ # Shot on the real desktop. Retain the first four source glyphs and the switch, pointer and menu.
+ if n<50:return raw
+ assert (width,height)==(3024,1898)
+ src=np.frombuffer(raw,np.uint8).reshape(height,width,4)
+ out=src.copy()
+ # This portion of the window is uniform black with no other controls.
+ out[482:822,1440:2144]=[0,0,0,255]
+ # Native antialiasing and native font without a synthetic overlay.
+ out[722:808,1678:1906]=src[722:808,1471:1699]
+ return out.tobytes()

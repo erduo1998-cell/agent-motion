@@ -1,0 +1,9 @@
+set -eu
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+cd "${0:a:h:h}"
+case "$1" in
+ plane) /bin/zsh src/solo.sh wing;;
+ screen) /bin/zsh src/solo.sh cinema;;
+ *) exit 2;;
+esac
+/opt/homebrew/bin/python3 src/film_in_film.py "$1"

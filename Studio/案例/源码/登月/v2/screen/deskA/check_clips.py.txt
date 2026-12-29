@@ -1,0 +1,33 @@
+from clips import *
+from collections import defaultdict
+def decode(p,i=None,pts=None):
+ seek=[]
+ if pts is not None:seek=['-ss','%.8f'%((pts-.08)/600)]
+ elif i is not None:seek=['-ss','%.8f'%max(0,(i-.15)/30)]
+ cmd=['ffmpeg','-loglevel','info','-nostdin','-threads','2','-copyts']+seek+['-i',str(p),'-map','0:v:0','-an','-vf','showinfo=checksum=0','-frames:v','1','-fps_mode','passthrough','-pix_fmt','yuv420p','-f','rawvideo','pipe:']
+ q=subprocess.run(cmd,capture_output=True,check=True);p0=int(re.search(r'n:\s*0 pts:\s*(\d+) pts_time:',q.stderr.decode())[1])
+ a=np.frombuffer(q.stdout,np.uint8);assert a.size==3024*1898*3//2
+ total=3024*1898
+ return p0,[a[:total].reshape(1898,3024),a[total:total+total//4].reshape(949,1512),a[total+total//4:].reshape(949,1512)]
+def inspect(name,i):
+ cfg=json.load(open('video/'+name+'.json'));k=cfg['source'];pts=cfg['src_pts_600'][i]
+ true,source=decode(src[k-1]['path'],pts=pts)
+ assert true==pts,(true,pts)
+ _,archive=decode(cfg['master'],i=i);_,delivery=decode(cfg['mp4'],i=i)
+ discrepancy=[]; errors=[]; privacy={}
+ for j in range(3):
+  u=1 if j==0 else 2
+  d=cv2.absdiff(source[j],archive[j]);e=cv2.absdiff(delivery[j],archive[j])
+  for label,(x,y,w,h) in MASKS.items():
+   x//=u;y//=u;w//=u;h//=u
+   if j==0:privacy[label]=[int(np.count_nonzero(d[y:y+h,x:x+w])),round(float(cv2.Laplacian(archive[j][y:y+h,x:x+w],cv2.CV_32F).std()),3)]
+   d[y:y+h,x:x+w]=0
+  discrepancy.append([int(d.max()),int(np.count_nonzero(d))]); errors.append([int(e.max()),round(float(np.mean(e.astype('f')**2)),6)])
+ return dict(clip=name,i=i,pts=pts,error_outside_privacy_mask=discrepancy,error_mp4=errors,privacy=privacy)
+if __name__=='__main__':
+ for name in sys.argv[1:]:
+  cfg=json.load(open('video/'+name+'.json'));count=cfg['frames']
+  points=sorted(set([0,count//2,count-1]+dict(toggle=[49,50,51,52],voice=[25,448,464,465],drop=[23,24],models=[22,75,104,149,150],expand=[19,38]).get(name,[])))
+  data=[inspect(name,n) for n in points]
+  Path('review/check_'+name+'.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n')
+  print(name,'frames',points,'source discrepancies',[(row['i'],row['error_outside_privacy_mask']) for row in data if max(x[0] for x in row['error_outside_privacy_mask'])],'mp4 worst',max(m[0] for row in data for m in row['error_mp4']),'mse',max(m[1] for row in data for m in row['error_mp4']),'privacy example',data[0]['privacy'],flush=True)

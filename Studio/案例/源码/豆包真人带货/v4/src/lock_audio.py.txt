@@ -1,0 +1,3 @@
+from patch_choices import *
+rates=list(range(320,381,2))+[321,323,325,327,329,331,333,335,337,339,-348]
+if __name__=='__main__':go(rates)

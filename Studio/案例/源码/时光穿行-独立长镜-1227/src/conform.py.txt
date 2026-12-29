@@ -1,0 +1,33 @@
+"""864-wide check print. One decode, one mix, two simultaneous encodes with a shared video clock."""
+import os,sys,json,subprocess as sp
+from pathlib import Path
+P=Path(__file__).resolve().parents[1]
+os.chdir(P)
+V='cache/master.mp4'
+T='titles/R1/中英字幕 Alpha.mov'
+A='edit/总混R1.m4a'
+main='时间机器-长镜独立版-R1-中英审片.mp4'
+clean='时间机器-长镜独立版-R1-无旁白字幕.mp4'
+def probe(path):
+ return json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',str(path)]))['streams']
+def encode():
+ files={main:'[caps]',clean:'[clear]'}
+ for f in files:
+  if (Path('交付')/f).exists():raise ValueError('交付文件已存在，请另起版号。')
+ for p in (V,T):
+  info=probe(p)[0]
+  assert (int(info['nb_frames']),info['width'],info['height'],info['avg_frame_rate'],info['start_pts'])==(18085,864,1152,'60/1',0)
+ mix=probe(A)[0]
+ assert mix['time_base']=='1/48000' and mix['duration_ts']==14468000 and mix['start_pts']==0
+ command=['ffmpeg','-y','-loglevel','warning','-nostats','-progress','review/压片.log','-nostdin','-threads','4','-i',V,'-threads','4','-i',T,'-i',A,'-filter_complex_threads','4','-filter_complex','[0:v]split=2[base][clear];[base][1:v]overlay=0:0:format=yuv420:alpha=straight:eof_action=pass[caps]']
+ for f,v in files.items():
+  command+=['-map',v,'-map','2:a:0','-map_metadata','-1','-c:v','libx264','-pix_fmt','yuv420p','-profile:v','high','-level:v','4.2','-threads:v','5','-preset','medium','-tune','film','-crf','16','-maxrate','22M','-bufsize','34M','-g','120','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv','-movflags','+faststart','-c:a','copy','-metadata:s:a:0','language=zho','-movie_timescale','240000','-video_track_timescale','60000',str(Path('cache')/f)]
+ sp.run(command,check=True)
+ for f in files:
+  target=Path('cache')/f
+  vs,as_=probe(target)
+  assert (vs['duration_ts'],vs['time_base'],vs['start_pts'])==(18085000,'1/60000',0),vs
+  assert (as_['duration_ts'],as_['time_base'],as_['start_pts'])==(14468000,'1/48000',0),as_
+  print(f,vs['nb_frames'],vs['duration'],vs['bit_rate'],as_['bit_rate'])
+  target.rename(Path('交付')/f)
+if __name__=='__main__':encode()

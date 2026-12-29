@@ -1,0 +1,726 @@
+"""TL01 #123–187 · 让同一份封面走过两次交接。绝对帧，独立采样。
+纸、档案夹和窗口均为示意图形。面板为实物的投影，全部从本期画稿生成。
+"""
+from director.stage import *
+from art.kit import *
+from art.kit import _path
+from snow.scene import frame as snowframe
+
+cv2.setNumThreads(1)
+STEPS=('需求','构图','出图','验收')
+EDGE=(223,237,255)
+DARK=(15,19,41)
+SLATE=(72,87,124)
+INDIGO=(53,74,157)
+OCHRE=(166,79,21)
+PALE=(222,234,255)
+PEACH=(255,213,157)
+CELL=(165,375,585,795)
+
+def _rgb(c1,c2,t):
+ return tuple(round(mix(a,b,t)) for a,b in zip(c1,c2))
+def _flutter(f,a,b):
+ # A single damped brake, almost imperceptible on entry.
+ p=phase(f,a,b)
+ return ease(p)+.061*math.sin(math.pi*p)**3+(.064*math.sin(2*math.pi*max(0,p-.5))**2)
+def _turn(f,a,b):
+ return .5-.5*math.cos(math.pi*phase(f,a,b))
+def _center(x,y,w,h):
+ return (x-w*.5,y-h*.5,x+w*.5,y+h*.5)
+def _line(k,im,pts,col,width=1,alpha=1):
+ if alpha<=0 or len(pts)<2: return
+ s=k.s
+ xx=[x for x,y in pts]; yy=[y for x,y in pts]
+ x=math.floor(min(xx)-width-2);y=math.floor(min(yy)-width-2)
+ w=math.ceil(max(xx)-x+width+2);h=math.ceil(max(yy)-y+width+2)
+ a=2 if s>1.6 else 3
+ image=Image.new('RGBA',(max(1,round(w*s))*a,max(1,round(h*s))*a))
+ ImageDraw.Draw(image).line([(round((px-x)*s*a),round((py-y)*s*a)) for px,py in pts],fill=(*col,255),width=max(1,round(width*s*a)),joint='curve')
+ k.paste(im,image.resize((image.width//a,image.height//a),RES.LANCZOS),x,y,alpha)
+def _tile(k,im,x,y,z,alpha=1):
+ k.rect(im,_center(x,y,z,z),z*.5,WHITE,alpha)
+def _label(k,im,alpha=1,txt='Codex  ·  协作示意',x=54,y=54):
+ if alpha>0:label(k,im,txt,x,y,alpha)
+def _pathline(k,im,names,alpha=1,x=70,y=112,size=27):
+ """Each step grows from the previous endpoint. Never switch an entire path."""
+ for j,it in enumerate(names):
+  name,p=(it if isinstance(it,tuple) else (it,1))
+  if p<=0:return
+  if j>0:
+   _line(k,im,[(x+2,y-6),(x+8,y),(x+2,y+6)],MUTED,2,alpha*p)
+   x+=27
+  k.text(im,name,x+10*(1-p),y,size,WHITE if j==len(names)-1 else ICE,'bold','lm',alpha*p)
+  x+=k.tw(name,size,'bold')+17
+
+def _press(k,im,f,x,y,t,alpha=1):
+ c=win(f,t-3,t,t+1,t+5)
+ r=phase(f,t,t+14)
+ if 0<r<1:
+  rad=mix(9,46,out(r))
+  k.rect(im,_center(x,y,rad*2,rad*2),rad,None,(1-r)*.7*alpha,WHITE,2)
+ k.cursor(im,x,y,c,alpha)
+def _tick(k,im,x,y,r,p=1,c=MINT,alpha=1):
+ if p<=0 or alpha<=0:return
+ k.rect(im,_center(x,y,2*r,2*r),r,c,alpha*.15)
+ pts=[(x-.53*r,y+.03*r),(x-.15*r,y+.39*r),(x+.51*r,y-.36*r)]
+ q=clamp(p*1.9)
+ mid=tuple(mix(a,b,q) for a,b in zip(pts[0],pts[1]))
+ end=tuple(mix(a,b,clamp((p-.51)/.49)) for a,b in zip(pts[1],pts[2]))
+ _line(k,im,[pts[0],mid]+([end] if p>.51 else []),c,max(2,r*.19),alpha)
+def _fit(k,im,src,box,rad=0,alpha=1):
+ if alpha<=0: return
+ # Resample the cropped input only; preserve the same baseline through zooms.
+ k.fit(im,src,box,r=rad,alpha=alpha)
+def _target(k,im,box,alpha=1,color=PEACH):
+ """Registration corners, measured against the shared normalized title area."""
+ if alpha<=0:return
+ x,y,r,b=box;w=r-x;h=b-y
+ for dx,dy,sx,sy in [(.575,.10,1,1),(.95,.10,-1,1),(.575,.42,1,-1),(.95,.42,-1,-1)]:
+  xx=x+dx*w;yy=y+dy*h;z=w*.043
+  for offset,col,op in [(1,INK,.67),(0,color,1)]:
+   _line(k,im,[(xx+sx*z,yy+offset),(xx,yy+offset),(xx,yy+sy*z+offset)],col,max(2,w*.0047),alpha*op)
+def _docmark(k,im,x,y,w,alpha=1,col=INDIGO):
+ """An engraved sheet with a turned top corner."""
+ if alpha<=0:return
+ p=w/40
+ wire=[(-15,21),(-15,-21),(4,-21),(15,-10),(15,21),(-15,21)]
+ for run in [wire,[(4,-21),(4,-10),(15,-10)],[(-7,0),(7,0)],[(-7,9),(4,9)]]:
+  _line(k,im,[(x+a*p,y+b*p) for a,b in run],col,max(1.3,2.5*p),alpha)
+def _boxstrip(k,im,x,y,w,alpha=1):
+ k.rect(im,_center(x,y,w,w*.70),w*.10,INK,alpha)
+ for i in range(5):
+  for j in (-1,1):k.rect(im,_center(x+(.17*i-.34)*w,y+j*w*.23,w*.094,w*.084),w*.023,WHITE,alpha)
+def _paper(k,im,x,y,w,h,a=1):
+ if a<=0:return
+ k.paper(im,x,y,w,h,alpha=a)
+
+# Manufactured sleeve. Only the front lip is repainted over an emerging document.
+@lru_cache(8)
+def _sleeve(s,front):
+ # Same tab, gold back and frosted lip as the shared kit. 320 master units wide.
+ factor=1.7*s
+ k=Kit(scale=factor)
+ w=320*factor; tw=round(w*1.39);th=round(w*1.21)
+ im=Image.new('RGBA',(tw,th))
+ k.folder(im,tw/factor/2,th/factor/2,320,openness=1)
+ if front:
+  l=-492;r=492;t=-100;bottom=367
+  path=[(-432,bottom-48),(l,t+68),(l-6,t,l+60,t),(5,t),(43,t,71,t-22),(107,t-51),(130,t-70,164,t-70),(r-61,t-70),(r+8,t-70,r,t-1),(433,bottom-49),(427,bottom,371,bottom),(-371,bottom),(-426,bottom,-432,bottom-48)]
+  mask=_path(im.size,path,w/1000,tw/2,th/2)
+  im.putalpha(ImageChops.multiply(im.getchannel('A'),mask))
+ return im
+@lru_cache(24)
+def _sized(s,w,front):
+ m=_sleeve(s,front)
+ return m.resize((max(1,round(w*1.39)),max(1,round(w*1.21))),RES.LANCZOS)
+def _sleeve_paste(k,im,x,y,w,a=1,front=False):
+ if a<=0 or w<2:return
+ k.paste(im,_sized(k.s,max(2,round(w*k.s)),front),x,y,a,'mm')
+def _caption(k,im,x,y,w,txt,a=1,size=0):
+ if a<=0 or not txt:return
+ fs=size or min(w*.149,w*.71/len(txt),40)
+ k.text(im,txt,x,y+.122*w,fs,INK,'bold','mm',a*.96)
+def _folder(k,im,x,y,w,txt='',a=1,size=0):
+ _sleeve_paste(k,im,x,y,w,a)
+ _caption(k,im,x,y,w,txt,a,size)
+def _slip(k,im,x,y,w,which,a=1):
+ """One tangible file per category. A blank sheet means a pending output."""
+ if a<=0:return
+ h=w*.645
+ k.shadow(im,_center(x,y,w,h),w*.058,blur=7,dy=4,alpha=a*.55)
+ k.rect(im,_center(x,y,w,h),w*.058,WHITE,a)
+ if which in (1,4):
+  b=_center(x,y,w*.929,w*.522)
+  _fit(k,im,pic('snow_02_before' if which==1 else 'snow_02_after',round(360*k.s)),b,w*.035,a)
+  if which==4:snowtype(k,im,b,a=a)
+ elif which==5:
+  _boxstrip(k,im,x,y-.073*w,w*.52,a)
+ elif which==6:
+  k.text(im,'Aa',x,y-.086*w,w*.37,INDIGO,'bold','mm',a)
+ elif which==7:
+  _docmark(k,im,x,y-.078*w,w*.335,a,INDIGO)
+ elif which==0:
+  for jj in range(3):
+   l=x-w*.366;t=y+(-.197+.119*jj)*w
+   k.rect(im,(l,t,l+w*[.67,.51,.61][jj],t+w*.046),w*.022,INDIGO,a*(.86-jj*.2))
+ elif which==2:
+  k.rect(im,_center(x,y,w*.804,w*.437),w*.033,PALE,a)
+  k.rect(im,_center(x+.173*w,y-.096*w,w*.266,w*.123),w*.022,INDIGO,a*.75)
+ else:
+  for jj in range(2):
+   l=x-w*.277;t=y+(-.157+.19*jj)*w
+   _tick(k,im,l,t,.092*w,1,(26,129,106),a)
+   k.rect(im,(l+.125*w,t-.019*w,l+.505*w,t+.019*w),w*.022,SLATE,a*.65)
+def _loaded(k,im,x,y,w,txt,j,p,a=1,size=0):
+ _sleeve_paste(k,im,x,y,w,a)
+ if p>0:
+  _slip(k,im,x,y-(.019+.358*p)*w,.767*w,j,clamp(2.7*p)*a)
+  _sleeve_paste(k,im,x,y,w,a,True)
+ _caption(k,im,x,y,w,txt,a,size)
+
+# ----- Multiple conversations: a tactile row of three translucent leaves -----
+def _extrude(k,im,box,a=1,warm=0):
+ if a<=0:return
+ x,y,r,b=box;rad=min(28,(r-x)*.059)
+ k.shadow(im,box,rad,blur=19,dy=15,alpha=a*.65)
+ k.rect(im,(x,y+3,r,b+3),rad,(86,91,136),a*.68)
+ c=_rgb((42,52,79),(68,55,64),warm)
+ k.gradient(im,box,(c,(24,30,50),(30,29,53)),rad,a,68)
+ k.rect(im,box,rad,None,.34*a,(196,221,255),1.25)
+ k.rect(im,(x+rad,y+.5,r-rad,y+1.65),.57,WHITE,.38*a)
+def _close(k,im,x,y,r,alpha=1,p=0):
+ if alpha<=0:return
+ c=_rgb((101,111,144),(235,149,108),p)
+ k.rect(im,_center(x,y,2*r,2*r),r,c,alpha*(.5+.5*p))
+ for sign in (-1,1):_line(k,im,[(x-r*.32,y-r*.32*sign),(x+r*.32,y+r*.32*sign)],WHITE,max(1.2,r*.119),alpha)
+def _conv(k,im,x,y,w,j,a,heat=0,close=0,target=1):
+ if a<=0:return
+ h=w*.693
+ box=_center(x,y,w,h)
+ l,t,r,b=box
+ _extrude(k,im,box,a)
+ k.text(im,('需求会话','构图会话','出图会话')[j],l+.061*w,t+.092*w,clamp(.078*w,20,26),_rgb(MUTED,WHITE,heat),'bold','lm',a)
+ _close(k,im,r-.075*w,t+.091*w,clamp(w*.045,12,16),a,close)
+ if heat>.002:k.glow(im,x,t+.024*w,w*.37,ICE,.105*heat*a)
+ ib=_center(x,y+.067*w,.887*w,.497*w)
+ if j==1:
+  _fit(k,im,pic('snow_02_before',round(752*k.s)),ib,w*.033,a)
+  _target(k,im,ib,target*a)
+  k.rect(im,(ib[0]+w*.032,ib[1]+w*.031,ib[0]+w*.178,ib[1]+w*.124),w*.033,DARK,.77*a)
+  k.text(im,'02',ib[0]+w*.106,ib[1]+w*.078,clamp(.061*w,17,24),WHITE,'bold','mm',a)
+ elif j==0:
+  k.gradient(im,ib,('#fff9ef','#e6eeff'),w*.033,a,68)
+  k.text(im,'02 号封面',x,y-.03*w,clamp(.068*w,18,27),SLATE,'medium','mm',a)
+  k.text(im,'右上留给片名',x,y+.114*w,clamp(.106*w,22,37),INK,'bold','mm',a)
+  k.rect(im,_center(x,y+.208*w,w*.512,3),1.5,GOLD,a)
+ else:
+  k.rect(im,ib,w*.033,DARK,a)
+  # Empty frame, precisely the same ratio as the neighbouring asset.
+  for i in range(3):
+   k.rect(im,_center(x+(i-1)*w*.086,y+.073*w,w*.031,w*.031),w*.018,MUTED,a*.67)
+def _window(k,f):
+ im=k.bg(f/30);_label(k,im,1-u(f,8078,8096))
+ if f<7899:
+  openup=_flutter(f,7537,7553)
+  spread=_turn(f,7628,7677)
+  back=u(f,7731,7795)
+  w=mix(542,272,spread)+back*159
+  cx=480-back*172
+  cy=312+30*(1-openup)+spread*7-back*4
+  if f<7788:
+   # The two leaves move behind the original; their exposed edges precede their text.
+   for j,d in [(0,-1),(2,1)]:
+    z=phase(f,7629+4*j,7677+4*j)
+    p=_turn(z,0,1)
+    x=cx+294*d*p+d*back*203
+    y=cy+(1-p)*27+back*17
+    a=win(f,7629,7648,7728,7777)
+    hit=win(f,7653+16*j,7666+16*j,7671+16*j,7685+16*j)
+    ww=mix(w*.76,266,p)+hit*12
+    _conv(k,im,x,y-8*hit,ww,j,a,hit)
+  # A glint travels once under the three leaves, then dies rather than filling the last.
+  arc=win(f,7664,7676,7712,7727)
+  if arc:
+   px=mix(186,774,_turn(f,7664,7715))
+   _line(k,im,[(186,453),(774,453)],ICE,1,arc*.27)
+   _line(k,im,[(max(186,px-68),453),(px,453)],ICE,2,arc*.73)
+   k.glow(im,px,453,58,ICE,arc*.67)
+   _tile(k,im,px,453,8,arc)
+  # A requirement note slips behind the outgoing window. With no shared project,
+  # closing that window also removes the only copy visible in this illustration.
+  z=win(f,7768,7802,7856,7891)
+  if z:
+   x=mix(336,713,z);y=315+17*math.sin(math.pi*z)
+   _paper(k,im,x,y,312,222,u(z,0,.33))
+   if z>.41:
+    a=u(z,.41,.84)
+    _docmark(k,im,x-102,y-58,26,a)
+    k.text(im,'需求',x-70,y-58,22,INDIGO,'bold','lm',a)
+    k.text(im,'02 号封面',x-111,y-2,23,SLATE,'medium','lm',a)
+    k.text(im,'右上留给片名',x-111,y+48,31,INK,'bold','lm',a)
+  hit=win(f,7668,7682,7688,7702)
+  ending=u(f,7891,7899)
+  cx=mix(cx,491,ending);cy=mix(cy,205,ending)
+  w=w*(.87+.13*openup)*(1-.855*ending)+14*hit
+  a=1-u(f,7891,7898)
+  _conv(k,im,cx,cy-8*hit,w,1,a,hit,win(f,7870,7884,7890,7895),u(f,7553,7570))
+  q=win(f,7553,7570,7607,7633)
+  if q>0:
+   k.text(im,'右上留给片名',cx,cy+w*.347+49,27,GOLD,'bold','mm',q)
+  # A small reflected pool fades out as the current conversation is dismissed.
+  q=win(f,7828,7844,7892,7898)
+  if q>0:
+   p=_turn(f,7828,7883)
+   _press(k,im,f,mix(569,491,p),mix(537,205,p)-12*math.sin(math.pi*p),7891,q)
+  return im
+ return _blank(k,im,f)
+
+def _blank(k,im,f):
+ p=_flutter(f,7899,7926)
+ r=u(f,8015,8033)
+ # Blank sheet is lit from the upper left. Only the caret remains at the lamp.
+ e=u(f,8078,8105)
+ x=mix(558,480,p);y=mix(360,317,p)
+ w=round(mix(419,516,p)+r*70)
+ h=round(mix(256,342,p)+r*22)
+ a=(1-e)*u(f,7899,7908)
+ _extrude(k,im,_center(x,y,w,h),a)
+ if a>0:
+  k.text(im,'新会话',x-w/2+37,y-h/2+42,26,WHITE,'bold','lm',a)
+  _close(k,im,x+w/2-39,y-h/2+42,15,a)
+  k.rect(im,(x-w/2+30,y-h/2+78,x+w/2-30,y-h/2+79),.5,EDGE,.2*a)
+ # No reconstructed answer or text input. The questions stay outside this window.
+ for j,(txt,t) in enumerate((('进度',7932),('规则',7980))):
+  v=win(f,t,t+12,8014,8033)
+  if not v:continue
+  px=x+(-1 if j==0 else 1)*(w/2+87)
+  k.text(im,txt,px,280+16*(1-v),26,ICE,'medium','mm',v,3)
+  k.text(im,'?',px,354+21*(1-v),72,GOLD,'bold','mm',v)
+ px=mix(x-w/2+40,226,e);py=mix(315,315,p)
+ caret=win(f,7909,7918,7933,7937)+win(f,7950,7954,7968,7972)+win(f,7986,7990,8004,8008)+win(f,8026,8033,8046,8051)+u(f,8057,8060)
+ glow=.3*win(f,8028,8033,8036,8050)+.31*win(f,8056,8060,8065,8077)+.4*e
+ if glow:k.glow(im,px,py,78+e*40,GOLD,glow)
+ k.rect(im,_center(px,py,3+e*39,35+e*4),2+e*18,_rgb(ICE,GOLD,(e+r)*.5),caret)
+ return im
+
+# ----- Markers for one sustained dive through the project tree -----
+def _found(k,f):
+ im=k.bg(f/30)
+ if f<8338:
+  # Hand position at 8224, sheet brought onto the desk by that gesture.
+  p=_flutter(f,8225,8257);q=_turn(f,8266,8302)
+  a=1-u(f,8320,8337)
+  x=mix(321,480,p);y=mix(460,330,p)+21*math.sin(math.pi*q);w=mix(287,411,p)+63*u(f,8303,8338)
+  _sleeve_paste(k,im,x,y,w,a)
+  if q<1:
+   for j in [0,1]:
+    v=_turn(f,8248+8*j,8294+8*j)
+    xx=x+(-1 if j==0 else 1)*w*.367*(1-v)
+    yy=y-(.478*(1-v)+.067)*w
+    _slip(k,im,xx,yy,w*.641,j,a*u(f,8225,8245)*(1-u(v,.77,1)))
+   _sleeve_paste(k,im,x,y,w,a,True)
+  _caption(k,im,x,y,w,'生图项目',a*u(f,8266,8284)*(1-u(f,8318,8326)),44)
+  if f>=8280:
+   px=mix(793,588,_turn(f,8280,8313));py=mix(514,399,_turn(f,8280,8313))
+   _press(k,im,f,px,py,8320,win(f,8280,8294,8320,8329))
+ parent=u(f,8320,8340); child=u(f,8356,8380)
+ if parent:
+  _pathline(k,im,['生图项目',('去看雪',child)],parent,y=105,size=31)
+  v=_turn(f,8320,8342);q=u(f,8356,8382)
+  x,y,w=480,mix(286,344,v),mix(165,304,v)+46*q
+  _loaded(k,im,x,y,w,'去看雪',1,.83*(1-q),u(parent,0,.49)*(1-u(q,0,.73)),34)
+  _press(k,im,f,mix(586,559,v),mix(397,396,v),8356,win(f,8332,8340,8356,8364))
+ if f>=8356:
+  for i in (3,0,2,1):
+   v=_turn(f,8356+3*i,8387+3*i)
+   x=mix(480,CELL[i],v);y=353+22*math.sin(math.pi*v)
+   w=mix(129,177,v)
+   _loaded(k,im,x,y,w,STEPS[i] if v>.58 else '',i,u(f,8392+9*i,8410+9*i),u(v,.32,.63),27)
+ return im
+
+def _four(k,im,f,alpha=1,active=-1,w=177,y=353,peek=1):
+ if alpha<=0:return
+ for i,txt in enumerate(STEPS):
+  px=CELL[i]
+  h=active[i] if isinstance(active,list) else int(i==active)
+  if h>0:k.glow(im,px,y,w*1.10,ICE,.22*h*alpha)
+  _loaded(k,im,px,y-13*h,w+8*h,txt,i,peek-.14*h,alpha,27)
+def _guide(k,im,box,a=1):
+ """A requirement: a reserved clear area, not the completed picture."""
+ if a<=0:return
+ l,t,r,b=box;w=r-l;h=b-t
+ k.gradient(im,box,('#1d2648','#3a528d','#7f68ab'),w*.039,a,69)
+ for j in range(1,3):
+  k.rect(im,(l+j*w/3,t,l+j*w/3+1,b),0,EDGE,.165*a)
+  k.rect(im,(l,t+j*h/3,r,t+j*h/3+1),0,EDGE,.165*a)
+ for j,(x,y) in enumerate(((.101,.173),(.36,.157),(.244,.519),(.44,.357),(.668,.803),(.842,.667))):
+  _tile(k,im,l+w*x,t+h*y,1.4+(j%3),a*.81)
+ _target(k,im,box,a)
+ snowtype(k,im,box,a=a)
+def _check_sheet(k,im,f,x,y,z,a,mode):
+ if a<=0:return
+ # The fixed stationery has a left writing margin and one right-hand contact print.
+ width=768*z;h=330*z
+ _paper(k,im,x,y,width,h,u(a,0,.22))
+ a=u(a,.28,.88)
+ l=x-331*z
+ _docmark(k,im,l+14*z,y-102*z,31*z,a)
+ k.text(im,'02 号封面',l+47*z,y-102*z,26*z,INDIGO,'bold','lm',a)
+ k.rect(im,(l,y-55*z,l+221*z,y-54*z),.6,SLATE,.29*a)
+ imgbox=_center(x+132*z,y,424*z,238.5*z)
+ if mode==0:
+  k.text(im,'右上留给片名',l,y+17*z,33*z,INK,'bold','lm',a)
+  _guide(k,im,imgbox,a)
+  p=u(f,8530,8551)
+  if p:k.rect(im,(l,y+53*z,l+199*z*p,y+58*z),3,GOLD,p*a)
+ else:
+  tar=u(f,8707,8722)
+  g=win(f,8661,8673,8728,8737)
+  k.text(im,'核对片名区',l,y+17*z,32*z,INK,'bold','lm',a*g)
+  _guide(k,im,imgbox,a*(1-tar))
+  if tar:
+   _fit(k,im,pic('snow_02_before',round(486*k.s)),imgbox,14*z,a*tar)
+   _target(k,im,imgbox,a*tar)
+  q=u(f,8737,8746)
+  if q:
+   k.text(im,'片名区被挡',l,y+17*z,33*z,OCHRE,'bold','lm',a*q)
+   k.rect(im,(l,y+53*z,l+164*z*q,y+58*z),3,GOLD,q*a)
+   k.glow(im,x+235*z,y-53*z,90*z,GOLD,a*win(f,8735,8743,8746,8762)*.28)
+def _browse(k,f):
+ im=k.bg(f/30)
+ pop0=win(f,8500,8523,8563,8591)
+ pop3=win(f,8661,8688,8797,8823)
+ page=pop0+pop3
+ item=0 if f<8625 else 3
+ # The path is kept live while the last crumb changes.
+ _pathline(k,im,['生图项目','去看雪',(STEPS[item],page)],y=105,size=31)
+ active=[win(f,8476,8495,8501,8511),0,0,win(f,8637,8657,8661,8677)]
+ _four(k,im,f,1-u(page,.18,.74),active)
+ if page>0:
+  x=mix(CELL[item],480,page)
+  y=mix(353,339,page)-45*math.sin(math.pi*page)
+  _check_sheet(k,im,f,x,y,.25+.75*page,page,item)
+ # The cursor returns exactly to the same folder after closing the requirement sheet.
+ if f<8515:
+  v=_turn(f,8451,8494)
+  _press(k,im,f,mix(517,219,v),mix(528,382,v)-34*math.sin(math.pi*v),8500,win(f,8451,8478,8502,8512))
+ elif f>8570:
+  v=_turn(f,8582,8653)
+  _press(k,im,f,mix(219,832,v),mix(382,376,v)+110*math.sin(math.pi*v),8661,win(f,8570,8586,8661,8675))
+ return im
+
+def _nest(k,f):
+ im=k.bg(f/30)
+ a=1-u(f,8835,8866)
+ _pathline(k,im,['生图项目','去看雪'],a,y=105,size=31)
+ q=u(f,8832,8876)
+ # A single continuous pullback: index folders sit inside the issue,
+ # then the issue itself folds into the enclosing project.
+ if q>0:_sleeve_paste(k,im,480,351,347,q*(1-u(f,8882,8916)))
+ for j in (0,3,1,2):
+  t=_turn(f,8825+3*j,8860+3*j)
+  x=mix(CELL[j],480,t);y=mix(353,333,t)-41*math.sin(math.pi*t)
+  _loaded(k,im,x,y,177-94*t,STEPS[j] if t<.47 else '',j,1-t,1-u(t,.34,.78),27)
+ if q:
+  _sleeve_paste(k,im,480,351,347,q*(1-u(f,8882,8916)),True)
+  _caption(k,im,480,351,347,'去看雪',u(q,.69,1)*(1-u(f,8880,8891)),34)
+ # Fold issue miniature into outer folder, keeping its name right up to the fold.
+ if f>=8880:
+  v=_turn(f,8880,8917)
+  if v:
+   y=mix(351,331,v)
+   _sleeve_paste(k,im,480,y,362,v)
+   z=win(f,8881,8899,8920,8945)
+   _sleeve_paste(k,im,480,y-136*z,222,z)
+   # Show the inset label only once the full-size label is completely gone.
+   _caption(k,im,480,y-136*z,222,'去看雪',z*u(f,8891,8899),27)
+   _sleeve_paste(k,im,480,y,362,v,True)
+   _caption(k,im,480,y,362,'生图项目',u(f,8898,8916),38)
+  _label(k,im,u(f,8888,8905))
+ return im
+
+def _mdglyph(k,im,x,y,w,a=1):
+ if a<=0:return
+ _paper(k,im,x,y,w,1.204*w,a)
+ _docmark(k,im,x,y-.176*w,w*.306,a)
+ k.text(im,'.md',x,y+.205*w,w*.244,INDIGO,'bold','mm',a)
+def _parallel(k,f):
+ im=k.bg(f/30);_label(k,im)
+ side=win(f,9019,9057,9180,9216)
+ z=1-side
+ x=480;y=331+20*side;w=mix(209,362,z)
+ changed=u(f,9134,9172)
+ for j,txt in ((-1,'剪辑项目'),(1,'写作项目'),(0,'生图项目')):
+  if j and side<=0:continue
+  px=x+j*side*288;ay=side if j else 1
+  p=u(f,9055+5*j,9090+4*j)
+  if changed>0:
+   k.glow(im,px,y-126,151,ICE,.174*ay*changed)
+  _sleeve_paste(k,im,px,y,w,ay)
+  t=p*(1-changed)
+  if t>0:_slip(k,im,px,y-(.048+.412*t)*w,w*.723,{-1:5,1:6,0:1}[j],t*ay)
+  if changed>.05:
+   _mdglyph(k,im,px,y-(.12+.374*changed)*w,w*.45*changed,ay*changed)
+  if t>0 or changed>0:
+   _sleeve_paste(k,im,px,y,w,ay,True)
+  _caption(k,im,px,y,w,txt,ay,min(38,w*.125))
+ return im
+
+def _root(k,f):
+ im=k.bg(f/30);_label(k,im)
+ q=_turn(f,9216,9256)
+ v=u(f,9256,9277)
+ p=u(f,9358,9388)
+ if q<1:
+  a=1-q
+  _sleeve_paste(k,im,480,331,362,a)
+  _caption(k,im,480,331,362,'生图项目',a*(1-u(q,.02,.21)),38)
+ _pathline(k,im,['生图项目'],q*(1-p),y=105,size=31)
+ if q:
+  _loaded(k,im,mix(480,671,q),mix(318,327,q),205,'去看雪',1,.66,u(q,.25,.73)*(1-u(p,0,.44)),27)
+ x=mix(480,297,q);y=mix(152,303,q)
+ _mdglyph(k,im,x,y,163,1-u(p,0,.38))
+ if v:
+  k.text(im,'AGENTS.md',297,446,34,WHITE,'bold','mm',v*(1-u(p,0,.23)))
+  k.text(im,'项目规则',297,496,24,ICE,'medium','mm',u(f,9312,9336)*(1-u(p,0,.27)))
+ if f<9373:
+  _press(k,im,f,mix(541,352,u(f,9318,9351)),mix(489,372,u(f,9318,9351)),9358,win(f,9319,9338,9359,9371))
+ if p:
+  px=mix(297,480,p);py=mix(303,322,p)
+  _names_page(k,im,f,px,py,.303+.697*p,p)
+ return im
+
+# ----- The same physical rule document bears one name per assistant -----
+def _names_page(k,im,f,x,y,z,a):
+ if a<=0:return
+ _paper(k,im,x,y,706*z,427*z,u(a,0,.28))
+ a=u(a,.34,.96)
+ def at(px,py):return (x+px*z,y+py*z)
+ def txt(word,px,py,fs,c=INDIGO,alpha=1,w='bold',an='lm'):
+  k.text(im,word,*at(px,py),fs*z,c,w,an,alpha*a)
+ _docmark(k,im,*at(-275,-151),36*z,a)
+ txt('项目规则',-236,-151,27,INK)
+ k.rect(im,(*at(-289,-100),*at(287,-99)),.5,SLATE,.24*a)
+ unfold=_turn(f,9419,9454)
+ highlight=u(f,9390,9402)*(1-u(f,9418,9430))
+ bl=1-u(f,9712,9734)
+ for j,word in enumerate(STEPS):
+  level=u(f,9387+4*j,9394+4*j)*highlight
+  txt(word,-207+138*j,112,28,INDIGO,level,'medium','mm')
+  if j<3:k.rect(im,_center(*at(-138+138*j,112),5*z,5*z),2.5*z,SLATE,.61*level)
+ reveal=(1,u(f,9430,9448),u(f,9504,9521))
+ value=(1,u(f,9450,9469),u(f,9528,9545))
+ for i,(agent,rule) in enumerate([('Codex','AGENTS.md'),('Claude','CLAUDE.md'),('Gemini','GEMINI.md')]):
+  if not reveal[i]:continue
+  top=(-26 if i==0 else (-42+86*i)) + (-16*unfold if not i else 0)
+  q=win(f,*( [(9372,9394,9425,9442),(9428,9445,9495,9512),(9500,9519,9562,9580)][i]))
+  together=u(f,9640+5*i,9657+5*i)
+  ink=_rgb(SLATE,INDIGO,max(q,together));hl=q*.73+together*.49
+  if hl:
+   k.rect(im,(*at(-297,top-34),*at(297,top+34)),13*z,((201,221,255),(255,222,192),(223,213,255))[i],a*hl*bl)
+  txt(agent,-268,top,33,ink,reveal[i]*bl)
+  k.rect(im,(*at(-79,top-15),*at(-77,top+15)),z,SLATE,.3*a*bl*reveal[i])
+  if value[i]:
+   txt(rule,-37+18*(1-value[i]),top,39,INK,value[i]*bl)
+  if together:
+   _tick(k,im,*at(257,top),18*z,together,(37,120,104),a*bl)
+ if f>=9690:
+  k.rect(im,(*at(-290,-111),*at(-290+578*u(f,9690,9717),-106)),3,GOLD,u(f,9690,9700)*(1-u(f,9716,9734))*a)
+
+def _names(k,f):
+ im=k.bg(f/30)
+ _label(k,im,1-u(f,9419,9430))
+ _label(k,im,u(f,9430,9445)*(1-u(f,9714,9734)),'智能体  ·  规则文件名')
+ _names_page(k,im,f,480,322,1,1)
+ return im
+
+def _steps(k,im,f,alpha):
+ """The root file contains only the shared sequence, never this issue's brief."""
+ if alpha<=0:return
+ q=_turn(f,9734,9782)
+ x=mix(480,272,q);y=322;h=427;w=mix(706,385,q);left=x-w*.5
+ _paper(k,im,x,y,w,h,alpha)
+ _docmark(k,im,left+mix(78,51,q),y-151,36,alpha)
+ k.text(im,'项目规则',left+mix(117,90,q),y-151,27,INK,'bold','lm',alpha)
+ k.rect(im,(left+mix(64,39,q),y-100,left+w-mix(66,39,q),y-99),.5,SLATE,.24*alpha)
+ name=win(f,9734,9756,10100,10124)
+ k.text(im,'AGENTS.md',left+41,264,38,INDIGO,'bold','lm',name*alpha)
+ for j,phrase in enumerate(('各期按需求、构图、','出图、验收依次交接')):
+  p=u(f,9788+16*j,9810+16*j)
+  if p<=0:continue
+  k.text(im,phrase,left+43,353+54*j,30,INK,'medium','lm',alpha*p)
+ # The spoken "写进这份" glints along the two lines, then a new window reads them.
+ for j in (0,1):
+  r=win(f,9841+7*j,9858+7*j,9870+8*j,9899+8*j)+win(f,10034+6*j,10052+6*j,10075,10092)
+  if r:
+   k.rect(im,(left+42,378+54*j,left+42+264*r,383+54*j),2.5,GOLD,r*alpha)
+ shine=win(f,10030,10053,10068,10098)
+ if shine:
+  k.glow(im,left+46+233*phase(f,10031,10080),354+54*u(f,10047,10061),92,PEACH,.17*shine*alpha)
+  _tick(k,im,left+327,264,21,u(f,10053,10065),(33,122,93),alpha*shine)
+def _stagefolders(k,im,f,a):
+ if a<=0:return
+ _pathline(k,im,['生图项目','去看雪'],alpha=u(f,9760,9788)*a,x=532,y=107,size=27)
+ for j,txt in enumerate(STEPS):
+  p=u(f,9758+11*j,9783+11*j);y=217+94*j
+  if p<=0:continue
+  # A file actually comes to rest behind the lip. The final render has not happened yet.
+  alpha=a*p
+  hot=(win(f,10067,10087,10100,10122) if j==0 else win(f,10090,10106,10124,10132) if j==1 else 0)
+  px=mix(860,770,p)+24*hot
+  py=y
+  k.text(im,txt,543,py,28,_rgb(PALE,GOLD,hot),'bold','lm',alpha*(1-win(f,10074,10084,10094,10103)))
+  if hot:k.glow(im,px,py,106,GOLD,alpha*hot*.24)
+  if j<2:
+   q=_turn(f,9883+j*25,9931+j*25)
+   _sleeve_paste(k,im,px,py,101,alpha)
+   if q:
+    pp=win(f,9883+j*25,9898+j*25,10083+j*23,10099+j*23)
+    xx=mix(659,px,q);yy=py-31-14*math.sin(math.pi*q) if j==0 else py-24
+    _slip(k,im,xx,yy,76,j,pp*alpha)
+    _sleeve_paste(k,im,px,py,101,alpha,True)
+    if f>9930+j*25:
+     _tick(k,im,866,py,16,u(f,9930+j*25,9948+j*25),MINT,alpha*(1-u(f,9995,10018)))
+  else:
+   _sleeve_paste(k,im,px,py,101,alpha*.89)
+def _newlabel(k,im,f):
+ _label(k,im,1-u(f,9980,9999))
+ _label(k,im,u(f,9999,10017)*(1-u(f,10187,10196)),'Codex  ·  新会话  ·  协作示意')
+def _tasks(k,f):
+ im=k.bg(f/30)
+ _newlabel(k,im,f)
+ _steps(k,im,f,1-u(f,10074,10092))
+ _stagefolders(k,im,f,1-u(f,10102,10128))
+ # The requirement sheet is distinct from the rule sheet; retain it during retrieval.
+ a=win(f,10081,10098,10119,10141)
+ if a:
+  v=_turn(f,10081,10100); x=mix(738,274,v)
+  sz=.31+.69*v
+  y=mix(218,319,v)
+  _paper(k,im,x,y,364*sz,307*sz,u(a,0,.38))
+  a=u(a,.39,.86)*(1-u(f,10114,10122))
+  _docmark(k,im,x-119*sz,y-88*sz,33*sz,a)
+  k.text(im,'需求',x-82*sz,y-88*sz,27*sz,INDIGO,'bold','lm',a)
+  k.text(im,'02 号封面',x-133*sz,y-7*sz,26*sz,SLATE,'medium','lm',a)
+  k.text(im,'右上留给片名',x-133*sz,y+56*sz,37*sz,INK,'bold','lm',a)
+ if f>10104:
+  _show_art(k,im,f)
+ return im
+
+def _show_art(k,im,f):
+ # Pull the very same red-gondola print out of 构图. The cable is a catenary from
+ # snow.scene, no simple translation or rescaling of any previously baked frame.
+ v=_turn(f,10104,10136)
+ pull=_turn(f,10276,10318)
+ cx=mix(788,480,v)+pull*214;cy=mix(293,324,v)+pull*15
+ w=mix(109,831,v)-pull*430
+ a=u(f,10104,10115)
+ p=_turn(f,10136,10178)
+ box=_center(cx,cy,w,w*9/16)
+ rad=14+v*6
+ if a<=0:return
+ # One constant sampling size avoids loading the artwork anew at every point of a zoom.
+ moving=snowframe(round(854*k.s),progress=p,t=(f-10080)/30)
+ k.shadow(im,box,rad,20,11,a*.57)
+ _fit(k,im,moving,box,rad,a)
+ k.rect(im,box,rad,None,.38*a,WHITE,1)
+ _target(k,im,box,win(f,10129,10137,10177,10195))
+ snowtype(k,im,box,a=u(f,10170,10187))
+ l,t,r,b=box
+ badge=u(f,10118,10133)
+ k.rect(im,(l+18,t+18,l+83,t+58),12,DARK,badge*.78)
+ k.text(im,'02',l+50,t+38,24,WHITE,'bold','mm',badge)
+ # The close affordance belongs to the conceptual session, outside the artwork.
+ cc=win(f,10112,10132,10187,10199)
+ if cc:
+  _close(k,im,878,53,16,cc,u(f,10166,10183))
+  _press(k,im,f,mix(914,878,u(f,10160,10182)),mix(240,53,u(f,10160,10182)),10187,win(f,10160,10174,10187,10199))
+ if 10187<f<10295:
+  v=win(f,10196,10210,10271,10294)
+  _tick(k,im,77,54,16,u(f,10196,10210),MINT,v)
+  k.text(im,'已存入',108,54,21,WHITE,'medium','lm',v)
+  _pathline(k,im,['生图项目','去看雪','出图'],v,x=198,y=54,size=21)
+
+def _both(k,f):
+ im=k.bg(f/30)
+ _show_art(k,im,f)
+ p=_turn(f,10290,10322)
+ a=u(f,10291,10321)
+ if not a:return im
+ _label(k,im,a)
+ _docmark(k,im,360,134,34,a,ICE)
+ k.text(im,'AGENTS.md',394,134,34,WHITE,'bold','lm',a)
+ for i in (0,1):
+  x=266+428*i
+  v=win(f,10294+36*i,10312+36*i,10331+36*i,10348+36*i)
+  _line(k,im,[(480,164),(480,179),(x,179),(x,208)],ICE,1.4,.42*a)
+  s=phase(f,10295+33*i,10328+33*i)
+  if 0<s<1:
+   px=mix(480,x,clamp(s*1.187));py=179+29*clamp((s-.84)/.16)
+   k.glow(im,px,py,49,ICE,.68*a)
+   _tile(k,im,px,py,7,a)
+  k.text(im,('构图会话','出图会话')[i],x,513,28,_rgb(WHITE,GOLD,v),'bold','mm',a)
+ if p:
+  box=_center(mix(176,266,p),339,401,225.5625)
+  k.shadow(im,box,20,20,11,a*.57)
+  _fit(k,im,pic('snow_02_before',round(477*k.s)),box,20,a)
+  k.rect(im,box,20,None,.38*a,WHITE,1)
+  _target(k,im,box,a)
+  x,y,_,_=box
+  k.rect(im,(x+18,y+18,x+83,y+58),12,DARK,.78*a)
+  k.text(im,'02',x+50,y+38,24,WHITE,'bold','mm',a)
+ tick=u(f,10374,10386)
+ if tick:_tick(k,im,792,513,18,tick,MINT,tick)
+ return im
+
+def _reuse(k,f):
+ im=k.bg(f/30);_label(k,im)
+ p=u(f,10552,10583)
+ _pathline(k,im,['生图项目'],p,x=70,y=122,size=34)
+ for j,txt in enumerate(['工程模板','出图技能','AGENTS.md']):
+  t=[10618,10650,10682][j]
+  v=u(f,t,t+23)
+  if v:
+   x=[299,495,694][j]
+   _docmark(k,im,x,122,28,v,ICE if j<2 else GOLD)
+   k.text(im,txt,x+27,122+12*(1-v),25,WHITE,'bold','lm',v)
+ if p:
+  k.rect(im,(70,169,70+812*p,170),.5,ICE,.42*p)
+ # Only the directory skeleton is copied. Prior artwork belongs to 去看雪.
+ q=_turn(f,10716,10750)
+ for i in range(2):
+  v=(u(f,10549,10590) if i==0 else u(f,10736,10763))
+  if v<=0:continue
+  row=328-34*q if i==0 else 484
+  x=142
+  if i:
+   _line(k,im,[(71,294),(57,294),(57,row),(71,row)],ICE,1.9,v*.71)
+  _loaded(k,im,x,row,128,'',4,.7 if i==0 else 0,v)
+  k.text(im,'去看雪' if i==0 else '去看海',x,row+77,26,GOLD if i else WHITE,'bold','mm',v)
+  # Parent and four child folders, rather than five siblings.
+  path=phase(f,10576+172*i,10602+172*i)
+  if path:
+   _line(k,im,[(219,row),(238,row),(238,row-66),(238+568*path,row-66)],ICE,1.7,v*.44)
+   for rr in range(4):
+    if 336+158*rr<238+568*path+1:
+     _line(k,im,[(336+158*rr,row-66),(336+158*rr,row-51)],ICE,1.7,v*.44)
+  for j,txt in enumerate(STEPS):
+   t=(10576 if not i else 10748)+j*5
+   a=u(f,t,t+20)
+   if a<=0:continue
+   dx=(336+158*j)
+   py=row if i==0 else mix(374,row,a)
+   # The sweep is sequential but every tab stays in its own 158-unit slot.
+   px=dx-30*(1-a) if not i else dx
+   _sleeve_paste(k,im,px,py,115,u(a,.08,.89))
+   _caption(k,im,px,py,115,txt,u(a,.46,.88),23)
+   if i==1 and a>.34:
+    k.glow(im,px,py+31,70,ICE,win(f,t+10,t+21,t+24,t+38)*.18)
+ if f>=10738:
+  pulse=win(f,10744,10767,10802,10816)
+  k.glow(im,143,481,161,GOLD,.118*pulse)
+ return im
+
+def render(k,f,live):
+ if not 7357<=f<10960:raise ValueError(f)
+ if f<7428:
+  return crop(live,1+.042*u(f,7357,7428),423,349)
+ if f<7537:
+  from shots.obstacles.scene import third_peak
+  peak=third_peak(k,f,7428,7537,name='交接断档')
+  if f<7440:
+   return transfer(k,crop(live,1.042,423,349),peak,phase(f,7428,7440),mode='swipe')
+  return peak
+ if f<8105:return _window(k,f)
+ if f<8225:return crop(live,1+.03*u(f,8105,8225),316,342)
+ if f<8448:return _found(k,f)
+ if f<8824:return _browse(k,f)
+ if f<8945:return _nest(k,f)
+ if f<9216:return _parallel(k,f)
+ if f<9388:return _root(k,f)
+ if f<9734:return _names(k,f)
+ if f<10276:return _tasks(k,f)
+ if f<10403:return _both(k,f)
+ if f<10564:return crop(live,1.01+.033*u(f,10403,10564),424,278)
+ if f<10816:return _reuse(k,f)
+ return slate(k,f,10816,10960,'怎么搭')

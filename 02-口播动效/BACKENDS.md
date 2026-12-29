@@ -20,7 +20,7 @@
 做真人口播合成，可以在仓库根目录用下面的命令准备浏览器、视频工具和人物抠像环境。第二行检查当前环境能否处理人物层。
 
 ```sh
-npm run onboard
+npm run onboard:talk
 npm run doctor -- --matting
 ```
 

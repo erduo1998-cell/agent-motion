@@ -1,0 +1,96 @@
+from pathlib import Path
+p=Path('src/cinema_ladder.h')
+x=p.read_text()
+x=x.replace('float extend=1,bool detailed=true){','float extend=1,bool detailed=true,bool showMark=true){')
+x=x.replace('if(detailed||p>.1f){','if(showMark&&(detailed||p>.1f)){')
+p.write_text(x)
+p=Path('src/cinema_people.h')
+x=p.read_text()
+x=x.replace(' float lim=clamp((s-172)*.5);','')
+x=x.replace(' float beat=s-176.6f;','')
+x=x.replace(' float tz=mix(-.282f,.012f,reveal);','')
+x=x.replace(' float cable=turn*(1-plant);','')
+x=x.replace(' float rise=ladderTop(1,1);','')
+x=x.replace(' float footMove=.435f*e(153.1,155.44,s)*(1-e(164,168.2,s));',' float footMove=.567f*e(153.1,155.44,s)*(1-e(165,168.67,s));')
+x=x.replace(' float reach=(leanDown*(1-plant));',' float reach=leanDown*(1-e(.54,1,o.extend));')
+x=x.replace(' float down=.214*bend;',' float latch=plant*(1-o.extend);\n float down=.214*bend+.156*latch;')
+x=x.replace('o.lean+=.642*bend+.114*plant*(1-o.open);','o.lean+=.642*bend+.331*latch;')
+x=x.replace('o.take=leanDown>.001f&&plant<1;','o.take=reach>.001;')
+x=x.replace(' V fixed=pt(o.prop,v(-sign*.316,.498,.007));',' V fixed=pt(o.prop,v(-sign*.316,ladderTop(o.open,o.extend)-.086,.007));')
+x=x.replace('  V rest=v(sign*.138*scale,.09*(1-stand),mix(.348f,.586f,stand)+footMove);','''  float push=e(-.409f+j*.09f,-.16f+j*.101f,a);
+  float slide=e(153.29+j*.407+g.c*.046,154.45+j*.424+g.c*.046,s);
+  slide*=1-e(165+j*.385,167.5+j*.385,s);
+  V rest=v(sign*.138*scale,.053*(sinf(push*PI)+sinf(slide*PI)),mix(.387f,.586f,push)+.567f*slide);''')
+x=x.replace('  approachFoot.y=.064f*fabsf(sinf(rotate*2))*turn;', '  approachFoot.y=.083f*max(0.f,sign*sinf(rotate*3))*turn;')
+x=x.replace('  ring(top*T(.0,-.067,0)*S(1,1,.846),O,.455,.009,gilt,ringID);','')
+x=x.replace('  ring(top*S(1,1,.937),Y*(-.097),.439,.013,paper,ringID);\n  ring(top*S(1,1,.937),Y*(-.063),.449,.009,paper,ringID);','''  // Ribbed band follows the actual cap ellipse.
+  ell(top*T(.014,-.075,0),O,v(.449,.016,.412),cap*1.14,clothID);''')
+x=x.replace(' ladder(m*o.prop,o.open,o.extend,hi||g.first||g.lead);',''' bool folded=g.lead||o.lock<-3.17f;
+ if(g.first)folded=o.s<171.35;
+ ladder(m*o.prop,o.open,o.extend,hi||g.first||g.lead,!folded);
+ if(folded){
+  float shine=e(g.revealAt()+.086,g.revealAt()+.45,o.s);
+  M mark=m*o.prop*T(0,ladderTop(0,0)-.091,-.069)*Rx(-PI);
+  block(mark,O,v(.263,.127,.019),Mat(0x123447,.31,.41,ENAMEL,.16),.009);
+  twinRule(mark*T(0,0,.012),.247,.112,.005,gilt);
+  label(mark,L::AI,v(0,0,.022),.128,lamp(0x84f5ff,.097+3.65*shine));
+ }''')
+x=x.replace('  float shine=e(g.revealAt()+.086,g.revealAt()+.45,o.s);\n  M ledge=', '  M ledge=')
+x=x[:x.index('  M tap=ledge')]+' }\n}\n}\n'
+x=x.replace(' float breath=.008*sinf(phase);',' float breath=.013*sinf(phase);')
+x=x.replace(' o.shrug=search;',''' // Some turn towards their neighbours, others brace against the armrest or
+ // insist on following the plane. These impulses precede the standing wave.
+ float check=0,flinch=0;
+ if(!g.lead&&!g.first){
+  float tim=.61*rnd(g.n+72);
+  check=pulse(145.823+tim,148.81+tim,.716,s)*.68f
+       +pulse(150.08+2.72*tim,154.46+tim,.842,s)*.44f
+       +pulse(169.347+1.29*tim,174.238+tim,.862,s)*.77f
+       +pulse(178.997+tim,182.899+tim,.364,s)*.22f
+       +pulse(189.63+1.86*tim,192.118+tim,.515,s)*.47f;
+  check*=1-e(-3.7,-3.23,b)+e(1.17,1.58,b);
+  check*=g.c==0?(g.r%2?-.48:.33):(g.c>0?-1:1);
+  float grin=e(1.245,1.554,b);
+  o.yaw+=check+.085*sinf(.81*phase);
+  o.gaze+=check+.155*sinf(.654*phase);
+  o.head+=.063*sin(phase)-.095*grin;
+  o.tilt+=-.21*check+.068f*sinf(.731*phase);
+  o.lean+=.056*sinf(.769*phase)+.084*grin;
+  o.smile-=.457f*abs(check);
+  o.unease+=.651f*abs(check);
+  flinch=.11f+.081f*sin(.914*phase)+.217f*abs(check);
+ }
+ o.shrug=search;''')
+x=x.replace('  V point=v(sign*.333,.026,.119);','''  if(!g.lead&&!g.first){
+   if((g.n+j)%3==1)place+=v(-sign*.067,flinch,.034*sinf(phase));
+   else if((g.n+j)%3==2)place+=v(sign*.055f,-.131f*stand+.031f*cosf(phase),-.131*stand);
+   else place+=v(-sign*.093f,.044f*cosf(phase),.073f+.059f*check);
+  }
+  V point=v(sign*.333,.026,.119);
+  if(!g.lead&&!g.first&&d>=1.55f){
+   V end=(g.n+j)%3==1?v(-sign*.055f,.028f+flinch,.153f):
+         (g.n+j)%3==2?v(-sign*.022f,-.116f+.037f*sinf(phase),-.028f):
+                       v(-sign*.116f,.048f+.03f*cosf(phase),.153f);
+   point+=end*e(1.55f,1.987f,d);
+  }''')
+x=x.replace('  float on=i<4?i*.4f:i==4?1.467f:1.754f;','  float on=i<4?i*.4f:i==4?1.467f:1.754f;')
+p.write_text(x)
+p=Path('src/cinema.h')
+x=p.read_text()
+x=x.replace('159.8,v(.159,.894,-1.278)},{161.5,v(.005,.78,-1.246)', '159.8,v(.17,1.071,-1.187)},{161.5,v(.013,.986,-1.133)')
+x=x.replace('159.321,v(.035,.348,-1.928)},{160.38,v(.018,.363,-1.89)},{161.54,v(.0,.377,-1.867)', '159.321,v(.035,.348,-1.918)},{160.38,v(.018,.342,-1.866)},{161.54,v(.0,.357,-1.827)')
+x=x.replace('58-6*e(159.72,161.76,s)','58-9*e(159.72,161.76,s)')
+x=x.replace('.098+.142*u,1.434','.098+.142*u,1.434')
+start=x.index('  V eye=fly(s,{{168.76')
+end=x.index('return 8;',start)
+x=x[:start]+'''  V eye=fly(s,{{168.76,v(.117,.496,.445)},{169.17,v(.11,.71,.414)},{169.653,v(.067,1.548,.191)},{170.083,v(.354,2.683,1.137)},{170.79,v(1.112,3.147,2.187)},{171.58,v(1.345,2.156,2.057)}});
+  V aim=fly(s,{{168.766,v(.0,.165,.254)},{169.242,v(.036,.193,.217)},{169.789,v(.086,.779,-.265)},{170.367,v(.034,1.28,-2.371)},{170.895,v(.007,1.465,-2.88)},{171.557,v(.018,1.015,.373)}});
+  camera(eye,aim,51+14*e(169.031,170.396,s),.009,0,.061*sin((s-169)*2.027));''' +x[end:]
+x=x.replace('if(shot==7||shot==8){','if(shot==7||(shot==8&&s<169.69)){')
+x=x.replace('if(shot==5||shot==13||shot==14||shot==15){', 'if(shot==5||shot==8&&s>=169.69||shot==13||shot==14||shot==15){')
+x=x.replace('shot==5?1:0;','shot==5?1:shot==8?pulse(169.7,171.65,.412,s):0;')
+x=x.replace('V eye=v(-3.709,1.992+1.299*q,2.502-8.843*q);','V eye=v(-3.587,1.889+1.447*q,2.502-8.843*q);')
+x=x.replace('camera(eye,eye+v(1.694,.255,-1.008),70,.009,0,-.04+.045*q)','camera(eye,eye+v(1.694,.113,-1.255),69,.009,0,-.04+.045*q)')
+x=x.replace('if(shot==2||shot==4||shot==9||shot==10||shot==11||shot==12||shot==17||shot==19){','if(shot==2||shot==4||shot==9||shot==10||shot==11||shot==12||shot==17||shot==19){')
+x=x.replace('float h=e(174.046,174.85,s);','')
+p.write_text(x)

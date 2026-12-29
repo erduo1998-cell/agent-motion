@@ -1,0 +1,23 @@
+import sys
+sys.path.insert(0,'src')
+from reply import *
+def direct(start,end):
+ srcv=sf.read('source/01-耳朵旁白-合成.wav',dtype='float32')[0]
+ raw=np.pad(srcv[sec(start):sec(end)],sec(.115))
+ v=sp.check_output(['ffmpeg','-v','error','-f','f32le','-ar','48000','-ac','1','-i','pipe:0','-af','atempo=1.15','-f','f32le','pipe:1'],input=raw.tobytes())
+ return np.frombuffer(v,'f')[sec(.1):sec(.1)+round((end-start)*S/1.15)]
+end=30.96
+a=direct(0,end);b=direct(36.33,40.35)
+y=np.zeros((sec(31.5),2),'f')
+place(y,ramp(pan(a,0),.002,.009),0)
+place(y,ramp(pan(b,0),.009,.007),31.5-len(b)/S)
+for i,(f,t,speed) in enumerate([(1626,.014,.80),(1648,.22,.717),(1670,.442,.83)]):
+ raw=read(326)[0];m=raw[sec(max(0,t-.04)):sec(t+.121)]
+ x=sg.resample_poly(m,1000,round(speed*1000),axis=0)
+ x=fil(ramp(x,.001,.023),4600)
+ k=room(pan(x,.08*(i-1)),.388,.13,40+i)
+ place(y,k*db(-20.8-.7*i)/np.max(abs(k)),f/F-min(t,.04)/speed)
+y=fil(y,54,'highpass')
+print(np.max(np.abs(y)))
+sf.write('review/三问删后-听衔接.wav',y[sec(15.66):]*.933,S,'PCM_24')
+write(ST/'本期索引.json',{**idx,**{str(k):v for k,v in names.items()}})

@@ -1,0 +1,60 @@
+"""按锁定的 v4 母带排句。所有时间均为从零开始的整数帧，出点不含末帧。"""
+from common import *
+from fractions import Fraction
+import unicodedata
+C=R/'captions'
+sys.path.insert(0,str(C/'source'))
+import render_alpha as ra
+def frame(stamp):
+ parts=stamp.split(':')
+ return round((int(parts[0])*3600+int(parts[1])*60+float(parts[2].replace(',','.')))*30)
+def normal(zh):
+ return re.sub(' +',' ',''.join(c for c in zh if c==' ' or unicodedata.category(c)[0] in 'LMN')).strip()
+def originals():
+ q={}
+ for row in Path('media/clock/剪辑参考.srt').read_text(encoding='utf-8-sig').strip().split('\n\n'):
+  i,t,*txt=row.splitlines()
+  a,b=map(frame,t.split(' --> '))
+  q[int(i)]=[a,b,normal(''.join(txt))]
+ assert len(q)==115
+ return q
+def script():
+ lines=originals()
+ # On the approved take, the consonant 只 arrives at 3:30.57 immediately after Skill.
+ # Leave clean frames for the palette and the departing foreground paper sign.
+ lines[13][1]=840
+ lines[26][1]=1691
+ lines[99][1]=lines[100][0]=round(210.5666667*30)
+ pairs={int(k):v for k,v in (x.strip().split(' ',1) for x in (C/'译文.txt').read_text().splitlines() if x.strip())}
+ assert list(pairs)==sorted(set(range(1,116))-{61,67,75,94,105,108,110})
+ cues=[]
+ for j,(key,en) in enumerate(pairs.items()):
+  last=list(pairs)[j+1]-1 if j+1<len(pairs) else len(lines)
+  assert all(lines[k][1]==lines[k+1][0] for k in range(key,last))
+  txt=''.join(lines[i][2] for i in range(key,last+1))
+  cue=dict(n=j+1,voice=list(range(key,last+1)),start=lines[key][0],end=lines[last][1],zh=txt,en=en)
+  if any(c not in ' ' and unicodedata.category(c)[0] not in 'LMN' for c in en):raise ValueError(en)
+  cues.append(cue)
+ assert ''.join(q['zh'] for q in cues)==''.join(r[2] for r in originals().values())
+ save(C/'双语提示点.json',cues)
+ return cues
+def states():
+ cues,ink,offsets,ink_offset=ra.read_input(C/'双语提示点.json',read(C/'画面区间.json'),7103)
+ return ra.timeline(cues,ink,offsets,ink_offset,7103)
+def check(cues):
+ _,measure=ra.load_type()
+ records=[]
+ for x in cues:
+  n=x['voice'][0];dt=(x['end']-x['start'])/30
+  try:upper,lower,expand=measure(x['zh'],x['en'])
+  except AssertionError as e:print('width failed',n,str(e));continue
+  ratio=expand/max(1,lower[2]-expand)
+  records.append({'source':n,'seconds':round(dt,2),'zh_cps':round(len(x['zh'])/dt,1),'en_cps':round(len(x['en'])/dt,1),'spread':round(ratio,2),'upper_px':upper[2],'lower_px':lower[2]})
+  if ratio>.28 or len(x['en'])/dt>22.9 or len(x['zh'])/dt>8.6:
+   print(n,records[-1]['seconds'],'s',records[-1]['en_cps'],'cps',records[-1]['spread'],x['zh'],x['en'])
+ assert len(records)==len(cues)
+ save(C/'行宽与阅读时长.json',records)
+ print('pairs',len(cues),'states',len(states()),'max width',max(q['lower_px'] for q in records))
+if __name__=='__main__':
+ cues=script()
+ check(cues)

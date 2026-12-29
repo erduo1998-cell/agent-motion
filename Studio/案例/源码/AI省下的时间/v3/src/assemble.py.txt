@@ -1,0 +1,74 @@
+"""Final 60p conform. Project pictures remain separate. Only this script delivers a feature MP4."""
+from composite import *
+from edits import ranges
+import time
+SETTINGS=dict(width=3840,height=2880,pix_fmt='yuv420p',avg_frame_rate='60/1',r_frame_rate='60/1',color_space='bt709')
+FRAME_COUNT=11077
+TITLE='今天下午干嘛去？'
+DEST='今天下午干嘛去-v3-4K60-中英字幕.mp4'
+FINAL=ROOT/'delivery'/DEST
+CONFORM=ROOT/'edit/底片.ffconcat'
+MIX=ROOT/'mix/今天下午-总混.wav'
+STRIP=ROOT/'captions/narrator-strip.mov'
+WORDS=ROOT/'captions/dialogue.mov'
+PLATE=json.loads((ROOT/'captions/对白.json').read_text())
+base=['ffmpeg','-nostdin','-hide_banner','-v','warning','-y','-stats_period','10','-threads','6']
+def sequence(test=False):
+ entries=['ffconcat version 1.0']
+ ledger=[]
+ for i,a,b,m,title in ranges():
+  if test and i!=0:break
+  clip=ROOT/f'render/s{i:02d}.mp4'
+  proof=json.loads((ROOT/f'review/s{i:02d}.json').read_text())
+  meta=measure(clip)
+  assert meta['nb_frames']==str(b-a) and meta['avg_frame_rate']=='60/1' and meta['pix_fmt']=='yuv444p' and meta['width']==3840 and meta['height']==2880
+  assert proof['meta']==meta
+  assert proof['start']==a and proof['end']==b and proof['index']==i and proof['name']==title
+  entries+=[f"file '../render/{clip.name}'"]
+  ledger.append(dict(start=a,end=b,name=title,shot=i,source=clip.name,sha256=proof['hash']))
+ if not test:
+  assert ledger[0]['start']==0 and all(p['end']==q['start'] for p,q in zip(ledger,ledger[1:])) and ledger[-1]['end']==FRAME_COUNT
+  sub=json.loads((ROOT/'review/subtitle-track.json').read_text())
+  assert sub['sha256']==digest(STRIP) and not sub['missing'] and not sub['other']
+  assert json.loads((ROOT/'mix/分轨与响度.json').read_text())['sha']==digest(MIX)
+ cfg=ROOT/'edit/trial.ffconcat' if test else CONFORM
+ cfg.write_text('\n'.join(entries)+'\n')
+ if not test:
+  (ROOT/'edit/总装.json').write_text(json.dumps(dict(shots=ledger,source_rate=60,frames=11077,subtitle_file='captions/narrator-strip.mov',sound='mix/今天下午-总混.wav',subtitle_offset=[0,2496],dialogue=PLATE,end_fade=[11026,11076]),ensure_ascii=False,indent=2))
+ return cfg
+def build(test=False):
+ cfg=sequence(test=test)
+ # Soft poll of light on the lower edge of the light-paper and amber tile shots. No opaque bands.
+ matte=ROOT/'art/下沿.png'
+ blend=np.linspace(0,1,648).clip(0.,1.);blend=blend*blend*(3-2*blend)
+ rgba=np.zeros((648,3840,4),np.uint8);rgba[:,:,3]=np.rint(49*blend)[:,None]
+ Image.fromarray(rgba).save(matte)
+ output=ROOT/'review'/('codec-test.mp4' if test else 'conforming.tmp.mp4')
+ # Set the framesync time base explicitly so a sub-microsecond sum of MP4 durations cannot move a cue by one frame.
+ chain=('[0:v]settb=expr=1/60000,setpts=N*1000[raw0];'
+    '[3:v]scale=out_color_matrix=bt709:out_range=tv,format=yuva444p[shade];'
+    "[raw0][shade]overlay=x=0:y=2232:format=yuv444:alpha=straight:eof_action=repeat:enable='between(n,5643,8359)+between(n,8827,10012)'[raw];"
+    '[1:v]settb=expr=1/60000,setpts=N*1000,scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd,format=yuva444p[ink];'
+    '[raw][ink]overlay=x=0:y=2496:eval=init:format=yuv444:alpha=straight:eof_action=pass:repeatlast=0[narrated];'
+    f"[4:v]settb=expr=1/60000,setpts=(N+{PLATE['start']})*1000,scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd,format=yuva444p[dialogue];"
+    f"[narrated][dialogue]overlay=x={PLATE['tile'][0]}:y={PLATE['tile'][1]}:eval=init:format=yuv444:alpha=straight:eof_action=pass:repeatlast=0,"
+    'scale=in_color_matrix=bt709:out_color_matrix=bt709:in_range=tv:out_range=tv:flags=lanczos+accurate_rnd,format=yuv420p,setsar=1,'
+    'fade=t=out:s=11026:n=50[v]')
+ vd=['-c:v','libx264','-profile:v','high','-preset','veryfast','-crf','15','-pix_fmt','yuv420p','-g','120','-threads','12','-x264-params','aq-mode=3:aq-strength=0.78:deblock=-1,-1:ref=3:rc-lookahead=26:bframes=3','-maxrate','156M','-bufsize','234M','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-movie_timescale','60000','-video_track_timescale','60000','-fps_mode','passthrough']
+ af=['-c:a','aac','-ar','48000','-ac','2','-b:a','320k','-metadata:s:a:0','language=zho','-metadata:s:a:0','title=普通话 · 立体声']
+ cmd=[*base,'-f','concat','-safe','0','-i',str(cfg),'-i',str(STRIP),'-i',str(MIX),'-i',str(matte),'-i',str(WORDS),'-filter_complex_threads','5','-filter_complex',chain,'-map','[v]','-map','2:a:0','-map_metadata','-1',*vd,*af,'-metadata',f'title={TITLE}','-movflags','+faststart','-progress','pipe:1','-nostats']
+ if test:cmd.extend(['-t','1.7'])
+ cmd.append(str(output))
+ if not test:assert not FINAL.exists(),FINAL
+ begin=time.monotonic()
+ sp.run(cmd,check=True)
+ meta=measure(output);print(meta,'elapsed',time.monotonic()-begin,flush=True)
+ assert all(meta[k]==v for k,v in SETTINGS.items())
+ if test:assert int(meta['nb_frames'])==102
+ else:
+  assert meta['nb_frames']=='11077' and meta['duration']=='184.616667'
+  from final_color import finish
+  finish(output,FINAL)
+  print(str(FINAL),FINAL.stat().st_size,flush=True)
+if __name__=='__main__':build('--trial' in sys.argv)
+

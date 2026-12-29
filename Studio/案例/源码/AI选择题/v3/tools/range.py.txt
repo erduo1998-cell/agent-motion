@@ -1,0 +1,24 @@
+"""直接用实帧和工程里的声音切出小样。"""
+import sys,subprocess as sp
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
+from retime import *
+def clip(a,b,tag,source='build/rough.wav',w=1440):
+ i=index(a);j=index(b-1)
+ doc=json.loads(Path('edit/镜头表.json').read_text())['parts']
+ src=Path('build/'+tag+'.ffconcat')
+ s=['ffconcat version 1.0']
+ for n in range(i,j+1):
+  r=doc[n];assert r['first']==START[n]
+  m=sp.check_output(['ffprobe','-v','error','-show_entries','stream=nb_frames','-of','csv=p=0',r['file']])
+  assert int(m)==r['frames'],(n,m,r['frames'])
+  s.extend(['file ../'+r['file'],'duration %.12f'%(r['frames']/60)])
+ src.write_text('\n'.join(s)+'\n')
+ filt=f"[0:v]trim=start_frame={a-START[i]}:end_frame={b-START[i]},setpts=N/(60*TB),settb=1/60000,scale={w}:{w*3//4}:flags=lanczos,setsar=1[v];[1:a]atrim=start_sample={a*Z}:end_sample={b*Z},asetpts=PTS-STARTPTS[a]"
+ to='review/'+tag+'.mp4'
+ sp.run(['ffmpeg','-loglevel','error','-nostdin','-y','-threads','6','-f','concat','-safe','0','-i',str(src),'-i',source,'-filter_complex_threads','5','-filter_complex',filt,'-map','[v]','-map','[a]','-c:v','libx264','-preset','veryfast','-threads','7','-crf','17','-g','120','-r','60','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-pix_fmt','yuv420p','-c:a','aac','-b:a','320k','-video_track_timescale','60000','-movie_timescale','240000','-movflags','faststart',to],check=True)
+ v,au=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',to]))['streams']
+ print(to,v['nb_frames'],au['duration_ts'],round(float(au['duration']),3),flush=True)
+ assert int(v['nb_frames'])==b-a and int(au['duration_ts'])==800*(b-a)
+if __name__=='__main__':clip(int(sys.argv[1]),int(sys.argv[2]),sys.argv[3],*sys.argv[4:])
+

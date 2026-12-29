@@ -1,0 +1,68 @@
+"""Compare displayed live-action facial detail to adjacent source frames, accounting for crop."""
+from director.stage import *
+cv2.setNumThreads(1)
+cv2.setRNGSeed(906)
+sift=cv2.SIFT_create(nfeatures=560,contrastThreshold=.025)
+matcher=cv2.BFMatcher(cv2.NORM_L2)
+live=json.load(open('director/TL01-真人.json'))['input_intervals']
+film=next(Path('交付').glob('*.mp4'))
+p=cv2.VideoCapture(str(PROXY))
+q=cv2.VideoCapture(str(film))
+def nextat(c,x):
+ d=x-int(c.get(cv2.CAP_PROP_POS_FRAMES))
+ if d<0 or d>105:c.set(cv2.CAP_PROP_POS_FRAMES,x)
+ else:
+  for _ in range(d): assert c.grab()
+ ok,im=c.read()
+ assert ok and c.get(1)==x+1
+ return cv2.cvtColor(im,cv2.COLOR_BGR2GRAY)
+def best(im,ref):
+ a,b=im[:465,190:785],ref[:465,190:785]
+ pa,da=sift.detectAndCompute(a,None)
+ pb,db=sift.detectAndCompute(b,None)
+ keep=[m for m,n in matcher.knnMatch(db,da,k=2) if m.distance<.75*n.distance]
+ if len(keep)<8:return None
+ u=np.array([pb[m.queryIdx].pt for m in keep])+[190,0]
+ v=np.array([pa[m.trainIdx].pt for m in keep])+[190,0]
+ X,i=cv2.estimateAffinePartial2D(u,v,method=cv2.RANSAC,ransacReprojThreshold=1.75)
+ if X is None or i.sum()<7: return None
+ # Source and final are both upright. Solve isotropic scale plus two offsets.
+ u,v=u[i[:,0]>0],v[i[:,0]>0]
+ r,s=u-u.mean(0),v-v.mean(0)
+ k=(r*s).sum()/(r*r).sum()
+ o=v.mean(0)-k*u.mean(0)
+ return len(u),k,*o
+def test(a,b,t):
+ f=int(a+(b-a)*t)
+ n=source(f)
+ im=nextat(q,f)
+ refs=[nextat(p,n+j) for j in range(-2,3)]
+ m=best(im,refs[2])
+ if m is None:return [a,b,f,n,0]+[None]*9
+ keep,z,x,y=m
+ x1,y1=300,106
+ dst=im[y1:406,x1:665].astype(np.float32)
+ aff=np.float32([[z,0,x-x1],[0,z,y-y1]])
+ ims=[cv2.warpAffine(ref,aff,(365,300),flags=cv2.INTER_CUBIC).astype(np.float32) for ref in refs]
+ w=np.maximum(abs(ims[0]-ims[-1])-3,0)+np.maximum(abs(ims[1]-ims[3])-3,0)+.01
+ w[:35]*=.2
+ w[:,:40]*=.35;w[:,-40:]*=.35
+ d=[]
+ for src in ims:
+  diff=src-dst
+  d.append(round(float((np.minimum(abs(diff-np.median(diff)),60)*w).sum()/w.sum()),4))
+ return [a,b,f,n,keep,round(z,6),round(x,4),round(y,4),*d,int(np.argmin(d))-2]
+if __name__=='__main__':
+ rows=[]
+ with open('director/QC/lips.csv','w') as out:
+  w=csv.writer(out)
+  w.writerow('a b f ref inliers scale x y minus2 minus1 exact plus1 plus2 best'.split())
+  for a,b in live:
+   for t in (.125,.3,.5,.7,.875):
+    r=test(a,b,t)
+    rows.append(r)
+    w.writerow(r)
+    if r[-1]!=0:print('check',r,flush=True)
+   out.flush()
+ p.release();q.release()
+ print('tested',len(rows),'best',len([r for r in rows if r[-1]==0]))

@@ -1,0 +1,165 @@
+#pragma once
+#include "craft_plane.h"
+// The harbour has a full three-dimensional shoreline. We can see down into the
+// boats as the camera banks. The first and last clouds pass the lens in phase.
+namespace Air {
+int puffyID;
+void cloudsInit(){
+  beginShape();
+  grid(28,19,[](float i,float j){
+   float a=tau*i,b=PI*(j-.5);
+   V n=v(cosf(b)*sinf(a),sinf(b),cosf(a)*cosf(b));
+   float r=1+.039*cosf(4.1*n.x+2*n.y)*sinf(6*n.z+2.8*n.y)+.025*sinf(5.14*n.z+3.11*n.x);
+   V p=n*r;
+   return Vertex{w(p,i),w(norm(n+v(.038f*sin(6*p.y),.029f*sin(9*p.z),.051f*sin(6*p.x))),1-j)};
+  });
+  puffyID=endShape();
+}
+void puff(M m,int seed,bool bright=false,bool far=false){
+ Mat sunlit=Mat(bright?0xfff0d9:0xfff6ec,.95,.0,PAPER,bright?.37:.415);
+ for(int i=0;i<(far?5:11);i++){
+   int p=1009+seed*817+i*191;
+   float a=-1.24f+(.212f+.03f*rnd(p))*i*(far?2.02:1.0);
+   float r=(.29+.51*rnd(p+3))*(1.11-.23*sq(a));
+   M h=m*T(a,.32*r+.17*rnd(p+1),.33*rnd(p+2)-.165)*Ry(.4f*i);
+   ell(h,O,v(r*1.116,r,r),sunlit,puffyID);
+ }
+ ell(m,v(0,.06,0),v(1.56,.34,.66),sunlit,puffyID);
+}
+void island(M m,int seed,float sz,bool trees){
+ Mat earth(0xab7050,.76,.05,STONE),rim(0xe9af71,.8,.02,STONE),grass(0x528246,.83,.02,LEAF);
+ ell(m,v(0,-.156,0),v(1.33*sz,.378,1.2*sz),rim,softID);
+ ell(m,v(0,.046,0),v(1.146*sz,.35,1.06*sz),earth,softID);
+ ell(m,v(0,.207,0),v(1.103*sz,.25,1.046*sz),grass,softID);
+ for(int i=0;i<18;i++){
+   float a=i*tau/18,f=.089+.138*rnd(i+seed*71);
+   V p=v(cosf(a)*1.23*sz,.091,sinf(a)*1.121*sz);
+   ell(m*T(p)*Ry(a)*Rx(.28),O,v(1.04*f,f*.93,f*.86),i%5?Mat(0x866960,.77,0,STONE):rim,softID);
+ }
+ if(trees)for(int j=-2;j<=2;j++){
+  M a=m*T(sz*(.69-.045*j*j),.304,sz*.306*j)*S(.68+.47*rnd(601+j+seed*2));
+  cyl(a,Y*.32,.033,.55,walnut,pinID);
+  ell(a,v(0,.642,0),v(.15,.392,.151),Mat(j%2?0x226451:0x578241,.82,.01,LEAF),puffyID);
+ }
+}
+void lighthouse(M m){
+ island(m,98,1.32,true);
+ M h=m*T(-.29,.432,.24);
+ Mat scarlet=Mat(0xc33a23,.38,.095,ENAMEL),concrete=Mat(0xffecd1,.77,.01,STONE);
+ cyl(h,Y*.074,.463,.168,steel);
+ for(int n=0;n<6;n++){
+   M ringN=h*T(0,.156+n*.297,0);
+   float radius=.367-n*.023;
+   cyl(ringN,Y*.148,radius,.305,n%2?concrete:scarlet);
+   for(int j=0;j<4;j++){
+     M w=ringN*Ry(j*PI*.5f)*T(0,.14,radius);
+     block(w,O,v(.093,.145,.034),night,.014);
+     block(w,Z*.019,v(.056,.117,.006),lamp(0xffb649,.54));
+   }
+ }
+ M upper=h*T(0,1.952,0);
+ cyl(upper,O,.398,.091,night);
+ cyl(upper,Y*.063,.393,.032,cream);
+ cyl(upper,Y*.266,.206,.367,lamp(0xffcd68,2.66));
+ for(int m=0;m<12;m++){
+  M r=upper*Ry(m*tau/12);
+  cyl(r,v(0,.16,.363),.008,.195,night,pinID);
+  if(m%2==0)cyl(r,v(0,.269,.216),.014,.409,night,pinID);
+ }
+ ring(upper,Y*.257,.364,.014,night);
+ cyl(upper,Y*.453,.34,.051,scarlet);
+ cyl(upper,Y*.549,.318,.181,scarlet,coneID);
+ ball(upper,Y*.669,.05,gold);
+ cyl(upper,Y*.771,.011,.177,gold);
+ M hut=m*T(.18,.51,.79)*Ry(.31);
+ block(hut,O,v(.602,.32,.39),cream,.012);
+ for(int k:{-1,1})block(hut*T(0,.237,.128*k)*Rx(.52*k),O,v(.68,.056,.31),scarlet,.008);
+ block(hut,v(0,.01,.197),v(.127,.29,.021),teal,.006);
+ for(float x:{-.186f,.186f})block(hut,v(x,.039,.196),v(.094,.093,.015),glass,.003);
+}
+void yacht(M m,float s,int seed){
+ M hull=m*Rz(.043*sinf(3*s+.6*seed));
+ ell(hull,O,v(.42,.107,.142),pale,softID);
+ ell(hull,v(.0,.036,0),v(.41,.084,.14),seed%2?maroon:night,softID);
+ rod(hull,v(.0,.045,0),v(.0,.88,0),.008,walnut,pinID);
+ for(int k=0;k<2;k++){
+  Mat c=k?cream:Mat(seed%2?0xeb572e:0xfab445);
+  M sheet=hull*Ry(k?PI:0);
+  for(int j=0;j<21;j++){
+    float f=j/21.f,w=(1.f-f)*(k?.38f:.28f);
+    block(sheet,v(.023+.5*w,.15+j*(k?.0325:.028),.051*sinf(f*3.14)),v(w,.04,.012),c,.003);
+  }
+ }
+}
+void seashore(float time,bool fleet=false){
+ C.ambient=rgb(0xbbdef7)*.571f;
+ C.rimDir=v(-.635,.173,-1);
+ C.rim=rgb(0xffd48a)*1.27;
+ C.density=.028;C.haze=rgb(0x96c2d4)*.52;C.sky=rgb(0x097ac9)*.38;
+ C.below=rgb(0x94d4fd)*.72;C.sun=.44;C.bgMode=1;C.exposure=.856;C.vignette=.257;
+ C.dust=0;C.beam=.003;C.lower=fleet?.56:.151;C.glow=.085;C.ao=.463;
+ key(v(-4.1,8.6,3.33),v(0,2.37,0),0xffddad,1.953,76,6.67,1.54);
+ C.bulb(0,v(.6,2.28,1.85),0xffc993,.71,2.5);
+ block(Id,v(0,-.08,-19),v(108,.16,74),Mat(0x0b8daa,.34,.12,WATER));
+ for(int l=0;l<2;l++)for(int j=-6;j<=6;j++){
+   int seed=953+l*414+23*j;
+   float far=l?30:19;
+   M hill=T(j*far*.255+2.1*l,-.667,-far-6*rnd(seed))*Rz(.16*cosf(j+.1));
+   ell(hill,O,v(far*.156+2,1.27+far*.161*rnd(seed+4),4.6),Mat(l?0x475572:0x1f6a76,.95,.0,STONE),puffyID);
+ }
+ for(int i=0;i<10;i++){
+   int seed=117+i*996;
+   M hut=T((i-5)*2.54,.0,-10.5-3.14*rnd(seed));
+   island(hut,i,.84+.43*rnd(seed+1),true);
+   for(int k=0;k<4;k++){
+     int id=seed+37*k;
+     float hh=.285+.53*rnd(id+7),w=.312+.324*rnd(id+2);
+     M b=hut*T(.32*k-.81,.392+.5*hh,.677-.108*k)*Ry(.559*rnd(id+121));
+     block(b,O,v(w,hh,.349),Mat(k%2?0xffecc4:0xf4a75b,.68,.01,STONE),.006);
+     for(int z:{-1,1})block(b*T(0,.5*hh+.052,z*.121)*Rx(.55*z),O,v(w+.053,.048,.272),Mat(k%2?0x9e372a:0xac4928),.003);
+     for(int q=0;q<3;q++)block(b,v(-.31*w+q*.31*w,hh*.194,.182),v(.056,.104,.014),teal);
+   }
+ }
+ lighthouse(T(-2.28,0,-3.49)*Ry(-.162)*S(1.16));
+ for(int i=0;i<7;i++){
+   int id=971+115*i;
+   M m=T(-6+i*1.818,.04,-.732-3.604*rnd(id))*Ry(.74*rnd(id+1)-.37)*S(.51+.57*rnd(id+2));
+   yacht(m,time,i);
+ }
+ for(int i=0;i<16;i++){
+  int id=i*197+471;
+  puff(T(-25+3.09*i,5.33+3.34*rnd(id),-9.9-10*rnd(id+2))*S(.63+1.27*rnd(id+8)),id,false,true);
+ }
+}
+inline void passingCloud(float d){
+ if(fabsf(d)>.22)return;
+ M cam=look(C.eye,C.target,Y,C.roll);
+ M m=cam*T(-d*5.83,-.068+.08*d,-.69)*Rz(-.24);
+ C.wash=rgb(0xffe5c0)*(.36*(1-e(0,.123,fabsf(d))));
+ puff(m*S(.322,.55,.261),864,true);
+ puff(m*T(.066,-.216,.072)*S(.38,.42,.273),866,true);
+}
+inline V track(float t){
+ return v(6.33*t-5.19,3.154-.395*sinf(t*2.456)+.794*sq(max(t-1.121f,0.f)),.65*sinf(t*1.72)+.74*t);
+}
+inline void flight(float f){
+ float s=clamp(f/60.f,0,2.f);
+ seashore(s);
+ V p=track(s);
+ V dir=norm(track(s+.01f)-track(s-.01f));
+ V right=norm(cross(dir,Y));
+ V up=norm(cross(right,dir));
+ float bank=-.23f+.196f*e(.128,.59,s)+.621*e(.721,1.24,s)-.982*e(1.23,1.85,s);
+ M m=basis(dir,up,right,p)*Rx(bank);
+ plane(m,s,1);
+ float u=s*.5f;
+ float yaw=.591f-.3f*u+.384f*e(1.13,1.991,s);
+ float dist=2.94f-.779*pulse(.051,1.94,.383,s)+.193*sinf(4.5*s)+.445*pulse(.723,1.941,.457,s);
+ float phi=.162f-.09f*sinf(s*PI)+.015f*s;
+ V eye=p+v(sinf(yaw)*cosf(phi),sinf(phi),cosf(yaw)*cosf(phi))*dist;
+ V target=p+v(.092+.031*sinf(s*PI),-.028-.051*e(.656,1.92,s),-.011);
+ camera(eye,target,38.8,.0038,0,.045-.15*e(.725,1.397,s)+.094*e(1.504,2,s));
+ focus(p);
+ passingCloud(s<1?s:s-2);
+}
+}

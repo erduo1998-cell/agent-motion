@@ -1,0 +1,47 @@
+// End at the door the viewer is able to open today. All the last cuts share a circular matte.
+void coda(float s){
+ const int edge[]={18649,18687,18718,18746,18771,18793,18812,18828,18842,18856,18885};
+ int f=frameIndex,n=0;
+ for(int i=1;i<=9;i++)if(f>=edge[i])n=i;
+ float u=drift(edge[n],edge[n+1],f);
+ if(n==0){
+  doorUnit(Id,false,s,-.141-.276*in(.0,1,u));
+  lightCircle(u,0);
+  float angle=.141+.276*in(.0,1,u);
+  V knob=pt(T(.607,.022,-.083)*Ry(-angle)*T(-1.076,1.032,.049),Z*.061f);
+  C.keyP+=knob;C.keyAt=knob;
+  C.bulb(0,knob+v(-.061,.136,.055),0xffc979,.714,.087);
+  C.bulb(1,knob+v(.114,.106,.229),0x80d6ff,1.384,.187);
+  camera(knob+v(.167-.151*u,.037,.423-.196*u),knob,35,.019,0,.15*(1-u));
+ }else if(n==1){
+  matchObject(2,u,s);
+ }else if(n==2){
+  matchObject(6,u,s);
+ }else if(n==3){
+  // The same lowering sun from the tiny avenue.
+  matchObject(5,u,s);
+ }else if(n==4){
+  avenue(24,158.84+u*.712);
+  camera(v(-.828+1.164*u,1.512,2.615),v(.069,1.342,.093),38,.01,0,-.044+.071*u);
+ }else if(n==5||n==6){
+  float when=n==5?163.28:163.92;
+  float at=when-.112+.279*u;
+  rally(26,at);schoolCoverage(26,n==6?165.284:163.291);
+  M pad=T(n==6?1.543:-1.543,1.137,.19);
+  V aim=pt(pad);
+  camera(aim+v((n==6?-1:1)*(.613+.41*u),.161,.876+.116*u),aim,38.5,.017,0,.051-.081*u);focus(aim);
+ }else if(n==7){
+  matchObject(4,u,s);
+ }else if(n==8){
+  // At the last strike the ball flies directly at the lens.
+  lightCircle(u,n);
+  block(Id,v(0,0,-.135),v(1.489,1.561,.034),teal);
+  for(int j:{-1,1})block(Id,v(.16*j,0,-.111),v(.004,1.13,.011),ivory);
+  float z=.087+.458*sq(1-u);
+  ball(Id,O,.038,ivory.hot(.48));
+  camera(v(0,0,z),O,34,.017,0,-.418+.616*u);
+  C.wash=rgb(0xffe3ac)*.31f*in(.31,1,u);
+ }else{
+  returnDoor(s,true);C.wash=rgb(0xffe3ac)*.253f*(1-out(0,1,u));
+ }
+}

@@ -1,0 +1,35 @@
+"""Run from TL01 root with -m shots.opening.verify; optional b/e limit the rerender."""
+from .scene import render
+from director.stage import *
+import statistics,sys,time,resource
+if __name__=="__main__":
+ b,e=map(int,sys.argv[1:3]) if len(sys.argv)>1 else (0,3966)
+ k=Kit(); plates=Plates(k)
+ deltas=[]; timings=[]; dark=[]; lower_mean=[]; static=[]; prev=None
+ wall=time.perf_counter()
+ try:
+  for f in range(b,e):
+   live=plates(f)
+   start=time.perf_counter()
+   im=render(k,f,live)
+   timings.append((1000*(time.perf_counter()-start),f))
+   assert im.size==k.size and im.mode=='RGB',f
+   check=np.asarray(im.resize((160,120),RES.BILINEAR)).astype('f')
+   if prev is not None:
+    v=np.abs(prev-check)
+    if v.max()<1:static.append(f)
+    deltas.append((float(v.mean()),f))
+   if check.std()<3:dark.append(f)
+   if live is None:lower_mean.append((float(check[98:].mean()),f))
+   prev=check
+   if f%480==479:print('ok thru',f,'RSS',resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//1048576,'MiB',flush=True)
+ finally:plates.close()
+ print('TL01',b,e,'RGB 960x720',len(timings),'elapsed s',round(time.perf_counter()-wall,3))
+ ts=[x for x,y in timings]
+ print('mean/median/p95 ms',round(statistics.fmean(ts),3),round(statistics.median(ts),3),round(sorted(ts)[int(.95*len(ts))],3))
+ print('slowest',[(round(x,2),f) for x,f in sorted(timings,reverse=True)[:14]])
+ print('max RGB delta at',[(round(x,2),f) for x,f in sorted(deltas,reverse=True)[:36]])
+ print('near blank frames',dark[:40])
+ print('identical 160x120 frames',len(static),static[:70])
+ print('brightest gap lower field at',[(round(x,2),f) for x,f in sorted(lower_mean,reverse=True)[:12]])
+

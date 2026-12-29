@@ -1,0 +1,58 @@
+"""Offline integrity checks for poster masters and animated composites."""
+from pathlib import Path
+from PIL import Image,ImageChops
+import numpy as np
+import json
+from scene import frame,frame01,frame03
+
+ROOT=Path(__file__).resolve().parent
+REPORT=ROOT/'proof'
+W,H=2880,1620
+ZONE=(round(W*.575),round(H*.10),round(W*.95),round(H*.42))
+CORE=(round(W*.606),round(H*.15),round(W*.919),round(H*.366))
+def check():
+    results={}
+    sheet=Image.new('RGB',(1440,1080),(12,19,39))
+    row=0
+    for key,fn in [('01',frame01),('02',frame),('03',frame03),('sea',None)]:
+        for p in ([0,1] if fn else [1]):
+            name=('sea_01' if not fn else 'snow_'+key+('_before' if not p else '_after' if key=='02' else ''))
+            with Image.open(ROOT/(name+'.png')) as im:
+                assert im.size==(W,H) and im.mode=='RGB'
+                luminous=np.array(im.crop(ZONE).convert('L'))
+                core=np.array(im.crop(CORE).convert('L'))
+                record={'pixels':list(im.size),'mode':im.mode,'title_luma_percentiles_50_95_99':np.percentile(luminous,[50,95,99]).astype(int).tolist(),'core_title_p95':int(np.percentile(core,95))}
+                if fn:
+                    re=fn(W,float(p),0.)
+                    assert ImageChops.difference(im,re).getbbox() is None
+                    record['t0_endpoint_exact']=True
+                    sheet.paste(im.resize((480,270),Image.Resampling.LANCZOS),(960*p,270*row))
+                else:
+                    sheet.paste(im.resize((480,270),Image.Resampling.LANCZOS),(480,270*row))
+                results[name]=record
+        if fn:
+            sheet.paste(fn(480,.50,.91),(480,270*row))
+            times=[fn(785,1,j/30) for j in [0,1,15,30]]
+            assert all(im.mode=='RGB' and im.size==(785,442) for im in times)
+            assert all(ImageChops.difference(a,b).getbbox() for a,b in zip(times,times[1:]))
+            assert ImageChops.difference(times[3],fn(785,1,1)).getbbox() is None
+            results['motion_'+key]={'odd_width':785,'time_changes_while_held':True,'deterministic_seek':True}
+        row+=1
+    branch=np.array(Image.open(ROOT/'layers'/'bough.png').getchannel('A'))
+    assert not np.any(branch[-12:,:]) and not np.any(branch[:,-12:])
+    results['branch_edge']={'pixels':[branch.shape[1],branch.shape[0]],'bottom_clear':int(branch.shape[0]-1-np.nonzero(branch)[0].max()),'right_clear':int(branch.shape[1]-1-np.nonzero(branch)[1].max())}
+    tower=Image.open(ROOT/'layers'/'beacon.png').getchannel('A')
+    box=tower.point(lambda v:255 if v>127 else 0).getbbox()
+    results['tower_bounds']=[round((v+([473,348]*2)[i])/([W,H]*2)[i],5) for i,v in enumerate(box)]
+    p=results['tower_bounds']
+    assert all(abs(u-v)<.0035 for u,v in zip(p,[.18,.22,.36,.85]))
+    car=Image.open(ROOT/'layers'/'car_grade.png').getchannel('A')
+    b=car.point(lambda v:255 if v>127 else 0).getbbox()
+    results['car_width_fraction']=round((b[2]-b[0])/W,5)
+    assert .20<=results['car_width_fraction']<=.24
+    for key in ['snow_01','snow_02_after','snow_03','sea_01']:
+        assert results[key]['core_title_p95']<132
+    (REPORT/'checks.json').write_text(json.dumps(results,ensure_ascii=False,indent=2)+'\n')
+    sheet.save(REPORT/'contact.jpg',quality=96,subsampling=0)
+    print(json.dumps(results,ensure_ascii=False))
+if __name__=='__main__':check()

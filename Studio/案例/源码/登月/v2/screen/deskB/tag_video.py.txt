@@ -1,0 +1,12 @@
+import subprocess,sys,json
+from pathlib import Path
+def tag_video(source,dest):
+ args=['ffmpeg','-v','error','-i',str(source),'-map','0:v:0','-an','-c:v','copy','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0','-color_range','tv','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-movflags','+faststart+write_colr','-y',str(dest)]
+ subprocess.run(args,check=True)
+if __name__=='__main__':
+ from build import video
+ for name in video:
+  if sys.argv[1:] and name not in sys.argv[1:]:continue
+  p=Path(f'video/{name}.mp4');q=Path(f'video/.{name}_vui.mp4')
+  tag_video(p,q);q.replace(p)
+  j=Path(f'qc/{name}_masks.json');rec=json.load(open(j));rec['bytes']=p.stat().st_size;j.write_text(json.dumps(rec,indent=1))

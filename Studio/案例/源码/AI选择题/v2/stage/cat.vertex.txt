@@ -1,0 +1,38 @@
+ if(k>=11&&k<=16){
+  float dx=q.x-974.,dy=q.y-534.,ur=dx<0?m.p.x:m.p.y;
+  float twitch=m.p.z,jaw=m.p.w;
+  float motion=q.z;
+  if(k==11||k==12){
+   float by=st.z*ur;
+   q.y+=by;
+   float orb=1.-min(1.,pow((abs(abs(dx)-326.)/215.),2.0)+pow((q.y-210.)/192.,2.0));
+   float target=-31.+218.*sqrt(max(0.,orb))+16.7;
+   float mask=smoothstep(0.,.185,orb)*ur*(1.-smoothstep(0.,96.,st.w));
+   motion=mix(motion,max(q.z+by*.037,target),mask);
+   float ed=bell(st.w/29.)*smoothstep(.1,12.,abs(st.z));
+   q.z=motion+2.93*ed;
+   w=float4(ed,ur,by,0);
+  }
+  float mu=spot(dx/218.,dy/152.);
+  if(k!=14&&k!=16){
+   float nose=m.p.z*mu;
+   float flex=bell(dx/314.)*bell((dy+39.)/128.);
+   q.y-=30.*nose+9.*flex*twitch;
+   q.x+=dx*.064*nose;
+   q.z+=18.*nose;
+   float pad=bell((abs(dx)-185.)/177.)*bell((dy-108.)/120.);
+   q.y-=twitch*18.*pad;
+   q.x+=twitch*10.*sign(dx)*pad;
+   float shut=bell(dx/166.);
+   if(k==12)q.y-=jaw*23.4*bell((q.y-697.)/110.)*shut;
+   if(k==13){q.y+=jaw*(100.1*shut+18.5*bell(dx/327.));q.z-=jaw*33.*shut;}
+   if(k==15)q.y+=37.*jaw*shut;
+  }
+  if(k==16){
+   float W=st.y;float lag=u.extra.x-W*.091;
+   q.y+=W*(17.*sin(lag*6.7+st.z*.47)-44.*bell((lag-.15)/.091)+42.*bell((lag-.27)/.189)+3.*sin(st.z+lag*13.1))-twitch*15.;
+   q.x+=st.w*W*9.2*sin(lag*5.+st.z);
+  }
+  q.xy=(q.xy-float2(960,402))*(1.-q.z/3300.);
+ }
+

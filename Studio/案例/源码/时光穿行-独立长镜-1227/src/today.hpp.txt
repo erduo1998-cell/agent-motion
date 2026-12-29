@@ -1,0 +1,137 @@
+#pragma once
+#include "rise.hpp"
+void takeMeBack(Stage&s){
+ float t=s.time;
+ V e=path(t,{{285.58,V{-.177,.363,1.376}},{286.691,V{-.073,.167,2.871}},{287.826,V{-.256,.368,4.341}},{289.131,V{-.356,.013,4.57}},{290.369,V{.146,.066,3.344}},{291.452,V{.013,.108,1.518}},{292.232,V{.023,.124,.982}}});
+ V a=path(t,{{285.49,V{0,.126,.599}},{287.983,V{.037,-.166,.291}},{289.871,V{0,-.011,.434}},{291.73,V{0,.126,.593}}});
+ s.camera(e,a,51.406,-8.32*sinf((t-286)*1.07)-18*sm(290,292,t),length(e-a),.326);
+ cabinet(s,t,0,3,0,1);
+ float reversed=sm(288.191,289.44,t)*sm(291.819,291.112,t);
+ M memory=T(0,.123,.679)*RZ(5.27*sinf(t*1.31));
+ // The rewind hands run inside the enamel face. Nothing touches the press.
+ if(reversed>.0003){
+  M k=memory*S(reversed);
+  dial(k,.423,.031,Brush(0x11324a,7,.058,.02));
+  clock(k*T(0,0,.027)*RZ(35*reversed-33),.421,0,2);
+  word(k*T(0,.001,.097),28,1.214,ivory.light(.61));
+  for(int j=0;j<2;j++){
+   M b=k*RZ((t-289)*(j?304:51))*T(0,.331,.088);
+   draw(art.gem,b*S(.016,.086,.016),light);
+  }
+ }
+}
+inline void calendarRoom(Stage&s,float t){
+ for(int k=0;k<17;k++){
+  float z=17.373-k*2.207;
+  M rim=T(0,2.327,z)*RZ(2.348*k+3.2*sinf(t*1.53+1.68*k));
+  if(k<=11){
+   clock(rim,3.478,0,2,bronze,30);
+   if(k%2==0){
+    draw(art.slim,rim*RX(90)*S(3.563),gilt);
+    for(int i=0;i<7;i++)bead(rim*RZ(360.f*i/7+t*8)*T(0,3.564,.033),.063,light);
+   }
+  }
+  for(int j:{-1,1}){
+   M q=T(j*3.411,0,z)*RY(-90*j);
+   box(q*T(.0,.191,0),V{2.163,.382,1.428},Brush(0x1a3a47,4,.067));
+   arch(q,1.978,5.313,.571,.313,Brush(0x6e1d27,6,.039),true,14);
+   if(k>11){
+    lampTree(q*S(.96),t,33*k+j);
+   }else{
+    M m=q*T(0,.379,.512);
+    if(k%4==3)tassel(m*T(0,4.26,-.347),.76,red);
+    switch((k+(j==1?3:0))%8){
+     case 0:ear(s,m*S(1.081),t,31*j,0);break;
+     case 1:cocktailGlass(m,t,.687);break;
+     case 2:easel(m,t);break;
+     case 3:bottled(m,t,.538);break;
+     case 4:seat(m,jade,0);break;
+     case 5:glassTime(m*T(0,1.057,0)*RY(t*24)*S(.747),t,.4);break;
+     case 6:gear(m*T(0,1.466,0)*RZ(-42*t),.912,22,gilt);break;
+     default:
+       lampTree(m*S(.487),t,k);bicycle(m*T(0,0,.241),.327);break;
+    }
+   }
+  }
+ }
+ box(T(0,-.112,-.311),V{8.66,.211,48.21},Brush(0x154059,1,.037,.144,.826));
+ for(int j:{-1,1})silk(I,[&](float u){
+  return V{j*(2.16f+1.024f*sinf(u*16+1.23*t)),2.849f+1.891f*sinf(19*u+.883*t+j),18-29*u};
+ },t,.341f,j<0?red:gilt,.541,1,true,181);
+}
+inline V lastAnswer(float t){
+ // bounces on the desk at 296.48 / 297.48 / 298.17, a paddle answers from the other side
+ const float g=9.81f;
+ float u=t-297.48333f;
+ float h=.061;
+ float x;
+ if(u<-.998f){float a=-u-1;x=-1.143f-.641f*a;h+=fmaxf(.0,4.2f*a-4.905f*a*a);}
+ else if(u<0){float a=u+1;x=-1.143f+1.164f*a;h+=g*.5f*a*(1.f-a);}
+ else if(u<.68333f){x=.021f+u*1.162f;h+=g*.5f*u*(.68333f-u);}
+ else if(u<1.08333f){x=.815f+u*.10f-.06833f;h+=g*.5f*(u-.68333f)*(1.08333f-u);}
+ else{x=.855f+.033f*sm(1.083f,2.23f,u);}
+ return V{x*.8f,h+.989f,-11.73f+.041f*wsin(u*2.78)};
+}
+void today(Stage&s){
+ float t=s.time;
+ V e=path(t,{{290.489,V{-.09,3.114,22.742}},{291.779,V{-.123,2.453,17.681}},{292.507,V{.041,1.794,12.466}},{293.747,V{-.809,2.05,4.057}},{294.836,V{.161,2.492,-2.912}},{295.67,V{.566,2.081,-6.13}},{296.49,V{-.383,1.807,-7.862}},{297.112,V{-.226,1.671,-8.432}},{298.596,V{.122,1.696,-8.704}},{301.65,V{.0,1.78,-8.939}}});
+ V a=path(t,{{290.561,V{0,2.387,12.551}},{292.728,V{.017,2.11,1.15}},{294.758,V{.113,2.137,-11.689}},{295.884,V{.21,1.643,-12.464}},{296.447,V{-.391,1.579,-12.221}},{297.157,V{.033,1.849,-12.327}},{298.494,V{.0,2.044,-12.677}},{301.659,V{0,2.13,-12.718}}});
+ float settle=sm(294.54,297.791,t);
+ s.camera(e,a,63-15*settle,-19*sm(293.247,290.854,t)+6.07*sinf((t-292)*1.837)*sm(298.3,293.417,t),length(e-a),.286);
+ s.air(0x0d2748,0xf58753,0x773f40,.035,.012,1.641);
+ s.u.tilt.w=.566;s.u.post={.31,.74,1.021,0};
+ s.sunlight(V{-.611,.63,.417},V{0,1.633,-10.239},11.78,V{1.147,.842,.544},V{.541,.503,.534});
+ calendarRoom(s,t);
+ // the empty easel from 04:23 is finished as a little living landscape
+ M bench=T(0,.916,-12.213);
+ box(bench,V{4.449,.151,1.672},Brush(0x974427,0,.031,.197));
+ for(int j:{-1,1}){
+  box(bench*T(0,j*.054,.834),V{4.478,.022,.016},gold);
+  for(int l:{-1,1})spindle(bench*T(j*1.996,-.945,l*.621),.233,.948,wood);
+ }
+ M open=bench*T(0,.091,-.351);
+ book(open*S(1,.403,1),1.343,.896,t,0,0);
+ for(int j:{-1,1})for(int k=0;k<6;k++){
+  M m=open*T(j*(.482+k*.133),.148,.361-k*.129);
+  lampTree(m*S(.106+.007*k),t,44*k+j);
+  for(int i=0;i<3;i++)flower(m*T(.047*i*j,0,.086)*S(.141),t,.743,.269,.106,k%2?red:gilt);
+ }
+ for(int j:{-1,1}){
+  Act c;c.gait=(t-296.12f)*.53f+(j<0?.02f:.506f);c.walk=.612;c.who=j<0?2:3;c.turn=-j*(12+17*wsin(t*1.632+j));c.scarf=0;c.nod=3;
+  person(open*T(j*.139,.094,.274f-.099f*(t-296.336f))*RY(180)*S(j<0?.161:.156),t,c);
+ }
+ bat(bench*T(-.936,.111,.61)*RX(-90)*RZ(-71)*S(1.361),1);
+ brush(bench*T(1.082,.111,.69)*RZ(-91)*RY(-13)*S(.828),1.16);
+ // the ball, the button and the sun share one circular form
+ if(t>295.712f)paddleBall(lastAnswer(t),.062f);
+ M frame=T(0,2.398,-13.544);
+ clock(frame,1.841f,0,2);
+ for(int j:{-1,1}){
+  M p=T(j*1.713,0,-13.342);
+  spindle(p,.254,2.897,bronze);pearLamp(p*T(0,3.214,0)*S(.869),t);
+  for(int k=0;k<5;k++)feathers(p*T(j*k*.313,0,-.243)*RZ(-j*(16+k*7)),t+.54*k,3.1+.721*k,.63,k%2?red:gold,18);
+ }
+ draw(art.orb,T(.0,1.724,-14.512)*S(.677),Brush(0xff992d,9,.377));
+ skyline(T(0,-3.83,-22.817)*S(1.024,.77,1),t,37,15,9.611,26,1);
+ cloudbank(t,49,-.76,-22.871,7.713,false,1.151,961,0xffc888);
+ // Physical engraving. The two hands swing down to underline the date.
+ float openDate=sm(296.969f,297.534f,t);
+ M stamp=T(0,3.063,-13.184)*RY(3.87*sinf((t-297.6)*1.297));
+ M blank=stamp*RX(-81+81*openDate);
+ if(t>296.969f){
+  float f=fmaxf(.001,openDate);
+  M d=blank*S(f);
+  M ring=d*RZ(42*(1-f)+2.6*(t-297.514f))*S(1,.979,1);
+  clock(ring,.821,0,1,Brush(0x10202e,7,.016,.037,.83),60);
+  for(int j:{-1,1}){
+   draw(art.spark,d*T(.921*j,0,.106)*S(.081,.111,.029),gilt.light(.23));
+   M q=d*T(0,.02,.111)*RZ(j*(147.f+111.f*(1-sm(297.05,297.743,t))));
+   draw(art.gem,q*T(-.056,.55,.001)*S(.024,.18,.021),gold);
+  }
+  relief(d*T(.007,0,.163),1,2.318,Brush(0xffe59b,0,.66,.038));
+  dotring(d*T(0,0,.039),.851,gilt,1);
+ }
+ s.lamp(V{-.641,1.964,-11.623},2.97,0xffad57,.891);s.lamp(V{.713,2.782,-12.161},2.321,0xffb454,.413);
+ motes(s,V{0,2,-9},V{4,4,17},1174,.769);
+ cluster(s,V{0,4,-6},13,21,.782,1184);
+}

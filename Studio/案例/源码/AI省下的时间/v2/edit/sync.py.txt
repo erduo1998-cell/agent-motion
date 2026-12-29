@@ -1,0 +1,35 @@
+"""今天下午干嘛去 / 第二剪。音速固定为1.18。间奏在加速之后分配。"""
+from pathlib import Path
+import csv,json,subprocess as sp,hashlib,os
+import numpy as np, soundfile as sf
+ROOT=Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
+FPS=60; SR=48000;RATE=1.18;SPF=800
+# 位置为原录音秒数，长度为新增帧
+GAPS=[(24.18,78),(29.968,58),(36.518,88),(52.035,28),(76.641,432),(95.916,96),(145.44,34),(156.15,64),(171.838,74),(192.95,41)]
+def pos(t): return round(t/RATE*SR)+SPF*sum(k for a,k in GAPS if t>=a)
+def time(t):return pos(t)/SR
+N=round((time(196.74)+1.33)*FPS);DUR=N/FPS
+def rows():
+ with (ROOT/'source/角色切点.csv').open(encoding='utf-8-sig') as f:
+  for i,r in enumerate(list(csv.reader(f))[1:],1):
+   a,b=[int(n)/SR for n in r[-2:]]
+   yield dict(id=i,role=r[1],line=r[4],src=[a,b],start=round(time(a),7),end=round(time(b),7),frames=[round(pos(t)/SPF) for t in (a,b)])
+if __name__=='__main__':
+ sp.run(['ffmpeg','-v','error','-nostdin','-y','-i','source/02-播客版.wav','-af','atempo=1.18','-c:a','pcm_f32le','edit/speed.wav'],check=True)
+ x,sr=sf.read('source/02-播客版.wav');z,s=sf.read('edit/speed.wav')
+ assert sr==s==SR and abs(len(x)/len(z)-RATE)<.0002
+ y=np.zeros(N*SPF);i=d=raw=0; records=[]
+ for t,h in GAPS+[(len(x)/s,0)]:
+  j=round(s*t/RATE) if h else len(z);b=round(s*t)
+  assert not h or abs(z[j-940:j+940]).max()<.000015
+  y[i+d:j+d]=z[i:j]
+  records.append(dict(source=[raw,b],atempo=[i,j],film=[i+d,j+d],after=h*SPF,speed=RATE))
+  raw=b;i=j;d+=h*SPF
+ rr=list(rows());assert len(rr)==71
+ assert np.array_equal(z,np.concatenate([y[slice(*seg['film'])] for seg in records]))
+ sf.write('mix/voice.wav',y,s,subtype='PCM_24')
+ data=dict(fps=FPS,frames=N,sr=SR,duration=DUR,samples=len(y),gaps_frames=GAPS,origin='02-播客版.wav',speaker_speed=RATE,method='ffmpeg atempo full continuous mono',input_samples=len(x),speed_samples=len(z),measured_rate=len(x)/len(z),segments=records)
+ for key,obj in [('时间映射',data),('实声',rr)]:Path('edit/'+key+'.json').write_text(json.dumps(obj,indent=2,ensure_ascii=False))
+ Path('edit/实声.tsv').write_text('\n'.join(f"{p['id']:2} {p['start']:7.3f} {p['end']:7.3f} {p['role']} {p['line']}" for p in rr))
+ print(N,DUR,len(y),len(z),len(x)/len(z))

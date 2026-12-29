@@ -1,0 +1,41 @@
+from pathlib import Path
+import soundfile as sf,numpy as np,json,subprocess as sp,csv,sys,hashlib
+D=Path('reviews/final'); tag=sys.argv[1]
+V=Path('交付/通用智能体项目制-整期01-中英字幕-720p.mp4')
+tl=json.load(open('edit/timeline.json'))
+def digest(path):
+ with open(path,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+print('mp4',digest(V));print('master',digest('mix/master.wav'))
+with sf.SoundFile('mix/master.wav') as w:
+ p=sp.Popen(['ffmpeg','-v','error','-xerror','-i',str(V),'-map','0:a:0','-f','f32le','-'],stdout=sp.PIPE)
+ n=0
+ agg=[]
+ for bit in tl['segments']:
+  a,b=bit['start'],bit['end'];assert a*1600==n
+  seq=[];master=[]
+  while n<b*1600:
+   take=min(48000*15,b*1600-n)
+   seq.append(np.frombuffer(p.stdout.read(take*8),dtype='<f').reshape(-1,2))
+   master.append(w.read(take,dtype='float32'))
+   n+=len(seq[-1]);assert len(seq[-1])==len(master[-1]),(n,a,b)
+  x=np.concatenate(seq)
+  y=np.concatenate(master)
+  mono=x.mean(axis=1);mr=y.mean(axis=1)
+  rms=20*np.log10(np.sqrt(np.mean(x*x)))
+  pk=20*np.log10(np.max(abs(x)))
+  diff=20*np.log10(np.sqrt(np.mean((y-x)**2)))
+  def compare_segment(wh):
+   m=wh[0];n=wh[1]
+   corr=np.fft.irfft(np.fft.rfft(m)*np.fft.rfft(n).conj())
+   j=corr.argmax();lag=int(j-len(m) if j>len(m)//2 else j)
+   return lag,float(corr[j]/np.sqrt(np.dot(m,m)*np.dot(n,n)))
+  lags=[compare_segment((mono[k:k+48000],mr[k:k+48000])) for k in range(0,len(mono),48000) if len(mono)-k>=9600]
+  agg.append([bit['id'],bit['kind'],a,b,float(rms),float(pk),float(diff),min(l[1] for l in lags),max(abs(l[0]) for l in lags),len(lags)])
+ extra=len(p.stdout.read())//8
+ print('decoded',n,'plus encoder padding',extra,'exit',p.wait())
+ with open(D/(tag+'-audio.csv'),'w') as sfp: 
+  csv.writer(sfp).writerows([['seg','kind','a','b','rms','peak','noise','corr_min','lag_max','windows'],*agg])
+ print('energy gap',min(i[4] for i in agg if i[1]=='gap'),max(i[4] for i in agg if i[1]=='gap'))
+ print('max peak',max(i[5] for i in agg))
+ print('min corr',min(i[7] for i in agg),'max lag',max(i[8] for i in agg),'windows',sum(i[9] for i in agg))
+ print('problem',[i for i in agg if i[7]<.98 or i[8]>0])

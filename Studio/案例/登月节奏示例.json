@@ -1,0 +1,11 @@
+[
+  {"start":0,"end":12.6,"type":"voice"},
+  {"start":12.6,"end":18.6,"type":"original"},
+  {"start":18.6,"end":36.315,"type":"voice"},
+  {"start":36.315,"end":42.315,"type":"original"},
+  {"start":42.315,"end":147.24,"type":"voice"},
+  {"start":147.24,"end":149.54,"type":"original"},
+  {"start":149.54,"end":181.23,"type":"voice"},
+  {"start":181.23,"end":191.882,"type":"voice","rate":1.15},
+  {"start":191.882,"end":196.31,"type":"voice"}
+]

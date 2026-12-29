@@ -1,0 +1,227 @@
+#pragma once
+// A soundstage dressed as a 1:6 editing room. Every prop has its own emitter or shadow.
+using namespace Label;
+const Mat spruce(0x164752,.39,.16,ENAMEL),vino(0x86282a,.53,.013,LEATHER),
+ tile(0x113b48,.33,.27,ENAMEL,.03),orange(0xeb492c,.43,.017,ENAMEL,.13),
+ mustard(0xffae28,.44,.05,ENAMEL,.124),ocean(0x189fa4,.44,.12,ENAMEL,.09),
+ toast(0xffda92,.42,.11,ENAMEL,.43),tin(0xece6d4,.41,.35,METAL),
+ chalk(0xffedcc,.67,.01,PAPER,.56),vellum(0xf3dfb8,.88,0,PAPER,.21),
+ green(0x8effd6,.26,.03,PLAIN,1.17),lava(0xfb4e35,.41,.22,ENAMEL,.46),
+ navy(0x122433,.6,.01,ENAMEL),river(0x143538,.75,.06,LEATHER),
+ adobe(0xb96937,.61,.0,LEATHER),redmark(0xa32a1d,.61,.02,PAPER,.23);
+const int digits[10]={ST_D0,ST_D1,ST_D2,ST_D3,ST_D4,ST_D5,ST_D6,ST_D7,ST_D8,ST_D9};
+inline void rect(M m,float x,float y,float z,float w,float h,Mat col,float depth=.002,float bev=0){
+ block(m,v(x,y,z),v(w,h,depth),col,bev);
+}
+inline void txt(M m,int k,float x,float y,float z,float w,Mat col,float h=0){label(m,k,v(x,y,z),w,col,h);}
+inline void pin(M m,V p,float r=.011){
+ M a=m*T(p)*Rx(PI*.5);
+ cyl(a,O,r,.49*r,bright,rodID);
+ block(a*Ry(p.x*11+p.y*7),Y*(.256*r),v(1.24*r,.02*r,.194*r),carbon);
+}
+inline void disk(M m,V p,float r,float depth,Mat c,int geo=-1){cyl(m*T(p)*Rx(PI*.5),O,r,depth,c,geo);}
+inline void bezel(M m,V p,float r,float depth,Mat c,int geo=-1){ring(m*T(p)*Rx(PI*.5),O,r,depth,c,geo);}
+inline float settle(float s,float hit,float d=12,float f=31){return s<hit?0.f:sinf((s-hit)*f)*expf(-d*(s-hit));}
+inline float tap(float s,float hit,float h=.113,float back=.16){return e(hit-h,hit,s)*(1-e(hit,hit+back,s));}
+inline void reel(M m,float a,Mat c,bool detail=true){
+ disk(m,O,.43,.107,carbon);
+ disk(m,v(0,0,.066),.496,.038,c);
+ bezel(m,v(0,0,.081),.476,.018,brass);
+ M h=m*Rz(a);
+ for(int j=0;j<6;j++){
+  M k=h*Rz(j*tau/6);
+  disk(k,v(0,.29,.086),.112,.009,ink,detail?cylID:rodID);
+  if(detail)bezel(k,v(0,.29,.086),.114,.01,c*.83,ringID);
+ }
+ disk(m,Z*.1,.123,.05,carbon);disk(m,Z*.131,.064,.03,brass);
+ pin(m,Z*.149,.026);
+}
+void plant(M m,float s,float wind,int n=11){
+ cyl(m,Y*.127,.11,.25,spruce);
+ cyl(m,Y*.257,.123,.031,spruce);cyl(m,Y*.273,.106,.004,carbon);
+ ring(m,Y*.241,.112,.009,bright);
+ for(int i=0;i<n;i++){
+  float r=rnd(i+1196);
+  float h=.324+.314*r;
+  M a=m*Ry(i*2.4+.074*wind*sin(t*2+i))*T(0,.227,0)*Rz(.77-.716*r+.044*wind*sin(3.4*s+i));
+  V p=v(-.041,h,0);
+  pipe3(a,O,v(-.038,.4*h,-.022),p,.005,Mat(0x235445),4);
+  M b=a*T(p)*Rx(.21)*Rz(.533+.22*sin(s*1.734+i)*wind);
+  ell(b,O,v(.078,.159,.023),Mat(i%3==0?0x46825a:0x174a3b,.6,0,LEAF));
+  rod(b,v(.004,-.129,.012),v(-.002,.123,.021),.002,Mat(0x9fad4d));
+ }
+}
+void shelves(M m){
+ block(m,v(0,1.493,-.049),v(2.32,2.99,.087),wood(0x260f14));
+ for(int i:{-1,1})block(m,v(i*1.126,1.45,.104),v(.077,2.93,.413),wood(0x422628));
+ for(int j=0;j<5;j++){
+  float y=.096+j*.56;
+  block(m,v(0,y-.029,.114),v(2.32,.058,.498),wood(0x321819));
+  block(m,v(0,y-.01,.365),v(2.25,.007,.008),brass);
+  if(j==1||j==3){
+   reel(m*T(j==1?.67:-.67,y+.25,.23)*S(.479),.24+j,brass,false);
+   for(int k=0;k<3;k++){
+    M l=m*T((j==1?-.01:.01),y+.082+k*.162,.154);
+    block(l,O,v(.665,.142,.35),wood(j==1?0x582c1d:0x0d3d44),.013);
+    block(l,Z*.172,v(.226,.073,.011),oldBrass,.005);
+    block(l,Z*.179,v(.17,.044,.005),paper);
+   }
+   continue;
+  }
+  for(int k=0;k<19;k++){
+   float h=.236+.242*rnd(253*k+3*j);
+   Mat c=k%5==0?teal:k%3==0?vino:k%4==0?walnut:night;
+   M a=m*T(-.98+k*.103,y,.129+.057*rnd(k+184));
+   block(a,Y*(h*.5),v(.094,h,.254),c,.009);
+   for(float dy:{.068f,h-.067f})block(a,v(0,dy,.128),v(.086,.017,.003),brass);
+  }
+ }
+}
+void litRoom(float s,float sun=0,float cold=0,bool wide=false){
+ V ember=rgb(0xff942d),ice=rgb(0x5395cc),h= mix(ember,ice,cold);
+ M wall=T(0,0,-2.818);
+ block(Id,v(0,-.079,0),v(14,.158,14),Mat(0x714132,.68,0,BOARDS));
+ block(wall,v(0,2.324,-.122),v(11,4.66,.197),Mat(0x0d2735,.7));
+ block(wall,v(1.45,1.88,.048),v(2.776,2.78,.074),Mat(h,.53,.1,PLAIN,.792+1.725*sun+.581*cold));
+ for(int j:{-1,0,1})block(wall,v(1.45+j*1.381,1.88,.213),v(.074,2.901,.088),spruce,.01);
+ for(int j:{-1,1})block(wall,v(1.45,1.88+j*1.395,.201),v(2.88,.127,.15),walnut,.017);
+ for(int j=-5;j<=5;j++){
+  M h=wall*T(1.45,1.88+j*.246,.166)*Rx(.272-.261*sun);
+  block(h,O,v(2.728,.157-.101*sun,.125),wood(0x301b1f),.007);
+  block(h,v(0,.069-.05*sun,.067),v(2.709,.01,.013),brass);
+ }
+ shelves(wall*T(-1.334,0,.077));
+ for(float a:{-1.f,1.f}){
+  M d=T(a*3.816,1.963,.109)*Ry(-a*1.571);
+  block(d,O,v(6.622,4.108,.189),Mat(0x132433,.82,0,BLIND));
+  for(int j=0;j<11;j++)block(d,v(-3.05+j*.61,0,.137),v(.044,4,.108),walnut,.008);
+  if(wide)shelves(d*T(.13,-1.93,.123));
+ }
+ block(wall,v(1.45,.412,.223),v(2.88,.078,.556),walnut,.02);
+ plant(wall*T(.669,.452,.317)*S(1.82),s,sun);
+ // The pair of wall practicals happen only in the deep field.
+ for(int j:{-1,1}){
+  M h=wall*T(j==1?2.743:-.078,1.998,.438);
+  cyl(h,O,.031,.584,lamp(j==1?0xffd276:0xff8739,1.24+sun));
+  for(int k:{-1,1})cyl(h,Y*(k*.302),.044,.083,brass);
+ }
+}
+void windowLight(float s,float sun=0,float cold=0){
+ V k=mix(rgb(0xffc27a),rgb(0x82bfff),cold);
+ key(v(1.697,2.924,-1.927),v(-.147,1.12,.471),0xffc476,6.54,19,2.66,1.39);
+ C.key=k*(6.038+sun*1.826);C.cone=.629;
+ C.rimDir=v(.72,.389,-1);C.rim=k*(5.096+sun*1.747);
+ C.ambient=rgb(0x70a5ce)*(.139+.132*sun-.036*cold);
+ C.bulb(0,v(-.388,1.38,.808),cold>.5?0x83b6ee:0xb3e7ff,1.232-.404*cold,.683);
+ C.bulb(1,v(.483,1.554,.77),cold>.5?0xffb56c:0xffba66,1.528-.729*cold+.38*sun,.717);
+ C.beam=.093+.072*sun;C.clock=-1.426-sun*.84;C.density=.026;
+ C.haze=rgb(0x27324a);C.sky=rgb(0x081321);C.below=rgb(0x101a21);
+ C.glow=.175;C.lower=.697;C.grain=.011;C.dust=.686;C.exposure=.962;C.vignette=.431;
+}
+void chair(M h,float tilt=-.162){
+ cyl(h,Y*.229,.052,.36,steel);
+ cyl(h,Y*.242,.038,.38,brass);
+ ring(h,Y*.108,.065,.019,bright);
+ for(int j=0;j<5;j++){
+  M a=h*Ry(j*tau/5);
+  beam(a,Y*.122,v(0,.069,.321),.067,.04,brass,.007);
+  cyl(a*T(0,.044,.325)*Rz(PI/2),O,.049,.059,carbon,rodID);
+ }
+ block(h,Y*.378,v(.659,.112,.614),vino,.054);
+ M b=h*T(0,.39,-.24)*Rx(tilt);
+ block(b,Y*.454,v(.703,.914,.151),vino,.068);
+ for(int i=-3;i<=3;i++)block(b,v(.089*i,.451,.077),v(.079,.837,.046),vino*.74,.022);
+ for(float z:{-1.f,1.f}){
+  block(h,v(.323*z,.549,0),v(.051,.31,.095),brass,.014);
+  block(h,v(.323*z,.694,.04),v(.09,.058,.382),walnut,.027);
+ }
+}
+void desk(M h){
+ block(h,v(0,.733,.689),v(2.888,.096,1.071),wood(0x915034),.033);
+ block(h,v(0,.713,1.223),v(2.82,.01,.009),brass,.002);
+ block(h,v(0,.791,.664),v(1.769,.019,.912),river,.009);
+ for(int j:{-1,1}){
+  block(h,v(.867*j,.801,.666),v(.003,.001,.873),oldBrass);
+  block(h,v(0,.801,.664+.437*j),v(1.738,.002,.003),oldBrass);
+  M k=h*T(j*1.193,0,.684);
+  block(k,Y*.349,v(.411,.691,.927),wood(0x442325),.023);
+  for(int y=0;y<3;y++){
+   M a=k*T(0,.143+.202*y,.474);
+   block(a,O,v(.382,.183,.018),walnut,.009);
+   rect(a,0,0,.019,.169,.083,brass,.021,.007);
+   rect(a,0,0,.03,.11,.041,paper,.002);
+  }
+ }
+}
+void cup(M m,float s,float jolt=0){
+ m=m*Rz(.074*jolt)*Rx(-.022*jolt);
+ cyl(m,Y*.091,.098,.182,cream);
+ ring(m,Y*.182,.095,.005,brass);
+ cyl(m,Y*.183,.091,.002,Mat(0x260f0b,.23,.07,GLAZE));
+ for(int j=0;j<2;j++)ring(m,Y*(.184+j*.001),.057+.018*j+.005*jolt,.001*abs(jolt),adobe);
+ pipe4(m,v(-.089,.157,0),v(-.202,.176,0),v(-.19,.014,0),v(-.088,.056,0),.016,cream,18);
+ M f=m*T(0,.093,.094)*Rx(PI*.5);
+ cyl(f,O,.043,.007,tile);label(f*Rx(-PI*.5),EAR,Z*.004,.054,cream);
+}
+void book(M m,Mat c,int job=-1,bool simple=false){
+ // A file has a cover, a working edge, tab, head-band, and a press-stamped spine.
+ block(m,v(0,.052,0),v(.625,.079,.441),paper,.004);
+ for(int j:{-1,1})block(m,v(0,.053+j*.046,0),v(.662,.013,.464),c,.004);
+ block(m,v(0,.054,.232),v(.658,.103,.018),c,.007);
+ block(m,v(0,.098,.255),v(.206,.012,.057),c,.005);
+ for(int j:{-1,1}){
+  block(m,v(.245*j,.054,.242),v(.017,.091,.004),brass);
+  if(!simple)pin(m,v(.283*j,.053,.244),.009);
+ }
+ if(job>=0){
+  block(m,v(0,.056,.245),v(.267,.077,.004),vellum,.001);
+  label(m,job,v(0,.056,.249),.128,redmark);
+ }
+ if(!simple){
+  block(m,v(-.044,.107,0),v(.397,.004,.261),paper);
+  for(int j=0;j<6;j++)block(m,v(-.05,.109,-.074+j*.028),v(.296-(j%3)*.045,.002,.009),teal);
+ }
+}
+const int jobs[]={ST_SUB,ST_MUSIC,ST_SOUND,ST_FX,ST_ANI,ST_LIGHT,ST_WORK,ST_VOICE};
+Mat colour(int i){switch(i%5){case 0:return ocean;case 1:return vino;case 2:return mustard;case 3:return spruce;default:return orange;}}
+float hitKey(float s,int j){return j?tap(s,.1666,.098,.108)+tap(s,.438,.113,.138):tap(s,.30,.116,.102)+tap(s,.54,.083,.115);}
+void keys(M m,float s,float command=-1){
+ block(m,v(0,.017,0),v(.603,.033,.255),navy,.014);
+ block(m,v(0,.033,0),v(.588,.014,.241),brass,.007);
+ for(int row=0;row<4;row++){
+  for(int i=-5;i<=5;i++){
+   if(!row&&abs(i)<3&&i!=0)continue;
+   bool hot=row==2&&abs(i)==3;
+   bool enter=row==3&&i==5&&command>=0;
+   float y=.055-.014*(enter?command:(hot?hitKey(s,i>0):0));
+   Mat col=(i==5&&row==3)?orange:i==-5?tile:paper.hot(.18);
+   M a=m*T(.0512*i,y,-.078+.052*row);
+   if(hot)witness(i>0?"KEY_R":"KEY_L",a*T(0,.0178,0),.045);
+   block(a,O,v(row==0&&i==0?.248:.045,.035,.044),col,.006);
+   if(enter){flat(a*Ry(PI),AI,Y*.01795,.031,cream.hot(.38));witness("ENTER_KEY",a*T(0,.0178,0),.045);}
+   else if(row==3&&abs(i)<=4)flat(a*Ry(PI),digits[i+5],Y*.0178,.012,night);
+   else if(i!=0)block(a,Y*.0178,v(.019,.001,.004),i==-5?brass:steel);
+  }
+ }
+}
+void mouse(M m){
+ ell(m,v(0,.023,0),v(.074,.035,.114),black,softID);
+ ell(m,v(0,.034,0),v(.071,.042,.113),cream,softID);
+ block(m,v(0,.075,.037),v(.002,.004,.143),teal);
+ cyl(m*T(0,.074,.045)*Rz(PI*.5),O,.023,.013,teal);
+}
+void check(M m,V p,float w,float u,Mat c){
+ V a=p+v(-.47*w,-.04*w,0),b=p+v(-.11*w,-.382*w,0),d=p+v(.461*w,.347*w,0);
+ if(u>0)beam(m,a,mix(a,b,step(0,.34,u)),.14*w,.033*w,c,.012*w);
+ if(u>.34)beam(m,b,mix(b,d,step(.34,1,u)),.14*w,.033*w,c,.012*w);
+}
+void button(M m,float q){
+ block(m,O,v(.337,.207,.157),spruce,.032);
+ rect(m,0,0,.078,.308,.18,brass,.026,.012);
+ rect(m,0,0,.094,.287,.159,night,.017,.008);
+ txt(m,AI,-.055,0,.106,.135,lamp(0xf6e4bc,.578+q));
+ disk(m,v(.081,0,.107),.055,.019,brass);
+ disk(m,v(.081,0,.12),.044,.01,lamp(q>.04?0x27edab:0x9b4428,.243+q*1.65));
+ check(m,v(.081,.0,.13),.058,q,night);
+ for(int j:{-1,1})for(int k:{-1,1})pin(m,v(.142*j,.075*k,.098),.007);
+}

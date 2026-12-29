@@ -1,0 +1,29 @@
+"""Full-frame source UI plates. Only history titles and local user identity are blurred."""
+from familiar import *
+import hashlib
+v1=json.loads(Path('../../../v1/screen/entry/index.json').read_text())['assets']
+MASKS={'history_titles':(84,946,462,610),'account':(8,1772,406,124)}
+SPECIAL={'old_route':(2610,858,412,326)}
+def mask_for(k,t):
+ return MASKS|SPECIAL if k==1 and 272<=t<301 else MASKS
+def protect(im,extra=None):
+ for name,(x,y,w,h) in (MASKS|(extra or {})).items():
+  a=im[y:y+h,x:x+w]
+  # Severe irreversible spatial reduction, isotropic blur, then return to source grid. Only inside the supplied rectangle.
+  pitch=(22,12) if name=='history_titles' else (30,27)
+  b=cv2.resize(a,(max(1,round(w/pitch[0])),max(1,round(h/pitch[1]))),interpolation=cv2.INTER_AREA)
+  b=cv2.GaussianBlur(b,(0,0),1.13,1.08,borderType=cv2.BORDER_REPLICATE)
+  a[:]=cv2.resize(b,(w,h),interpolation=cv2.INTER_CUBIC)
+ return im
+def plate(name,k,t,rois,notes,additional=None):
+ pts,raw=read(k,t); masks=mask_for(k,t);out=protect(raw.copy(),masks);d=cv2.absdiff(out,raw)
+ for x,y,w,h in masks.values():d[y:y+h,x:x+w]=0
+ assert d.max()==0
+ p=Path('still')/f'{name}.png';temp=p.with_suffix('.saving.png')
+ assert cv2.imwrite(str(temp),out,[cv2.IMWRITE_PNG_COMPRESSION,4]); assert np.array_equal(out,cv2.imread(str(temp)))
+ temp.replace(p)
+ small=cv2.resize(out,(1200,753),interpolation=cv2.INTER_AREA);cv2.imwrite(f'review/full_{name}.jpg',small,[cv2.IMWRITE_JPEG_QUALITY,95])
+ return dict(id=name,source=k,requested_s=t,pts=pts,actual_s=round(pts/600,6),file=str(p),rois={label:v1[label]['crop_xywh'] for label in rois}|(additional or {}),masks=masks,notes=notes,sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+if __name__=='__main__':
+ print(plate('work',1,37.42,['work','work_avatar','work_clear'],'切到工作，真实标题与底栏，可配合左上功能区'))
+ print(plate('menu_top',1,383,['menu_top','menu_offer'],'优惠示例与自动打勾，任务进行中'))

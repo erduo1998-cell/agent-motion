@@ -1,0 +1,59 @@
+"""One 60 Hz edit, 800 samples per frame. Smooth, scene-level automation, no speech detection or gating."""
+from pathlib import Path
+import numpy as np,soundfile as sf,subprocess,sys,re,json,os,csv
+sys.path.append('LOCAL_ENV')
+from scipy.ndimage import maximum_filter1d,uniform_filter1d
+os.chdir(Path(__file__).resolve().parents[1])
+sr=48000;N=15840*800
+def db(x):return 10**(x/20)
+def level(x):return 20*np.log10(1.e-12+np.max(abs(x)))
+def wav(path):
+ with sf.SoundFile(path) as f:
+  assert len(f)==N and f.samplerate==sr
+  a=np.concatenate(list(f.blocks(blocksize=24*sr,dtype='float32',always_2d=True)))
+ if a.shape[1]==1:a=np.repeat(a*.70710678,2,axis=1)
+ assert a.shape==(N,2) and np.isfinite(a).all()
+ return a
+def r128(path):
+ r=subprocess.run(['ffmpeg','-v','info','-nostdin','-i',str(path),'-map','0:a:0','-vn','-af','ebur128=peak=true:framelog=verbose','-f','null','-'],capture_output=True,text=True,check=True).stderr.split('Summary:')[-1]
+ return {k:float(re.search(p,r).group(1)) for k,p in [('LUFS',r'\s+I:\s+(-?[\d.]+)'),('dBTP',r'\s+Peak:\s+(-?[\d.]+)'),('LRA LU',r'LRA:\s+([\d.]+)')]}
+def ride(keys):
+ g=np.zeros(N,np.float32)
+ for (a,lo),(b,hi) in zip(keys,keys[1:]):
+  start=round(a*sr);end=round(b*sr)
+  assert end>start
+  g[start:end]=lo+(hi-lo)*(.5-.5*np.cos(np.pi*np.arange(end-start,dtype=np.float32)/(end-start)))
+ g[:round(keys[0][0]*sr)]=keys[0][1];g[round(keys[-1][0]*sr):]=keys[-1][1]
+ return db(g)[:,None]
+def run():
+ # Broad accents for the three interludes, and local gain for friction on paper.
+ v=wav('mix/01-旁白.wav')
+ m=wav('score/score.wav')
+ f=wav('sound/foley.wav')
+ keys={
+ '音乐':[(0,-.29),(1.51,-.18),(2.54,.5),(3.22,.73),(3.87,0),(13.76,.44),(14.85,.25),(19.57,.91),(20.86,.14),(25.25,.2),(30.84,.65),(33,0),(45.45,.34),(51.52,.48),(60.91,0),(72.23,.24),(76.95,0),(78.69,.27),(80.14,.29),(80.82,0),(88.85,.61),(97.3,.19),(98.1,-.42),(118,-.12),(122.78,.32),(124,0),(128,-.12),(130.59,.62),(132,0),(140,.18),(152,.11),(158.6,.39),(161,.85),(166.89,-.54),(169.4,.09),(174.11,-.45),(176.55,0),(178.57,.12),(182.64,.36),(184.5,.21),(185.2,.0),(190,-.57),(194.55,-.78),(196.33,-.23),(202,-.22),(206.45,-.06),(208.08,.36),(209.38,0),(214.4,.61),(216.24,-.06),(218.67,.48),(219.56,-.21),(222.47,.5),(223.42,-.23),(227.08,-.08),(228.39,.42),(229.14,.13),(230.35,-.53),(235.1,-.89),(237.3,.16),(240,.0),(247,.1),(250.85,.73),(251.75,0)],
+ '拟音':[(0,0),(3.24,.11),(4,.72),(6.86,.43),(9,0),(24,.35),(30.7,.77),(32.36,.09),(52,.19),(58,.31),(70,0),(77.73,.22),(80.26,-.38),(81,0),(101.73,.14),(102.47,1.64),(103.21,1.18),(104,.08),(105,1.37),(107.06,1.45),(108.3,-.52),(111.67,.05),(112.81,2.34),(113.75,1.88),(115.86,2.02),(116.8,2.26),(117.2,.05),(121.14,.24),(122.51,-1.74),(122.96,-1.27),(123.87,.19),(126.44,1.61),(129.46,1.73),(130.52,-.44),(131.23,-.83),(132.81,-.06),(140,.22),(154,.17),(160,.71),(161,0),(168,.24),(176.6,0),(182.72,-.54),(184.78,.06),(187.43,.62),(189.54,.32),(199,.14),(203,0),(205.28,-.7),(207.39,-.91),(209.28,.18),(214,.29),(228,-.32),(234,.08),(236.3,-.87),(237.5,0),(241,.13),(250,.21),(251.5,-.53),(252.12,0),(257,.16),(259,0),(264,0)]}
+ m*=ride(keys['音乐']);f*=ride(keys['拟音'])
+ v[:95]*=np.linspace(0,1,95)[:,None];f[-16800:]*=(.5+.5*np.cos(np.linspace(0,np.pi,16800)))[:,None]
+ for y in (v,m):y[-2160:]*=np.linspace(1,0,2160)[:,None]
+ x=v+m+f
+ dest=Path('mix/分轨');dest.mkdir(exist_ok=True)
+ premix='mix/推子后.wav';sf.write(premix,x,sr,subtype='FLOAT')
+ R=r128(premix);gain=-16.-R['LUFS']
+ # Only reduce the very highest transients if necessary. No independent processing of the two ears.
+ gain=min(gain,-1.78-R['dBTP'])
+ gain=db(gain)
+ dests=[]
+ for i,(name,y) in enumerate([('口播',v),('配乐',m),('拟音和环境',f)]):
+  path=dest/f'0{i+1}-{name}.wav';sf.write(path,y*gain,sr,subtype='FLOAT')
+  dests.append(str(path))
+ master='mix/终混.wav'
+ sf.write(master,x*gain,sr,subtype='PCM_24')
+ Q=r128(master)
+ reread=sum(wav(p) for p in dests)
+ error=level(wav(master)-reread)
+ info={'原混':R,'增益dB':float(20*np.log10(gain)),'合轨误差dBFS':float(error),'混音':Q,'samples':N,'length_sec':N/sr,'分轨':dests,'最终文件':master}
+ print(info,flush=True)
+ Path('mix/终混说明.json').write_text(json.dumps(dict(info,手动音量曲线dB=keys),ensure_ascii=False,indent=1))
+ assert Q['dBTP']<-1.2 and abs(Q['LUFS']+16)<=.36 and error<-124
+if __name__=='__main__':run()

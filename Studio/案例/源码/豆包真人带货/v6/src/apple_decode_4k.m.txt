@@ -1,0 +1,56 @@
+// Offline read-only decoder probe for the macOS player framework.
+#import <Foundation/Foundation.h>
+#import <AVFoundation/AVFoundation.h>
+#import <CoreMedia/CoreMedia.h>
+#import <CoreGraphics/CoreGraphics.h>
+#include <stdio.h>
+#include <math.h>
+static int probe(const char *name, int width) {
+    @autoreleasepool {
+        NSString *path=[[[NSString alloc] initWithUTF8String:name] stringByStandardizingPath];
+        NSURL *url=[NSURL fileURLWithPath:path];
+        if (![url isFileURL] || ![[NSFileManager defaultManager] isReadableFileAtPath:url.path]) return 2;
+        AVURLAsset *asset=[AVURLAsset URLAssetWithURL:url options:@{ AVURLAssetPreferPreciseDurationAndTimingKey:@YES }];
+        NSArray *videos=[asset tracksWithMediaType:AVMediaTypeVideo];
+        NSArray *sounds=[asset tracksWithMediaType:AVMediaTypeAudio];
+        AVAssetTrack *v=videos.firstObject;
+        CGSize size=v.naturalSize;
+        double length=CMTimeGetSeconds(asset.duration);
+        if (!asset.playable || videos.count!=1 || sounds.count!=1 || fabs(length-279)>.001 ||
+                fabs(size.width-width)>.01 || fabs(size.height-width*.75)>.01 || fabs(v.nominalFrameRate-48.)>.01) {
+            fprintf(stderr,"AVFoundation track check failed: playable %d, %lu video, %lu audio, %.3f seconds, %.0fx%.0f.\n",
+              (int)asset.playable,(unsigned long)videos.count,(unsigned long)sounds.count,length,size.width,size.height);
+            return 3;
+        }
+        AVAssetImageGenerator *g=[AVAssetImageGenerator assetImageGeneratorWithAsset:asset];
+        g.requestedTimeToleranceBefore=kCMTimeZero;
+        g.requestedTimeToleranceAfter=kCMTimeZero;
+        g.appliesPreferredTrackTransform=YES;
+        NSMutableArray *decoded=[NSMutableArray array];
+        for (NSNumber *n in @[@0,@1,@35,@36,@47,@48,@71,@72,@119,@120,@143,@144,@167,@168,@191,@192,@227,@228,@263,@264,@287,@288,@299,@300,@335,@336,@359,@360,@407,@408,@431,@432,@473,@474,@479,@480,@481,@490,@638,@2067,@2142,@2280,@2451,@7290,@11670,@12833,@13391]){
+            @autoreleasepool {
+                CMTime goal=CMTimeMake(n.longLongValue,48),actual=kCMTimeInvalid;
+                NSError *issue=nil;
+                CGImageRef im=[g copyCGImageAtTime:goal actualTime:&actual error:&issue];
+                if(!im){
+                    fprintf(stderr,"AVFoundation decode at %d: %s\n",n.intValue,issue.localizedDescription.UTF8String);
+                    return 4;
+                }
+                size_t iw=CGImageGetWidth(im),ih=CGImageGetHeight(im);CGImageRelease(im);
+                if(iw!=width || ih!=width*3/4 || !CMTIME_IS_NUMERIC(actual) ||
+                       fabs(CMTimeGetSeconds(CMTimeSubtract(actual,goal)))>.0001){
+                    fprintf(stderr,"Decode mismatch on frame %d (%zu x %zu, %.7f).\n", n.intValue,iw,ih,CMTimeGetSeconds(actual));
+                    return 5;
+                }
+                [decoded addObject:n];
+            }
+        }
+        NSDictionary *s=@{@"asset":url.lastPathComponent,@"decoder":@"AVFoundation", @"playable":@(asset.playable),
+             @"size":@[@(size.width),@(size.height)],@"fps":@(v.nominalFrameRate),@"duration_seconds":@(length),@"exact_frames":decoded};
+        NSData *data=[NSJSONSerialization dataWithJSONObject:s options:NSJSONWritingPrettyPrinted error:nil];
+        fwrite(data.bytes,1,data.length,stdout);fputs("\n",stdout);
+        return 0;
+    }
+}
+int main(int argc,char **argv){if(argc!=3)return 1;return probe(argv[1],atoi(argv[2]));}
+

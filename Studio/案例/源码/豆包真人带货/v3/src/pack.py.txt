@@ -1,0 +1,81 @@
+from clockcut import *
+from fractions import Fraction
+import shutil
+sys.path.insert(0,str(Path('src/subtool').resolve()))
+import render_alpha as ra
+d=Path('delivery');sub=d/'字幕';sub.mkdir(exist_ok=True,parents=True)
+title='豆包工作·活人感服装带货教程-v3'
+silent=Path('edit/画面母版.mp4')
+cleanfile=d/(title+'-无字幕.mp4')
+mainfile=d/(title+'-中英字幕.mp4')
+alpha=Path('edit/alpha/中英字幕 Alpha.mov')
+def probe(path):
+ video=ra.streams(path)[0]
+ fmt=ra.picture_format(video)
+ assert fmt==((2880,2160),Fraction(F),N) and not int(video['start_pts']),(path,fmt)
+ print(path,fmt)
+ return video
+def run(cmd):
+ subprocess.run(['ffmpeg','-loglevel','error','-nostdin','-y',*map(str,cmd)],check=True)
+def picture():
+ parts=read('edit/镜头表.json')['parts']
+ pos=0
+ for q in parts:
+  stream=ra.streams(q['file'])[0]
+  assert ra.picture_format(stream)==((2880,2160),Fraction(F),q['frames']),q
+  assert q['first_frame']==pos;pos=q['end_frame']
+ assert pos==N
+ Path('edit/concat.txt').write_text(''.join('file ../'+q['file']+'\nduration %.10f\n'%(q['frames']/F) for q in parts))
+ run(['-f','concat','-safe','0','-i','edit/concat.txt','-an','-c:v','copy','-video_track_timescale',F,'-movflags','+faststart',silent])
+ probe(silent)
+def captions():
+ # Map each actual phrase to the edited narration, excluding every editorial rest.
+ rng=[[round(a['dst'][0]/1000),round(a['dst'][1]/1000)] for a in B]
+ skip=[[end,(rng[j+1][0] if j+1<len(rng) else N)] for j,(start,end) in enumerate(rng)]
+ ink=[[round(a*F),round(b*F)] for a,b in [(0,6),(26.3125,60.9792),(87.17,106.0),(110.04,116.7292),(148.22,163.9583),(247.8333,253.6458),(277.23,294.49)]]
+ layout=dict(fps=F,hz=S,narration_ranges=rng,blank_ranges=skip,total_frames=N,ink_ranges=ink,scale_percent=93,english_baseline=2091)
+ save('edit/layout.json',layout)
+ origin=Path('edit/字幕源.tsv')
+ assert origin.is_file(),origin
+ cues=[];meta=[];previous=-1
+ for line in origin.read_text().strip().splitlines():
+  timing,rest=line.split(' ',1);zh,en=rest.split('|')
+  a=float(timing)
+  if a>=236:a-=15.625
+  j=min(range(len(B)),key=lambda j:abs(a-B[j]['src'][0]/S))
+  if abs(B[j]['src'][0]/S-a)<.082:a=B[j]['src'][0]/S
+  j=next(q['index'] for q in B if q['src'][0]<=s(a)<q['src'][1])
+  start=round(T(a)*F)
+  if previous==j:cues[-1]['end']=start
+  else:
+   assert j==previous+1,(j,previous)
+   start=rng[j][0]
+  cues.append(dict(start=start,end=rng[j][1],zh=zh,en=en))
+  meta.append(dict(index=len(cues),line=zh,source=a,interval=j,start_frame=start))
+  previous=j
+ save('edit/cues.json',cues);save('edit/字幕锚点.json',meta)
+ ra.read_input(Path('edit/cues.json'),layout,N)
+ coverage=sum(q['end']-q['start'] for q in cues)
+ assert coverage==sum(b-a for a,b in rng)
+ print(len(cues),coverage,N-coverage,'shortest',min(q['end']-q['start'] for q in cues))
+ for lang,n in [('both','中英'),('zh','中文'),('en','英文')]:ra.write_srt(sub/(n+'.srt'),cues,lang,Fraction(F))
+def typefilm(check):
+ cmd=['python3','src/subtool/render_alpha.py','--source',str(silent),'--cues','edit/cues.json','--layout','edit/layout.json','--output-dir','edit/alpha','--ffmpeg-prefix','/opt/homebrew/opt/ffmpeg']
+ if check:cmd+=['--check-only']
+ subprocess.run(cmd,check=True)
+def mux():
+ run(['-i',silent,'-i','mix/总混.wav','-map','0:v','-map','1:a','-c:v','copy','-video_track_timescale',F,'-c:a','aac','-b:a','320k','-ar','48000','-movflags','+faststart',cleanfile])
+ probe(cleanfile)
+def overlay():
+ run(['-threads',5,'-i',cleanfile,'-threads',6,'-i',alpha,'-filter_complex_threads',3,'-filter_complex','[1:v]format=yuva420p[s];[0:v][s]overlay=format=yuv420:alpha=straight:shortest=1[v]','-map','[v]','-map','0:a:0','-c:v','libx264','-preset','veryfast','-crf',15,'-threads',11,'-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-g',96,'-video_track_timescale',F,'-c:a','copy','-movflags','+faststart','-progress','edit/export.log','edit/caption-export.mp4'])
+ probe('edit/caption-export.mp4')
+ Path('edit/caption-export.mp4').replace(mainfile)
+def front():
+ # End on the statement, before the new question and its caption.
+ n=1406
+ run(['-threads','4','-i',mainfile,'-i','mix/总混.wav','-t',f'{n/F:.9f}','-map','0:v','-map','1:a','-vf','scale=1920:1440:flags=lanczos,setsar=1','-af','atrim=end_sample=1406000,afade=t=out:ss=1396000:ns=10000:curve=qsin','-c:v','libx264','-crf','15','-preset','veryfast','-threads','9','-c:a','aac','-b:a','320k','-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0','-video_track_timescale',F,'-movie_timescale',S,'-movflags','+faststart+write_colr',d/'开场与走秀-29秒.mp4'])
+if __name__=='__main__':
+ for x in sys.argv[1:]:
+  print('STAGE',x,flush=True)
+  {'picture':picture,'captions':captions,'type':lambda:typefilm(False),'check':lambda:typefilm(True),'mux':mux,'overlay':overlay,'front':front}[x]()
+

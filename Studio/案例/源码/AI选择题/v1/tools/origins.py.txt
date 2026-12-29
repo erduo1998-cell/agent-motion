@@ -1,0 +1,65 @@
+"""本地原声分轨、画幅与素材边界核对。"""
+import sys
+sys.path.insert(0,'src')
+from assemble import *
+import soundfile as sf,numpy as np
+from PIL import Image
+def rgba_check():
+ j=json.load(open('edit/脱敏范围.json'))
+ wx=j['allowlist']
+ assert set(wx)=={i.stem for i in Path('media/wx').glob('*.png')}
+ for n,row in list(wx.items())+[('snow',j['雪景'])]:
+  f=Path('media/wx/'+n+'.png') if n!='snow' else Path('media/snow.png')
+  assert sha(f)==row['sum'] and Image.open(f).size==tuple(row['x_y_w_h'][2:])
+ assert not any(sha(f) in (j['录屏SHA256'],j['抖音SHA256']) for f in Path('source').glob('*') if f.is_file())
+ return dict(approved_bubbles=len(wx),snow_rect=j['雪景']['x_y_w_h'],original_private_files_in_source=0)
+def stems():
+ files=[sf.SoundFile(k) for k in sorted(Path('mix').glob('0*.wav'))]
+ assert len(files)==9 and all(len(f)==S*D and f.channels==2 and f.samplerate==S and f.subtype=='PCM_24' for f in files)
+ err=0
+ for i in range(0,S*D,S*6):
+  raw=[f.read(S*6,dtype='int32') for f in files]
+  delta=np.sum(raw[:8],axis=0,dtype=np.int64)-raw[-1]
+  err=max(err,int(abs(delta).max()))
+ assert err==0
+ full=[f.read(0,dtype='int32') for f in files]
+ spans=[]
+ for f in files:
+  f.seek(round(A*S));sample=f.read(12*S,dtype='float64')
+  spans.append(round(float(abs(sample).max()),8))
+  f.close()
+ assert spans[3]>.01 and all(a==0 for i,a in enumerate(spans) if i not in (3,8)),spans
+ ref=sf.read('source/旁白及对话-r3.wav',dtype='int32')[0]
+ oro=np.sum([sf.read(f,dtype='int32')[0] for f in Path('source').glob('0*.wav')],0,dtype=np.int64)
+ assert len(ref)==len(oro)
+ data=json.load(open('edit/映射.json'))['map']
+ assert [m['in'][0] for m in data if m['in']]==[0]+[m['in'][1] for m in data if m['in']][:-1]
+ assert data[-2]['in'][1]==len(ref)
+ return dict(samples_per_channel=S*D,stems=8,max_error=err,solo_A_B_peaks=spans,reference_samples=len(ref),reference_vs_original_stems_max_delta=int(abs(ref-oro).max()))
+def getraw(file,w,h,cut=None):
+ cmd=['ffmpeg','-v','error','-threads','4']
+ vf=[]
+ if cut:
+  t,box=cut
+  cmd+=['-ss',str(t),'-t','6']
+  vf.append('crop='+box)
+ vf+=['scale=%s:%s:flags=area:in_range=tv:out_range=full'%(w,h),'format=gray']
+ cmd+=['-i',str(file),'-an','-vf',','.join(vf),'-fps_mode','passthrough','-f','rawvideo','-']
+ return np.frombuffer(sp.check_output(cmd),dtype='uint8').reshape(-1,h,w).astype('f')
+def showings():
+ d={}
+ for v,start,crop,w,h,srcfps in [('A',A,'1620:2880:1110:0',90,160,30),('B',B,'3840:1608:0:636',160,67,24)]:
+  src=getraw('source/'+v+'.mp4',w,h)
+  view=getraw(CLEAN,w,h,(start,crop))
+  idx=np.arange(360)*srcfps//60
+  assert len(src)==srcfps*6 and len(view)==360 and len(set(idx))==len(src)
+  err=abs(src[idx]-view).mean((1,2))
+  dr={}
+  for dfr in [-2,-1,0,1,2]:
+   dr[str(dfr)]=round(float(abs(view-src[np.clip(idx+dfr,0,len(src)-1)]).mean()),3)
+  d[v]={'pts_first':start,'original_count':len(src),'movie_frames':360,'all_source_indices':len(set(idx)),'MAE_Y_8bit':round(float(err.mean()),3),'p99':round(float(np.percentile(err,99)),3),'max':round(float(err.max()),3),'max_location':int(err.argmax()),'near_frames_MAE':dr}
+  print(d[v])
+ return d
+if __name__=='__main__':
+ for n,test in [('脱敏',rgba_check),('声音还原',stems),('两次完整放映',showings)]:
+  r=test();print(n,r);write('review/'+n+'.json',r)

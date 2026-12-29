@@ -1,0 +1,13 @@
+from collections import defaultdict
+import sys
+import numpy as np
+from pathlib import Path
+f=Path('qa/poses')/(sys.argv[1]+'.skin.tsv')
+r=defaultdict(list)
+for line in f.read_text().splitlines()[1:]:
+ frame,scene,tag,a,b=line.split('\t')
+ r[tag].append((int(frame),float(a),float(b)))
+for k,V in sorted(r.items()):
+ t,m,M=np.asarray(V).T
+ n=m.argmin()
+ print('%-21s %4d | %+.5f at %5d   peak %+.5f at %5d  (<−.002 ×%d)'%(k,len(t),m[n],t[n],M.max(),t[M.argmax()],(m<-.002).sum()))

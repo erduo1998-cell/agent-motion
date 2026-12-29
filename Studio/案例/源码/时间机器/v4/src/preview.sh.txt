@@ -1,0 +1,18 @@
+#!/bin/zsh
+# Fresh project copy only. One master with burned-in subtitles.
+set -euo pipefail
+master='delivery/时间机器-v4-4K60-中英字幕.mp4'
+if [[ -e "$master" ]]; then
+ print '本版已有 4K 字幕成片，保留现有文件。'
+ exit 0
+fi
+if [[ ! -f 'edit/时间机器·底片.mp4' ]]; then /bin/zsh src/picture.sh; fi
+if [[ ! -f 'captions/轨道/中英字幕 Alpha.mov' ]]; then
+ /bin/zsh src/overlay.sh
+else
+ /opt/homebrew/bin/python3 src/states.py
+fi
+/bin/zsh src/pack.sh
+/opt/homebrew/bin/python3 src/decodedQA.py > qa/整片解码.log
+/opt/homebrew/bin/python3 src/verify.py >qa/导出核对.log
+tail -1 qa/导出核对.log

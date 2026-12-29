@@ -1,0 +1,9 @@
+set -eu
+tag=$1
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+clang++ -std=c++20 -ffast-math -O3 -Wno-deprecated-anon-enum-enum-conversion src/probe.cpp -o build/probe
+DETAIL_CONTACT=1 build/probe "$tag" "${2:-0}" "${3:-5880}" 2>"qa/poses/$tag.details"
+tail -1 "qa/poses/$tag.details"
+python3 src/riglog.py "$tag" >"qa/poses/$tag.lengths"
+python3 src/clearance.py "$tag" >"qa/poses/$tag.touch"
+grep -v '×0)' "qa/poses/$tag.touch" | head -35 || true

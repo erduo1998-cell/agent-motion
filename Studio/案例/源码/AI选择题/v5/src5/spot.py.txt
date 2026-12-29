@@ -1,0 +1,14 @@
+from cut import *
+sys.path.insert(0,'music')
+from hear import flux
+from meter import *
+from mix import edits
+from foley5 import play
+frames=[934,952,970,988,1006,1024,1042,1078,1096,1132]
+x=np.zeros((N*Z,2),'f')
+play(x)
+m=edits(read(V4/'mix',[5]),5)
+for txt,y in [('bow',m),('new',m+x)]:
+    print(txt,[(v['f'],v['ms'],v['peak']) for v in flux(y,frames)])
+    z=lu(avg(power(y[931*Z:1147*Z])))
+    print(round(z.max(),2),round(np.median(z),2))

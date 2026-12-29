@@ -1,0 +1,52 @@
+"""Measure subtitle presence and local readability in the encoded review master."""
+import numpy as np, cv2, subprocess, json, csv, hashlib
+from pathlib import Path
+from PIL import Image
+from functools import lru_cache
+cv2.setNumThreads(1)
+path=next(Path('交付').glob('*.mp4'))
+track=json.load(open('subs/alpha/track.json'))
+records=track['records']
+@lru_cache(maxsize=2)
+def area(i):
+ r=records[i]
+ rgba=np.asarray(Image.open('subs/alpha/'+r['file']).convert('RGBA'))
+ c=(rgba[:,:,3]>220)&(rgba[:,:,0]>205)
+ ring= (cv2.dilate(np.uint8(rgba[:,:,3]>20),np.ones((7,7),np.uint8))!=0)&(rgba[:,:,3]<10)
+ top=r['bbox'][1]
+ return [(np.where(c&t),np.where(ring&t)) for t in (np.arange(c.shape[0])[:,None]+top<645,np.arange(c.shape[0])[:,None]+top>=645)]
+cmd=['ffmpeg','-v','error','-xerror','-nostdin','-i',str(path),'-an','-vf','crop=960:128:0:592,extractplanes=y','-pix_fmt','gray','-f','rawvideo','-']
+c=subprocess.Popen(cmd,stdout=subprocess.PIPE)
+ref=np.full(track['frames'],-1,int)
+for index,r in enumerate(records):ref[r['start']:r['end']]=index
+def quant(x,p):return int(np.searchsorted(np.cumsum(np.bincount(x,minlength=256)),max(1,p*x.size)))
+fout=open('director/QC/encoded-captions.csv','w')
+w=csv.writer(fout)
+w.writerow('f cue zh_core_p10 zh_surround_p99 zh_diff en_core_p10 en_surround_p99 en_diff'.split())
+absences=0;examples=[];worst={};ns=0;maxidle=(0,0)
+for f,i in enumerate(ref):
+ data=c.stdout.read(960*128)
+ assert len(data)==960*128
+ y=np.frombuffer(data,np.uint8).reshape((128,960))
+ if i<0:
+  maxidle=max(maxidle,(int(np.count_nonzero(y[17:92]>202)),f))
+  continue
+ ns+=1
+ r=records[i];l,t,rgt,b=r['bbox']
+ strip=y[t-592:b-592,l:rgt]
+ row=[f,i+1]
+ for j,(inside,nearby) in enumerate(area(i)):
+  bright=quant(strip[inside],.1)
+  surround=quant(strip[nearby],.99)
+  delta=bright-surround
+  if bright<160 or delta<55:
+   absences+=1
+   if len(examples)<10:examples.append([f,int(i+1),j,bright,surround])
+  if j not in worst or worst[j][0]>delta:worst[j]=(delta,f,int(i+1),bright,surround)
+  row.extend((bright,surround,delta))
+ w.writerow(row)
+fout.close()
+assert not c.stdout.read(1) and c.wait()==0
+report={'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'total_frames':len(ref),'text_frames':ns,'groups':len(records),'minimum_separation_y':worst,'alerts':absences,'list':examples,'max_idle_pixels_over_202_and_frame':maxidle,'method':'Y codes from encoded MP4. For each line compare 10th percentile of opaque white cores to 99th percentile of a 3px surrounding ring. Flag core below 160 or separation below 55. Diagnostic, not a reading-speed test.'}
+with open('director/QC/encoded-captions.json','w') as dst:json.dump(report,dst,indent=2)
+print(report)

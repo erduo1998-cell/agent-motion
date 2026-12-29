@@ -1,0 +1,141 @@
+#pragma once
+void freedom(float s){
+ float pull=e5(18.59,20.253,s),u=e(19.118,19.68,s),wake=e5(20.661,21.532,s);
+ float dawn=1-wake*.864;
+ litRoom(s,dawn);windowLight(s,dawn);
+ C.bulb(1,v(1.072,2.72,-.335),0xffc968,3.43*dawn,1.162);
+ C.bulb(0,v(-.069,1.45,.991),0xb8dbff,1.313-.385*wake,.721);
+ C.rim*=1.23;C.glow=.222;C.beam=.117+.028*dawn;C.clock=-1.77*dawn;
+ float recline=u-wake*.963,back=-.125-.371*recline;
+ M root=T(0,0,-.231*recline)*Ry(-.176+.333*pull);
+ chair(root,back);desk(Id);
+ Pose p;p.observer=true;p.sit=1;p.time=s;p.lean=-.037-.345*recline+.101*wake;
+ p.yaw=.048+.314*recline-.438*wake;p.nod=-.079-.17*recline+.231*wake;p.roll=.099*recline-.147*wake;
+ p.open=1-.986*e(18.97,19.387,s)+1.075*e(20.886,21.08,s);p.eyeY=.63-.896*wake;
+ p.smile=.34+.52*recline-.427*wake;p.uneasy=.492*wake;
+ p.closeRig=true;p.upper=.246;p.lower=.236;
+ for(int j=0;j<2;j++){
+  float f=j?1:-1;
+  float relax=e(19.132+.05*j,19.789+.05*j,s)*(1-e5(20.706,21.456,s));
+  float settle=e5(19.415+.025*j,19.916+.025*j,s)*(1-e5(20.44+.032*j,20.817+.032*j,s));
+  V place=v(f*(.343+.057*relax),.963-.025*relax+.054*wake,.263-.015*relax+.088*wake);
+  p.set(j,mix(place,v(f*.366,.819,.177),settle));
+  p.elbowY[j]=.91-.017*relax+.018*wake-.072*settle;
+  p.twist[j]=f*(.42+.781*relax);
+  p.reachDir[j]=v(-f*(.211-.145*relax),-.113-.053*relax+.24*settle,.87);
+  p.curl[j]=.375-.18*relax+.075*wake;
+  p.fan[j]=.27*relax;
+ }
+ Actor h=castMember(root,p);
+ keys(T(-.016,.801,.501),s);
+ cup(T(-.516,.801,.706),s);
+ plant(T(.987,.782,.617),s,dawn);
+ button(T(-.018,.912,.887)*Rx(-.182),1);
+ // Window light widens as he leans back, then dies at “但”.
+ V aim=h.eye+v(.109-.154*wake,-.049-.127*pull+.145*wake,-.109);
+ V eye=aim+v(-1.17+.762*pull+.092*wake,.482+.311*pull-.176*wake,1.04+1.782*pull-1.226*wake);
+ camera(eye,aim,34,.024,0,.048-.072*pull);
+ focus(h.eye);
+}
+void railEnd(M m,float s,bool today,float pos,float presence,float jerk){
+ if(presence<=.002)return;
+ Mat accent=today?ocean:orange;
+ // Gate stop and pawl. The axis runs the full length of both strips.
+ M p=m*T(pos,.006,.161)*Rz(.064*jerk)*Ry(.057*(1-presence))*S(presence);
+ block(p,v(0,0,.0),v(.095,.532,.091),bright,.017);
+ block(p,v(0,0,.033),v(.037,.509,.041),chalk,.007);
+ block(p,v(.151,.161,.065),v(.541,.229,.087),accent,.033);
+ txt(p,ST_DONE,.151,.164,.111,.442,cream.hot(.78));
+ for(int j:{-1,1})pin(p,v(.151+j*.239,.164,.112),.013);
+ disk(p,v(0,-.133,.082),.082,.126,brass);disk(p,v(0,-.133,.158),.057,.031,night);
+ check(p,v(0,-.131,.181),.062,1,green);
+ witness(today?"TODAY_END":"YESTERDAY_END",p,.48);
+}
+void strip(M m,float s,bool today){
+ float enter=today?e5(22.418,23.083,s):e5(23.198,23.729,s);
+ if(enter<.002)return;
+ float fly=e5(30.642,31.348,s);
+ float delta=today?1.927*fly:0;
+ float latch=e5(26.093,26.9,s),force=today?tap(s,30.913,.22,.411):0;
+ float pos=-.377+(today?.633:-.311)*(1-latch)+delta;
+ float jerk=.18*settle(s,today?23.087:23.737)+.24*settle(s,26.91)+.37*force;
+ M b=m*T(0,0,-.171*(1-enter))*Rx(1.57*(1-enter));
+ rect(b,0,0,.003,4.125,.571,brass,.062,.026);
+ rect(b,0,0,.039,4.069,.508,navy,.035,.012);
+ for(int j:{-1,1})rod(b,v(-1.326,-.022+j*.142,.089),v(1.878,-.022+j*.142,.089),.022,oldBrass);
+ for(int j=0;j<=42;j++){
+  float x=-1.312+j*.075;
+  rect(b,x,-.207,.074,.008,j%5?.029:.059,tin);
+ }
+ for(int side:{-1,1})pin(b,v(1.99*side,.002,.059),.021);
+ M flap=b*T(-1.666,0,.118);
+ rect(flap,0,0,0,.582,.458,today?ocean:orange,.083,.022);
+ txt(flap,today?ST_NOW:ST_OLD,.0,.0,.047,.464,chalk);
+ // The common portion of both jobs, ending at the cut point.
+ float h=pos+1.336-(today?delta:0);
+ M strip=b*T(-1.336,.011,.114);
+ rect(strip,h*.5,0,.011,h,.331,Mat(0xe4cc93,.611,.006,PAPER,.28),.027,.012);
+ for(int j=0;j<22;j++){
+  float xx=.039+j*.072;
+  if(xx>h-.026)break;
+  for(int k:{-1,1})rect(strip,xx,k*.132,.032,.034,.031,navy);
+ }
+ txt(strip,ST_WORK,h*.5,0,.031,.328,night);
+ if(today&&s>30.71){
+  for(int n=0;n<7;n++){
+   float hit=31.273+.093*n,start=hit-.319;
+   float q=in(start,hit,s);if(q<=0)continue;
+   float x=-.239+.27525*n;
+   M f=b*T(x,1.482*(1-q)+.038*fabs(settle(s,hit))+.012,.121+.138*(1-q))*Rz(.171*(1-q)+.064*settle(s,hit));
+   rect(f,0,0,.018,.258,.347,colour(n+1),.097,.017);
+   rect(f,0,.008,.068,.214,.207,vellum,.009,.004);
+   txt(f,n==6?ST_TONE:jobs[n],0,.006,.076,.185,ink);
+   for(int k=-1;k<=1;k++)rect(f,k*.054,-.129,.071,.024,.027,night);
+  }
+ }
+ float arrive=today?e5(24.433,25.18,s):e5(24.707,25.382,s);
+ railEnd(b,s,today,pos,arrive,jerk*2);
+}
+void endpoints(float s){
+ float a=e5(21.346,22.486,s),latch=e5(26.241,26.882,s),unpin=e(30.302,30.962,s),hold=latch*(1-unpin);
+ float drop=1-e5(28.779,29.425,s);
+ float jolt=.017*settle(s,26.91)+.035*settle(s,30.964);
+ float hit=0;for(int i=0;i<7;i++)hit+=settle(s,31.272+.093*i);
+ M b=T(0,1.321+jolt-.016*hit,0)*Rx(-.146+1.66*(1-a));
+ // A half-turn of the brass rule picks up the hour counter.
+ cabinet(b*S(1.351,1.184,1),0);
+ M mast=b*T(.147,.808,.104);
+ rect(mast,0,0,0,1.434,.303,tile,.062,.03);
+ for(int k:{-1,1}){
+  rect(mast,k*1.3,.0,0,.799,.012,brass,.019);
+  pin(mast,v(.656*k,0,.034),.019);
+ }
+ txt(mast,ST_MOREA,0,0,.042,.942,chalk);
+ strip(b*T(0,.296,.071),s,true);
+ strip(b*T(0,-.361,.071),s,false);
+ // A single vertical plumb line latches the two finishes together.
+ if(hold>.002){
+  M plumb=b*T(-.377,-.027,.271)*S(hold);
+  rect(plumb,0,0,0,.036,1.246,lamp(0xffd975,1.319),.014,.006);
+  for(int j:{-1,1})disk(plumb,v(0,j*.619,.05),.046,.083,bright);
+  if(drop>.005){M tag=b*T(.732,-.018,.323)*Rz(.03*settle(s,26.87))*S(hold*drop);
+  rect(tag,0,0,0,1.282,.336,spruce,.046,.021);
+  txt(tag,ST_SAME,.032,0,.028,1.031,green); }
+ }
+ for(int j:{-1,1}){
+  M q=T(j*2.287,1.331,0);
+  disk(q*Ry(1.571),O,.159,.227,oldBrass);disk(q*Ry(1.571),O,.1,.269,bright);
+  block(q,v(0,-.723,-.09),v(.119,1.384,.091),teal,.011);
+ }
+ block(Id,-Y*.045,v(22,.087,19),Mat(0x603627,.56,.0,BOARDS));
+ V u=v(-.149,1.369,.09);
+ stage(u,1.371,1.06);
+ key(v(-1.463,4.638,2.648),u,0xffd693,3.425,27,3.861,1.478);
+ C.cone=.41;C.vignette=.376;C.beam=.039;C.lower=.753;C.glow=.098;
+ C.bulb(0,v(.532,1.683,.698),0xafdcff,.746,.918);
+ C.bulb(1,v(1.454,1.797,.88),0xffa83e,1.189,.762);
+ C.rim=rgb(0xffbd69)*3.281;
+ V aim=rail(s,{{21.47,v(-.169,1.477,.12)},{22.234,v(-.274,1.37,.133)},{23.077,v(-1.294,1.61,.272)},{23.827,v(-1.26,1.113,.297)},{24.492,v(-.785,1.201,.325)},{25.357,v(-.51,1.171,.29)},{26.91,v(-.335,1.28,.245)},{28.571,v(-.074,1.253,.262)},{30.295,v(-.479,1.465,.241)},{31.269,v(.009,1.307,.204)},{32.31,v(.215,1.277,.128)}});
+ V eye=rail(s,{{21.47,v(-.329,2.516,4.67)},{22.236,v(-.823,2.333,4.263)},{23.077,v(-1.674,1.914,2.328)},{23.827,v(-1.543,1.377,2.462)},{24.616,v(-.518,1.543,4.217)},{25.35,v(.243,1.255,4.651)},{26.91,v(-.36,1.721,4.788)},{28.546,v(.485,1.436,5.183)},{30.303,v(-.536,1.852,4.542)},{31.348,v(.04,1.538,5.843)},{32.207,v(-.23,1.547,5.795)}});
+ camera(eye,aim,34,.014,0,.054*(1-latch)+.034*unpin-.017*hit);
+}

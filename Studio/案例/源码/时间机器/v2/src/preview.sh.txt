@@ -1,0 +1,17 @@
+#!/bin/zsh
+# Run from a new revision directory. Never replace the review copies in place.
+set -euo pipefail
+if [[ -f 'delivery/时间机器-v2-720P预览.mp4' || -f 'delivery/时间机器-v2-720P无字幕预览.mp4' ]]; then
+  print '本版已有 720P 预览，保留现有文件。'
+  exit 0
+fi
+if [[ ! -f 'edit/时间机器·底片.mp4' ]]; then /bin/zsh src/picture.sh; fi
+if [[ ! -f 'captions/轨道/中英字幕 Alpha.mov' ]]; then
+ /bin/zsh src/overlay.sh
+else
+ /opt/homebrew/bin/python3 src/states.py
+fi
+/bin/zsh src/pack.sh
+/opt/homebrew/bin/python3 ../../../工具/闪帧.py 'delivery/时间机器-v2-720P预览.mp4' > qa/闪帧.json
+/opt/homebrew/bin/python3 src/verify.py >qa/导出核对.log
+tail -1 qa/导出核对.log

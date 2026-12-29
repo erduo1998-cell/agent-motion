@@ -1,0 +1,31 @@
+"""Verify the coded packet and the presentation time assigned to it over each closed group."""
+from finish import *
+def compare(kind):
+ is_clean=kind=='clean'
+ name=clean if is_clean else title
+ dst=dest/name
+ old=initial() if is_clean else input_for(name)
+ new=plate() if is_clean else pad/'合字无声.mp4'
+ parts=p/('校对底片' if is_clean else '校对字幕')
+ report=Path('qa')/('底片更正.json' if is_clean else '合字更正.json')
+ cuts=json.loads(report.read_text())['encoded']
+ base,expected=index(old,True)
+ assert old!=new and len(expected)==N and all(h and h.startswith('SHA256:') for _,h in expected)
+ spans=[];n=0
+ for a,b in cuts:
+  ins=parts/f'{a}-{b}.mp4';ks,data=index(ins,True)
+  assert len(data)==b-a and a in base and b in base and ks[0]==0
+  expected[a:b]=[(t+a,h) for t,h in data]
+  n+=b-a
+  spans.append([a,b])
+ keys,made=index(new,True)
+ mismatch=[j for j in range(N) if made[j]!=expected[j]]
+ assert not mismatch,mismatch[:10]
+ assert all(a in keys and b in keys for a,b in cuts)
+ assert len(made)==N
+ digest=hashlib.sha256((''.join(h for j,h in sorted(made))).encode()).hexdigest()
+ obj=dict(file=str(dst),stage=str(new),spans=spans,frames=N,patch_frames=n,original_frames=N-n,mismatched=len(mismatch),time_order_sha256=digest,original_file=str(old))
+ print(obj,flush=True)
+ d=Path('qa')/('底片逐帧一致.json' if is_clean else '合字逐帧一致.json')
+ d.write_text(json.dumps(obj,ensure_ascii=False,indent=2))
+if __name__=='__main__':compare(sys.argv[1])

@@ -1,0 +1,59 @@
+"""Local shot check with production code, same proxies and TL01 frame mapping."""
+from .scene import *
+from time import perf_counter
+from collections import defaultdict
+import hashlib
+def lowres():
+ k=Kit(1)
+ p=Plates(k)
+ tm=defaultdict(list);diffs=[];i=0
+ d0=0; d1=0; static=[]; base=None
+ hit=[];extra=[]; proof={}; start=perf_counter(); prev=None
+ edges=[12791,13098,13251,13445,13773,13952,14378,14512,14680,14790,15365,15507,15868,16086,16206]
+ first=k.bg(12791/30);k.text(first,'开源流程',269,306,42,GOLD,'bold','mm');k.text(first,'行业资料',691,306,42,ICE,'bold','mm')
+ for f in range(12791,16206):
+  if f>=edges[i+1]:i+=1
+  live=any(l<=f<r for l,r in LIVE)
+  if live:
+   plate=p(f)
+   assert plate is not None
+  else:plate=None
+  t=perf_counter()
+  out=render(k,f,plate)
+  tm[edges[i]].append(perf_counter()-t)
+  assert out.mode=='RGB' and out.size==(960,720)
+  if f==12791:assert out.tobytes()==first.tobytes()
+  if 15520<=f<15855:
+   if base is None:base=out.tobytes()
+   assert out.tobytes()==base
+   static.append(f)
+  if f in (15520,15344,14185,13724):out.save(ROOT/'shots/paths'/f'frame{f}.png')
+  if f in (12899,12946,13008,13296,13397,13633,14089,14288,14599,14912,15156,15322,15566,15974,16142):
+   proof[f]=hashlib.sha1(out.tobytes()).hexdigest()
+  sub=np.asarray(out.resize((192,144),Image.Resampling.BILINEAR)).astype('int16')
+  if prev is not None:
+   d=abs(prev-sub).mean()
+   diffs.append((round(float(d),3),f))
+  prev=sub
+  if (f-12791)%450==0:print(f,round(perf_counter()-start,1),'seconds',flush=True)
+ p.close()
+ for f,ha in sorted(proof.items(),reverse=True):
+  assert hashlib.sha1(render(k,f,None).tobytes()).hexdigest()==ha,(f,'order mismatch')
+ rates={e:round(np.mean(v)*1000,2) for e,v in tm.items()}
+ elapsed=perf_counter()-start
+ total=sum(len(v) for v in tm.values())
+ stats={'frames':total,'seconds':round(elapsed,3),'ms_per_render':round(sum(sum(v) for v in tm.values())*1000/total,3),'mean_ms_by_scene':rates,'prompt_static_frames':len(static),'prompt_interval':[min(static),max(static)+1],'prompt_chars_by_line':[len(t) for t in ROWS],'max_adjacent_192x144_rgb':sorted(diffs,reverse=True)[:18],'reverse_order_repeat_checks':len(proof),'exact_initial_match':True}
+ return stats
+def scalechecks():
+ k=Kit(3)
+ for f in [12791,12965,13025,13368,13620,13978,14102,14293,14352,14638,14938,15163,15326,15632,15995,16063,16197]:
+  out=render(k,f,None)
+  assert out.mode=='RGB' and out.size==(2880,2160)
+  if f in [15632,15326,14102]:
+   out.resize((960,720),Image.Resampling.LANCZOS).save(ROOT/'shots/paths'/('scale3_'+str(f)+'.jpg'),quality=95,subsampling=0)
+ return 17
+if __name__=='__main__':
+ stats=lowres()
+ stats['scale3_probe_count']=scalechecks()
+ print(stats)
+ (ROOT/'shots/paths/proof.json').write_text(json.dumps(stats,ensure_ascii=False,indent=2)+'\n')

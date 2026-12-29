@@ -1,0 +1,80 @@
+"""Generate three original mountains from ridged height fields. No external raster input."""
+from pathlib import Path
+import math
+import numpy as np
+import cv2
+from PIL import Image
+cv2.setNumThreads(1)
+HERE = Path(__file__).parent
+
+def render(seed, w=2304, h=1360):
+    rng = np.random.default_rng(seed)
+    zsteps = w*3//4
+    xs=np.linspace(-1,1,w,dtype=np.float32)
+    zs=np.linspace(-.9,.85,zsteps,dtype=np.float32)
+    x,z=np.meshgrid(xs,zs)
+    def noise(n):
+        return cv2.resize(rng.standard_normal((max(3,int(n*.85)),n),dtype=np.float32),(w,zsteps),interpolation=cv2.INTER_CUBIC)
+    # Glacial erosion follows channels radiating from the summit.
+    xoff=noise(7)*.054+noise(20)*.009+noise(56)*.003
+    zoff=noise(6)*.040+noise(16)*.013+noise(47)*.004
+    stretch=1 if seed==8 else (.88 if seed==11 else 1.18)
+    X=x+xoff;Z=z+zoff
+    r=np.sqrt((X*stretch)**2+(Z*.94)**2)
+    theta=np.arctan2(Z,X)
+    ridges=.077*np.cos(5*theta+seed)+.052*np.cos(9*theta+seed*0.7)+.026*np.cos(17*theta+seed*.5)
+    feet=np.maximum(.01,1-r)
+    elev=feet**1.38 + (ridges-.075)*np.clip(r*4,0,1)
+    detail=np.zeros_like(x)
+    weight=np.ones_like(x)
+    for n in (9,18,36,72,144,288,576,1152):
+        ridge=1.3-np.minimum(1.3,np.abs(noise(n)))
+        field=(ridge*ridge-.53)*weight
+        detail+=field*.062*(9/n)**.91
+        weight=np.clip(field*1.1+.65,.2,1.0)
+    elev+=(detail+.036*noise(6))*np.minimum(1.0,r*8+.25)
+    elev*=1.0-.21*np.abs(x)
+    # orthographic view from the valley, distant ridges through a layer of fog
+    dz,dx=np.gradient(cv2.GaussianBlur(elev,(3,3),.7))
+    dx*=w*.57;dz*=zsteps*.74
+    up=(1+dx**2+dz**2)**(-.5)
+    diffuse=np.clip((.36+dx*.836+dz*.41)*up,-1,1)
+    shade=np.clip(diffuse*1.4+.21,0,1)
+    snow=np.clip((up+elev*.31+.07*noise(36)+.045*noise(600)-.54)*4,0,1)
+    dark=np.array([27,33,68],dtype='float32')
+    lit=np.array([152,141,178],dtype='float32')
+    blue=np.array([95,108,171],dtype='float32')
+    day=np.array([255,232,216],dtype='float32')
+    stone=np.clip((elev-.45)*.32+.8,0,1)
+    fog=np.clip((.78-elev)*.48+.13*z,0,.54)
+    # Self-shadow toward camera-right, peach rim light on high snows.
+    top=np.maximum.accumulate(elev+x*.78,axis=1)-x*.78
+    shade*=np.clip(1.-(top-elev)*35,.13,1.)
+    color=np.empty((*elev.shape,3),dtype='uint8')
+    for c in range(3):
+        dry=dark[c]+(lit[c]-dark[c])*shade
+        icy=blue[c]+(day[c]-blue[c])*shade
+        base=(dry+(icy-dry)*snow)*stone
+        col=base+([93,95,151][c]-base)*fog
+        color[:,:,c]=np.clip(col,0,255)
+    elevation=elev+.045*z
+    y=np.round(18+(.975-elevation/elevation.max()*.975)*h).astype(np.int32)
+    y=np.clip(y,0,h-1)
+    # Scan visible height spans in depth order, nearest sample occludes far faces.
+    heights=np.minimum.accumulate(y,axis=0)
+    prev=np.vstack((np.full((1,w),h),heights[:-1]))
+    delta=np.maximum(0,prev-y)
+    ids=np.nonzero(delta)
+    repeats=delta[ids]
+    yy=np.repeat(y[ids],repeats)+np.arange(repeats.sum())-np.repeat(repeats.cumsum()-repeats,repeats)
+    xx=np.repeat(ids[1],repeats)
+    plate=np.zeros((h,w,4),np.uint8)
+    plate[yy,xx,:3]=np.repeat(color[ids],repeats,axis=0)
+    alpha=np.clip((1.-yy/h)*3,0,1)*np.clip((1.-(np.abs(xx-w/2)/(w/2)))*3.,0,1)
+    plate[yy,xx,3]=np.uint8(alpha*alpha*(3-2*alpha)*255)
+    apex=int(np.argmin(heights[-1]))
+    print(seed,apex/w,flush=True)
+    Image.fromarray(plate).save(HERE/f'ridge_{seed}.png',compress_level=3)
+
+if __name__=='__main__':
+    for s in (8,11,43):render(s)

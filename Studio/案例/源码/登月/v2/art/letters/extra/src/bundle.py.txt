@@ -1,0 +1,44 @@
+"""Regenerate and verify the standalone supplemental lettering package."""
+from shared import *
+from export import release,check
+import caps,ingest,mission,codewords,distance,dates,benefits,checkin,sys
+def allwords():
+ return {m.name:m for module in [caps,ingest,mission,codewords,distance,dates,benefits,checkin] for m in module.groups()}
+def proof(ms):
+ rows=[['阿尔忒弥斯2号'],['ARTEMIS II'],['只要两份文件'],['口播音频','SRT 字幕'],['时间码','台词','SRT'],['比以往','更远更险'],['免费领取','签到、做任务'],['开始','结束','天','个月'],['30','1','2','3','4']]
+ w=1860;h=2220;stage=[]
+ for i,row in enumerate(rows):
+  m=[ms[n] for n in row]
+  gap=122 if i!=6 else 80
+  avail=w-180-(len(row)-1)*gap
+  scale=min(avail/sum(g.width for g in m),.210)
+  x=(w-(len(row)-1)*gap-sum(g.width*scale for g in m))*.5
+  for j,g in enumerate(m):
+   stage.append((g,x,158+237*i-scale*500,scale,NAVY if (i+j)%2==0 else BLUE))
+   x+=g.width*scale+gap
+ jpg(DIR/'preview/全部字样.jpg',stage,w,h,DIR/'archive/全部字样.png')
+def phones(ms):
+ names=['阿尔忒弥斯2号','ARTEMIS II','只要两份文件','口播音频','SRT 字幕','时间码','台词','比以往','更远更险','开始','结束','免费领取','签到、做任务','30']
+ w=1040;rh=103;h=rh*len(names)+46;stage=[]
+ board=Mark('background',450,90,[(Glyph(' ',450,(bar(0,0,450,90),)),0,0,1)])
+ for i,n in enumerate(names):
+  y=29+i*rh
+  stage.extend([fit(ms[n],102,y+18,329,54,NAVY),(board,552,y,1,NAVY),fit(ms[n],613,y+18,329,54,'#FFFFFF')])
+ jpg(DIR/'proofs/反显小样.jpg',stage,w,h,DIR/'proofs/反显小样.png')
+def verify(d,ms):
+ assert sorted(d['words'])==sorted(ms)
+ for k,m in ms.items():
+  rec=d['words'][k]
+  assert rec['box']==[m.width,m.height],k
+  assert [x['origin'] for x in rec['letters']]==[[x,y] for g,x,y,s in m.layers],k
+  assert [x['glyph'] for x in rec['letters']]==[g.name for g,x,y,s in m.layers],k
+  assert vector([(m,0,0,1,NAVY)],m.width,m.height,NAVY)==(DIR/rec['paths']).read_text(),k
+ assert len(d['glyphs'])==58
+ check(d)
+if __name__=='__main__':
+ ms=allwords()
+ if '--draw' in sys.argv:d=release(list(ms.values()),reset=True)
+ else:d=json.loads((DIR/'layout.json').read_text())
+ proof(ms);phones(ms)
+ verify(d,ms)
+ print(len(d['glyphs']),len(d['words']))

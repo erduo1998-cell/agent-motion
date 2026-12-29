@@ -1,0 +1,54 @@
+"""Frame-indexed transparent text track. The master provides the dark floor.
+
+    from subs.overlay import apply
+    im = apply(im, frame_index)       # RGB PIL, in place
+    layer = transparent(frame_index) # optional standalone RGBA frame
+"""
+
+from pathlib import Path
+from functools import lru_cache
+from bisect import bisect_right
+import json
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent
+
+@lru_cache(maxsize=4)
+def _index(scale):
+    root = ROOT/('alpha' if scale == 1 else f'alpha_x{scale}')
+    tr = json.loads((root/'track.json').read_text('utf-8'))
+    assert (tr['width'],tr['height']) == (960*scale,720*scale)
+    return root,tr['records'],tuple(r['start'] for r in tr['records'])
+
+@lru_cache(maxsize=12)
+def _read(path):
+    with Image.open(path) as png:
+        return png.convert('RGBA')
+
+def at_frame(f,scale=1):
+    root,records,starts = _index(scale)
+    idx = bisect_right(starts,f)-1
+    if idx<0 or f>=records[idx]['end']:
+        return None
+    return records[idx]
+
+def apply(im,f):
+    """Composite at zero-based frame f, with half-open [start,end) ranges."""
+    scale, rem = divmod(im.width,960)
+    if rem or not scale or im.height != scale*720 or im.mode not in ('RGB','RGBA'):
+        raise ValueError('Expected RGB or RGBA at 960×720 or an integral multiple')
+    r = at_frame(f,scale)
+    if r is None:
+        return im
+    root = _index(scale)[0]
+    xy = tuple(r['bbox'][:2])
+    rgba = _read(root/r['file'])
+    if im.mode == 'RGBA':
+        im.alpha_composite(rgba,dest=xy)
+    else:
+        im.paste(rgba,xy,rgba)
+    return im
+
+def transparent(f,scale=1):
+    """Return a full-size transparent subtitle frame with no scene darkening."""
+    return apply(Image.new('RGBA',(960*scale,720*scale)),f)

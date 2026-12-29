@@ -1,0 +1,30 @@
+"""按每个运动模糊采样的投影收集实际字框。只把字框贴回母片，所有其余像素取自 V5。"""
+from sheets import *
+import numpy as np,cv2,json,os
+cv2.setNumThreads(3)
+def write():
+ m=json.loads((R/'edit/位置.json').read_text())
+ start,end=map(int,(min(m,key=int),max(m,key=int)));end+=1
+ assert len(m)==end-start
+ w,h=1920,1440
+ tmp=R/'build/matte.tmp.mkv'
+ pr=sp.Popen(['ffmpeg','-v','error','-y','-nostdin','-f','rawvideo','-pix_fmt','gray','-s','1920x1440','-framerate','60','-i','-','-an','-c:v','ffv1','-level','3','-slices','4','-threads','4','-pix_fmt','gray','-color_range','pc',str(tmp)],stdin=sp.PIPE)
+ areas=[];core=np.zeros((h,w),np.uint8)
+ for f in range(start,end):
+  core.fill(0)
+  for entry in m[str(f)]:
+   pts=np.rint(np.array(entry[-1])*.5*16).astype('i')
+   cv2.fillConvexPoly(core,pts,255,shift=4)
+  out=cv2.dilate(core,np.ones((11,11),np.uint8))
+  out=cv2.GaussianBlur(out,(9,9),1.75)
+  assert not np.any(out<core)
+  if 4774<=f<4962:assert not out[640:].any()
+  pr.stdin.write(out.data)
+  areas.append(int(cv2.countNonZero(out))/(w*h))
+ pr.stdin.close()
+ assert pr.wait()==0
+ os.replace(tmp,R/'build/matte.mkv')
+ t=dict(frames=len(areas),min_percent=min(areas)*100,max_percent=max(areas)*100,average_percent=float(np.mean(areas))*100)
+ print(t,flush=True)
+ (R/'review/字框覆盖率.json').write_text(json.dumps(t,indent=2))
+if __name__=='__main__':write()

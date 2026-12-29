@@ -1,0 +1,172 @@
+"""The film in the room. The blind goes up without interrupting the rain."""
+from stage import *
+from decor import *
+from people import actor,face,arm,torso
+import subprocess as sp
+from PIL import Image
+from functools import lru_cache
+def setlight(p,t):
+ p.lighting(center=(0,1.7,0),width=9.84,key=(-.72,.53,.80),rim=(.415,.69,-1.),keyC=(.679,.395,.241),rimC=(.53,.927,1.323),upper=(.245,.315,.419),lower=(.127,.061,.076),wash=(.028,.019,.032),lamp=(-2.77,2.02,1.03,1.17),lamp2=(1.57,2.96,-1.,.38),lampC=(1.,.49,.166),gain=.858,ev=(1.02,1.,1.03),soft=(.404,.19),ao=1.33,vignette=1.42,floor=.713,haze=(.15,.223,.29,.009),bloom=.204,grain=.021,sat=1.067,edge=1.24)
+def sofa(p):
+ for s in [-1,1]:
+  for z in [-.42,.62]:
+   p.disk(T(s*1.97,.157,z),.093,.307,WALNUT,top=1.4,kind=10)
+   p.disk(T(s*1.97,.061,z),.101,.082,'bf7942',**BRASS)
+ p.box(T(0,.256,.117),(4.75,.243,1.49),WALNUT,.099,kind=1)
+ p.box(T(0,.312,.118),(4.72,.034,1.503),GOLD,.014,**BRASS)
+ p.box(T(0,.517,.113),(4.782,.429,1.567),'144550',.185,kind=11,rate=32)
+ for j in [-1,0,1]:
+  x=j*1.397
+  p.ell(T(x,.736,.134),(.702,.179,.835),'206466',e=.359,e2=.298,kind=2,rate=121.)
+  p.ell(T(x,1.306,-.552)@RX(-8),(.708,.76,.251),'1e5a60',e=.397,e2=.425,kind=2,rate=99.)
+  for y in [1.189,1.61]:
+   for s in [-1,1]:p.disk(T(x+.304*s,y,-.306-(y-1.31)*.139)@RX(82),.048,.042,'173845',b=.28,kind=2,rate=16.)
+ for s in [-1,1]:
+  p.ell(T(2.222*s,1.077,.04),(.258,.516,.877),'1b585c',e=.526,e2=.384,kind=2,rate=140.)
+  p.ell(T(2.22*s,1.504,.049),(.30,.176,.931),'2c6867',e=.667,e2=.37,kind=2,rate=125.)
+  p.ring(T(2.226*s,1.505,.977)@S(1,.53,1),.164,.018,'e6a74e',kind=11,rate=44.)
+ p.ell(T(1.61,1.456,-.027)@RY(-19)@RZ(-23),(.446,.453,.195),'d38138',e=.49,kind=12,rate=79,x=(*color('793428'),4.6))
+ p.ell(T(-1.571,1.267,-.141)@RY(16)@RZ(19),(.549,.451,.266),'c69f5f',e=.55,kind=2,rate=81)
+def lounge(p,t):
+ world(p,I,1,t,lounge=True,width=9.55,mins=15*60+23,camera=False,extras=True)
+ # pool of soft tungsten
+ p.disk(T(-2.954,.729,.42),.575,.12,OAK,kind=1)
+ p.disk(T(-2.954,.416,.42),.084,.651,WALNUT,kind=10)
+ p.disk(T(-2.954,.105,.42),.465,.122,WALNUT,kind=1)
+ lamp(p,T(-2.948,.792,.427),cloth=True)
+ # side shelf with books below the clock, no cinema trophies
+ books(p,T(-2.758,2.057,-1.739),5,43)
+ sofa(p)
+ # oval rug
+ p.ell(T(0,.009,1.56),(3.33,.03,1.44),'9c5031',e=.29,e2=.97,kind=11,rate=56)
+ for h in (.81,.871,.892):
+  p.ring(T(0,.044,1.56)@RX(90)@S(3.32,1.431,1),h,.007,'e7ac5a',nn=100,flags=3)
+ # reading table in foreground
+ a=T(1.008,0.,1.805)
+ p.disk(a@T(0,.521,0)@S(1.47,1.,.87),.89,.131,'9d5631',kind=1,rate=1.321,b=.22)
+ p.disk(a@T(0,.521,0)@S(1.473,1.,.873),.89,.025,GOLD,**BRASS)
+ for s in [-1,1]:p.disk(a@T(.832*s,.236,0),.074,.48,WALNUT)
+ cup(p,a@T(-.45,.593,.038)@RY(18),'efe2b9')
+ for i in range(2):p.box(a@T(.384,.62+.078*i,.074)@RY(-14+9*i),(.75,.076,.579),['216773','be643a'][i],.02,kind=1)
+def quilt(p,t,wake):
+ # raised fold rests over the knees, runs down over the edge of the couch
+ u,v=np.meshgrid(np.linspace(0.,1.,61),np.linspace(0.,1.,51))
+ breath=.038*cos(2.61*t)
+ x=-.756+2.64*u+.083*np.cos(9.*v+u*2.)-.308*wake*(1.-u)
+ z=-.261+1.266*sin(1.)*np.sin(v*1.861)+.176*v+.029*np.cos(u*4.*pi)+.088*wake*(1-u)+.28*smv(v,.29,.68)
+ y=1.26+.25*np.exp(-((u-.177)/.27)**2)+.185*np.sin(pi*v)-.913*smv(v,.655,1.)
+ y+=.12*np.sin(22*u+.92*np.cos(7*v))*(.29+.65*v**2)+breath*(1-u)
+ y+=.096*np.exp(-((u-.66)/.17)**2)
+ y+=wake*(-.33*(1-u)**2+.062*np.cos(u*11+v*3)-.135*np.exp(-((u-.33)/.3)**2))
+ y-=.073*(u**3+np.sin(6*v)**2)
+ y+=.038*np.sin(31.*u+.75*np.cos(7.*v))*(.27+.69*v)
+ coords=np.stack([x,y,z],-1)
+ meshid=p.mesh('blanket',patch,coords,update=True)
+ p.item(meshid,I,'ba5831',kind=12,x=(*color('f7cc7b'),6.8),rate=188.,rough=.88)
+ for j,(r,sel) in enumerate([(.022,coords[:,0]),(.019,coords[:,-1]),(.019,coords[-1])]):
+  p.cord(I,('fold',j),sel,r,'f3c093',8,(0,1,0) if j==2 else (1,0,0),dynamic=True,kind=2,rate=58.)
+def smv(v,a,b):
+ v=np.clip((v-a)/(b-a),0.,1.);return v*v*(3.-2.*v)
+def answer(t):
+ # jaw and smile - each vowel follows the performed reply
+ beats=[(99.126,.78),(99.274,.63),(99.483,.77),(99.692,.56),(99.912,.69),(100.063,.95),(100.192,.54),(100.338,.71),(100.503,.53),(102.258,.77),(102.539,.92),(102.723,.71),(103.405,.68),(103.526,.58),(103.671,.86),(103.858,.93),(104.026,.46)]
+ return max([h*gate(t,s-.09,s-.004,s+.019,s+.115) for s,h in beats])
+def nap(p,t):
+ a,b=E['wake']
+ k=sm(t,a-.09,b+.502)
+ shoulder=gate(t,103.12,103.58,104.22,105.04)+.037*hit(t,103.58)
+ oo=sm(t,a-.17,a+.33)
+ bend=sm(t,a-.41,b+.602)
+ inhale=.024*sin(2.63*t)+.013*cos(5.27*t)
+ angle=65-63.*k-1.92*hit(t,b+.48)
+ x=mix(.258,-.414,k)
+ y=1.014+.025*k+inhale+.036*shoulder
+ m=T(x,y,.185+.097*k)@RY(-1.8+k*12.)@RZ(angle)@RX(-5+2*k)
+ p.person=True
+ torso(p,m,1,t,inhale*24)
+ for s in [-1,1]:
+  el=(s*(.585+.14*shoulder),.32+.14*shoulder,.106+.12*k)
+  wa=(s*(.377+.529*shoulder),.379+.474*shoulder,.481+.148*k)
+  hand=(8.-38.*shoulder,-21*s+35*shoulder*s,31*shoulder*s)
+  arm(p,m,1,s,el,wa,hand,.15*shoulder,.47-.30*shoulder)
+ gl=key(t,(97,(0,0)),(97.98,(.17,.395)),(98.50,(.616,.167)),(99.38,(.61,.14)),(99.72,(.17,-.1)),(100.22,(.59,.17)),(101.77,(.68,.04)),(101.99,(.0,.84)),(102.42,(-.25,.97)),(103.21,(-.31,.947)),(103.45,(.676,.242)),(104.8,(.65,.132)),(105.18,(.035,.057)),(106.67,(.014,.023)),(107.59,(.014,-.274)))
+ tilt=key(t,(96,0.),(97.08,-5.),(98.38,-6.),(98.82,-3.),(100.14,1.3),(100.66,6.),(101.78,6.),(102.34,-6.),(103.19,-5.),(103.63,9.),(104.2,9.),(105.51,1.),(107.68,-2.))
+ pitch=key(t,(96,7.),(97.64,13.),(98.67,-1.),(99.02,-4.),(99.97,4.),(100.38,1.),(100.67,5.),(101.56,-1.),(102.35,-9.),(103.19,-8.),(103.47,1.2),(103.83,5.),(104.3,1.),(105.65,-2.),(107.48,1.))
+ yaw=key(t,(96,0.),(98.,-1.),(98.66,3.),(100.42,1.),(101.7,7.),(102.31,-12.),(103.19,-11.),(103.45,2.),(104.8,3.),(105.52,-10.5),(107.7,-10.))
+ talk=answer(t)
+ head=m@T(0,1.035+inhale*.51,.034)@RY(yaw)@RX(pitch+talk*2.)@RZ(tilt)@T(0,.627,.088)
+ face(p,head,1,t,gaze=gl,blink=(.20+.8*k)*oo,smile=key(t,(96,.5),(98,.18),(100,.61),(101.4,.27),(102.,-.12),(103.37,.61),(104.8,.52),(105.7,.03)),talk=talk,brow=key(t,(97,0.),(98.14,.84),(100.,.1),(101.22,1.),(102.38,.74),(103.55,.16),(104.9,.54),(105.59,.12)),flop=2.2*hit(t,98.436),tilt=.58*shoulder)
+ p.person=False
+ quilt(p,t,k)
+ return point(head,[0,0,.679])
+class Projector:
+ def __init__(self):self.proc=None;self.at=-1;self.path=ROOT/'doc/city.mov'
+ def read(self,i):
+  i=max(0,min(779,i))
+  if not self.path.exists():
+   # temporary composition check only
+   file=ROOT/'doc/review/sample-0070.jpg'
+   return Image.open(file).convert('RGBA') if file.exists() else Image.new('RGBA',(1280,960),'#bda36b')
+  if self.at!=i or self.proc is None:
+   self.close()
+   self.proc=sp.Popen(['ffmpeg','-nostdin','-loglevel','error','-ss','%.8f'%(i/60),'-i',str(self.path),'-an','-pix_fmt','rgba','-f','rawvideo','pipe:1'],stdout=sp.PIPE,stderr=sp.DEVNULL)
+   self.at=i
+  w,h=3840,2880
+  buf=self.proc.stdout.read(w*h*4)
+  if len(buf)!=w*h*4:raise ValueError('projector missing frame '+str(i))
+  self.at+=1
+  return np.frombuffer(buf,np.uint8).reshape((h,w,4))
+ def close(self):
+  if self.proc:
+   self.proc.stdout.close();self.proc.wait();self.proc=None
+ def __del__(self):self.close()
+projector=Projector()
+def projection(p,t):
+ onset,peak,end=E['retract']
+ r=sm(t,onset,end)
+ if t>end+.382:return
+ d=sm(t,87.34,90.82)
+ img=projector.read(round(p.film_time*60)-4143) if t<end else None
+ ht=(2.*(8.93-2.73)*tan(radians(30)*.5))
+ wid=ht*4/3;h=max(.0001,(1-r)*ht)
+ shift=sm(t,end,end+.35)*1.58
+ # a camera-facing projection surface, vertical UV crop anchored to the upper batten
+ m=T(0,2.03+ht*.5+shift,2.73)
+ if img is not None:
+  # Preserve the crop as the reel advances.
+  film=p.texture('doc',img,update=True,mip=False)
+  p.panel(m@T(0,-h*.5,0.),wid,h,film,kind=17,tile=(0,0,1.,1.-r),x=(d,0,0,0))
+  p.box(m@T(0,-h*.5,-.037),(wid+.109,h+.012,.055),'231927',.006,flags=3)
+ for x in [-1,1]:p.box(m@T(x*(wid*.5+.052),.041,0),(.111,.198,.208),GOLD,.024,flags=3,**BRASS)
+ p.disk(m@T(0,.054,.011)@RZ(90),.078+.031*r,wid+.108,'213137',flags=3)
+ p.box(m@T(0,-h-.035,.011),(wid+.128,.066,.086),'392021',.016,flags=3)
+ p.box(m@T(0,-h-.032,.056),(wid+.117,.018,.005),GOLD,.002,flags=3,**BRASS)
+ p.ring(m@T(0,-h-.106,.042),.049,.013,GOLD,flags=3,**BRASS)
+ return img
+def draw(p,t):
+ if t<87.36 and t>=78.5 and projector.path.exists():
+  out=projector.read(round(p.film_time*60)-4143)
+  if p.w!=3840:
+   import cv2
+   return cv2.resize(out,(p.w,p.h),interpolation=cv2.INTER_AREA)
+  return out
+ setlight(p,t)
+ lounge(p,t)
+ fc=nap(p,t)
+ u=sm(t,87.34,90.82)
+ v=sm(t,93.7,97.30)
+ k=sm(t,97.17,98.68);slow=sm(t,104.68,108.2)
+ eye=key(t,(87.592,(0,2.03,8.93)),(90.82,(0,2.03,10.23)),(93.68,(0,2.03,10.23)),(97.074,(-1.89,2.44,6.34)),(98.716,(-1.129,2.875,5.23)),(104.687,(-1.129,2.875,5.23)),(108.3,(-.72,2.817,6.69)))
+ focus=key(t,(87.34,(0,2.03,0)),(93.66,(0,2.03,0)),(97.08,(-.92,1.64,.15)),(98.716,(-.113,2.574,.32)),(104.687,(-.113,2.574,.32)),(108.3,(-.149,2.44,.38)))
+ focusPlane=mix(2.73,fc[2],sm(t,93.139,93.945))
+ p.camera(eye,focus,30.+1.7*v+.85*k,(focus[0],focus[1],focusPlane),.03+.014*v)
+ if t>=104.262:
+  from cinematography import solitary
+  solitary(p,p.film_time,fc)
+ plate=projection(p,t)
+ if t<93.95:p.g[27,1]=.024*sm(t,87.37,88.82)+.18*sm(t,92.98,93.95)
+ if p.w==3840 and t<87.6 and plate is not None:
+  import cv2
+  u=sm(t,87.352,87.596)
+  return cv2.addWeighted(np.asarray(plate),1.-u,p.flush(),u,0.)
+

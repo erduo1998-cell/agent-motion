@@ -1,0 +1,37 @@
+"""A new montage from the approved live-action edits, in 120 BPM measures."""
+from common import *
+M=Path('../v4/mix')
+def orig(name,f,g):
+ y,sr=sf.read(M/(name+'.wav'),start=s(f),stop=s(g),dtype='float32')
+ assert sr==S
+ return y
+def cross(a,b,i,n):
+ w=(.5-.5*np.cos(np.linspace(0,np.pi,n))).astype('float32')[:,None]
+ x=a.copy();x[i:i+n]=a[i:i+n]*(1-w)+b[i:i+n]*w
+ x[i+n:]=b[i+n:]
+ return x
+def score(cut=6):
+ # A clean barline. The final 4 s and the segue into the lesson stay in the original take.
+ z=orig('03-配乐',6,16)
+ k=orig('03-配乐',16,26)
+ assert cut in (0,2,4,6,8)
+ if cut:x=cross(z,k,s(cut-.052),s(.049))
+ else:x=k
+ return fade(x,.002,0)
+def sync(name):
+ a=orig(name,7,11.04);b=orig(name,12.96,15.04)
+ c=orig(name,21.96,26)
+ # Keep heel, coat, handbag and passing car foley on the exact source frames.
+ x=np.zeros((s(10),2),np.float32)
+ x[:len(a)]+=fade(a,.006,.074)
+ x[s(3.96):s(6.04)]+=fade(b,.074,.074)
+ x[s(5.96):]+=fade(c,.074,0)
+ return x
+def propose():
+ f=sync('04-拟音');amb=sync('05-环境')
+ for cut in [0,2,4,6,8]:
+  x=score(cut)+f+amb
+  print(cut,'peak',float(lvl(abs(x).max())),float(lvl(abs(signal.resample_poly(x,4,1,axis=0)).max())))
+  dump('review/music%d.wav'%cut,np.r_[x,orig('总混',26,28.5)],'PCM_24')
+if __name__=='__main__':propose()
+

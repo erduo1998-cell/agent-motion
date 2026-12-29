@@ -1,0 +1,18 @@
+#pragma once
+#include "clock.h"
+#include "actor.h"
+#include "ticket.h"
+struct Bridge{int from,to;V4 u;};
+float storyTime(int i){return i/60.f;}
+void filmScreen(M m,V p,float width,float height,int idx=-1,float power=1.f){
+ if(idx<0)idx=(frameIndex+19)%120;
+ emit(quadID,m*T(p)*S(width,height,1),lamp(0xffffff,power),4,idx);
+}
+#if defined(SOLO)
+#include ONE_SCENE
+void initAssets(){actorMeshes();SOLO::init();}
+void prepareScene(int i,float s){SOLO::draw(s);}
+Bridge sequence(float s){return {1,1,V4{}};}
+#else
+#include "cut.h"
+#endif

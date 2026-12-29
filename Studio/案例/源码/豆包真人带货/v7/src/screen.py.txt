@@ -1,0 +1,62 @@
+"""Extract real frames at their source presentation timestamps. Only the sidebar's private area is blurred.
+The cursor annotation replaces the stop and backtrack in the recording. All UI glyphs are captured pixels.
+"""
+from pathlib import Path
+import os,json,subprocess as sp,hashlib
+import numpy as np,cv2 as cv
+os.chdir(Path(__file__).resolve().parents[1])
+cv.setNumThreads(3)
+D=Path("ui")
+src=Path('media/private/新创作录屏.mov')
+def digest(p):
+ with p.open('rb') as h:return hashlib.file_digest(h,'sha256').hexdigest()
+def export():
+ time=np.load('media/private/stamps.npy')
+ assert len(time)==426
+ assert digest(src)=='2a860f38b90e2927e520f78e66954870769f4a7761ad3aca1a98c29c430bf678'
+ # Source frame 174 contains both the gallery and the first in-progress title.
+ start=174
+ # Preserve the photographed entrance animation. Let the final UI settle.
+ srcs=np.arange(start,249)
+ src_time=time[srcs]
+ actual=np.arange(0,52)/48*1.16+time[start]
+ idx=srcs[np.argmin(abs(actual[:,None]-src_time[None,:]),axis=1)]
+ ids=sorted(set([0,164,265,*idx]))
+ g="select="+r"eq(n\,0)+eq(n\,164)+eq(n\,265)+between(n\,174\,248),crop=2770:1600:112:76,split=2[all][privacy];[privacy]crop=556:858:2:740,gblur=sigma=19:steps=5[hide];[all][hide]overlay=2:740,scale=in_color_matrix=bt709:out_range=full:flags=bicubic+accurate_rnd,format=bgr24"
+ cmd=['ffmpeg','-v','error','-nostdin','-xerror','-threads','5','-i',src,'-an','-filter_threads','4','-vf',g,'-fps_mode','passthrough','-threads','1','-f','rawvideo','pipe:1']
+ # Store only the de-identified sidebar and full new-home video from the same capture.
+ recorded=[0,164,*srcs.tolist(),265]
+ p=sp.Popen(cmd,stdout=sp.PIPE);left={};rows=[];cur=0
+ raw=[]
+ for n in recorded:
+  rec=p.stdout.read(2770*1600*3)
+  assert len(rec)==2770*1600*3,n
+  if n not in ids:continue
+  x=np.frombuffer(rec,np.uint8).reshape(1600,2770,3)
+  if n in [0,265]:
+   left[n]=x[:,:560].copy()
+   continue
+  body=x[:,560:].copy()
+  if n==164:
+   pre=body
+  else:
+   raw.append((n,body))
+ assert not p.stdout.read() and not p.wait()
+ # Original UI, before and after activation, selected from moments in which the cursor is outside the crop.
+ def save(file,side,main):
+  img=np.concatenate([side,main],axis=1)
+  assert img.shape==(1600,2770,3)
+  assert cv.imwrite(str(D/file),img,[cv.IMWRITE_PNG_COMPRESSION,1])
+  return img
+ save('launch.png',left[0],pre)
+ table={}
+ for n,body in raw:
+  key=f'home-{n:03d}.png'
+  full=save(key,left[265],body)
+  table[int(n)]=str(D/key)
+  if n==idx[-1]:
+   cv.imwrite('review/新首页.jpg',cv.resize(full,(1108,640),interpolation=cv.INTER_AREA),[cv.IMWRITE_JPEG_QUALITY,96])
+ cdata=dict(source=str(src),sha256=digest(src),native=[2994,1824],window=[112,76,2770,1600],rail_x=[0,560],launch_body_frame=164,launch_left_frame=0,selected_left_frame=265,redaction=[2,740,556,858],app_actual_load_frame=170,first_visible=174,frames=[dict(frame=int(n),pts=float(time[n]),path=table[int(n)]) for n in idx],scale=1.16)
+ Path('edit/录屏映射.json').write_text(json.dumps(cdata,ensure_ascii=False,indent=2)+'\n')
+ print('actual samples',len(table),idx[0],idx[-1],time[idx[0]],time[idx[-1]])
+if __name__=='__main__':export()

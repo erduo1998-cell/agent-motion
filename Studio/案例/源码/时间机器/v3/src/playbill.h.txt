@@ -1,0 +1,81 @@
+// The visitors' still illustrations hang behind the two mics in the same room.
+void mountedPrint(M m,int side,float active){
+ int accent=side<0?0xffac4d:0x75deef;
+ Mat border=side<0?brass:chrome;
+ M backing=m*Rx(PI*.5);
+ for(int edge:{-1,1}){
+  rod(m,v(.193*edge,.274,-.073),v(.193*edge,.619,-.088),.006,oldBrass);
+  ball(m,v(.193*edge,.584,-.082),.012,border);
+ }
+ cyl(backing,-Y*.054,.374,.087,wood(0x53251c));
+ cyl(backing,-Y*.013,.368,.018,black);
+ ring(backing,-Y*.011,.371,.009,border);
+ ring(backing,-Y*.003,.357,.003,lamp(accent,.38+active*.791));
+ ring(backing,Y*.003,.333,.006,bright);
+ for(int j=0;j<120;j++){
+  float l=.006+.008*(j%5==0);
+  block(backing*Ry(j*tau/120),v(0,.001,.345),v(.0027,.004,l),border.hot(.196),.0007);
+ }
+ emit(quadID,m*T(0,0,.001)*S(.664,.664,1),Mat(0xffffff,.851,0,PAPER,.19),4,side<0?.25:.75);
+}
+void micShot(int k,float s){
+ bool ask=k==5;
+ float voiceIn=voice(s),neutral=ask?1-e(10.59,11.592,s):0;
+ float left=ask?.97:.146,right=ask?.147+.591*neutral:1;
+ float take=ask?e5(11.251,13.963,s):e5(29.339,32.642,s);
+ stage(v(0,.625,-.243),.908,.716);
+ C.sky=rgb(0x07131d);C.ambient=rgb(0x97bacf)*.193f;C.lower=.59;C.glow=.121;
+ C.texture=.078;C.beam=.027;C.dust=.272;C.density=.024;C.vignette=.429;
+ C.rim=rgb(0xffd29a)*1.36;C.rimDir=v(.573,.534,-.741);
+ float spot=(ask?-1.f:1.f)*(.134+.359*take);
+ key(v(spot+.177,2.331,1.393),v(spot,.48,-.356),0xffe0b6,1.967,32,2.458,2.881);
+ C.bulb(0,v(-.695,.693,.204),0xffa445,.682+.898*left,.691);
+ C.bulb(1,v(.694,.693,.204),0x81d9ff,.682+1.332*right,.661);
+ curtains(Id,1.06);
+ block(Id,v(0,-.08,.03),v(4.761,.16,1.559),wood(0x693726),.023);
+ block(Id,v(0,-.056,.033),v(4.765,.013,1.561),brass,.005);
+ for(int side:{-1,1}){
+  float hot=side<0?left:right;
+  int tint=side<0?0xffad4d:0x79e8fa;
+  M g=T(.621*side,.842,-.622);
+  M wall=T(side*.619,.743,-.841);
+  block(wall,O,v(.921,1.364,.082),Mat(0x132329,.67,.14,LEATHER),.042);
+  block(wall,Z*.043,v(.893,1.323,.013),Mat(0x0e1925,.58,.24,MESH),.012);
+  for(int j:{-1,1})block(wall,v(j*.446,0,.056),v(.009,1.272,.014),oldBrass.hot(.125));
+  mountedPrint(g,side,hot);
+  M mic=T(.49*side,0,.008)*Ry(-side*.143);
+  microphone(mic,side,hot,s,tint);
+  for(int j=0;j<6;j++){
+   float x=side*(1.177+.091*j);
+   block(Id,v(x,.893,-.869),v(.042,2.018,.084),black,.006);
+   block(Id,v(x,.893,-.818),v(.009,1.891,.007),lamp(tint,.42+.51*hot),.003);
+  }
+  for(int j=0;j<29;j++){
+   float energy=voice(s-.016*j);
+   float h=.013+.158*energy*hot*(.236+.764*sq(sinf(.827*j+s*2.13)));
+   block(Id,v(side*(.035+.031*j),.318,-.751),v(.014,h,.013),lamp(tint,.236+.86*hot),.0037);
+  }
+ }
+ M board=T(0,1.315,-.687);
+ block(board,O,v(1.402,.152,.062),brass,.021);
+ block(board,Z*.025,v(1.388,.142,.034),carbon,.013);
+ label(board,L::MICS,Z*.043,.996,cream.hot(.627));
+ ball(board,v(-.589,0,.058),.018,lamp(0xff4020,.763+voiceIn*1.45));
+ for(int j=0;j<6;j++){
+  M g=T((j-2.5)*.041,.009,.104);
+  block(g,O,v(.009,.011,.234),carbon,.003);
+  block(g,v(0,.014,-.051+.076*rnd(174+j)),v(.032,.019,.041),j==3?oxblood:steel,.004);
+ }
+ // A pull from the microphone uncovers both pictures. The room stays fixed around them.
+ float reveal=ask?1-powf(1-step(8.851,10.582,s),5.14f):1;
+ float driftSide=ask?e(13.933,15.58,s):e(32.673,35.42,s);
+ V close=v(-.493,.334,.302),closeAt=v(-.463,.362,.112);
+ V wide=v(.018,.625,2.436),wideAt=v(.0,.488,-.117);
+ float way=ask?-1:1;
+ V seated=v(.797*way,.504,2.234),seatedAt=v(.179*way,.473,-.252);
+ V eye=mix(bez(close,v(-.624,.381,.566),v(.143,.664,1.964),wide,reveal),seated,take);
+ V aim=mix(mix(closeAt,wideAt,reveal),seatedAt,take);
+ eye+=v(.108*way,.062,.042)*driftSide;
+ camera(eye,aim,35.35+1.17*reveal-.07*take,.0065+.009*sq(1-reveal),0,.015*(1-reveal));
+ focus(mix(closeAt,v(.531*way,.583,-.229),reveal));
+}

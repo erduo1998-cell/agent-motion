@@ -1,0 +1,90 @@
+"""Read a hierarchy vertically, compare its sources side by side. All examples use V3 strokes."""
+from pathlib import Path
+from PIL import Image,ImageDraw,ImageFont
+from letter import drawings,CUT
+import os
+os.chdir(Path(__file__).resolve().parents[1])
+S=2
+W=1520
+H=1710
+paper='#f7f9fc'
+ink='#142544'
+blue='#195de3'
+denim='#324f72'
+soft='#57708d'
+muted='#879fbc'
+line='#cddbec'
+red='#e34635'
+im=Image.new('RGB',(W*S,H*S),paper)
+d=ImageDraw.Draw(im)
+cn='/System/Library/Fonts/Hiragino Sans GB.ttc'
+latin='/System/Library/Fonts/SFNSMono.ttf'
+def note(w,x,y,px=22,c=soft,bold=False,align='lm',mono=False):
+ f=ImageFont.truetype(latin if mono else cn,int(px*S),index=(1 if bold and not mono else 0))
+ d.text((x*S,y*S),w,font=f,fill=c,anchor=align)
+def rule(y,left=62,right=W-62,col=line):
+ d.line((left*S,y*S,right*S,y*S),fill=col,width=S)
+used=set()
+def word(w,style,x,y,size,color=ink,accent=blue,track=0):
+ used.add(style)
+ layers,total=drawings(w,style,track,round(size*S))
+ for j,L in enumerate(layers):
+  pos=(round((x-.216*size)*S),round(y*S-L.height/2))
+  assert pos[0]+L.width<W*S,(w,x)
+  im.paste(color if j==0 else accent,pos,L)
+ return x+total*size
+def row(y,name,clock,sub):
+ rule(y-78)
+ note(name,62,y-30,27,denim,True)
+ note(clock,62,y+14,21,blue,mono=True)
+ note(sub,62,y+49,19,soft)
+note('豆包工作    /    活人感服装带货教程',62,72,30,ink,True)
+note('V3    /    48 FPS',1452,73,24,blue,align='rm',mono=True)
+note('画面里的字',62,156,58,ink,True)
+note('从问句、重音，到镜头里的小标记',1452,164,29,denim,align='rm')
+row(314,'提问和回答','00:31 — 00:36','圆笔收尾，回答压实')
+word('摄影','round',420,315,66,denim)
+word('布光','round',599,315,66,denim)
+word('审美','round',777,315,66,denim)
+word('都不用','reply',1060,310,103,blue,ink)
+row(490,'章节和操作','00:47 — 00:52','标题、步骤、状态')
+word('三组提示词','headline',420,488,78)
+word('01','index',899,490,63)
+word('人物与场景','process',994,490,44,denim)
+word('已复制','process',1297,490,42,blue)
+row(666,'铺垫和重音','01:47 — 01:50','让西装的斜襟入字')
+word('像是要去','leading',420,667,66,denim,track=.033)
+word('收购公司','lapel',882,660,135,ink,blue,.034)
+row(842,'型号、焦段和光线','02:02 — 02:06','像机身上的刻度')
+word('富士','camera',420,853,42,denim)
+word('X-T5','camera',532,840,84,ink,red,.048)
+word('等效','camera',828,853,38,denim)
+word('28','camera',926,837,90)
+word('mm','camera',1040,860,37)
+word('广角','camera',1128,852,42,ink)
+word('局部','camera',1244,854,34,denim)
+word('硬闪','camera',1324,843,60)
+row(1018,'观察和标号','02:19 — 02:54','小图序号保持端正')
+word('驳领','label',420,1018,48,denim)
+word('银扣','label',577,1018,48,denim)
+for j in range(4):
+ word(f'0{j+5}','stamp',943+j*127,1018,57,ink)
+row(1194,'运镜和表演','03:41 — 04:02','方向利落，发丝渐细')
+word('后退跟拍','run',420,1194,67)
+word('风吹乱头发','wind',784,1194,65,denim)
+word('抬眼','wind',1250,1194,80,blue)
+row(1370,'速度和动作','03:56 — 04:04','读到动作，余光认速度')
+word('慢放','speed',420,1370,52,blue)
+word('原速','speed',572,1370,52,denim)
+word('伸手','wind',801,1370,68,denim)
+word('撩到耳后','wind',1040,1370,88,ink)
+row(1546,'表盘和数量','01:45  /  04:41','一组对齐，一组突出')
+word('09','register',420,1546,88)
+word('上班打卡','leading',572,1546,48,denim,track=.28)
+word('30','number',1054,1539,123,blue,track=.1)
+word('天','headline',1258,1560,67)
+rule(1637)
+note('取自成片字稿，重新排在同一页，方便对照。',62,1672,21,soft)
+note('字形与动作   /   2026.12',1452,1672,21,soft,align='rm')
+assert used==set(CUT),set(CUT)-used
+im.resize((W,H),Image.Resampling.LANCZOS).save('review/字形分层.jpg',quality=96,subsampling=0)

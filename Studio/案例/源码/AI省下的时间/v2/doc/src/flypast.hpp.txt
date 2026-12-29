@@ -1,0 +1,134 @@
+// A passing gull moves over both sets. Coordinates at unit depth span
+// the complete horizontal gate. The foreground is lit by the same low sun
+// while the camera below exchanges the shore for the bridge.
+void flypast(){
+ float f=frameTime,d=f-99.5f;
+ if(f<70||f>126)return;
+ float gate=ease(83,97.6,f)*(1-ease(102,116,f));
+ float dist=.423f+.022f*(sqrtf(2.81f+d*d)-1.676f);
+ float scale=6.54f;
+ V right=cam.rxTan.xyz*cam.rxTan.w*2,up=cam.uyTan.xyz*cam.rxTan.w*2,forward=cam.fwdShot.xyz;
+ V eye=cam.eyeTime.xyz;
+ V root=v( .111f+(.0383f+.000139f*d*d)*d,-.329f-.0191f*d-.000473f*d*d,0);
+ V loc=eye+scale*(forward*dist+right*root.x+up*root.y);
+ Scope nest(Tform(loc,right*scale,up*scale,-forward*scale));
+ auto ledge=[](V a,V b,float r,Mat m){stick(a,b,r,m,9);};
+ Mat under(0xc4b49e,41),pearl(0xe6dcce,41),beak(0xfaac44,41),ice(0xefb155,41),eyeMat(0x130e12,41),ink(0x2f3644,41);
+ // A continuous contour from tail coverts into nape, forehead and bill.
+ struct Section{float x,top,bottom,w,z;};
+ auto volume=[&](const Section *P,int N,Mat mat){
+  auto point=[&](float t,float a){
+   int k=max(0,min(int(t),N-2));
+   float r=clamp01(t-k);
+   auto ring=[&](int i){
+    auto s=P[max(0,min(N-1,i))];
+    return v(s.x,(s.top+s.bottom)*.5+(s.top-s.bottom)*.5*sin(a),s.z+s.w*cos(a));
+   };
+   V A=ring(k-1),B=ring(k),C=ring(k+1),D=ring(k+2);
+   V U=(C-A)*.5,Vv=(D-B)*.5;
+   return mix(B,C,r*r*(3-2*r))+r*(1-r)*((1-r)*U-r*Vv);
+  };
+  auto S=[&](int i,int j){
+   float u=i/4.f,t=j*TAU/48.f;
+   V p=point(u,t),ds=point(u+.037,t)-point(u-.037,t),dw=point(u,t+.016)-point(u,t-.016);
+   V n=cross(ds,dw);put(p,len(n)<1.e-10f?ez:norm(n),mat,u/(N-1),t);
+  };
+  for(int i=0;i<4*(N-1);i++)for(int j=0;j<48;j++){
+   S(i,j);S(i+1,j);S(i+1,j+1);S(i,j);S(i+1,j+1);S(i,j+1);
+  }
+ };
+ const Section skull[]={
+  {-.353,.032,.024,.007,.0},{-.276,.081,-.039,.066,-.006},{-.168,.106,-.079,.103,-.009},
+  {-.02,.131,-.115,.126,-.018},{.08,.132,-.089,.105,-.018},
+  {.158,.155,-.047,.082,-.014},{.209,.168,-.016,.081,-.014},
+  {.25,.163,.002,.074,-.014},{.284,.145,.028,.058,-.014},
+  {.306,.117,.049,.037,-.014},{.319,.092,.062,.021,-.014},{.321,.084,.072,.009,-.014}};
+ volume(skull,12,Mat(0xffefcf,43));
+ const Section mandible[]={
+  {.294,.11,.048,.021,-.014},{.323,.092,.054,.022,-.014},
+  {.38,.089,.054,.018,-.014},{.414,.088,.05,.013,-.014},
+  {.434,.081,.05,.011,-.014},{.447,.07,.049,.01,-.014},
+  {.453,.057,.044,.003,-.014}};
+ volume(mandible,7,Mat(0xf5a735,41));
+ ledge(v(.301,.068,.009),v(.409,.064,.001),.00166,ink);
+ ledge(v(.409,.064,.001),v(.443,.059,-.003),.00151,ink);
+ ell(v(.338,.083,.001),v(.014,.0025,.0023),ink,16,7);
+ V socket=v(.252,.106,.0555);
+ ell(socket,v(.018,.015,.005),Mat(0x532e1d,41),24,12);
+ ell(socket+ez*.0035,v(.015,.013,.004),ice,24,12);
+ ell(socket+ez*.0067,v(.0109,.0106,.005),eyeMat,24,12);
+ ball(socket+v(.0023,.0049,.0108),.0026,Mat(0xfff7d5,42,2.9),10);
+ for(int s:{-1,1}){
+  ledge(v(-.191,-.018,.038*s),v(-.337,-.055,.052*s),.009,ink);
+  for(int i=0;i<5;i++){
+   float z=(i+.6)*.027*s;
+   tri(v(-.166,.028,.018*s),v(-.506+.009*i,.054+.005*i,z),v(-.539+.009*i,.048+.005*i,z-.041*s),under.scale(.83+.043*i));
+  }
+ }
+ // The far wing banks away underneath the near one.
+ {
+  V shoulder=v(.051,.023,-.055),elbow=v(-.025,-.164,-.459),wrist=v(-.30,-.31,-.71),tip=v(-.648,-.648,-.937);
+  quad(shoulder,elbow,elbow-ex*.302,shoulder-ex*.251,under.scale(.72));
+  quad(elbow,wrist,wrist-ex*.279,elbow-ex*.302,under.scale(.64));
+  for(int j=0;j<8;j++){
+   float u=j/8.f;
+   V p=mix(elbow,wrist,u),q=mix(elbow,wrist,u+.148);
+   tri(p,q,mix(elbow-ex*.414,tip,u+.125),u>.51?ink:under);
+  }
+ }
+ float dip=.084*sin((d+4)*.194);
+ auto skin=[&](float s,float w){
+  float bend=sin(PI*clamp01(s));
+  float a=.089+.078*bend-.476*powf(max(0.f,s),2.734f);
+  float chord=.295+.198*powf(max(.0f,bend),.652f)-.215*powf(max(.0f,s),2.84f);
+  float y=.033+s*(1.16f+dip)-.066*w+.042*sin(4.71*s)-.068*s*s*w;
+  float z=.032+.147*sin(clamp01(s)*PI*.903f)+.04*s+.029*sin(PI*w)+.018*s*std::cos(d*.24);
+  return v(a-w*chord,y,z);
+ };
+ auto F=[&](float s,float u){return norm(cross(skin(s+.001,u)-skin(s,u),skin(s,u+.001)-skin(s,u)));};
+ auto hide=[&](int i,int j){
+  float s=i/38.f,w=j/9.f*.943;
+  V target=skin(s,w);
+  put(target,F(s,w),Mat(0xccbeaa,42,.68),s,w);
+ };
+ for(int i=0;i<38;i++)for(int j=0;j<9;j++){
+  hide(i,j);hide(i+1,j);hide(i+1,j+1);hide(i,j);hide(i+1,j+1);hide(i,j+1);
+ }
+ Seed wing(7146);
+ auto feather=[&](float pos,float h,float a,float b,float z,Mat mat,float curve){
+  auto P=[&](float u,float v){
+   float tip=ease(.741,1.03,v);
+   float w=mix(a,b,v);
+   float s=pos+h*((u-.5f)*(1.f-.64f*tip)+.34f*v+.16f*sin(PI*v));
+   V base=skin(s,w);
+   float arch=.0036*sin(u*PI)+.0016*cos(.69*u);
+   return base+ez*(z+arch+.0073*(1.-v))+ey*(curve*v*v)+ex*(.016*tip*(u-.42f)*(u-.42f));
+  };
+  auto send=[&](int i,int j){
+   float u=i/5.f,v=j/11.f;
+   V p=P(u,v),d1=P(u+.002,v)-p,d2=P(u,v+.002)-p;
+   V N=cross(d1,d2);
+   put(p,len(N)<1.e-11f?ez:norm(N),mat,u,v);
+  };
+  for(int i=0;i<5;i++)for(int j=0;j<11;j++){
+   send(i,j);send(i+1,j);send(i+1,j+1);
+   send(i,j);send(i+1,j+1);send(i,j+1);
+  }
+ };
+ // Staggered vanes and shafts, each with a separate primaries pattern.
+ for(int i=0;i<19;i++){
+  float p=.011f+i*.0504f;
+  unsigned c=i<12?0xc9c4be:i<15?0x746f6e:0x38394a;
+  feather(p,.071,.19,i>=15?1.368:rnd(1.021,1.127),.008,Mat(c,40,rnd(.694,1.04)),i>=13?.064:rnd(-.029,.021));
+ }
+ for(int j=0;j<3;j++)for(int i=0;i<25+j*8;i++){
+  float h=.998/(25+j*8.f),p=h*(i-.06*fmodf(j,2));
+  unsigned c=i*h<.681?0xdacbb3:0x837d74;
+  feather(p,h*1.688, .022f, (.647f-j*.196f)+rnd(-.05,.052),.023+j*.013,Mat(c,40,rnd(.686,1.05)),rnd(-.016,.017));
+ }
+ cam.relay.z=gate;
+ cam.glowFocus.x=1.f/mix(1.f/cam.glowFocus.x,1.f/((dist-.132f)*scale),gate);
+ cam.glowFocus.y=mix(cam.glowFocus.y,.044f,gate);
+ cam.glowFocus.w=mix(cam.glowFocus.w,.972f,gate);
+ cam.post=mix(cam.post,q(.213,.16,.034,.696),gate);
+}

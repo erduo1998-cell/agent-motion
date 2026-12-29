@@ -1,0 +1,47 @@
+"""Five reactions, played by a small audience in a single room. Independent printable stem."""
+from clockcut import *
+from rooms import ripple
+def reactions(variant=1,write=True):
+ catalog={}
+ for src in sorted(Path('sound/audition').glob('*-files.json')):
+  for q in read(src)['assets']:
+   ff=Path('sound/可选录音')/Path(q['file']).name
+   if q['license']=='CC0' and ff.exists() and sha(ff)==q['sha256']:
+    catalog[q['freesound_id']]=dict(q,file=str(ff))
+ y=np.zeros((L,2),'f');cues=[];used={}
+ def voice(label,k,at,a,b,pivot,peak,pan,rate=1.,fi=.025,fo=.156,room=.18,part='主'):
+  rec=catalog[k];p=Path('sound/audition')/(str(k)+'.wav')
+  if not p.is_file():
+   subprocess.run(['ffmpeg','-v','error','-i',rec['file'],'-ar',str(S),'-ac','2','-c:a','pcm_s24le',str(p)],check=True)
+  used[k]=dict(rec,trim_source=str(p),pcm_sha=sha(p))
+  z=load(p)[s(a):s(b)].copy()
+  z=clean(z,164,8190)
+  z=eq(z,2950,1.,-1.52)
+  if abs(rate-1)>.001:z=signal.resample_poly(z,1000,round(rate*1000),axis=0).astype('f')
+  voiced=round((s(pivot)-s(a))/rate)
+  fade(z,fi,fo)
+  z*=np.sqrt([1-pan,1+pan])
+  z*=db(peak)/(abs(z).max()+1e-9)
+  # An early stereo reflection and a dark short decay glue the separate takes.
+  wet=ripple(z,.591,k,184,5160)
+  wet*=room*z.std()/max(1e-8,float(wet[:len(z)].std()))
+  wet[:len(z)]+=z
+  fade(wet,.012,.26)
+  frm=round(at*F);n=frm*1000-voiced
+  y[n:n+len(wet)]+=wet
+  cues.append(dict(reply=label,take=part,source_id=k,trim=[a,b],rate=rate,pan=pan,room=room,peak=peak,fade=[fi,fo],range_samples=[n,n+len(wet)],peak_s=round((n+np.argmax(abs(wet).max(1)))/S,4),visible_frame=frm,source_pivot=pivot,anchor=voiced,direct_until_s=round((n+len(z))/S,4),start_s=round(n/S,4)))
+ if variant==0:
+  voice('吃点好的 · 期待变成惊叹',264499,6.08,.124,1.55,.531,-10.36,-.06,1.137,.093,.46,.128)
+ else:
+  voice('吃点好的 · 期待变成惊叹',870653,6.31,.231,1.87,.80,-12.26,-.065,1.143,.17,.81,.133)
+ voice('还要学这么多 · 轻声反问',150505,34.747,.210,.88,.457,-13.12,.154,1.052,.036,.117,.19)
+ voice('还要学这么多 · 轻声反问',166129,34.806,.50,1.263,.827,-18.19,-.232,1.008,.1,.163,.269,'后排')
+ voice('怪吓人的 · 轻笑',581528,93.30,.074,1.221,.52,-17.73,-.16,1.027,.156,.506,.11)
+ voice('收购公司 · 笑出来',383207,109.78,7.537,9.125,8.088,-14.66,.107,1.061,.098,.63,.108)
+ voice('银扣跑到另一边 · 发现错误',106237,193.71,3.664,4.993,4.354,-14.91,-.056,1.037,.046,.262,.138)
+ if write:save('mix/观众反应.json',dict(rate=S,track='06-观众反应',notes='全部为后期使用的录音，原声与复用许可按各条 assets 核对。',events=cues,assets=used))
+ return y
+if __name__=='__main__':
+ q=reactions()
+ for i in read('mix/观众反应.json')['events']:print(i['reply'],i['peak_s'],i['direct_until_s'])
+ dump('review/观众试配.wav',np.vstack([q[s(a):s(b)] for a,b in [(5.59,7.63),(34.28,35.56),(92.76,94.42),(109.3,111.29),(192.81,195.3)]]),'PCM_24')

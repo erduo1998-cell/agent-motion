@@ -1,0 +1,38 @@
+"""从 139 个中英文字幕区间各取一帧，在相同画幅核对压缩前后上下两行的结构。"""
+from sheets import *
+import json,cv2,numpy as np
+T=json.loads((R.parent/'v5/edit/双语提示点.json').read_text())
+frames=[(d['start']+d['end'])//2 for d in T]
+def stream(path):
+ filt="select='"+'+'.join('('+'+'.join('eq(n,%d)'%v for v in frames[j:j+18])+')' for j in range(0,len(frames),18))+"',crop=3840:384:0:2496,extractplanes=y,scale=1920:192:flags=area+accurate_rnd"
+ p=sp.Popen(['ffmpeg','-v','error','-nostdin','-xerror','-threads','5','-i',str(path),'-map','0:v:0','-an','-filter_threads','2','-vf',filt,'-fps_mode','passthrough','-threads','2','-f','rawvideo','-'],stdout=sp.PIPE)
+ for f in frames:
+  yield f,np.frombuffer(p.stdout.read(1920*192),np.uint8).reshape(192,1920)
+ p.stdout.close()
+ assert p.wait()==0
+def fetch():
+ assert len(frames)==139
+ np.save(R/'build/ink.npy',np.stack([z for _,z in stream(OLD)])); print('已对齐',len(frames),'条')
+def quality(path):
+ cv2.setNumThreads(2)
+ pairs=np.load(R/'build/ink.npy',mmap_mode='r');rows=[]
+ for j,(f,z) in enumerate(stream(path)):
+  rec=[]
+  for top,bot in [(27,109),(109,163)]:
+   x=pairs[j,top:bot,:].astype('f')
+   y=z[top:bot,:].astype('f')
+   av=np.clip(((x-y)**2).mean(),1e-4,None)
+   psnr=10*np.log10(219**2/av)
+   def high(d):return d-cv2.GaussianBlur(d,(7,7),1.45)
+   a,b=map(high,[x,y]);ix=np.abs(a)>17
+   norm=np.sqrt((a[ix]**2).sum()*(b[ix]**2).sum())
+   score=(a[ix]*b[ix]).sum()/max(.001,norm)
+   rec.append([round(float(psnr),3),int(ix.sum()),round(float(score),6)])
+  rows.append([f,*rec])
+ assert len(rows)==len(T)
+ (R/'review/字幕逐条对照.json').write_text(json.dumps(rows))
+ for n in (1,2):
+  v=np.array([q[n] for q in rows]);print('行',n,'min',v.min(axis=0),'median',np.median(v,0),'low',sorted(rows,key=lambda r:r[n][2])[:4])
+if __name__=='__main__':
+ if 'ref' in sys.argv:fetch()
+ else:quality(TEMP)

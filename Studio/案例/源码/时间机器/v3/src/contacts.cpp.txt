@@ -1,0 +1,175 @@
+// Offline probes. Units are set metres. Ellipsoids are sampling proxies for
+// the rounded toys. Props and seams intentionally in contact are logged apart.
+#define FILM_CHECK
+#include "engine.h"
+#include "scenes.h"
+struct Probe {M pose; float measure;};
+std::map<string,vector<Probe>> at;
+void witness(const char* key,M m,float val){at[key].push_back({m,val});}
+int scene=0;
+struct Results{
+ float low=1.e6,high=-1.e6;int imin=-1,imax=-1,first=-1,last=-1,count=0;
+};
+std::map<std::pair<int,string>,Results> checks;
+void sample(string label,float number){
+ Results &r=checks[{scene,label}];
+ if(number<r.low){r.low=number;r.imin=frameIndex;}
+ if(number>r.high){r.high=number;r.imax=frameIndex;}
+ if(r.first<0)r.first=frameIndex;
+ r.last=frameIndex;r.count++;
+}
+V dim(const Draw& o){return v(o.x.w,o.y.w,o.z.w);}
+V origin(M m){return m.columns[3].xyz;}
+vector<V> surface;
+float localDistance(V local,V half){
+ V d=simd_abs(local)-half;
+ return length(simd_max(d,O))+min(simd_reduce_max(d),0.f);
+}
+float boxGap(M m,V p){
+ V d=pt(simd_inverse(m),p),dims=v(length(m.columns[0].xyz),length(m.columns[1].xyz),length(m.columns[2].xyz));
+ return localDistance(d*dims,dims*.5f);
+}
+void room(){
+ // Camera physically inside a solid? Exclude text, lighting and background
+ // geometry. The test uses the unrounded container, so tags need review.
+ for(int type:{midID,boxID,roundID,headID,bodiceID,bagID,limbID}){
+  bool box=(type==midID||type==boxID||type==roundID);
+  for(auto& o:shapes[type].instances){
+   V d=dim(o);
+   if(length(origin(o.model)-C.eye)>length(d)+C.near)continue;
+   float gap=box?boxGap(o.model,C.eye):(length(pt(simd_inverse(o.model),C.eye))-1)*simd_reduce_min(d);
+   if(gap<.01)sample("lens_inside_solid",gap);
+  }
+ }
+ // Top of desks, benches and table tennis table. Check the hands, elbows,
+ // forearms, legs, backpacks, head and body using 102 samples on the skin.
+ if(shapes[headID].instances.empty())return;
+ for(auto& desk:shapes[roundID].instances){
+  V center=origin(desk.model),ext=dim(desk);
+  if(center.y<.66||center.y>.762||ext.y<.039||ext.y>.097||ext.x<.62||ext.z<.455)continue;
+  M inv=simd_inverse(desk.model);
+  for(int type:{headID,limbID,bodiceID,faceID,bagID,pantsID,loaferID}){
+   for(auto &skin:shapes[type].instances){
+    float reach=simd_reduce_max(dim(skin));
+    if(reach<.046)continue;
+    if(boxGap(desk.model,origin(skin.model))>reach+.012)continue;
+    M shape=inv*skin.model;
+    float gap=100;
+    for(auto p:surface)gap=min(gap,localDistance(pt(shape,p)*ext,ext*.5f));
+    string key=type==headID?"head":type==limbID?"sleeve":type==bodiceID?"coat":type==faceID?"hand":type==bagID?"bag":type==pantsID?"legs":"shoe";
+    sample("desk_to_"+key,gap);
+   }
+  }
+ }
+}
+void silhouettes(){
+ auto& heads=shapes[headID].instances;
+ for(int i=0;i<heads.size();i++){
+  M h=heads[i].model;
+  if(simd_reduce_max(dim(heads[i]))<.16)continue;
+  M inv=simd_inverse(h);
+  float scale=simd_reduce_min(dim(heads[i]));
+  for(int j=i+1;j<heads.size();j++){
+   float gap=10;
+   M rel=inv*heads[j].model;
+   for(V u:surface)gap=min(gap,(length(pt(rel,u))-1)*scale);
+   sample("head_to_head",gap);
+  }
+  for(auto &a:shapes[limbID].instances){
+   if(length(origin(a.model)-origin(h))>1.24)continue;
+   M rel=inv*a.model;float gap=10;
+   for(V u:surface)gap=min(gap,(length(pt(rel,u))-1)*scale);
+   sample("face_to_sleeve",gap);
+  }
+  for(auto &b:at["bat"]){
+   float gap=10;
+   M rel=inv*b.pose;
+   for(int j=0;j<64;j++)for(int side:{-1,1}){
+    float a=j*tau/64;
+    gap=min(gap,(length(pt(rel,v(.081*cosf(a),.135+.09194*sinf(a),.0084*side)))-1)*scale);
+   }
+   sample("head_to_bat",gap);
+  }
+  for(auto &d:at["food"])sample("food_to_face",(length(pt(inv,origin(d.pose)))-1)*scale-.029f);
+  for(auto &d:at["brush"])sample("brush_tip_to_face",(length(pt(inv,origin(d.pose)))-1)*scale-.008f);
+ }
+}
+void props(){
+ for(auto &b:at["clasp"]){
+  float gap=10;
+  for(auto &other:at["bat"]){
+   gap=min(gap,length(origin(b.pose)-origin(other.pose))+length(pt(b.pose,Y*b.measure*.14)-pt(other.pose,Y*.14)));
+  }
+  sample("shaft_pose_error",gap);
+ }
+ for(auto &b:at["ball"]){
+  V p=origin(b.pose);float time=b.measure;
+  if(abs(p.x)<1.36)sample("ball_to_table",p.y-.76f-.027f);
+  if(abs(p.x)<.04)sample("ball_over_net",p.y-.9245f-.027f);
+  if(at["bat"].size()!=2)std::abort();
+  int hit=roundf(time/Beat);
+  auto &bat=at["bat"][hit%2!=0];
+  V local=pt(simd_inverse(bat.pose),p);
+  if(length((local-Y*.135).xy)<.081f){
+   float gap=(local.z-.0084f)*1.195f-.027f;
+   sample("ball_to_face_of_bat",gap);
+  }
+  if(abs(time-hit*Beat)<.00839&&scene!=72)sample("nearest_impact_frame_error_s",abs(time-hit*Beat));
+ }
+ if(!at["sameHoodie"].empty()){
+  sample("school_uniform",at["sameHoodie"][0].measure);
+  M spare=at["bat"].at(1).pose;
+  auto edge=at["bladeHand"].at(0);
+  float hand=at["takingHand"].empty()?0:at["takingHand"][0].measure;
+  sample("black_bat_support",max(edge.measure,hand));
+  if(edge.measure>.996f){
+   V atRim=pt(simd_inverse(spare),origin(edge.pose))-Y*.135f;
+   sample("rim_grip_radial_error",(length(v(atRim.x,atRim.y/1.135,0))-.081f)*1.482);
+  }
+  if(hand>=.9999){
+   M receiver=at["takingHand"].at(0).pose;
+   sample("black_bat_handle_error",length(origin(receiver)-origin(spare)));
+  }
+  if(hand>=.9999&&edge.measure>.9999)sample("two_hands_closed",1);
+  if(hand>=.9999)sample("hand_closed",1);
+ }
+ for(auto &info:at["keygap"]){
+  sample("index_to_cap",info.measure);
+  if(info.measure<.0001)sample("key_contact",1);
+ }
+ for(auto &info:at["brush"]){
+  V q=pt(simd_inverse(at["canvas"][0].pose),origin(info.pose));
+  if(info.measure<.001)sample("brush_tip_to_ink",q.z-.0194f);
+  sample("brush_tip_to_plane",q.z-.016f);
+ }
+ for(auto &info:at["knuckles"]){
+  float gap=10;
+  M frame=T(1.392-.682,1.183,-1.758)*S(.131,2.366,.22);
+  for(auto &skin:shapes[faceID].instances){
+   if(length(origin(skin.model)-origin(info.pose))>.175)continue;
+   for(V u:surface)gap=min(gap,boxGap(frame,pt(skin.model,u)));
+  }
+  if(gap<1)sample("knuckle_to_jamb",gap);
+ }
+}
+int main(){
+ for(int i=0;i<96;i++){
+  float z=1-(2*i+1.f)/96.f,r=sqrtf(1-z*z);
+  surface.push_back(v(r*cosf(2.39996*i),z,r*sinf(2.39996*i)));
+ }
+ for(float sign:{-1.f,1.f})for(V u:{X,Y,Z})surface.push_back(sign*u);
+ initGeo();initAssets();
+ for(int i=0;i<19039;i++){
+  frameIndex=i;t=storyTime(i);auto q=sequence(t);
+  for(int j=0;j<(q.from==q.to?1:2);j++){
+   scene=j?q.to:q.from;
+   C=Config();for(auto& r:shapes)r.instances.clear();at.clear();
+   prepareScene(scene,t);room();silhouettes();props();
+  }
+ }
+ printf("scene,check,min,max,min_frame,max_frame,first,last,n\n");
+ for(auto &entry:checks){
+  auto key=entry.first;Results r=entry.second;
+  printf("%d,%s,%.7f,%.7f,%d,%d,%d,%d,%d\n",key.first,key.second.c_str(),r.low,r.high,r.imin,r.imax,r.first,r.last,r.count);
+ }
+}

@@ -1,0 +1,59 @@
+from pathlib import Path
+p=Path('src/report_office.h')
+s=p.read_text()
+s=s.replace(' p.friendship=reader||who==-2?1:0;', ' p.friendship=reader||who==-2?1:0;')
+s=s.replace('V pos=v(.202+.175*a,.818+.238*a,.716-.279*a);','V pos=v(.137+.068*a,.823+.265*a,.679-.161*a);')
+s=s.replace('p.set(1,pos+v(.064,.018,-.061),v(.62,-.21,0));','''p.set(1,pos+v(.276-.12*(1-open),.012,-.042),v(.62,-.21,0));p.carry[1]=2;''')
+s=s.replace('  scoreTicket(h,.459);','''  scoreTicket(h,.483);
+  M grip=h*T(.232,.001,.0);
+  ell(grip,v(.035,.002,-.009),v(.055,.068,.059),toySkin(true),softID);
+  ell(grip,v(-.021,.012,.021),v(.034,.036,.017),toySkin(true),smallID);
+  for(int k=0;k<3;k++)ell(grip,v(-.013,.04*(k-1),-.022),v(.028,.023,.013),toySkin(true),smallID);''')
+s=s.replace('p.eyeY=-.642*open;','p.eyeY=-.5*open; p.sway=.04;')
+s=s.replace('2.513+1.51*a-1.246*b-.829*c+.411*back','2.883+1.41*a-1.345*b-.44*c+.254*back').replace('1.18-.083*b+.037*c+.056*back','1.157+.071*b+.052*c+.118*back')
+s=s.replace('p.lean=.109+.064*sin(PI*hand)-.104*up-.213*low;','p.lean=.109+.064*sin(PI*hand)-.145*up-.208*low;')
+s=s.replace('j%2?0x45789b:0xffa850,j==0?1.94:j==1?1.38:.622','j%2?0x2168a7:0xff842c,j==0?2.84:j==1?1.31:.448')
+s=s.replace('v(1.947,.067,.104)','v(1.947,.081,.104)')
+s=s.replace('.108,.049', '.108,.049')
+s=s.replace('j%2?spruce:wood(0x68402b)','j%2?spruce*.34:wood(0x381c1b)')
+s=s.replace('key(v(-2.564,3.987,2.71),v(.522,1.0,.014),0xffd198,1.79,37,4.416,2.61);','key(v(.913,2.711,-1.02),v(.0,1.104,.471),0xffcf86,4.227,31,3.27,1.58);C.cone=.7;')
+s=s.replace('C.ambient=rgb(0x77bbdb)*.267;C.exposure=1.04;C.vignette=.393;C.lower=.61;C.glow=.10;', 'C.ambient=rgb(0x79add3)*.191;C.exposure=.939;C.vignette=.403;C.lower=.71;C.glow=.152;')
+s=s.replace('C.rim=rgb(0xffc783)*3.66;C.rimDir=v(.46,.684,-1);','C.rim=rgb(0xffbf66)*5.52;C.rimDir=v(.46,.415,-1);')
+s=s.replace('-.712,1.36,.738),0xb1eefa,.745,.896','-.428,1.41,.821),0xb4e1ff,1.255,.823')
+s=s.replace('v(2.524,2.226,-.796),0xfdb56c,4.55,2.02','v(.834,1.86,1.032),0xffb163,1.107,1.094')
+s=s.replace('C.haze=rgb(0x353653);C.density=.026;C.beam=.055;', 'C.haze=rgb(0x25243e);C.density=.017;C.beam=.106;')
+s=s.replace('bays(Id,s,false);','if(s>=124)bays(Id,s,false);')
+s=s.replace('  V eye=mix(v(.974,4.747,4.33),v(.189,1.822,2.289),b)+v(-.537*c,-.35*c,.685*a);','  V eye=mix(v(.974,4.747,4.33),v(.189,1.822,2.43),b)+v(-.628*c,-.353*c,.749*a);')
+s=s.replace('setup(aim,eye,s);','''setup(aim,eye,s);
+  // Now use the model's own frame to follow the actor.
+  M m=model();
+  C.eye=pt(m,eye);C.target=pt(m,aim);C.cameraUp=Z;
+  C.keyP=pt(m,C.keyP);C.keyAt=pt(m,C.keyAt);C.width*=.254f;
+  C.rimDir=norm(vec(m,C.rimDir));
+  for(int j:{0,1}){C.lp[j]=pt(m,C.lp[j]);C.lr[j]*=.254f;}
+  C.near=.006;C.density/=.254f; C.place=0.;C.focus=0; C.beam=.057;''')
+s=s.replace('  C.bulb(0,v(1.79,1.573,.939),0x87dafa,.83,.966);','''  C.bulb(0,v(-.454+2.084*b,1.481,.807),0x9bddff,1.516,.88);
+  C.bulb(1,v(.834+2.08*b,1.79,1.05),0xffb072,1.136,1.08);''')
+s=s.replace('C.keyAt.x+=1.33*b;C.keyP.x+=2.74*b;', 'C.keyAt.x+=2.19*b;C.keyP.x+=2.09*b; C.blur=.011;')
+p.write_text(s)
+p=Path('src/report.h');s=p.read_text().replace('if(s>=118.50&&s<123.79 ||s>=131.085)','if(s>=131.085)').replace(' float u=e5(117.836,118.674,s);',' float u=e5(117.818,118.57,s);')
+s=s.replace(' if(s>=107.9)popOffice(s);',''' if(s>=107.9)popOffice(s);
+ float peek=e(108.63,109.37,s)*(1-e(110.658,111.751,s));
+ if(peek>.001){
+  C.bulb(0,v(.842,-2.375,.697),0xffc774,2.126*peek,1.126);
+  C.bulb(1,v(-.438,-2.31,.402),0x9bd6ff,1.143*peek,.734);C.place*=1-peek;
+ }
+ if(s>=117.81){
+  Config old=C;office(s);
+  if(s<118.60){
+    C.eye=mix(old.eye,C.eye,u);C.target=mix(old.target,C.target,u);C.cameraUp=norm(mix(Y,Z,u));C.roll=old.roll*(1-u);
+    C.focus=0;C.blur=mix(.007f,.021f,u);
+    C.key=mix(old.key,C.key,u);C.keyP=mix(old.keyP,C.keyP,u);C.keyAt=mix(old.keyAt,C.keyAt,u);
+    C.width=mix(old.width,C.width,u);C.angle=mix(old.angle,C.angle,u);C.rim=mix(old.rim,C.rim,u);
+    C.place=old.place*(1-u);C.ambient=mix(old.ambient,C.ambient,u);
+    for(int i:{0,1}){
+     C.lc[i]=mix(old.lc[i],C.lc[i],u);C.lp[i]=mix(old.lp[i],C.lp[i],u);C.lr[i]=mix(old.lr[i],C.lr[i],u);
+    }
+  }
+ }''')
+p.write_text(s)

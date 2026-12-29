@@ -1,0 +1,19 @@
+from director.stage import *
+from shots.cycle.scene import render
+from subs.overlay import apply
+k=Kit()
+p=Plates(k)
+out=ROOT/'reviews/cycle'
+fs=[16261,16265,16269,16275,16363,16366,16369,16372,16375,16378,16649,16653,16655,16657,16661,16664,16667,16670,16675]
+r=cv2.VideoCapture(str(ROOT/'stage/native/cycle.mkv'))
+print('fps', r.get(cv2.CAP_PROP_FPS), 'count', r.get(cv2.CAP_PROP_FRAME_COUNT))
+for f in range(16206,16676):
+ ok,im=r.read()
+ assert ok,(f,r.get(cv2.CAP_PROP_POS_FRAMES))
+ if f in fs:
+  expect=render(k,f,p(f) if f<16560 else None)
+  box=(100,105,310,374) if f<16560 else (86,48,878,121)
+  area=np.s_[box[1]:box[3],box[0]:box[2]]
+  a=np.array(expect)[area].astype('int16'); b=im[:,:,::-1][area].astype('int16')
+  print(f,np.mean(abs(a-b)).round(3),np.max(abs(a-b)))
+r.release();p.close()

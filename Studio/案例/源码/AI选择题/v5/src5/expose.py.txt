@@ -1,0 +1,51 @@
+"""同一 Blu-ray 色域和时间基，把片头、微信、胶片三处变动直接写到有字轨道。"""
+from film5 import *
+from card import Caption
+from assemble import probe,frames,sha,meta
+import subprocess as sp,hashlib
+def config(file):
+    v=probe(file,'stream=codec_name,profile,width,height,sample_aspect_ratio,time_base,level,pix_fmt,color_space,extradata',['-select_streams','v:0','-show_data'])['streams'][0]
+    return v
+def partpath(start):return Path('render')/f'F{start:05d}.mp4'
+def print_section(p,caption,sec,mb,force=False):
+    a,b,first,last,name=sec
+    dest=partpath(first);tmp=dest.with_suffix('.work.mp4')
+    if dest.exists() and not force:
+        frames(dest,last-first);print('已核',name,flush=True);return
+    vf='scale=in_range=full:out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p,setsar=1'
+    cmd=['ffmpeg','-hide_banner','-loglevel','error','-nostdin','-y','-f','rawvideo','-pixel_format','rgba','-video_size',f'{p.w}x{p.h}','-framerate','60','-i','pipe:0','-vf',vf,'-an','-c:v','libx264','-pix_fmt','yuv420p','-preset','veryfast','-crf','12','-g','120','-keyint_min','15','-threads','10','-x264-params','aq-mode=3:aq-strength=0.80:deblock=-1,-1','-fps_mode','passthrough',*meta(),str(tmp)]
+    process=sp.Popen(cmd,stdin=sp.PIPE)
+    tm=time.monotonic();prev=None;data=[]
+    print('开始',name,first,last,flush=True)
+    try:
+        for f in range(first,last):
+            pixels=draw(p,f,mb)
+            caption.burn(pixels,f)
+            mini=pixels[::16,::16,:3].astype('f')
+            delta=0 if prev is None else float(np.abs(mini-prev).mean())
+            data.append([f,round(delta,4),*np.round(mini.mean((0,1)).astype(float),2).tolist()])
+            prev=mini
+            process.stdin.write(pixels.data)
+            if (f-first+1)%60==0:print(name,f-first+1,'/',last-first,'%.2f fps'%((f-first+1)/(time.monotonic()-tm)),flush=True)
+    finally:
+        process.stdin.close()
+        ret=process.wait()
+    assert ret==0
+    frames(tmp,last-first)
+    conf=config(tmp)
+    if REF.exists():
+        old=config(REF)
+        if old!=conf:print('SPS/PPS',[(k,old.get(k),v) for k,v in conf.items() if old.get(k)!=v],flush=True)
+    os.replace(tmp,dest)
+    save('review/'+dest.stem+'.json',dict(file=str(dest),fps=F,start=first,end=last,ref=[a,b],sha256=sha(dest),clock='v5',label=name,scene=data))
+    print('完成',name,dest.stat().st_size,round(time.monotonic()-tm,2),flush=True)
+    p.purge()
+if __name__=='__main__':
+    q=argparse.ArgumentParser();q.add_argument('--mb',default=3,type=int)
+    q.add_argument('--parts',type=int,nargs='+',default=[]);q.add_argument('--force',action='store_true')
+    a=q.parse_args()
+    p=Pen(3840,2880);cap=Caption()
+    for row in sections():
+        if not row[4] or (a.parts and row[2] not in a.parts):continue
+        print_section(p,cap,row,a.mb,a.force)
+

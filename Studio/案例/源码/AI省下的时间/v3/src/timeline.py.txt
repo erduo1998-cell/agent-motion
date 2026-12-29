@@ -1,0 +1,148 @@
+"""Relative, frame-accurate VSE edit. Intended for Blender 5.2, factory Video Editing template."""
+import bpy,os,sys,json
+from pathlib import Path
+P=Path(__file__).resolve().parents[1]
+os.chdir(P)
+dst=P/'今天下午干嘛去-v3-剪辑.blend'
+N=11077
+parts=json.loads((P/'edit/镜头.json').read_text())
+anchors=json.loads((P/'plan/events.json').read_text())
+plate=json.loads((P/'captions/对白.json').read_text())
+px,py,pw,ph=plate['tile']
+movex,movey=px+pw/2-1920,1440-py-ph/2
+mixer=json.loads((P/'mix/分轨与响度.json').read_text())
+sound=[(o['path'],name) for o,name in zip(mixer['stems'],['旁白','提问','回答','配乐与提问提示','拟音','环境'])]+[(mixer['master'],'总混 · 只开这一轨')]
+grades=[(5643,8360),(8827,10013)]
+sections=['开场','摄影','午后','成绩单','十一点']
+scene_changes=[9,12,16,22]
+def build():
+ s=bpy.context.scene
+ s.name='今天下午干嘛去？  |  第三版'
+ s.frame_start=1;s.frame_end=N;s.frame_step=1;s.sync_mode='AUDIO_SYNC'
+ r=s.render;r.resolution_x=3840;r.resolution_y=2880;r.resolution_percentage=100
+ r.fps=60;r.fps_base=1;r.pixel_aspect_x=r.pixel_aspect_y=1.
+ r.use_sequencer=True
+ if hasattr(r,'use_compositing'):r.use_compositing=False
+ r.filepath='//review/时间线复查-'
+ s.view_settings.view_transform='Standard';s.view_settings.look='None';s.view_settings.exposure=0;s.view_settings.gamma=1
+ s.sequencer_colorspace_settings.name='sRGB'
+ try:r.image_settings.media_type='VIDEO'
+ except:pass
+ r.image_settings.file_format='FFMPEG'
+ ff=r.ffmpeg;ff.format='MPEG4';ff.codec='H264';ff.constant_rate_factor='PERC_LOSSLESS';ff.audio_codec='AAC';ff.audio_bitrate=320;ff.audio_mixrate=48000;ff.audio_channels='STEREO'
+ if s.sequence_editor:s.sequence_editor_clear()
+ se=s.sequence_editor_create()
+ for entry in parts:
+  fn=entry['path'];i=entry['index'];start=entry['start']+1;end=entry['end']+1
+  part=sum(i>=n for n in scene_changes)
+  if i%5==0:print('adding',i,fn,flush=True)
+  st=se.strips.new_movie(f"{i+1:02}　{entry['title']}",str(P/fn),8,start)
+  assert st.left_handle==start and st.right_handle==end,(fn,st.left_handle,st.right_handle,start,end)
+  st.blend_type='REPLACE';st.select=False;st.mute=False
+  st.color_tag='COLOR_0'+str([2,3,5,7,4][part]);st.filepath='//'+fn
+  s.timeline_markers.new(st.name,frame=start)
+ for a,b in grades:
+  im=se.strips.new_image('柔光下沿',str(P/'art/下沿.png'),9,a+1)
+  im.directory='//art/';im.right_handle=b+1
+  im.transform.scale_x=im.transform.scale_y=1.;im.transform.offset_y=-1116.
+  im.blend_type='ALPHA_OVER';im.select=False;im.mute=False;im.color_tag='COLOR_08'
+  if hasattr(im,'alpha_mode'):im.alpha_mode='STRAIGHT'
+ cap='captions/narrator-strip.mov'
+ ink=se.strips.new_movie('中英旁白　·　91 句',str(P/cap),10,1)
+ ink.filepath='//'+cap
+ ink.transform.scale_x=ink.transform.scale_y=1.;ink.transform.offset_y=-1248.
+ ink.blend_type='ALPHA_OVER';ink.select=False;ink.mute=False;ink.color_tag='COLOR_03'
+ if hasattr(ink,'alpha_mode'):ink.alpha_mode='STRAIGHT'
+ moving=se.strips.new_movie('客厅　·　两问两答逐字',str(P/plate['path']),11,plate['start']+1)
+ moving.filepath='//'+plate['path']
+ moving.transform.scale_x=moving.transform.scale_y=1.
+ moving.transform.offset_x=movex;moving.transform.offset_y=movey
+ moving.blend_type='ALPHA_OVER';moving.select=False;moving.mute=False;moving.color_tag='COLOR_04'
+ if hasattr(moving,'alpha_mode'):moving.alpha_mode='STRAIGHT'
+ for q in plate['cues']:
+  for row in q['rows']:
+   s.timeline_markers.new('对白　'+row['text'],frame=1+row['onsets'][0])
+ print('strips loaded',flush=True)
+ try:bpy.context.preferences.edit.keyframe_new_interpolation_type='LINEAR'
+ except:pass
+ end=se.strips.new_effect('空房间　·　淡出',type='COLOR',channel=12,frame_start=11027,length=51)
+ end.color=(0.,0.,0.);end.select=False;end.blend_type='ALPHA_OVER'
+ for f in [11027,11077]:
+  end.blend_alpha=(f-11027)/50.;end.keyframe_insert(data_path='blend_alpha',frame=f)
+ for ch,(fn,name) in enumerate(sound,1):
+  o=se.strips.new_sound(name,str(P/fn),ch,1)
+  o.sound.filepath='//'+fn;o.select=False;o.volume=1.;o.mute=ch!=7
+  o.color_tag='COLOR_0'+str([5,4,7,2,3,6,1][ch-1])
+  if hasattr(o,'show_waveform'):o.show_waveform=True
+  assert o.right_handle==N+1,(name,o.right_handle)
+ print('assembled audio',flush=True)
+ for ch,name in enumerate([row[1] for row in sound]+['镜头','下沿','中英旁白','人物对白','淡出'],1):
+  if ch<len(se.channels):se.channels[ch].name=name
+ for key,fr,name in [('typing1',0,'第一键'),('tiles',7,'八小时'),('free',0,'有了六小时'),('bell1',0,'第一个问题'),('bell2',0,'第二个问题'),('pay',1,'¥80,000'),('hours',1,'六格空出'),('film',2,'拍摄'),('puddle',0,'溅水镜头'),('light',0,'关灯'),('light',2,'单灯远景'),('receipt',0,'投到相片'),('punct',0,'标点连奏'),('stack',0,'工作一'),('stack',1,'工作二'),('stack',2,'工作三'),('retract',0,'收幕'),('stamp1',1,'第一人'),('hold',1,'停住'),('goal',1,'翻开'),('clock',-2,'十一点'),('shut',1,'合盖'),('stamp2',1,'第二人'),('lunch',1,'碗筷')]:
+  s.timeline_markers.new('◆ '+name,frame=1+round(anchors[key][fr]*60))
+ txt=bpy.data.texts.new('本片返修说明')
+ txt.write('''今天下午干嘛去？　第三版　3840 × 2880　60p　03:04.617
+片中对白和旁白同为原录音的 1.18 倍。第 1 帧对应 0 秒。当前只听 7 轨总混。重做混音时先静音第 7 轨，再打开 1 至 6 轨。
+画面共 30 段。镜头内动作在 src/ 里的 Python 与 Metal 场景，时间表在 plan/events.json，源音映射在 edit/时间映射.json。
+旁白中英字幕在第 10 轨。人物对白用第 11 轨的 4 句中文逐字，起音和停连见 captions/对白.json。客厅留出房间声，反问时灯暗并拉远。第 9 轨控制亮镜头下沿柔光，第 12 轨控制片尾渐黑。
+本版由 src/conform.py 局部重合成并换入新配乐。重新输出全部画面可用 src/assemble.py。Blender 供剪辑返修，调色与透明边缘以交付为准。
+工程所用的镜头、字幕、总混、分轨均在同一项目目录。移动项目请连本版目录一起移动。''')
+ s.frame_set(25)
+ for screen in bpy.data.screens:
+  for area in screen.areas:
+   if area.type=='SEQUENCE_EDITOR':
+    sp=area.spaces.active
+    if hasattr(sp,'proxy_render_size'):
+     try:sp.proxy_render_size='PROXY_25'
+     except:pass
+ scratch=P/'tmp/edit-v3-ready.blend'
+ bpy.ops.wm.save_as_mainfile(filepath=str(scratch),compress=True,relative_remap=False)
+ os.replace(scratch,dst)
+def verify():
+ bpy.ops.wm.open_mainfile(filepath=str(dst),load_ui=False,use_scripts=False)
+ s=bpy.context.scene;se=s.sequence_editor
+ rs=s.render
+ assert (s.frame_start,s.frame_end,rs.resolution_x,rs.resolution_y,rs.fps,rs.fps_base)==(1,N,3840,2880,60,1.)
+ clips=sorted((z for z in se.strips if z.channel==8),key=lambda z:z.left_handle)
+ assert len(clips)==30
+ for item,o in zip(parts,clips):
+  p=Path(bpy.path.abspath(o.filepath))
+  assert p.is_file() and p.resolve()==(P/item['path']).resolve() and o.filepath.startswith('//')
+  assert (o.left_handle,o.right_handle,o.mute)==(item['start']+1,item['end']+1,False)
+  assert (o.elements[0].orig_width,o.elements[0].orig_height)==(3840,2880)
+ sounds=sorted((o for o in se.strips if o.type=='SOUND'),key=lambda o:o.channel)
+ assert len(sounds)==7
+ for (fn,nm),o in zip(sound,sounds):
+  assert o.left_handle==1 and o.right_handle==N+1 and o.mute==(o.channel!=7)
+  assert o.sound.filepath.startswith('//') and Path(bpy.path.abspath(o.sound.filepath)).resolve()==(P/fn).resolve()
+  assert (P/fn).is_file()
+ alpha=[o for o in se.strips if o.channel==10][0]
+ assert alpha.left_handle==1 and alpha.right_handle==11078 and alpha.transform.offset_y==-1248. and not alpha.mute
+ assert (alpha.elements[0].orig_width,alpha.elements[0].orig_height)==(3840,384)
+ assert Path(bpy.path.abspath(alpha.filepath)).is_file()
+ moving=next(o for o in se.strips if o.channel==11)
+ assert moving.left_handle==plate['start']+1 and moving.right_handle==plate['end']+1 and not moving.mute
+ assert moving.blend_type=='ALPHA_OVER' and moving.transform.offset_x==movex and moving.transform.offset_y==movey
+ assert (moving.elements[0].orig_width,moving.elements[0].orig_height)==(pw,ph)
+ assert moving.filepath=='//'+plate['path'] and Path(bpy.path.abspath(moving.filepath)).is_file()
+ assert any(o.channel==12 and o.left_handle==11027 and o.right_handle==11078 and not o.mute for o in se.strips)
+ vign=sorted([o for o in se.strips if o.channel==9],key=lambda o:o.left_handle)
+ assert len(vign)==2
+ for (a,b),o in zip(grades,vign):
+  assert o.left_handle==a+1 and o.right_handle==b+1 and o.transform.offset_y==-1116.
+  assert Path(bpy.path.abspath(o.directory),o.elements[0].filename).is_file()
+ proof=dict(version=bpy.app.version_string,reopened=True,video=len(clips),subtitles=alpha.name,center_dialogue=moving.name,position=[px,py,pw,ph],dialogue_frames=[moving.left_handle-1,moving.right_handle-1],channels=len(se.channels)-1,sound=len(sounds),active_audio=[o.name for o in sounds if not o.mute],frames=N,marks=len(s.timeline_markers),relative=True,workspace=getattr(bpy.context.workspace,'name','Video Editing'))
+ (P/'review/工程检查.json').write_text(json.dumps(proof,indent=2,ensure_ascii=False))
+ print(proof)
+if '--verify' not in sys.argv:build()
+verify()
+
+if '--visual' in sys.argv:
+ s=bpy.context.scene
+ try:s.render.image_settings.media_type='IMAGE'
+ except:pass
+ s.render.image_settings.file_format='PNG';s.render.resolution_percentage=25
+ for n in (24,5145,5159,5262,5318,5407,5445,5508,6842,10748):
+  s.frame_set(n+1)
+  s.render.filepath=str(P/f'review/时间线-{n}.png')
+  bpy.ops.render.render(write_still=True)

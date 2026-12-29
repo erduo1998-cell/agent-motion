@@ -1,0 +1,42 @@
+"""标题镜头，与开头共用眼睛、光屑、字模和光标。仅留作封面，不接进正片。"""
+from design import *
+import subprocess as sp,sys
+def draw_id(p,f,variant=0):
+ t=f/60;p.begin(t);p.f=f;p.ft=t;p.grain=.69
+ u=ease(t,.05,1.23)
+ still(p,4,800,570,1910,1280,0,1,zoom=1+.06*(1-u),pan=(.68,.45),lod=-.16)
+ dust(p,44,.72,36,715,493,1420,960,7,-25,GOLD)
+ p.glow(215,1157,1130,563,'#001911',.75)
+ with p.group(96+17*(1-u),802+30*(1-u)):
+  r=sm(t,.0,.68);w=1.0
+  if variant==0:
+   p.txt('让 AI 给你出',7,0,89,MILK,'sbk',a=r,align='l',track=.03)
+   lockup(p,'选择题',340,183,206,sm(t,.3,1.46),c=GOLD,accent=MILK,tracking=1.116,amp=49)
+   spot=sm(t,1.12,1.46)
+   p.glow(710,183,73,142,AMBER,.35*spot)
+   p.box(710,183,9,170,GOLD,5,spot)
+  else:
+   p.txt('让 AI 给你出',8,0,86,MILK,'nbk',a=r,align='l',track=.05)
+   lockup(p,'选择题',350,179,218,sm(t,.3,1.46),c=MILK,accent=GOLD,tracking=1.123,amp=49)
+   drawpath(p,[(29,314),(199,267),(508,328),(690,275)],sm(t,1.07,1.54),7.6,GOLD)
+   drawpath(p,[(187,314),(260,313),(381,324),(520,304)],sm(t,1.29,1.70),3.7,GOLD)
+ return p.flush()
+def emit():
+ variant=0 if '--cream' not in sys.argv else 1
+ demo='--proof' in sys.argv
+ w=960 if demo else 3840
+ p=Pen(w,w*3//4)
+ if demo:
+  for i in range(2):
+   im=draw_id(p,102,i)
+   sp.run(['ffmpeg','-v','error','-y','-f','rawvideo','-video_size',f'{p.w}x{p.h}','-pix_fmt','rgba','-i','-','-frames:v','1','review/封面字稿%d.png'%i],input=im.tobytes(),check=True)
+  return
+ args=['ffmpeg','-v','error','-y','-f','rawvideo','-video_size',f'{p.w}x{p.h}','-pix_fmt','rgba','-r','60','-i','-','-vf','scale=in_range=full:out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p','-c:v','libx264','-color_primaries','bt709','-colorspace','bt709','-color_trc','bt709','-threads','9','-preset','veryfast','-crf','11','-an','-movflags','+faststart','art/片名字标.mp4']
+ proc=sp.Popen(args,stdin=sp.PIPE)
+ for i in range(150):
+  buf=draw_id(p,i,variant)
+  proc.stdin.write(buf.data)
+ proc.stdin.close()
+ assert proc.wait()==0
+ sp.run(['ffmpeg','-v','error','-ss','1.800','-i','art/片名字标.mp4','-frames:v','1','-q:v','1','-vf','scale=in_color_matrix=bt709:out_color_matrix=bt601:in_range=tv:out_range=full:flags=lanczos,format=yuvj444p','-y','delivery/封面-让AI给你出选择题.jpg'],check=True)
+if __name__=='__main__':emit()

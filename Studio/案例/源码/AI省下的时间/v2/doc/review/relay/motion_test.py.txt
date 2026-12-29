@@ -1,0 +1,32 @@
+import numpy as np,subprocess as sp
+from PIL import Image,ImageDraw
+import sys
+from pathlib import Path
+def validate(src='review/relay/movement.mov'):
+ W,H=384,288
+ args=['ffmpeg','-v','error','-threads','3','-i',src,'-vf',f'scale={W}:{H}:flags=lanczos:in_color_matrix=bt709:out_range=full,format=rgb24','-pix_fmt','rgb24','-f','rawvideo','-']
+ changes=[]
+ prev=None
+ show=set([77,90,94,97,99,100,101,104,108,113,120,159,182,186,189,192,195,197,199,200,201,203,205,208,212,217,224,240,258,268,275,279,280,284,286,290,295,299,300,301,302,303,307,311,314,315,316,318,322,324,326,331,335,340,355,380,390,395,400,405,410,415,417,426,433,444,465,485,500,505,506,507,508,509,510,511,512,513,517,520,530,720,730,779])
+ c=Image.new("RGB",(W*5,H*((len(show)+4)//5)))
+ j=0
+ with sp.Popen(args,stdout=sp.PIPE) as p:
+  for f in range(780):
+   a=np.frombuffer(p.stdout.read(W*H*3),np.uint8).reshape(H,W,3)
+   if f in show:
+    im=Image.fromarray(a)
+    ImageDraw.Draw(im).text((5,H-15),str(f),fill='white')
+    c.paste(im,(W*(j%5),H*(j//5)));j+=1
+   if prev is None:prev=a
+   changes.append((f,float(np.mean(np.abs(np.float32(a)-prev))),float(a.mean()),np.float32(a[:H//2]).mean()))
+   prev=a
+  if p.wait()!=0: raise RuntimeError
+ prefix=str(Path(src).with_suffix(''))
+ c.save(prefix+'-cuts.jpg',quality=95)
+ np.savetxt(prefix+'-cuts.csv',changes,fmt='%.3f')
+ for start,end in [(0,77),(78,117),(118,176),(177,225),(226,267),(268,300),(301,340),(341,399),(400,450),(451,779)]:
+  print(start,end,[(f,round(d,2)) for f,d,a,b in sorted(changes[start:end+1],key=lambda k:-k[1])[:5]])
+ for start,end in [(93,107),(195,206),(294,305),(401,418),(498,519)]:
+  print(start,end,[(f,round(d,2),round(a,1)) for f,d,a,m,b in [(*c[:3],None,c[-1]) for c in changes[start:end+1]]])
+if __name__=='__main__':validate(*sys.argv[1:])
+

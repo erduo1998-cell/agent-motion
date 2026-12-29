@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Technical checks on the actual MP4. No automatic aesthetic verdict."""
+import sys,datetime,hashlib,json,re,subprocess,os
+from pathlib import Path
+import soundfile as sf, numpy as np
+from finish import MP4,SRT,MASTER,N,FPS,BASE,ROOT,REVIEW,probe,sha,CUTINDEX,CUTS
+from pen import FILM,sm,ease,swell
+from timebase import T,M,film_sample
+from mixdown import GAPS,L,S
+def write(q,d):Path(q).write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
+def ff(*a):
+ return subprocess.check_output(['ffmpeg','-nostdin','-hide_banner','-v','error','-xerror',*map(str,a)])
+def lufs(p):
+ r=subprocess.run(['ffmpeg','-nostdin','-hide_banner','-nostats','-v','info','-i',str(p),'-vn','-af','ebur128=peak=true:framelog=verbose','-f','null','-'],stderr=subprocess.PIPE,check=True,text=True).stderr.split('Summary:')[-1]
+ return {k:float(re.search(field+r':\s+([\-\d.]+)',r).group(1)) for k,field in [('LUFS-I','I'),('LRA','LRA'),('dBTP','Peak')]}
+def checkText():
+ ts=lambda x:sum(i*j for i,j in zip(map(int,re.split('[:,]',x)),[3600000,60000,1000,1]))
+ p=(BASE/'剪辑参考.srt')
+ assert sha(p)==sha(SRT)
+ cues=[]
+ for bl in SRT.read_text().strip().split('\n\n'):
+  i,time,w=bl.split('\n',2)
+  a,b=map(ts,time.split(' --> '))
+  assert int(i)==len(cues)+1 and w and a<b and (not cues or cues[-1][1]<=a)
+  cues.append([a,b])
+ assert len(cues)==115 and cues[-1][-1]==235636 and cues[6][0]==12600 and cues[18][0]==38290 and cues[84]==[183900,186200] and cues[89]==[191905,193870]
+ assert '这是 SRT 文件和对应的配音文件' in p.read_text() and '按照这个 Skill 的流程' in p.read_text()
+ assert (p.read_text().count('新一批宇航员踏上征程'),p.read_text().count('比以往更远、更险'))==(3,2)
+ return dict(count=len(cues),timebase='ms',first=cues[0][0],last=cues[-1][1],overlap=False,identical_to_source=True,sha256=sha(SRT))
+def checkAudio():
+ from scipy import signal
+ ref,s=sf.read(BASE/'剪辑参考.wav',dtype='float32')
+ bus,_=sf.read(MASTER,dtype='float32')
+ out=np.frombuffer(ff('-i',MP4,'-vn','-map','0:a:0','-f','f32le','-'),np.float32).reshape(-1,2)
+ assert len(ref)==L and s==S and L<=len(out)<L+1024 and np.isfinite(out).all()
+ report=dict(pcm=lufs(MASTER),aac=lufs(MP4),decoded_aac_frames=len(out),trailing_packet_padding=len(out)-L,original_passages=[],checkpoints=[])
+ out=out[:L]
+ for i,j in GAPS:
+  y=ref[i:j]
+  assert abs(bus[i:j]-y[:,None]).max()<1.25e-7
+  q=out[i:j].mean(axis=1)
+  c=np.corrcoef(q,y)[0,1];ratio=np.std(q)/np.std(y)
+  lag=int(signal.correlation_lags(len(y),len(q))[np.argmax(signal.correlate(q,y,method='fft'))])
+  assert abs(ratio-1)<.013 and c>.995 and lag==0
+  report['original_passages'].append(dict(time_in=i/S,time_out=j/S,mix_subtraction_peak=0.,aac_lag_samples=lag,aac_correlation=round(float(c),9),aac_rms_ratio=round(float(ratio),7)))
+ for t in (0,2.91,12.44,18.50,37.73,38.19,60.3,61.4,63.1,74.48,85.12,103.19,119.51,126.43,131.7,141.59,170.71,183.78,185.35,186.1,191.75,192.34,193.61,202.15,221.48,230.72,235.41):
+  i=round(S*t);j=i+round(.52*S)
+  y=bus[i:j].mean(axis=1);q=out[i:j].mean(axis=1)
+  c=np.corrcoef(q,y)[0,1];lag=int(np.argmax(signal.correlate(q,y,method='fft'))-len(y)+1)
+  report['checkpoints'].append(dict(t=t,lag_samples=lag,correlation=round(float(c),7)))
+  assert lag==0 and c>.992
+ assert report['aac']['dBTP']<-1 and -15.9<report['aac']['LUFS-I']<-13
+ report['aac_peak']=float(abs(out).max())
+ tracks=sorted(Path('mix').glob('0?-*.wav'))
+ assert len(tracks)==5
+ summed=np.zeros((L,2),np.float32)
+ for tr in tracks:
+  a,sr=sf.read(tr,dtype='float32');assert sr==48000 and len(a)==L
+  if not tr.name.startswith('02-'):
+   for i,j in GAPS:assert not a[i:j].any()
+  summed+=a[:,None] if a.ndim==1 else a
+ err=float(abs(summed-bus).max())
+ assert err<9e-7
+ report['error_on_recombining_stems']=err
+ stamp=json.load(open('mix/音乐剪辑.json'))
+ assert stamp[4]['output'][0]==37.8 and stamp[4]['source'][0]==0
+ report['music_1st_frame_demo']=stamp[4]['output'][0]
+ for lab,src,which in [('demo','media/film/input/voice.wav','02-原片同期'),('dictation','media/record/指令-2.wav','05-语音指令'),('benefit','media/original/剪辑参考.wav','01-口播')]:
+  a,b=next((z['output'] for z in M['intervals'] if z['kind']==lab))
+  z=next(z for z in M['intervals'] if z['kind']==lab)
+  k,j=z['source']
+  orig=sf.read(src,dtype='float32')[0][k:j]; cut=sf.read('mix/'+which+'.wav',dtype='float32')[0][a:b]
+  assert len(orig)==len(cut)
+  lag=int(np.argmax(signal.correlate(cut,orig,method='fft'))-len(orig)+1)
+  coef=float(np.corrcoef(cut,orig)[0,1]);report[lab]=dict(start=a/S,end=b/S,source=src,lag=lag,correlation=coef)
+  assert lag==0 and coef>.97,(lag,coef)
+ return report
+def ranges(x):
+ u=np.flatnonzero(np.diff(np.array([False,*x,False],dtype=int)))
+ return [(int(i),int(j)) for i,j in u.reshape(-1,2)]
+def checkVideo():
+ p=probe(MP4);write(REVIEW/'ffprobe.json',p)
+ assert len(p['streams'])==2
+ v,a=p['streams']
+ assert (v['width'],v['height'],v['pix_fmt'],v['display_aspect_ratio'],v['avg_frame_rate'],v['duration_ts'])==(2880,2160,'yuv420p','4:3','30/1',N*3000)
+ assert all(v[k]=='bt709' for k in ('color_space','color_transfer','color_primaries'))
+ assert a['codec_name']=='aac' and a['duration_ts']==L and a['channels']==2 and a['time_base']=='1/48000' and a['start_pts']==0
+ packets=probe(MP4,'packet=pts,dts,duration,flags','-select_streams','v:0')['packets']
+ assert sorted(int(q['pts']) for q in packets)==[i*3000 for i in range(N)]
+ assert all(int(q['duration'])==3000 and int(q['dts'])==(i-2)*3000 for i,q in enumerate(packets))
+ with MP4.open('rb') as f:h=f.read(2000000)
+ assert 0<h.find(b'moov')<h.find(b'mdat')
+ print('streams, rate, presentation order, audio sample count and fast start OK',flush=True)
+ stats=[];frames={};prev=None
+ w,h=320,240
+ cmd=['ffmpeg','-nostdin','-v','error','-xerror','-threads','8','-i',str(MP4),'-an','-vf',f'scale={w}:{h}:flags=area,format=gray','-fps_mode','passthrough','-f','rawvideo','-']
+ with subprocess.Popen(cmd,stdout=subprocess.PIPE,bufsize=1<<18) as proc:
+  while True:
+   data=proc.stdout.read(w*h)
+   if not data:break
+   j=len(stats);assert len(data)==w*h
+   v=np.frombuffer(data,np.uint8).astype(np.float32)
+   if 1134<=j<1896 or 5517<=j<5586 or 5757<=j<5822:frames[j]=v
+   diff=float(np.mean(abs(v-prev))) if prev is not None else .0
+   stats.append((float(v.mean()),float(v.std()),float(v.max()),diff))
+   prev=v
+  assert proc.wait()==0
+ assert len(stats)==N
+ arr=np.array(stats)
+ np.savetxt(REVIEW/'picture-check.csv',arr,delimiter=',',fmt='%.6f',header='gray_mean,gray_std,gray_max,absdiff_previous')
+ results={'decoded_frames':len(stats),'fps':30,'frame_duration_90k':3000,'pts_contiguous':True,'faststart':True,
+          'black_max_le_1':ranges(arr[:,2]<=1),'dark_max_le_10':ranges(arr[:,2]<=10),
+          'near_static_min_0.5s':[[a,b] for a,b in ranges(arr[:,3]<.025) if b-a>=15],
+          'largest_changes':[[int(k),round(k/30,3),round(arr[k,3],3)] for k in np.argsort(arr[:,3])[-8:][::-1]],
+          'joins':[[name,int(j),round(float(arr[j,3]),4)] for (name,t),j in zip(CUTS,CUTINDEX)]}
+ assert np.max(arr[378:558,2])<=1
+ # Match geometric framing, including the pan over the first moon and the 4% final punch in.
+ import cv2
+ raw=ff('-i',FILM,'-an','-vf','scale=768:432:flags=area,format=gray','-frames:v','840','-f','rawvideo','-')
+ src=np.frombuffer(raw,np.uint8).reshape(-1,432,768)
+ proof=[]
+ def match(name,j):
+  t=j/30;v=film_sample(name,t)
+  ox=0.
+  if name=='demo':ox=136*swell(v,3.05,4.22,6.02,8.73)-123*swell(v,6.1,8.88,12.03,13.68)-91*swell(v,13.03,14.25,17.91,19.28)
+  scale=1.+.04*ease(v,22.5,24.99)
+  a=240/432*scale;dx=160+ox/5-384*a;dy=120-216*a
+  n=round(v*30)
+  img=cv2.warpAffine(src[n],np.asarray([[a,0,dx+(a-1)/2],[0,a,dy+(a-1)/2]]),(320,240),flags=cv2.INTER_LINEAR)
+  x=frames[j];y=img.ravel()
+  c=float(np.corrcoef(x,y)[0,1]);err=float(abs(x-y).mean())
+  proof.append([name,j,j/30,n,c,err])
+  return c,err
+ for name in ('demo','replay','leaf'):
+  it=[u[0] for u in CUTS].index(name)
+  lo=CUTINDEX[it];hi=CUTINDEX[it+1]
+  r=np.array([match(name,j) for j in range(lo,hi)])
+  results[name]=dict(frames=hi-lo,first_frame=lo,min_r=float(min(r[:,0])),avg_r=float(r[:,0].mean()),max_abs_gray_mean=float(max(r[:,1])),mean_abs_gray_mean=float(r[:,1].mean()))
+ (REVIEW/'逐帧原片映射.csv').write_text('shot,frame,time_s,film_frame,r,mae_gray'+chr(10)+chr(10).join(','.join(map(str,r))for r in proof)+chr(10))
+ marks=[('demo','1969年',38.29),('demo','宇',60.51),('demo','踏',61.18),('demo','征',61.585),('replay','宇',184.43),('replay','征',185.505),('leaf','更',192.535),('leaf','远',192.755)]
+ results['anchors']=[]
+ for name,token,sec in marks:
+  row=next(x for x in proof if x[0]==name and x[1]==round(sec*FPS))
+  results['anchors'].append(dict(shot=name,word=token,voice_sec=sec,visible_frame=row[1],film_frame=row[3],film_time=row[3]/30,r=round(row[4],6),diff_ms=round((row[2]-sec)*1000,3)))
+ write(REVIEW/'video.json',results)
+ print(json.dumps(results,ensure_ascii=False),flush=True)
+ assert all(v[4]>.952 or v[5]<1.5 for v in proof)
+ assert all(results[q]['avg_r']>.988 for q in ('demo','replay','leaf'))
+ return results
+def checkBlack():
+ # Signal test at native resolution over the exact 180 decoded samples, not the reduced review raster.
+ vf="trim=start_frame=0:end_frame=180,signalstats,metadata=mode=print:file=-"
+ info=ff('-ss','12.600','-i',MP4,'-an','-vf',vf,'-f','null','-').decode()
+ b={}
+ for key in ('YMIN','YMAX','UMIN','UMAX','VMIN','VMAX'):
+  z=np.array([float(k) for k in re.findall(r'lavfi.signalstats\.'+key+r'=([0-9.]+)',info)])
+  assert len(z)==180
+  b[key]=[int(z.min()),int(z.max())]
+ assert all(b[k]==([16,16] if k.startswith('Y') else [128,128]) for k in b),b
+ print('native black',b,flush=True)
+ write(REVIEW/'black.json',b)
+ return b
+if __name__=='__main__':
+ have=set(sys.argv[1:]) or {'text','sound','video','black'}
+ for step,fn in [('text',checkText),('sound',checkAudio),('video',checkVideo),('black',checkBlack)]:
+  if step in have:
+   b=fn();write(REVIEW/(step+'.json'),b)
+   if step in ('sound','text'):print(step,json.dumps(b,ensure_ascii=False),flush=True)
+ if all((REVIEW/(s+'.json')).is_file() for s in ['text','sound','video','black']):
+  summary={key:json.load(open(REVIEW/(key+'.json'))) for key in ('text','sound','video','black')}
+  summary['sha256']=sha(MP4);summary['file']=str(MP4.relative_to(ROOT));summary['bytes']=MP4.stat().st_size
+  write(REVIEW/'交付检查.json',summary)

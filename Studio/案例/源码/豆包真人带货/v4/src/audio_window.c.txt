@@ -1,0 +1,32 @@
+// Playback continuity probe. Uses FFmpeg public decoding API only, not codec internals.
+// Read the same program excerpt after each AAC candidate and compare its decoded samples.
+#include <libavcodec/avcodec.h>
+#include <libavutil/error.h>
+#include <libavutil/adler32.h>
+#include <string.h>
+#include <stdint.h>
+#include <stdlib.h>
+static int decode(AVCodecContext *c,AVFrame *f, AVPacket *p,const unsigned char *buf,int length,int stat,uint32_t *value) {
+ int n=0;
+ while(length>0) {
+  if(length<7 || buf[0]!=255 || (buf[1]&0xf0)!=0xf0)return -1;
+  int sz=(((int)buf[3]&3)<<11)|((int)buf[4]<<3)|(buf[5]>>5);
+  if(sz<7 || sz>length || av_new_packet(p,sz)<0)return -2;
+  memcpy(p->data,buf,sz);buf+=sz;length-=sz;
+  if(avcodec_send_packet(c,p)<0 || avcodec_receive_frame(c,f)<0)return -3;
+  if(f->nb_samples!=1024 || f->format!=AV_SAMPLE_FMT_FLTP || f->ch_layout.nb_channels!=2)return -4;
+  if(stat && n>1)for(int i=0;i<2;i++)*value=av_adler32_update(*value,f->extended_data[i],4096);
+  ++n;av_frame_unref(f);av_packet_unref(p);
+ }
+ return 0;
+}
+uint32_t lookahead(const unsigned char *src,int len,const unsigned char *ref,int size){
+ const AVCodec *codec=avcodec_find_decoder(AV_CODEC_ID_AAC);
+ AVCodecContext *c=avcodec_alloc_context3(codec);
+ AVFrame *f=av_frame_alloc();AVPacket *p=av_packet_alloc();
+ uint32_t r=1;
+ if(!c || !p || !f || avcodec_open2(c,codec,NULL)<0 ||
+    decode(c,f,p,src,len,0,&r)<0 || decode(c,f,p,ref,size,1,&r)<0)r=0;
+ avcodec_free_context(&c);av_frame_free(&f);av_packet_free(&p);
+ return r;
+}

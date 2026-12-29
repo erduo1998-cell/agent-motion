@@ -1,0 +1,63 @@
+"""Local correction to research sheet appearance. No time, audio or subtitle changes."""
+from pathlib import Path
+import finish as h,os,sys,json,hashlib
+from colour import coded
+from subprocess import check_call
+a,b=6127,6726
+prev=h.p/'读页留存'
+pad=h.p/'读页'
+h.pad=pad
+watch=Path('preview/AI让我们越来越忙-v1-审片.mp4')
+def publication(movie):return h.dest/movie
+def prepare():
+ check_call(['shasum','-a','256','-c','qa/读页输入.sha256'],stdout=h.sp.DEVNULL)
+ old=prev/h.source.name
+ fresh=pad/h.source.name
+ h.combine(old,fresh,[(a,b)],pad.name)
+ h.mux(fresh,h.clean)
+ # Assemble like-for-like prior to adding the BT.709 VUI at final mux.
+ sub=h.p/'校对汇合'/'合字无声.mp4'
+ assert coded(sub,'v')==coded(prev/h.title,'v')
+ h.encode(sub,[(a,b)],fresh)
+ h.combine(sub,pad/'合字无声.mp4',[(a,b)],'校对字幕')
+ h.mux(pad/'合字无声.mp4',h.title)
+def validate():
+ entries=[]
+ for name,src,made,parts in [(h.clean,h.source.name,h.source.name,pad),(h.title,h.title,'合字无声.mp4',h.p/'校对字幕')]:
+  out=pad/name
+  assert h.check(h.inspect(out))
+  ingest=prev/src if name==h.clean else h.p/'校对汇合'/'合字无声.mp4'
+  originalKeys,orig=h.index(ingest,True)
+  keys,data=h.index(parts/f'{a}-{b}.mp4',True)
+  assert a in originalKeys and b in originalKeys and len(orig)==h.N
+  assert len(data)==b-a and keys[0]==0
+  want=orig[:a]+[(j+a,k) for j,k in data]+orig[b:]
+  result,got=h.index(pad/made,True)
+  assert want==got and a in result and b in result
+  audio=coded(prev/name,'a')
+  assert audio==coded(out,'a')==coded(h.stem,'a')
+  video=coded(pad/made,'v')
+  assert video==coded(out,'v')
+  item=dict(file=str(h.dest/name),source=str(ingest),frames=h.N,unchanged_frames=h.N-b+a,replaced_range=[a,b],coded_frame_errors=0,coded_sha=video,sound_sha=audio)
+  print(item,flush=True)
+  entries.append(item)
+ Path('qa/读页逐帧一致.json').write_text(json.dumps(entries,ensure_ascii=False,indent=2))
+def publish():
+ check_call(['shasum','-a','256','-c','qa/读页输入.sha256'],stdout=h.sp.DEVNULL)
+ assert len(json.loads(Path('qa/读页逐帧一致.json').read_text()))==2
+ items=[h.source,h.dest/h.clean,h.dest/h.title]
+ for f in [*items,watch]:
+  assert (prev/f.name).samefile(f)
+ for f in items:
+  h.fast(pad/f.name,h.N)
+  if f!=h.source:assert h.check(h.inspect(pad/f.name))
+ for f in items:os.replace(pad/f.name,f)
+ for f in Path('qa').glob('*-正文灰度.y8'):
+  assert not (prev/'qa'/f.name).exists()
+  os.replace(f,prev/'qa'/f.name)
+ assert watch.samefile(prev/watch.name)
+ print('Published common picture and 2 masters. Preserved originals in',prev,flush=True)
+if __name__=='__main__':
+ if sys.argv[1]=='build':prepare();validate()
+ elif sys.argv[1]=='publish':publish()
+ else:raise SystemExit('Select build or publish')

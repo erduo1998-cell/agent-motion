@@ -1,0 +1,34 @@
+"""Burn the very same straight-alpha tiles used in the editor, in RGB before chroma subsampling."""
+from pathlib import Path
+from functools import lru_cache
+from PIL import Image
+import json,numpy as np
+class Captions:
+ def __init__(self,width,height,count):
+  self.w=width;self.h=height
+  self.lut=[None]*count
+  self.table=json.loads(Path('captions/贴片表.json').read_text())
+  pos=0
+  for i,(a,b,path,rect,n) in enumerate(self.table):
+   assert a==pos and b>a
+   if path:self.lut[a:b]=[i]*(b-a)
+   pos=b
+  assert pos==count
+ @lru_cache(maxsize=4)
+ def tile(self,i):
+  a,b,path,rect,n=self.table[i]
+  with Image.open(path) as src:
+   tile=src.convert('RGBA')
+  if self.w!=3840:
+   rect=[round(x*self.w/3840)for x in rect]
+   tile=tile.resize((rect[2]-rect[0],rect[3]-rect[1]),Image.Resampling.LANCZOS)
+  return rect,tile
+ def burn(self,frame,f):
+  i=self.lut[f]
+  if i is None:return frame
+  (x,y,u,v),img=self.tile(i)
+  region=frame[y:v,x:u]
+  assert img.size==(u-x,v-y) and frame.shape==(self.h,self.w,4)
+  layer=Image.fromarray(np.ascontiguousarray(region))
+  region[:]=np.asarray(Image.alpha_composite(layer,img))
+  return frame

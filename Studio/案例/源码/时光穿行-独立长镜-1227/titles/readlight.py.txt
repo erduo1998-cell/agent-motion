@@ -1,0 +1,15 @@
+from pathlib import Path
+import json,numpy as np, itertools,csv
+from cues import base,top
+frames=18085
+luma=np.fromfile(top/'cache/under.y8','u1').reshape(frames,16,72)
+# at this scale zh 1018..1053, en 1060..1090
+cues=json.load(open(base/'cues.json'))
+width=[float(b[5]) for b in list(csv.reader(open(base/'断句.tsv'),delimiter='\t'))[1:]]
+means=[]
+for i,(c,w) in enumerate(zip(cues,width)):
+ s,e=c['start'],c['end'];border=max(2,round(36-w*.8*36/1620));roi=luma[s:e,5:11,border:-border]
+ mid=roi.mean((1,2));u,v,w,z=np.percentile(roi,[10,30,70,90],(1,2));contrast=(np.maximum(0,113-u)*.56+np.maximum(0,149-v)*.60-np.maximum(0,w-152)*.35-np.maximum(0,z-195)*.74)
+ means.append([i+1,mid.mean(),v.mean(),w.mean(),z.mean()])
+ if (mid>142).mean()>.15 or (z>193).mean()>.18:
+  print('%3d %6.2f–%6.2f %3.0f %3.0f %3.0f %3.0f |'%(i+1,s/60,e/60,u.mean(),v.mean(),w.mean(),z.mean()),' '.join('%3.0f'%np.median(mid[j:j+13]) for j in range(0,e-s,13)))

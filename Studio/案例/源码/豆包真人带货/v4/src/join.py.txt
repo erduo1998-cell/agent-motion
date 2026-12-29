@@ -1,0 +1,24 @@
+from conform4k import *
+import os
+def run():
+ spec=load(PLAN)
+ assert not MASTER.exists() and digest(catalog)==spec['catalog'] and digest(AAC)==spec['voice_digest']
+ assert digest(CC)==load('../v3/review/4K/规格核验.json')['sha256']
+ v=spec['video'];a=spec['audio']
+ lines=[str(len(v))+' '+str(len(a))]
+ for z in v:
+  check_part(z['path'],z['start'],z['end'])
+  lines.append(f"{z['start']} {z['end']} {z['path']}")
+ for z in a:lines.append(f"{z['start']} {z['end']}")
+ Path('edit/windows.txt').write_text('\n'.join(lines)+'\n')
+ with tempfile.TemporaryDirectory(dir='edit') as td:
+  fresh=Path(td)/'v4.mp4'
+  sp.run(['edit/remux',CC,AAC,'edit/windows.txt','豆包工作 · 活人感服装带货教程',fresh],check=True)
+  main,aud=ra.streams(fresh)
+  assert ra.picture_format(main)==((W,H),Fraction(F),N)
+  assert int(aud['duration_ts'])==N*1000 and int(aud['start_pts'])==0 and main['display_aspect_ratio']=='4:3'
+  assert all(main[k]=='bt709' for k in ('color_primaries','color_transfer','color_space'))
+  assert not MASTER.exists()
+  fresh.rename(MASTER)
+ print(MASTER,MASTER.stat().st_size)
+if __name__=='__main__':run()

@@ -1,0 +1,52 @@
+from custom import word,letter
+from pen import *
+from objects_ import *
+def view(p,t):
+ # Move directly off the uncut output onto the two inputs.
+ st=25.426+1.115*ease(t,42.315,43.91)+2.81*sm(t,43.78,47.72)
+ k=ease(t,42.315,43.71)
+ arc=bump(t,43.12,.37)
+ exit=ease(t,46.75,48.025)
+ later=ease(t,50.26,50.9333)
+ p.back('#FAFAFE','#E7EFFE','#BDCFFF','#FFD9D1',.53,.44,phase=t*.46)
+ w=mix(2218.667,1146,k)+sm(t,43.7,47.25)*66
+ with p.group(800+32*arc,600-163*k+80*exit,rx=9*arc+8*exit,ry=-15*arc-102*sm(exit,0,.76),rz=2.8*arc-7*exit,s=1-.55*exit,a=1-sm(exit,.46,.64)):
+  tx=p.film(st)
+  screen(p,tx,0,0,w,h=w*9/16,r=k*47,light=k*.52,shadow=k>.05)
+ for i in range(2):
+  u=1 if i else -1
+  tm=43.23+.72*i;f=pop(t,tm,tm+.69,.65);g=ease(t,46.19+.11*i,47.16+.12*i)
+  if f<=.0001:continue
+  x=800+u*(462-166*f+90*g)-u*185*exit
+  y=950+350*(1-f)-43*g+326*exit+12*sin(t*2.3+2*i)
+  width=153*f
+  with p.group(x,y,0,26*(1-f),u*(1-f)*33,-u*(1-f)*16,s=.88+.12*f,a=f*(1-sm(exit,.1,.86))):
+   fileIcon(p,i,-101,0,width,rz=u*(4+2*sin(t*2+i)),angle=True,shade=.8)
+   word(p,'口播音频' if i==0 else 'SRT 字幕',14,-7,224+18*i,'#16233A',sm(f,.44,1),align='l')
+ if t>47.21:
+  turn=sm(exit,.46,1.)
+  with p.group(800,600-28*(1-turn)-130*later,s=.88+.12*turn-.25*later,a=sm(exit,.48,.70)*(1-later)):
+   # Opener turns into a book. The lifted rocket carries the viewer into the app.
+   v=t-47.7
+   with p.group(-400*turn,-4,ry=91-83*turn,rz=-9+2*cos(2*v)):
+    p.shade(0,0,368,460,37,lift=1.2)
+    for k2 in range(6):
+     p.box(-3*k2,-4*k2,365,452,'#B9C9E6' if k2%2==0 else '#FAFAF7',28,rim=4)
+    p.box(-19,-26,366,454,'#FDF9EF',28,to='#FCF9F6',rim=3)
+    p.img(p.art('lunarRidge'),-19,107,351,117,feather=(.03,.09))
+    p.box(-149,-20,3,433,'#92877A',.8,.24)
+    p.glow(-14,131,197,29,'#4D3D27',.37)
+    p.img(p.art('slsRocket'),-9,2-32*rise(v,0,1.48),238,rz=5)
+   word(p,'Paperstage',-122,-100,780,'#162C55',sm(exit,.6,.91),align='l',to='#102665',ang=40)
+   word(p,'纸艺长镜头',-110,65,385,BLUE,sm(exit,.68,.94),align='l')
+   p.txt('已开源',340,65,66,'#466AAA','pm',sm(t,47.65,48.08),align='l',res=155)
+   p.txt('github.com/author1998-cell/agent-motion',-109,188,39,'#34405C','en',align='l',a=sm(t,47.85,48.17),res=149)
+ if later>0:landwindow(p,later)
+from desk import landwindow,models,install,request,speak,activity
+from first import blank,imagine,reveal
+from lessons import files
+from chapter import crew,evidence
+from lunar import world
+from rhythm import beat,timing,detail
+from returning import style,mobile
+from outro import offer,end

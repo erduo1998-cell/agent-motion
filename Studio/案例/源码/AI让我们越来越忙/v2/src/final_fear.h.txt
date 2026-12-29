@@ -1,0 +1,135 @@
+#pragma once
+// The editor imagines a chain of consequences. A still picture, one
+// disappointed viewer, a released seat, the whole auditorium, a verdict.
+namespace Thought {
+using Cinema::Guest;
+inline void attendees(float f,bool close){
+ float s=144.31+(f-15785)/60.f;
+ for(int i=0;i<(close?6:3);i++)for(int j=-4;j<=4;j++){
+  Guest g(i,j);
+  if(close&&(i==0||abs(j)>2))continue;
+  if(!close&&abs(j)>3)continue;
+  bool hi=g.lead||g.first||(i<3&&abs(j)<=1);
+  Cinema::seat(g,144.f,hi);
+  auto o=Cinema::play(g,s);
+  float doubt=e(15826+(g.lead?0:4*rnd(g.n)),15852,f);
+  float no=-.31*e(15827,15837,f)+.61*e(15837,15849,f)-.391*e(15849,15859,f);
+  float turn=e(15851,15873,f);
+  o.head=-.194+.439*doubt+.104*turn;
+  o.smile=.074-.964*doubt;o.unease=.125+.698*doubt;
+  o.lean=-.042+.111*turn;
+  o.yaw=(g.lead?no:sin(g.n)*.172*doubt)+(g.c<=0?-1.f:1.f)*.848*turn;
+  o.tilt=(g.lead?.084f:-.068f)*doubt-.214*turn;
+  o.gaze=-.084+.102*no-.781*turn;
+  Cinema::guest(g,o,hi);
+ }
+}
+void still(float f){
+ float k=step(15785,15828,f);
+ V from=rail(f,{{15785,v(.525,2.778,-.82)},{15799,v(.398,2.578,-1.882)},{15828,v(-.02,2.139,-4.454)}});
+ V target=v(.0,3.256-.115*k,5.25);
+ camera(from,target,42.15+.754*k,.012,0,.048-.065*k);
+ focus(target);
+ Cinema::light(144.668,3);Cinema::room(144.668);Cinema::screen(144.668,true);
+ attendees(f,false);
+ M screen=T(0,Cinema::screenY,Cinema::screenZ)*Ry(PI);
+ // A frozen print has neither the contrail nor any movement in the propeller.
+ M tag=screen*T(0,-1.582,.112);
+ rect(tag,0,0,.0,3.994,.997,night,.028,.012);
+ border(tag,Z*.023,3.932,.958,vino,.038);
+ for(float h:{-1.f,1.f})rect(tag,-1.424+.091*h,0,.042,.117,.479,lamp(0xff755c,1.179));
+ txt(tag,ST_NONE,.244,0,.047,2.61,lamp(0xffe4cb,.886));
+ C.day=-.79;C.glow=.086;C.vignette=.325;C.lower=.168;C.ambient+=rgb(0x6e96b7)*.142;
+ C.bulb(1,v(0,3.04,2.28),0x91d0ff,1.12,4.11);
+ witness("NO_ANIMATION",tag,3.9);
+}
+void disappointed(float f){
+ float u=step(15828,15868,f);
+ V center=Guest(1,0).at;
+ V target=center+v(-.023-.024*u,1.207-.046*u,.11);
+ camera(center+v(.359-.52*u,1.201+.172*u,1.973-.415*u),target,33.416,.022,0,.011-.058*u);
+ focus(center+v(0,1.126,.318));
+ Cinema::light(144.19+.67*u,2);
+ Cinema::room(144.726);Cinema::projector(144.688);
+ attendees(f,true);
+ C.vignette=.316;C.place=.266;C.lower=.254;C.exposure=.922;
+ C.lc[0]=rgb(0xa1cbff)*(1.914-.711*u);C.lc[1]=rgb(0x699cdc)*1.558;C.rim*=.914;C.day=-.521;
+}
+void empty(float f){
+ bool detail=f<15888;
+ V chair=Cinema::place(1,0);
+ if(detail){
+  float k=step(15868,15888,f);
+  V eye=chair+v(.471-.518*k,1.358-.306*k,1.421+.171*k);
+  V target=chair+v(.094-.106*k,.355+.136*k,.222-.147*k);
+  camera(eye,target,35.75,.014,0,-.082+.066*k);focus(target);
+ }else{
+  float k=step(15888,15920,f);
+  float q=1-sq(1-k);
+  V eye=rail(f,{{15888,v(-.617,1.416,1.323)},{15905,v(-.252,2.977,3.452)},{15920,v(.028,3.522,4.632)}});
+  V target=v(.002,.787+.53*q,-.67-2.78*q);
+  camera(eye,target,38.2+4.13*q,.009,0,-.047+.064*k);focus(target);
+ }
+ float s=144.699;
+ Cinema::light(s,detail?2:5);
+ Cinema::room(s);Cinema::projector(s);
+ for(int i=detail?1:0;i<(detail?3:Cinema::rows);i++) for(int j=-4;j<=4;j++){
+  if(detail&&abs(j)>1)continue;
+  Guest g(i,j);
+  float t=15878+2.94*i+2.12*abs(j)+(j>0?2:0)+rnd(g.n)*2.4;
+  if(i==1&&j==0)t=15872;
+  if(i==0)t=15887+2.507*abs(j);
+  float seatTime=g.riseAt()-.267+(f-t)*.0238f;
+  Cinema::seat(g,seatTime,detail||i<=2);
+  if(i==1&&j==0){
+    // The ticket has slipped off the vacated seat. It falls past the
+    // viewer on the first mechanical snap, then rests on the aisle.
+    float u=step(15868,15891,f),slide=1.f-sq(sq(1-u));
+    float drop=e5(15873,15891,f);
+    V c=v(.07+.078*slide,.378+.059*sinf(PI*u)-.372*drop,.316+.461*slide);
+    M ticket=T(g.at+c)*Rx(-PI*.5f+sin(drop*PI)*.523)*Rz(-.094-.822*drop);
+    float dt=seatTime-g.riseAt();
+    float a=-1.273f*e(-.27,.006,dt)-.118f*expf(-8*max(dt,0.f))*sinf(max(0.f,dt)*35.f);
+    inspectPart("fall.pan",T(g.at)*T(0,.311,-.135)*Rx(a)*T(0,-.009,.249),v(.427,.067,.271));
+    inspectPart("fall.floor",T(g.at)*Rx(-PI*.5),O,3);
+    scoreTicket(ticket,.401);
+    inspectPart(nullptr);
+    witness("LOST_TICKET",ticket,.401);
+  }
+ }
+ float loss=e5(15897,15922,f);
+ C.vignette=.291;C.place=.142;C.glow=.089;C.lower=.206;C.dust=.244;
+ C.ambient=rgb(0x90badf)*(.237-.088*loss);C.rim=rgb(0x70b2e1)*(.983-.431*loss);C.beam=.095;
+ C.day=-.78+.39*loss;
+ if(detail){
+  C.bulb(0,chair+v(-.43,1.416,.432),0xf7be8d,1.845,1.49);
+  C.bulb(1,chair+v(.64,1.06,1.205),0x86c9ff,1.161,1.753);
+ }else{
+  key(v(-.524,5.64,-8.6),v(.039,1.019,-2.683),0xadceff,4.063-1.677*loss,39,10.341,1.775);
+  C.bulb(0,v(-.792,3.816,2.116),0x98c4f7,2.647-1.274*loss,6.274);
+  C.bulb(1,v(2.873,2.955,-4.715),0xff9e68,1.333-.84*loss,3.225);
+  C.density=.019;
+ }
+}
+void judgement(float f){
+ float hit=15932;
+ float s=207.4f+(f-hit)/31.f;
+ float kick=settle(f/60.f,hit/60.f,9,31);
+ // Keep the mechanics of the earlier die. A steeper lens makes the
+ // recollection feel abrupt; the printed word lasts after the die lifts.
+ press(s);
+ float q=step(15920,15955,f);
+ V target=v(.01+.046*q,-.131+.025*q,.102+.059*kick);
+ camera(v(-.421+.613*q,-.886+.308*q,3.761-.627*q+.192*kick),target,34.3+.821*kick,.013,0,.099-.141*q+.031*kick);
+ focus(target);
+ C.lower=.272;C.vignette=.257;C.place=.192;
+ C.rim=rgb(0xed5646)*1.72;
+ C.key=rgb(0xffbcc2)*(1.247+.739*tap(f,hit,3,6));
+ C.ambient=rgb(0x97bde8)*.236;
+ C.bulb(1,v(-.712,.335,.577),0x78cfff,.751,.522);
+ C.glow=.081;
+}
+inline void draw(float f){
+ if(f<15828)still(f);else if(f<15868)disappointed(f);else if(f<15920)empty(f);else judgement(f);
+}
+}

@@ -8,7 +8,7 @@ export function findPython() {
   const managed = path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
   if (!process.env.PYTHON && existsSync(managed)) {
     const result = spawnSync(managed, ['-c', 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)'], { encoding: 'utf8', timeout: 10000, windowsHide: true });
-    if (result.status !== 0) throw new Error('Project Python is not usable. Rerun node scripts/bootstrap.mjs to diagnose .venv.');
+    if (result.status !== 0) throw new Error('Project Python is not usable. Rerun npm run onboard:talk to diagnose .venv.');
     return { command: managed, prefix: [], executable: managed };
   }
   const candidates = process.env.PYTHON

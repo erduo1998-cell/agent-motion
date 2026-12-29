@@ -1,0 +1,164 @@
+"""One paper craft, then one player transferred from a recorded computer to an unbranded handset."""
+from pen import *
+from objects_ import *
+import random
+STARS=[]
+seed=random.Random(42)
+for i in range(100):
+ STARS.append((seed.uniform(-960,960),seed.uniform(-665,665),seed.uniform(-220,5),seed.uniform(2.7,8.8)))
+def drawer(p,t):
+ slide=ease(t,168.96,170.03)
+ # A separate shot of recording 2 follows the generation thumbnails, leaving the original label intact.
+ if t<170.06:
+  with p.group(800-183*(1-slide)-1690*slide,600-31*slide,ry=41*slide,rz=-6*slide,s=1-.59*slide,a=1-sm(slide,.67,1.)):
+   p.img(p.film(24.74+p.fr/30-163.97),0,0,2133.33333,1200,slide*53)
+ unfold=ease(t,169.09,170.13)
+ further=ease(t,170.77,171.84)
+ if unfold:
+  # The actual arrow moves and expands on captured frame 12.
+  with p.group(800+1724*(1-unfold)-138*further,640-166*further,ry=-35*(1-unfold)+9*further,rx=12*(1-unfold)-8*further,rz=4*(1-unfold),s=2.12+.085*unfold+.39*further,a=unfold*(1-sm(further,.12,.56)),anchor=(274,269)):
+   tx=p.frames('expand',(t-169.85)*30,26)
+   p.img(tx,302,378,604,mode=9,c=1.12,feather=(.06,.24))
+ if t>170.83:
+  q=ease(t,170.83,171.64)
+  if q:
+   with p.group(920-120*q,682-88*q,ry=13*(1-q),rz=3*(1-q),s=.20+.80*q,a=sm(q,.04,.47)):
+    screen(p,p.ui('generation_capsule'),0,0,1308,872,r=50,light=.44)
+
+def orbit(p,t):
+ f=ease(t,172.0,173.30)
+ deep=ease(t,172.61,173.94)
+ burst=ease(t,173.64,175.29)
+ leave=ease(t,175.87,176.97)
+ if f:p.back('#090D23','#18164D','#194579','#4D297D',.78,.54,phase=.33*t,grain=.061,a=f)
+ if burst:p.back('#D3E5FE','#C6D9FD','#BEA5FF','#FFD098',.6,.58,phase=.65*t,grain=.024,a=burst)
+ if t<173.19:
+  with p.group(800+84*f,594+346*f,rx=-37*f,ry=31*f,rz=8*f,s=1-.76*f,a=1-sm(f,.09,.56)):
+   screen(p,p.ui('generation_capsule'),0,0,1308,872,r=50,light=.44*(1-f))
+ if t<172.0:return
+ # Paper layers and arcs at different depths. The white lettering on the original preview was kept above.
+ with p.group(800+465*leave,600-800*leave,rx=4*f+19*leave,ry=-12*leave,rz=-6*leave,s=1-.42*leave,a=f*(1-leave)):
+  for j,(x,y,z,r) in enumerate(STARS):
+   x+=72*math.sin(j+1.5*burst)-109*deep
+   y-=109*burst
+   a=.24+.48*(.5+.5*sin(t*2+j))
+   p.circle(x,y,r,'#FFFFFF',a,z=z)
+   if j%19==0:
+    p.glow(x,y,r*12,r*12,'#DCF0FF',.24,z=z)
+    plus(p,x,y,r*7,2.,'#FFFFFF',a)
+  with p.group(106+72*burst,121+149*burst,rz=22-9*burst,ry=16*deep,rx=53-12*burst):
+   for i in range(3):
+    v=sm(t,172.36+i*.15,173.83+i*.15)
+    p.arc(0,0,1394+132*i,3.3,('#FFE4B9','#D2F0FF','#FFFFFF')[i],.36+.19*burst+.19*i,.83*v,.44+.25*burst)
+   p.arc(0,0,1850,11,'#FFFFFF',0,1,.68,ticks=93,weight=.018)
+  # Printed Earth uses its circular boundary from the project's original plate.
+  R=914+107*deep-356*burst
+  cx=712-68*deep-153*burst;cy=245-328*burst+648*(1-deep)
+  with p.group(cx,cy,rz=-7+25*deep+23*burst):
+   p.glow(0,0,1.38*R,1.38*R,'#AFB6F1',.2)
+   p.circle(14,19,R,'#0C1E46',.25,soft=19)
+   p.circle(2,5,R,'#7C82A4',.65)
+   p.img(p.art('openingMoon'),0,0,R,R,R/2,crop=(59,145,1137,1137),c=tint('#B2CEFF','#FFFFFF',burst),lit=.32)
+   p.circle(0,0,R,'#FFFAE6',.8,stroke=4)
+   p.circle(0,0,R,'#483873',.3*(1-burst),to='#1C487200',ang=203)
+  # The marker follows an elliptical path on a shallower foreground sheet.
+  with p.group(32,106,rz=22-28*burst):
+   p.box(0,0,1920,676,'#FCFFFF',338,.81*deep,stroke=3,rx=23)
+   theta=-2.98+2.07*burst
+   miniLight(p,t,892*cos(theta),315*sin(theta),22,deep)
+ q=sm(t,172.03,172.39)
+ if q:
+  u=sm(t,172.16,175.87)
+  v=sin(u*pi)
+  w=1308+98*v-308*u
+  x=800-342*deep+87*burst-37*u-294*leave
+  y=594+73*f-177*v+86*burst-997*leave
+  with p.group(x,y,ry=-13*v+8*u+19*leave,rx=11*v+12*leave,rz=-17*deep+38*burst-12*leave,s=1-.25*leave,a=q*(1-sm(leave,.4,1))):
+   craft=p.art('orionCraft')
+   p.img(craft,51*f,81*f,w,mask=True,c='#0A1537',lod=5.7,a=.26*f)
+   # A narrow outer bevel reads like the laminated edge of a die cut.
+   for i in range(5):
+    p.img(craft,2*(5-i)*f,3*(5-i)*f,w+22*f,mask=True,c=tint('#826D5D','#FCF5EE',.25*i),a=f)
+   p.img(craft,0,0,w,c=tint('#F2F1F3','#FFFFFF',f),lit=.1)
+ q=sm(t,173.01,173.72)*(1-sm(t,175.11,175.92))
+ if q:
+  with p.group(850,1014+62*(1-q),a=q):
+   # Three real paper swatches track the change in the colour of the backdrop.
+   for j,c in enumerate(('#F3429B','#26346B','#90ACF3')):
+    lit=(1-burst) if j==1 else (burst if j==2 else .0)
+    d=62+19*lit
+    p.circle(-111+j*111,8,d+14,'#112048',.32,soft=13)
+    p.circle(-111+j*111,0,d+14,'#FFFFFF',rim=3)
+    p.circle(-111+j*111,0,d,c,to=tint(c,'#2732C2',.21),rim=3)
+    if lit:mark(p,-111+j*111,0,40,'#FFFFFF',lit,lit)
+
+def metalRim(p,x,y,w,h,r,weight=8,shift=.0,black=False):
+ p.box(x,y,w,h,'#898E9F' if not black else '#333643',r,to='#BCCCE4' if not black else '#171A28',ang=-64,rim=weight*.81)
+ p.box(x,y,w-2.1,h-2.1,'#282837',r-1,stroke=1.8)
+ p.box(x,y,w-5,h-5,'#F3F9FF',r-2.5,.78,to='#7F92B6',ang=37,stroke=max(2,weight*.5),shine=.26,shx=shift)
+ p.box(x,y,w-2*weight,h-2*weight,'#0E0F15',r-weight,to='#080A0F',ang=68,rim=2)
+def laptop(p,tx,a,k,phase):
+ if a<.001:return
+ # Collapsing the deck leaves only the player, the one part shared by both devices.
+ with p.group(0,0,a=a):
+  b=1-k
+  p.glow(10,487,1616,158,'#183673',.54*b)
+  p.glow(4,486,1829,101,'#001638',.4*b)
+  with p.group(0,410-51*k,rx=84+4*k):
+   p.box(0,164,1401,380,'#171B28',30,to='#758698',rim=15)
+   p.box(0,159,1387,367,'#323645',22,to='#A8ADBD',rim=9)
+   p.box(0,75,1162,209,'#090a10',16)
+   for j in range(15):p.box((j-7)*77.25,75,3,180,'#8A97AE')
+   p.box(0,248,460,124,'#8794AC',9,stroke=4)
+  p.box(0,486-59*k,1643,27,'#D6DCE8',15,to='#555E71',ang=87,rim=7)
+  p.box(0,477-59*k,1656,13,'#7B889A',6,to='#F7F8FC',ang=-9,rim=3)
+  p.box(0,478-59*k,281,10,'#4C5463',5,to='#9DA4B5',rim=2)
+  metalRim(p,0,0,1418,855-54*k,49,8,phase)
+  p.circle(0,-404+22*k,13,'#343848',to='#0F121B',rim=1)
+  p.img(tx,0,0,1368,770,22)
+  p.box(0,-5,1379,792,'#DBEFFF00',33,.62,shine=.28,shx=phase,stroke=1.4)
+def handset(p,a,k,phase):
+ if a<=.0001:return
+ # 19.5:9 device outline. No invented product controls or mobile client screen.
+ with p.group(0,0,a=a):
+  w=1476;h=766;r=128
+  p.glow(12,489,1583,183,'#0D2D68',.48)
+  p.glow(12,478,1079,58,'#021847',.21)
+  for x,y,size in ((-398,-385,107),(-255,-385,107),(190,385,174)):
+   p.box(x,y,size,14,'#EBEAF2',7,to='#393E57',rim=4)
+  for j in range(15):
+   t=j/14
+   p.box(0,1.2*(1-t),w,h,tint('#1C202F','#A0AABA',.5+.5*cos(t*7)),r,z=-38*(1-t),to='#E2E5EE',ang=21)
+  metalRim(p,0,0,w,h,r,10,phase)
+  p.box(0,0,1420,710,'#010205',104,stroke=2,rim=2)
+  p.box(-657,0,41,150,'#020204',20,to='#010203',rim=1.9)
+  p.circle(-658,-42,22,'#151726',to='#020305',rim=1.5)
+  p.circle(-663,-47,6,'#515776')
+  for y in (-245,245):p.box(-723,y,19,4,'#454660',2,.67)
+  p.edge(0,0,1474,763,125,2.2,.57,phase,.35,14,.3,soft=1.)
+def device(p,t):
+ # Keep an integer source frame mapping through the transfer. The source player is exactly 21s ahead.
+ on=ease(t,175.89,177.28)
+ k=ease(t,178.59,180.06)
+ done=ease(t,180.65,181.85)
+ if on<=0:return
+ p.back('#EBF4FF','#D6E5F7','#7CAAF8','#FBCECA',.48,.36,phase=.53*t,grain=.026,a=sm(on,.08,.86))
+ n=max(0,p.fr-round(176.19*30))
+ ph=(t-176.35)*.39-.24
+ tilt=sin(pi*k);sw=sm(t,177.99,179.1)
+ with p.group(800+186*(1-on)-75*tilt+545*done,586+1357*(1-on)+47*tilt+18*k-1357*done,rx=-20*(1-on)+7.1+5*tilt-11*k-20*done,ry=19*(1-on)-7+27*tilt+15*k+12*done,rz=-8*(1-on)+2.4+5*tilt-7*k-12*done,s=.80+.078*on+.018*sw-.066*tilt+.036*k-.35*done,a=sm(on,.07,.84)):
+  tx=p.movie(HISTORY/'player.mp4',n/30)
+  if .08<k<.91:p.box(0,0,1372+80*k,786-55*k,'#0C0E15',46+72*k,a=swell(k,.08,.21,.68,.90))
+  laptop(p,tx,1-sm(k,.12,.59),k,ph)
+  handset(p,sm(k,.28,.89),k,ph)
+  # The full-screen raster comes directly from the original at the same frame as the embedded player.
+  if k:
+   p.img(p.film(21+n/30),0,0,1244,700,r=32*(1-k)+6*k,a=sm(k,.02,.31),shx=1.87*k-.51,shine=.076)
+def style(p,t):
+ p.dark(phase=t*.53,la=.20,ra=.12)
+ if t<171.68:drawer(p,t)
+ if t>=171.68:orbit(p,t)
+ if t>=175.89:device(p,t)
+def mobile(p,t):
+ if t<177.0:style(p,t)
+ else:device(p,t)

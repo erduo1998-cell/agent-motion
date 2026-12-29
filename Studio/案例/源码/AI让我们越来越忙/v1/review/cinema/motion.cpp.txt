@@ -1,0 +1,49 @@
+#include "engine.h"
+#include "scenes.h"
+using namespace Cinema;
+void witness(const char*,M,float){}
+int main(){
+ initGeo();initAssets();
+ int maxN=0,allN=0,inside=0,bad=0,boots=0;
+ float minD=3.f;
+ int minF=0;
+ const int from[]={8373,10128,11364},to[]={9693,11088,12048};
+ for(int seg=0;seg<3;seg++)for(int fr=from[seg];fr<=to[seg];fr++){
+  allN++;frameIndex=fr;float sec=fr/60.f;
+  C={};
+  for(auto&sh:shapes)sh.instances.clear();draw(sec);
+  float mind=100.f,md=100.f;int kmin=-1,mis=-1,total=0;
+  V form=O;
+  for(int k=0;k<shapes.size();k++){auto&sh=shapes[k];
+   bool block=k==boxID||k==midID||k==roundID;
+   total+=sh.instances.size();
+   if(k==quadID||k==haloID||k==wireID||k==ringID||k==fatID)continue;
+   for(auto&o:sh.instances){
+    V c=pt(o.model);
+    if(!isfinite(c.x+c.y+c.z+o.x.w+o.y.w+o.z.w))bad++;
+    if(length(c-C.eye)>2.24f)continue;
+    V d=c-C.eye,half=v(o.x.w,o.y.w,o.z.w)*(block?.5:1);
+    if(k==rodID||k==pinID||k==cylID||k==taperID)half.y*=.5f;
+    V pos=v(dot(d,o.model.columns[0].xyz)/o.x.w,dot(d,o.model.columns[1].xyz)/o.y.w,dot(d,o.model.columns[2].xyz)/o.z.w);
+    float dist=simd_reduce_max(simd_abs(pos)-half);
+    if(!block)dist=max(dist,(length(pos/half)-1)*simd_reduce_min(half));
+    // separate planned close-up lenses from the rear of the viewer
+    if(dist<mind){mind=dist;kmin=k;form=c;}
+    if(dist<md&&dot(norm(C.target-C.eye),norm(d))>.32){md=dist;mis=k;}
+   }
+  }
+  if(mind<minD){minD=mind;minF=fr;}
+  if(mind<.009||md<.056){printf("close %d %.4f eye %.3f %.3f %.3f near=%.3f k%d center %.3f %.3f %.3f front=%.3f k%d\n",fr,sec,C.eye.x,C.eye.y,C.eye.z,mind,kmin,form.x,form.y,form.z,md,mis);inside++;}
+  maxN=max(total,maxN);
+  int planted=0;
+  for(int i=0;i<rows;i++)for(int j=-cols;j<=cols;j++){
+   Guest g(i,j);auto p=play(g,sec);
+   if(g.lead||p.lock<1.76)continue;
+   V base=pt(p.prop);
+   for(auto ft:p.foot)if(std::abs(ft.y-ladderTop())>.0001||std::abs(ft.z-base.z)>.0001)boots++;
+   planted++;
+  }
+  if(fr==11076||fr==11525||fr==12030)printf("frame %d planted %d\n",fr,planted);
+ }
+ printf("checked=%d maxObjects=%d close=%d invalid=%d boots=%d minD=%.4f at=%d\n",allN,maxN,inside,bad,boots,minD,minF);
+}

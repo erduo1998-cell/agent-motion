@@ -1,0 +1,164 @@
+#pragma once
+#include "school.hpp"
+// North wall, sunlight coming from the plane trees by the windows.
+// The chalk counter and brass age counter use the very same slender zeroes.
+inline void classChalk(M m,float t){
+ Brush chalk(0xfff0cb,0,.423,.014),orange(0xffbf60,0,.388,.028);
+ M b=m*T(0,2.741,0);
+ box(b,V{9.162,3.011,.073},wood);
+ box(b*T(0,0,.068),V{8.974,2.851,.102},Brush(0x123b3b,0,.082,.024,2.44));
+ for(float j:{-1.f,1.f}){
+  box(b*T(0,1.433*j,.097),V{9.111,.086,.114},Brush(0xa7763e,2));
+  box(b*T(j*4.49,0,.103),V{.073,2.864,.124},Brush(0xa7763e,2));
+ }
+ box(b*T(0,-1.472,.162),V{9.074,.072,.231},wood);
+ for(int j=0;j<7;j++)rod(b*T(.784+j*.206,-1.414,.194)*RZ(90)*RY(j*4),.028,.175,j%2?ivory:flax);
+ box(b*T(-1.91,-1.337,.211),V{.458,.181,.178},wood);box(b*T(-1.91,-1.27,.211),V{.46,.048,.171},veil);
+ M p=b*T(3.042,.401,.126)*RZ(-.92);
+ word(p*T(-.003,.432,0),6,2.284,ivory.light(.427));
+ word(p*T(-.169,-.211,.002),5,3.719,orange.light(.639));
+ word(p*T(.941,-.348,0),7,1.689,ivory.light(.56));
+ for(int j:{-1,1})cubic(p,V{-1.209f,-.714f+j*.019f,0},V{-.335,-.651,0},V{.639f,-.716f-j*.031f,0},V{1.168,-.669,0},.009f,orange);
+ // lesson in angular velocity
+ M l=b*T(-2.732,.034,.124);
+ for(int k=0;k<3;k++)rail(l*RZ(-24*k+15)*S(1,.36+k*.11,1),1.276f,.0071f,ivory.light(.23f));
+ for(int k=0;k<5;k++)dial(l*RZ(k*77)*T(0,.607+.088*k,.011),.04,.012,orange);
+ dotring(l,.245,orange);dotring(l,.178,ivory,2);
+ for(int j:{-1,1})join(l,O,V{1.357f*j,.535f*j,0},.006,ivory);
+ M u=b*T(.137,-.483,.126);
+ join(u,V{-1.068,0,0},V{1.396,0,0},.008,ivory);join(u,V{-.919,-.532,0},V{-.919,1.532,0},.008,ivory);
+ curve(u,61,.009,orange,[](float k){return V{k*2.237f-.918f,.761f*(1-cosf(k*twopi)),0};});
+ for(int k=0;k<9;k++)join(u,V{.199f,.134f*k*1.21f,0},V{.199f,.134f*k*1.21f+.078f,0},.006,ivory);
+}
+inline void hatDesk(M m,int seed,bool hero=false){
+ Brush frame(0x275055,0,.06,.15),board(0xab632d,0,.032,.159,2.55);
+ for(float x:{-.473f,.473f}){
+  for(float z:{-.232f,.232f})rod(m*T(x,.457,z),.029,.922,frame);
+  box(m*T(x,.253,0),V{.044,.058,.506},frame);
+ }
+ box(m*T(0,.934,0),V{1.152,.079,.779},board);
+ box(m*T(0,.818,-.264),V{1.037,.241,.043},wood);
+ box(m*T(0,.711,.016),V{1.018,.043,.612},wood);
+ for(int j:{-1,1})box(m*T(j*.519,.818,0),V{.034,.242,.611},board);
+ for(int k=0;k<4;k++)box(m*T(.096,.751+.029*k,.013)*RY(k*1.76f),V{.418,.028,.511},k%2?ivory:veil);
+ M chair=m*T(.011f,0,.77f+rn(seed+17)*.038f)*RY(3.56f*rn(seed));
+ for(float x:{-.232f,.232f})for(int j:{-1,1}){
+  float h=j<0?.627f:1.192f;
+  rod(chair*T(x,h*.5f,.218*j),.027,h,frame);
+ }
+ box(chair*T(0,.598,0),V{.637,.064,.595},board);
+ for(int k=0;k<2;k++)box(chair*T(0,1.089f+k*.139f,.232)*RX(4),V{.626,.12,.061},board);
+ if(!hero){
+  M q=m*T(rn(9+seed)*.231,.976,-.018)*RY(3+6*rn(seed))*S(.694);
+  bundle(q,.076+.367*rnd(seed+34),ivory,6);
+  box(q*T(0,.093+.367*rnd(seed+34),0),V{.571,.021,.81},seed%3?Brush(0x782b26):frame);
+ }
+}
+inline void paddleBall(V pos,float r=.042f){draw(art.orb,T(pos)*S(r),Brush(0xfff1cf,0,.232,.077));}
+constexpr float pairZ=6.211f;
+inline void deskDay(Stage&s,float t,float gone){
+ M post=T(0,.976,pairZ);
+ // notebooks open at the same page
+ for(int j:{-1,1}){
+  M q=post*T(.595*j,0,-.037)*RY(j*-2.49);
+  box(q,V{1.03,.033,.652},j>0?wool2:jade);
+  box(q*T(0,.025,0),V{.987,.032,.633},ivory);
+  for(int i=0;i<9;i++)box(q*T(.005,.042,.258-.063*i),V{.899,.0015,.0026},Brush(0xab7d61));
+  for(int k=0;k<7;k++)dotring(q*T(j*.48,.06,k*.082-.245)*RY(90),.032,bronze,2);
+ }
+ M item=post*T(-.648,.045,-.019);
+ M photo=item*RY(-8);
+ box(photo,V{.493,.015,.54},ivory);
+ box(photo*T(0,.009,-.015),V{.44,.009,.426},Brush(0xe8ae56));
+ for(int j:{-1,1}){
+  lampTree(photo*T(.127*j,.013,.021*j)*S(.0505),t,42+j);
+  lampTree(photo*T(.094*j,.013,-.141+.014*j)*S(.038),t,83+j);
+ }
+ together(photo*T(0,.012,.081)*S(.056),t,.478f*sm(172.37,173.9,t));
+ bat(post*T(-.118,.081,-.041)*RX(-90)*RZ(-53)*S(.987),1);
+ bat(post*T(.128,.081,.014)*RX(-90)*RZ(134)*S(.957),-1);
+ M dish=post*T(.546,.043,.018)*RY(-7);
+ bowl(dish*T(-.014,0,.035),t,.185);
+ bowl(dish*T(.372,0,-.062),t,.173);bun(dish*T(.372,.106,-.062),.159);
+ // The ball rolls away after the reply that never arrives.
+ float travel=sm(181.06f,183.941f,t);
+ V ball=V{.123f-.471f*travel,1.071f+.167f*gau((t-181.91f)*8.f),-.212f+.523f*travel+pairZ};
+ paddleBall(ball,.049);
+ for(int j:{-1,1}){
+  M h=T(.59*j,.0,pairZ+.752)*RY(180+j*6.6);
+  Act c;c.sit=1;c.who=j<0?2:3;c.scarf=0;c.nod=2.7f+1.93f*sinf(t*2.34+j)+9*io(171.71,172.61,176.26,177.16,t);
+  c.turn=j*(44.3f*io(168.11,170.21,171.684,173.651,t)+4.2f*sinf(t*2.04));
+  c.lean=1.28f+4.74f*wsin(t*1.891+j);
+  if(j>0)c.wave=.647f*io(170.11,170.617,170.97,171.67,t);
+  dissolve=j>0?gone:sm(.57f,1.f,gone);
+  if(dissolve<.9998f)person(h*S(j<0?.731:.707),t,c);
+  dissolve=0;
+ }
+ if(gone>.001)for(int j=0;j<337;j++){
+  float f=gone*1.66f-rnd(8*j+71)*.91f;
+  if(f<0||f>=1.01)continue;
+  V p=V{.613,2.149f-1.63f*rnd(8*j+71),pairZ+.728f}+rv(j)*V{.392,.184,.211}+V{-2.118f*f+.387f*sinf(2*t+j)*f,2.257f*f*f,.631f*cosf(3*f+j)};
+  if(j%4==0)leaf(T(p)*RY(j*71+t*119)*RZ(118*t+37*j),.139f*sin(pi*f),.058f*sin(pi*f),Brush(j%3==0?0xaf2c15:0xf8ad3d,18,.18),.174,1);
+  else s.sparkle(p,sin(f*pi)*(.007f+.014f*rnd(17*j+21)),j+t*19,gilt.light(.414));
+ }
+}
+inline void schoolroom(Stage&s,float t,float away,float dusk){
+ V e=s.eye;
+ s.air(0x297293,0xffce88,0xe9ab63,.036f-dusk*.023f,.06,.24f);
+ s.sunlight(V{-.94f,.622f-dusk*.243f,-.419f},V{0,1,5},9,V{1.39f,.92f-.194f*dusk,.466f},V{.617f-.223f*dusk,.588f-.174f*dusk,.563f-.087f*dusk});
+ s.u.post={.291,.77,1.04,0};
+ s.u.tilt.w=.46f;
+ Brush paint(0xd4ac70,0,.044,.051),green(0x347170,0,.031,.046);
+ for(int i=0;i<35;i++){
+  box(T(0,-.068,.412f*i-.273),V{12.51,.132,.411},Brush(i%3?0x93582b:0xb36a37,8,.019,.149));
+ }
+ box(T(.0,2.789,-.144),V{12.1,5.761,.252},paint);
+ box(T(0,.657,-.033),V{12.1,1.338,.118},green);
+ box(T(0,.0,12.86),V{12,.118,.859},wood);
+ box(T(0,5.687,6.351),V{12,.193,13.971},paint);
+ classChalk(I,t);
+ clock(T(.0,4.911,.034),.518,t*.32);
+ for(int j:{-1,1}){
+  M m=T(j*5.521f,0,6.101)*RY(-j*90);
+  box(m*T(0,.674,0),V{13.379,1.452,.217},green);
+  box(m*T(0,5.083,0),V{13.379,1.016,.241},paint);
+  for(int i=-2;i<=2;i++){
+   M win=m*T(i*3,0,0);
+   box(win*T(0,2.98,.022),V{.346,4.016,.29},paint);
+   box(win*T(1.5,2.93,-.032),V{.067,3.221,.078},wood);
+   box(win*T(1.49,3.582,-.031),V{2.756,.058,.078},wood);
+   box(win*T(1.49,1.417,.063),V{2.961,.118,.448},wood);
+   curtain(win*T(.17,1.29,.246),.782,3.272,t,Brush(0x286868,3,.13,.095),.093,31,true,.029f*sinf(t+i));
+   lampTree(win*T(.923,-.9,-2.62+rn(119+i)),t,i+19);
+  }
+ }
+ box(T(0,.071,.672),V{9.86,.139,1.304},wood);
+ for(int i=0;i<5;i++){
+  float z=pairZ+(i-2)*2.246f;
+  M r=T(0,0,z);
+  for(int k=-1;k<=1;k++)for(int j:{-1,1}){
+   bool hero=i==2&&k==0;
+   hatDesk(r*T(3.061*k+.59*j,0,0),32*i+k*4+j,hero);
+  }
+  if(i%2==1)for(int j:{-1,1}){
+   M fan=r*T(j*2.123,4.816,0)*RY(189*t+47*i);
+   rod(fan*T(0,.51,0),.023,1.063,wood);
+   drum(fan,.168,.204,green);
+   for(int l=0;l<3;l++)box(fan*RY(l*120)*T(.625,0,0)*RX(9),V{1.134,.044,.164},green);
+  }
+ }
+ deskDay(s,t,away);
+ s.lamp(V{2.872,3.854,1.632},3.61,0xffc46e,.76);
+ s.lamp(V{-2.564,2.145,pairZ-.821f},5.471,0xffad46,1.14+dusk*.41);
+ s.lamp(V{.36,2.91,pairZ-.227f},2.52,0xffd986,1.126);
+ sunDisk(V{-20.f,3.069,1.042},2.236,t);
+ motes(s,V{0,2.358,6},V{5,3,7},1468,1.156f+dusk*.37f);
+}
+void classroom(Stage&s){
+ float t=s.time;
+ V e=path(t,{{161.485,V{1.59,1.245,12.717}},{162.32,V{1.629,1.015,9.392}},{163.273,V{1.217,1.94,6.038}},{164.575,V{2.154,2.7,4.56}},{165.668,V{3.227,3.166,3.889}},{166.921,V{3.13,3.256,3.777}},{168.124,V{2.276,2.508,4.716}},{169.57,V{1.742,2.147,7.71}},{170.724,V{.724,1.871,9.143}},{171.563,V{-.381,2.563,9.04}},{172.43,V{-.867,2.776,6.711}},{173.112,V{-.648,1.941,6.329}},{174.13,V{-.079,1.788,6.306}},{175.358,V{.668,1.849,6.332}},{176.35,V{1.287,2.856,7.258}},{177.891,V{.431,2.47,9.844}},{179.391,V{-.342,1.664,9.136}},{180.682,V{-1.436,1.664,8.527}},{181.59,V{-1.394,1.762,8.419}},{182.378,V{-.462,1.72,8.591}},{183.5,V{.36,1.345,8.384}},{184.978,V{.572,1.414,7.983}}});
+ V a=path(t,{{161.56,V{1.584,1.871,1.882}},{162.369,V{1.36,1.552,1.77}},{163.213,V{1.43,2.577,.12}},{164.671,V{2.868,3.099,.126}},{166.871,V{3.103,3.192,.12}},{168.086,V{2.122,2.68,.123}},{169.57,V{.208,1.763,6.252}},{170.719,V{-.061,1.43,6.648}},{171.915,V{-.246,1.206,6.469}},{172.99,V{-.631,1.147,6.216}},{174.077,V{-.063,1.095,6.208}},{175.387,V{.671,1.078,6.194}},{176.468,V{.216,1.456,6.473}},{177.732,V{0,1.832,6}},{179.561,V{.002,1.611,6.32}},{181.616,V{.511,1.49,6.898}},{182.797,V{.509,1.217,6.978}},{185.047,V{.589,1.06,6.641}}});
+ float in=io(171.87,173.144,175.44,177.612,t);
+ s.camera(e,a,52+9*sm(164.23,161.65,t)+1.3*io(164,165.27,166.71,167.947,t)+14*in+9*sm(179.6,181.45,t),-5.21*sinf((t-161.3)*1.57)*sm(168.45,164.937,t)+6.1*in+2.147*sinf(t*2.09)*sm(169,172,t),length(e-a),.224,normalize(ler(Y,-Z,.682f*in)));
+ schoolroom(s,t,sm(180.084,182.48,t),sm(176.675,183.261,t));
+}

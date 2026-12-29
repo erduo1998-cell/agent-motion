@@ -1,0 +1,154 @@
+// Each close insert is one planted step; no cyclic skeleton translation.
+void plantedBoot(M m,int side,float angle,float shin){
+ Mat sole=Mat(0xffe6bb,.59,0,LEATHER),trim=Mat(0x532739,.46,0,LEATHER);
+ Mat sock=cloth(0xf0d39d),pant=cloth(0x393046);
+ M cuff=m*Rx(shin);
+ softly(cuff,Y*.056,Y*.84,.119,.121,pant,pantsID,.15);
+ cyl(cuff,Y*.116,.123,.061,pant);cyl(cuff,Y*.089,.12,.029,sock);
+ M boot=m*Rx(angle*.433);
+ ell(boot,v(0,-.032,.047),v(.123,.11,.181),trim,loaferID);
+ ell(boot,v(0,-.108,.047),v(.128,.033,.188),sole,loaferID);
+ ell(boot,v(0,-.051,.17),v(.115,.069,.074),cream,loaferID);
+ block(boot,v(0,-.027,-.131),v(.065,.059,.019),Mat(0xe39127,.41,.27),.009);
+ for(int n=0;n<2;n++)rod(boot,v(-.068,.068-.014*n,.047+.044*n),v(.068,.068-.014*n,.048+.044*n),.009,floss);
+ for(int j:{-1,1}){
+  ell(boot,v(j*.123,-.028,.017),v(.006,.037,.037),brass);
+  ell(boot,v(j*.128,-.028,.017),v(.003,.025,.025),cream);
+ }
+}
+// Step length belongs to the set, not to the lens. Each supporting foot keeps
+// its world position until the opposite foot has taken weight. No camera reset.
+void stepLens(float s){
+ float stride=(s-StepFirst)/StepBeat;
+ float ahead=(stride+.53f)*StepLength-.052f;
+ const float heel=.146f;
+ for(int side:{-1,1}){
+  int parity=side<0?0:1;
+  int n=2*int(floorf((stride-parity)*.5f))+parity;
+  float w=drift(n+.895,n+2,stride);
+  float contact=pulse(n,n+.316,.11,stride);
+  float run=e5(0,1,w);
+  float h=sq(sinf(PI*w));
+  float hx=(n+.53f+2*run)*StepLength-.052f;
+  float shake=.12*contact;
+  V ankle=v(hx,heel+.186*h,.136*side);
+  float pitch=.713*h*cosf(PI*w)-.03*shake;
+  plantedBoot(T(ankle)*Ry(PI*.5),side,pitch,atan2f(ahead-.28f-hx,.892f));
+ }
+ int n=int(floorf(stride+.024f));
+ float d=s-StepFirst-StepBeat*n;
+ float cx=(n+.53f)*StepLength;
+ if(d>=-.013&&d<.296){
+  float x=out(-.013,.297,d);
+  for(int j=0;j<19;j++){
+   float angle=j*2.4004;
+   V ax=v(sin(angle),0,cos(angle));float dist=.174+(.257+.16*rnd(j)) *x;
+   M p=T(cx,.015,0)*T(ax*dist+v(0,(.07+.093*rnd(74+j))*sinf(PI*x),0))*Rx(j*4.15)*Ry(x*4.12);
+   ell(p,O,v(.005,.012,.005)*(1-x),lamp(0xffcc68,2.166),tinyID);
+  }
+  C.bulb(1,v(cx,.099,.223),0xffb336,2.67*(1-x),.443);
+ }
+ C.beam=.067;C.dust=.351;C.keyAt=v(ahead-.177,.139,.093);C.keyP=v(ahead-.618,1.672,.344);
+ float pct=drift(261.22,264.502,s);
+ float softLoad=.0043*sin(d*133)*pulse(-.031,.155,.066,d);
+ V aim=v(ahead-.269+.091*pct,.185+.043*pct+softLoad,0);
+ float turn=e(263.05,264.53,s);
+ camera(v(ahead+.331-1.406*pct,.396-.124*sinf(PI*pct),1.153-.107*pct-.427*turn),aim+X*.268f*turn,34.86+3.748*turn,.013,0,.024-.047*pct);
+ focus(aim);C.lower=.51;
+}
+void forward(int k,float s){
+ if(k==41){
+  // The desk recedes as he rises. The turn of his head reveals the stage.
+  float rise=e(248.55,252.19,s),turn=e(251.453,255.911,s);
+  V eye=rail(s,{{248.422,v(.511,1.334,1.744)},{250.284,v(-.423,1.137,2.398)},{251.881,v(-1.224,1.594,3.85)},{253.213,v(-.643,2.33,5.094)},{254.689,v(1.826,1.693,4.122)},{255.898,v(3.119,1.362,1.815)}});
+  V to=rail(s,{{248.431,v(.042,1.183,.039)},{249.78,v(.02,1.149,.112)},{251.763,v(-.134,1.293,-.049)},{253.36,v(-.011,1.017,-.067)},{254.653,v(.648,.908,-.117)},{255.91,v(.487,.861,-.189)}});
+  camera(eye,to,36.342+3.611*turn,.014,0,-.031+.059*rise-.031*turn);
+  focus(v(0,1.279+.141*rise,.152));
+  for(int i=0;i<8;i++){
+   float u=e(252.356+i*.323,252.915+i*.323,s);
+   M slab=T(.621+.526*i,-.012-.62*(1-u),-.164)*Rz((1-u)*.3);
+   block(slab,O,v(.511,.033,.922),wood(0x664332),.012);
+   for(float side:{-1.f,1.f})block(slab,v(0,.016,side*.461),v(.47,.011,.017),lamp(0xffbe4a,.66*u));
+  }
+ }
+ if(k==42||k==43){
+  float walk=(s-StepFirst)/StepBeat;
+  float x=walk*StepLength,finish=8.366f;
+  const float hero=-.942;
+  float hit=expf(-sq((walk-roundf(walk))/.136f));
+  if(s<261.232){
+   float a=drift(255.397,261.276,s),reveal=e5(257.324,260.884,s);
+   C.keyP=v(hero-.878+1.083*a+1.137*reveal,3.979,1.837);
+   C.keyAt=v(hero+1.263*reveal,1.16-.38*reveal,0);C.angle=19+8*a;
+   C.bulb(0,v(hero+.427,1.362,.35),0xffb25a,1.547,.713);
+   C.bulb(1,v(hero+.417+reveal,.327,.143),0xffa255,.553+1.41*reveal,1.019);
+   C.beam=.137;C.rim=mix(C.rim,rgb(0xffbc5e)*1.95f,reveal);C.ambient*=1+.79*reveal;
+   V eye=v(hero,0,0)+bez(v(1.427,1.534,1.534),v(1.213,.769,4.47),v(-2.441,2.672,4.377),v(-2.514,1.763,.803),a);
+   V to=v(hero+.043+1.394*reveal,1.32-.583*reveal,0);
+   camera(eye,to,36.68+4.61*reveal,.015,0,-.027+.044*a);
+   focus(v(hero+.183*reveal,1.317-.41*reveal,.087));
+   // Each shutter is fully outside the lens path before the next one parts.
+   for(int i=0;i<5;i++){
+    float open=e(257.759+i*.394,258.675+i*.394,s);
+    float amount=pulse(255.871+i*.198,259.918+i*.36,.527,s);
+    if(amount<.002)continue;
+    for(int j:{-1,1}){
+     M panel=T(hero+1.641+i*.924,1.343+open*.669,j*(.779+.742*open))*Ry(.256*j*open);
+     block(panel,O,v(.069,2.685*amount,1.373),Mat(0x253140,.56,.29),.021);
+     block(panel,v(-.037,0,-j*.681),v(.014,2.66*amount,.025),lamp(i%2?0x7ca7cc:0xdca568,.232+1.033*open));
+     for(int z:{-1,1})block(panel,v(.0,1.304*amount*z,0),v(.076,.019,1.365),brass.hot(.244));
+    }
+   }
+   return;
+  }
+  if(k==42){stepLens(s);return;}
+  else{
+   // One rail runs along the illuminated windows, comes to the observer,
+   // then recedes on the same axis to show the hands of the giant clock.
+   float pace=drift(264.46,268.655,s);
+   float base=x+.143-4.527*(1-e(264.089,268.97,s));
+   float arrive=e5(266.64,269.895,s),look=e5(269.788,271.693,s);
+   float far=e(271.878,277.944,s);
+   V eye=v(base-1.012+.636*pace,1.328+.501*pace,2.045-.339*pace);
+   V to=v(base+.432,1.301,-1.581);
+   eye=bez(eye,v(5.489,1.913,4.059),v(9.511,1.482,2.152),arrive);
+   to=mix(to,v(finish-.099,1.227,.02),arrive);
+   eye+=v(-1.164,.029,-.472)*look;
+   to+=v(-.071,.134,.089)*look;
+   eye=bez(eye,v(12.659,2.053,6.473),v(3.399,3.263,20.491),v(-1.986,4.639,26.915),far);
+   to=bez(to,v(6.287,1.164,-.212),v(-.42,1.611,-.324),v(-2.792,3.628,-.458),far);
+   camera(eye,to,41.66-5.342*arrive+4.618*far,.011+.004*look-.009*far,0,.035*(1-arrive)-.013*arrive*(1-far));
+   focus(to);
+   C.keyAt=mix(v(base,1.12,-1.43),v(finish,1.212,0),arrive);
+   C.keyP=mix(v(base-1.097,3.157,.578),v(finish-.546,4.057,1.319),arrive);
+   C.angle=23;C.beam=.054+.027*look-.051*far;
+   C.bulb(1,v(base,1.431,-1.026),0xffb85b,(1.227+.821*hit)*(1-arrive),.751);
+   C.rim=rgb(0xfccc66)*(1.21+.317*arrive);
+   C.ambient+=rgb(0xffcb97)*(.197f+.141f*e(270.566,275.658,s));
+   float arc=e(271.838,275.723,s);
+   C.glow=.158;C.density=.036-.021*e(271.306,276.25,s)-.009*arc;
+   C.ambient*=1-.317*arc;
+   C.rimDir=v(.41,.314-.443*arc,-.877);
+   C.haze=mix(rgb(0x1e2833),rgb(0x0b1a25),arc);
+   C.bulb(0,v(-2.792+11.16*(1-arc),2.054,-2.45),0xf7aa52,2.27*arrive,3.34);
+   C.vignette+=.075*arc;
+  }
+ }
+ if(k==44){
+  if(s<280.377){
+   // The hands match the giant clock. Pull past his right shoulder.
+   float u=e(277.77,280.369,s),pull=e5(278.184,280.331,s);
+   V pos=bez(v(.436,1.927,-.972),v(.547,2.012,-.719),v(1.213,1.984,.392),v(.651,1.449,2.462),u);
+   V aim=mix(v(.436,1.923,-1.621),v(.026,1.257,.106),pull);
+   camera(pos,aim,35+.72*u,.009+.007*u,0,-.036*sinf(PI*u));focus(aim);
+  }else{
+   // The pencil is a true insert. Stay with it as the stack grows in front
+   // of the writer and the last years colour his hair.
+   float a=e(280.655,283.832,s),b=e(283.911,287.196,s);
+   V eye=rail(s,{{280.317,v(.081,1.161,.987)},{281.424,v(-.358,1.338,1.237)},{282.879,v(.044,1.583,1.804)},{284.061,v(.782,1.132,1.879)},{285.461,v(.464,1.455,2.427)},{287.064,v(-.687,1.496,2.887)}});
+   V to=rail(s,{{280.361,v(-.07,.835,.517)},{281.83,v(.008,.829,.515)},{283.833,v(.273,.954,.753)},{285.397,v(.198,1.094,.571)},{287.084,v(.129,1.171,.106)}});
+   camera(eye,to,39.7-2.619*b,.014,0,.016*(1-a));
+   focus(mix(mix(v(-.088,.842,.503),v(.321,.957,.99),a),v(.014,1.318,.242),b));
+  }
+ }
+}

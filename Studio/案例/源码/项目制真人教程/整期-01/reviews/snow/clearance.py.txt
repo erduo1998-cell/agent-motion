@@ -1,0 +1,36 @@
+from pathlib import Path
+import numpy as np
+from PIL import Image
+import json
+R=Path(__file__).resolve().parent
+L=R.parents[1]/'snow/layers'
+W,H=2880,1620
+LFT,RGT,TOP,BTM=1656,2736,162,680
+summary={}
+for n,s in [('01','bough'),('02','car_lit'),('03','balloon'),('sea','beacon')]:
+ m=(np.asarray(Image.open(L/(s+'.png')).getchannel('A'))>127).astype(int)
+ if n=='01':m=m[:,::-1]
+ h,w=m.shape
+ integral=np.pad(np.cumsum(np.cumsum(m,axis=0),axis=1),((1,0),(1,0)))
+ def area(x,y):
+  x0=max(0,min(w,LFT-x)); x1=max(0,min(w,RGT-x))
+  y0=max(0,min(h,TOP-y)); y1=max(0,min(h,BTM-y))
+  return int(integral[y1,x1]-integral[y0,x1]-integral[y1,x0]+integral[y0,x0])
+ def intersects(p):
+  if n=='01':
+   return area(round(W-w+w*min(1,p*1.46)),0)
+  if n=='02':
+   x=.745-.44*p
+   y=.36575-.44772727*x+.055*(x-.305)*(x-.745)
+   return area(round(x*W-452),round(y*H-142))
+  if n=='03':
+   x=W*(.756-.46*p)
+   y=H*(.26+.042*p-.036*np.sin(np.pi*p))
+   return max(area(round(x-w*.5),round(y-.45*h+dy)) for dy in (-4,0,4))
+  return area(473,348)
+ counts=np.array([intersects(i/1000) for i in range(1001)])
+ if n=='01':assert w<LFT
+ a=np.flatnonzero(counts)
+ summary[n]={'overlap_px_start':int(counts[0]),'overlap_px_end':int(counts[-1]),'last_overlap_progress':float(a[-1]/1000) if len(a) else None,'first_continuously_clear_progress':float((a[-1]+1)/1000) if len(a) else 0}
+print(summary)
+(R/'clearance.json').write_text(json.dumps(summary,indent=2)+'\n')

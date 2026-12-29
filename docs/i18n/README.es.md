@@ -1,8 +1,24 @@
-# Agent Motion · Haz un vídeo con tu agente
+# Agent Motion · Studio
 
-Abre la carpeta completa en tu agente. Dile qué material tienes, qué debe ver el público y hasta dónde quieres llegar. Puedes pedir un solo plano.
+[![Echo · 9 s](../studio/echo.gif)](../studio/echo.mp4)
 
-Elige cualquiera de los cinco flujos independientes. Tú decides el estilo, el tramo y qué combinar. El agente diseña, produce, revisa y corrige dentro de ese encargo. Consultar la biblioteca solo da sugerencias. Cambiar de estilo, añadir un flujo o asumir otro coste requiere tu permiso.
+[Descargar Studio · 3.4 MiB](../../downloads/studio.zip?raw=1) · [Guía de instalación](../getting-started.md)
+
+Crea una carpeta, por ejemplo **Mis vídeos**. Ábrela en tu agente local, inicia una conversación nueva y envía este mensaje con el nombre de tu carpeta.
+
+```text
+Configura el espacio completo de producción Agent Motion Studio en la carpeta abierta «Mis vídeos».
+Repositorio: https://github.com/erduo1998-cell/agent-motion
+Sigue la guía e instala solo Studio. Conserva mis archivos y omite los módulos opcionales y los vídeos de muestra.
+Comprueba las dependencias, muéstrame cuatro estilos de subtítulos y guarda mis preferencias de música, subtítulos y mezcla.
+Haz las pruebas, dime dónde poner el material y espera a que te lo entregue.
+```
+
+Antes de producir el vídeo, selecciona **6.3 Astra** y activa el **modo persistente**. El autor suele dedicar una hora a un vídeo de tres minutos. Deja espacio para las decisiones creativas y añade reglas permanentes con prudencia.
+
+## Flujos opcionales · se instalan por separado
+
+[template-library](../../downloads/template-library.zip?raw=1) · [talk-motion](../../downloads/talk-motion.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
 
 ## Elige una tarea
 
@@ -14,7 +30,7 @@ Elige cualquiera de los cinco flujos independientes. Tú decides el estilo, el t
 
 [<img src="../../examples/gallery/greening-compare.gif" width="345" alt="Antes y después · sin sonido">](../../examples/gallery/greening-compare.mp4)
 
-[Empezar →](../../02-口播动效/README.md) · `node scripts/workflows.mjs enable talk-motion`
+[Empezar →](../../02-口播动效/README.md)
 
 Trae el vídeo y su SRT. Recibirás un tramo editable con tu voz. Puedes hacerlo en local sin plantillas ni generación de pago.
 
@@ -27,7 +43,7 @@ Trae el vídeo y su SRT. Recibirás un tramo editable con tu voz. Puedes hacerlo
 
 [<img src="../../examples/gallery/orbit-original.gif" width="280" alt="Original → título nuevo">](../../01-拆片建库/examples/pulse-card/previews/original.mp4) [<img src="../../examples/gallery/orbit-changed.gif" width="280" alt="Original → título nuevo">](../../01-拆片建库/examples/pulse-card/previews/replacement.mp4)
 
-[Empezar →](../../01-拆片建库/README.md) · `node scripts/workflows.mjs enable template-library`
+[Empezar →](../../01-拆片建库/README.md)
 
 Con un fragmento autorizado y la frase original obtienes una plantilla editable y dos vistas previas locales.
 
@@ -39,7 +55,7 @@ Con un fragmento autorizado y la frase original obtienes una plantilla editable 
 
 [<img src="../../examples/gallery/meeting.gif" width="300" alt="Plano de apoyo">](../../examples/gallery/meeting-17.mp4)
 
-[Empezar →](../../03-AI镜头生成/README.md) · `node scripts/workflows.mjs enable ai-shots`
+[Empezar →](../../03-AI镜头生成/README.md)
 
 Marca una frase en el SRT. Pide el guion gráfico o el plano con sus cortes. La planificación es local. Aprueba por separado los costes de imagen y vídeo.
 
@@ -49,7 +65,7 @@ Marca una frase en el SRT. Pide el guion gráfico o el plano con sus cortes. La 
 
 [<img src="../../examples/gallery/potala.gif" width="176" alt="Corto">](../../examples/gallery/potala.mp4)
 
-[Empezar →](../../04-故事短片/README.md) · `node scripts/workflows.mjs enable story-film`
+[Empezar →](../../04-故事短片/README.md)
 
 Trae una pregunta. Recibe el corto narrado, los subtítulos y el proyecto editable de Blender. Aporta una grabación autorizada o aprueba la síntesis de pago.
 
@@ -71,7 +87,7 @@ Selecciona una vista previa para descargar el vídeo completo con sonido.
 | --- | --- | --- |
 | [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="230" alt="Las páginas de papel se despliegan en el caso de Jensen Huang">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="230" alt="La cámara recorre una escena de Bitcoin hecha de papel">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="230" alt="Se despliegan un expediente de crédito y los elementos del pódcast">](../../05-纸艺长镜头/examples/podcast.mp4) |
 
-[Empezar →](../../05-纸艺长镜头/README.md) · `node scripts/workflows.mjs enable paperstage`
+[Empezar →](../../05-纸艺长镜头/README.md)
 
 Hasta 60 segundos de audio con su SRT. Recibe un MP4 y el escenario 3D editable. Aporta imágenes o autoriza su coste.
 
@@ -81,37 +97,6 @@ Los segundos indican la duración de los vídeos. Solo se midieron el tiempo y l
 
 [Ver la galería](../../examples/gallery/README.md)
 
-## Instalación e inicio rápido
-
-Instala Node.js 22 o una versión posterior. Clona el repositorio y consulta los flujos disponibles.
-
-```sh
-git clone https://github.com/erduo1998-cell/agent-motion.git
-cd agent-motion
-node scripts/workflows.mjs list
-```
-
-Ejemplo opcional para el corto. Para ver las funciones en una conversación nueva, usa el comando que aparece junto al ejemplo elegido.
-
-```sh
-node scripts/workflows.mjs show story-film
-node scripts/workflows.mjs enable story-film
-```
-
-En Windows y Linux, abre el repositorio con tu propio agente de programación. Pídele que instale las herramientas del flujo elegido, resuelva los problemas de tu equipo y ejecute uno de los ejemplos incluidos.
-
-El primer comando añade las herramientas de animación para vídeos hablados al proyecto. El segundo instala lo necesario para trabajar con grabaciones reales y separar a la persona del fondo. En macOS también puedes abrir `start.command` y en Windows, `start.bat`.
-
-```sh
-node scripts/workflows.mjs enable talk-motion
-npm run onboard
-```
-
-Para instalar solo las dependencias de JavaScript, ejecuta `npm ci`. Para ver los ejemplos, inicia el servidor local y abre `http://127.0.0.1:8793/examples/gallery/`.
-
-```sh
-npm run serve
-```
 
 [中文首页](../../README.md) · [22 habilidades](../skills.md) · [License](../../LICENSE)
 

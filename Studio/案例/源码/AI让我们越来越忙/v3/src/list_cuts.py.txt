@@ -1,0 +1,17 @@
+from pathlib import Path
+import subprocess as sp,json,hashlib,os
+root=Path.cwd().parent
+assert root.name=='AI让我们越来越忙'
+out=[]
+for f in sorted(root.rglob('*')):
+ if not (f.is_file() and f.suffix.lower() in ('.mp4','.mov','.m4v','.mkv','.avi','.webm','.mpg','.mxf')):continue
+ if f.is_symlink():continue
+ entries=json.loads(sp.check_output(['ffprobe','-loglevel','error','-show_entries','format=duration,size:stream=index,codec_type,width,height,nb_frames','-of','json',str(f)]))
+ dur=float(entries['format'].get('duration',0))
+ if dur<245:continue
+ s=entries['streams']
+ aud=any(e['codec_type']=='audio' for e in s)
+ item=dict(name=str(f.relative_to(root)),duration=dur,sound=aud,size=int(entries['format']['size']),frames=s[0]['nb_frames'],v=str(s[0]['width'])+'x'+str(s[0]['height']))
+ print(item['name'],int(dur),aud,round(item['size']/1e9,2))
+ out.append(item)
+Path('qa/长视频清单.json').write_text(json.dumps(out,ensure_ascii=False,indent=2))

@@ -1,0 +1,22 @@
+exec(open('base/过程/refine.py').read().split('modify("engine.h"')[0])
+modify('studio_mouse.h',('.888f*r.raised+r.tremor:i==1?.184f*r.raised:0.f;', '.444f*r.raised+2.64*r.tremor:i==1?.114f*r.raised:0.f;'))
+modify('studio_morning.h',('pt(hand,v(.308-.145*q,.235-.052*q,.305+.018*q)),pt(hand,v(.013,.139,.057)),36.4','pt(hand,v(.132-.207*q,.25-.037*q,.437-.031*q)),pt(hand,v(.013,.108,.061)),38.6'),('v(.024,.123+.05*r.raised,.087)','v(.024,.116+.033*r.raised,.087)'),('V front=pt(h.head,v(-.107,-.014,.917-.205*q));','''V front=pt(h.head,v(-.041-.171*q,.029-.056*q,1.401-.736*q));'''),('V goal=pt(h.head,v(-.117,-.038,.335));','''V goal=pt(h.head,v(-.026-.125*q,-.021-.02*q,.335));
+  for(float side:{-1.f,1.f}){
+   float x=side*.151f+.022f*p.gaze,y=-.061f+.022f*p.eyeY;
+   float z=.34*powf(max(.01f,1-powf(abs(x)/.391f,2.17f)-powf(abs(y)/.353f,2.27f)),.457f);
+   M iris=h.head*T(x,y,z)*Ry(side*.309)*Rx(.119);
+   float appears=e(258.803,258.96,s);
+   if(appears>.005){
+    M reflection=iris*T(.006,.0,.0163)*Ry(.122*side)*Rz(-.049)*S(appears);
+    filmScreen(reflection,O,.041,.026,121,.46);
+    witness("EYE_PROJECTOR",reflection,.041);
+   }
+  }'''),('1.61,.71);','1.61,.71);'),('T(-1.196,.783+.091*j','T(-1.262,.783+.091*j'))
+modify("studio_set.h",("void keys(M m,float s){","void keys(M m,float s,float command=-1){"),('float y=.055-.014*(hot?hitKey(s,i>0):0);','bool enter=row==3&&i==5&&command>=0;\n   float y=.055-.014*(enter?command:(hot?hitKey(s,i>0):0));'),('if(row==3&&abs(i)<=4)flat','if(enter){flat(a*Ry(PI),AI,Y*.01795,.031,cream.hot(.38));witness("ENTER_KEY",a*T(0,.0178,0),.045);}\n   else if(row==3&&abs(i)<=4)flat'))
+modify("fingering.h",("float beat=0){","float beat=0,M kit=Id,float enter=0){"),(" p.set(j,wr);"," wr+=v(.1024,.005+.028*sin(PI*enter),.052)*enter;\n p.set(j,pt(kit,wr));"),("M glove=T(wr)","M glove=kit*T(wr)"),("V up=pt(glove",'''hit+=v(.1024,.009*(n>0),.052)*enter;
+  hit=pt(kit,hit);
+  V up=pt(glove'''),('Id,a,b,c,d,.0208f,skin','Id,a,b,c,d,.0208f*length(vec(kit,X)),skin'))
+modify("armtests.h",('  if(f<227||(f>=1128&&f<1290))inspectPart', '''  if(f<227||(f>=1128&&f<1290))inspectPart'''),('T(-.016,.801,.501),O,9);','''T(-.016,.801,.501),O,9);
+  if(f>=14251)inspectPart(hand?"palm.keys":"arm.keys",T(.072,.801,.422)*Ry(-.038)*S(.867),O,9);'''))
+modify('probe.cpp',('float t=frameIndex/60.f;','float t=frameIndex>=14251?(frameIndex-14957)/60.f:frameIndex/60.f;'),('float top=.0733-.014*(row==2&&abs(i)==3?Studio::hitKey(t,i>0):0);','''float top=.0733-.014*(row==2&&abs(i)==3?Studio::hitKey(t,i>0):0);
+     if(row==3&&i==5)top-=.014*e(15038,15043,frameIndex)*(1-e(15047,15053,frameIndex));'''))

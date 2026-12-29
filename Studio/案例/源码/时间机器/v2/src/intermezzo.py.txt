@@ -1,0 +1,59 @@
+"""原创间奏，所有击点直接记成这一版的整数帧。"""
+def concert(lib):
+ play,nt,arp,chord,bed,sing=(lib[x] for x in 'play nt arp chord bed sing'.split())
+ # The spring rings before the first explosion. The line condenses from pairs into single notes.
+ play(7.916,'cb','A1',.93,-38.5)
+ play(8.09,'sw',66,.696,-36.27)
+ for a,n,g in [(525,'D2',-24.4),(569,'Bb1',-26.09),(622,'C2',-24.8),(666,'F2',-25.96),(717,'A1',-25.4),(747,'A1',-26.5)]:
+  t=a/60
+  play(t,'bd',54,1.021,g-1.718,exact=True)
+  play(t+.008,'ta',63,.694,g-3.02,exact=True)
+  play(t,'sb',n,.566,g-2.12,exact=True)
+  play(t,'pf',nt(n)+12,.897,g-2.624,exact=True)
+ for t,n,d in [(8.75,'D2 A2 F3',.72),(9.483333,'Bb1 F2 D3',.881),(10.36667,'C2 G2 E3',.713),(11.1,'F2 A2 C3',.81),(11.95,'A1 E3 C#4',.653)]:
+  root,fifth,upper=n.split()
+  play(t,'cb',root,d,-30.14)
+  play(t+.021,'vc',upper,d,-29.73)
+  play(t+.017,'hn',nt(fifth)+12,d*1.1,-32.37)
+ play(8.789,'cr',57,1.87,-31.18)
+ for j,(frame,n) in enumerate(zip([525,540,569,597,622,645,666,683,702,717,731,747],'D3 A3 D4 F4 E4 G4 A4 C5 F4 E4 C#4 A3'.split())):
+  t=frame/60;g=-27.56+1.37*(j%3==0)
+  play(t,'sc',nt(n)-12*(nt(n)>61),.459,g-.88,exact=True)
+  play(t,'pf',nt(n)+12*(nt(n)<57),.642,g-2.186,exact=True)
+  if j in (1,3,5,7,9,11):play(t,'bm',63-j*.51,.479,g-3,exact=True)
+  if j>=2:play(t+.004,'sv',nt(n)+12*(nt(n)<60),.421,g-1.64,exact=True)
+  if j in (1,2,3,4,5):
+   play(t+.193,'sc',nt(n)-5,.352,-31.64)
+   play(t+.193,'hp',nt(n)+12,.413,-33.68)
+ sing(8.811,'A4:1 D5:2 C5:1 F5:2 E5:1 C5:2 A4:1',.361,-30.98,'vn')
+ play(11.631,'sw',64,.951,-33.35)
+ # The answer reverses the opening: door — clock — ordinary day — the returned paddle.
+ edges=[18649,18687,18718,18746,18771,18793,18812,18828,18842,18856,18885]
+ pitches='D4 A4 C5 E5 G4 A4 C5 D5 E5 A4 D5'.split()
+ for j,(f,n) in enumerate(zip(edges,pitches)):
+  t=f/60;power=-31.3+min(8,j)*.437
+  if j<10:
+   play(t,'pf',n,.84,power-.723,exact=True)
+   play(t,'sc',nt(n)-12,.429,power,exact=True)
+   if j>1:play(t+.015,'sv',n,.343,power-2.21,exact=True)
+   if j<5:
+    dt=(edges[j+1]-f)/120
+    play(t+dt,'hp',nt(n)+5,.72,power-4.05)
+   if j in (1,3,4,6,7,9):play(t,'bm',61-j*.47,.731,power-1.721,exact=True)
+  if j in (1,3,5,8):
+   play(t,'bd',58,1.333,power-1.72)
+   play(t,'sb',nt(n)-24,.537,power-.373)
+   play(t,'ta',61,.766,power-3.82)
+ bed(310.799,1.13,'D2,A3,F4 C2,G3,E4 Bb1,F3,D4',-32.53,treble=True)
+ sing(311.44,'F4:2 A4:1 C5:2 D5:1 E5:2',.362,-30.51,'vn')
+ play(312.879,'sw',54,1.543,-32.78)
+ play(313.976,'hn','A3',.783,-31.1)
+ play(314.253,'cr',55,1.309,-31.73)
+ # Keep a ninth sounding through the invitation and let it resolve in room tone.
+ chord(314.75,'pf','D2 A2 D3 F3 A4 E5',-30.7,1.773,.024,exact=True)
+ play(314.76,'vc','D3',1.367,-33.76)
+ play(314.82,'vn','A4',1.424,-35.86)
+ play(315.391,'hp','E4',1.461,-32.39)
+ play(315.881,'pf','A4',.87,-30.5)
+ play(316.271,'gl','D5',.555,-41.71)
+

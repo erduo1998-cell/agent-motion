@@ -1,0 +1,22 @@
+#pragma once
+namespace Finale {
+using namespace Studio;
+#include "matte.h"
+#include "final_edit.h"
+#include "final_fly.h"
+#include "final_fear.h"
+void draw(float f){
+ if(f==16201){harbour();return;}
+ if(f>=14960&&f<15098){
+  if(f<14984||(f>=15032&&f<15056))compose(f);else instruction(f);
+  return;
+ }
+ if(f<14960)morning(f/60.f);
+ else if(f<15336)premiere(f);
+ else if(f<15729)morning((f-240)/60.f);
+ else if(f<15757)morning(mix(258.15f,258.812f,step(15729,15757,f)),true,false);
+ else if(f<15785)morning(mix(258.812f,259.062f,step(15757,15785,f)),false,true);
+ else if(f<15955)Thought::draw(f);
+ else morning(max(259.062f,(f-360)/60.f));
+}
+}

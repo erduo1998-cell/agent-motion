@@ -1,0 +1,4 @@
+#!/bin/zsh
+set -e
+cd "$(dirname "$0")/.."
+/opt/homebrew/bin/ffmpeg -y -loglevel error -i WAV.png -i SRT.png -filter_complex "color=c=0xF9FAFF:s=3380x2000:r=1:d=1,format=rgba[bg]; [bg][0]overlay=180:100:format=rgb[a]; [a][1]overlay=1760:100:format=rgb,scale=1216:720:flags=lanczos,format=rgb24[out]" -map "[out]" -frames:v 1 -update 1 review/front-light.png

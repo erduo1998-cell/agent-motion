@@ -1,0 +1,33 @@
+from lens import *
+sys.path.insert(0,str(top/'review'))
+from strip import frame
+from PIL import ImageDraw
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
+import functools
+render,measure=load();cues=json.load(open(base/'cues.json'));lay=json.load(open(base/'layout.json'))
+@functools.lru_cache(maxsize=16)
+def img(k,mode):
+ cue=cues[k]
+ over=place(render(cue,mode,(1620,2160)),0,lay["scale_percent"]*.01,lay["english_baseline"])
+ patch=over.resize((864,1152),Image.Resampling.LANCZOS)
+ return patch
+def show(z):
+ fr=round(z*60)
+ k=next((i for i,cu in enumerate(cues) if cu['start']<=fr<cu['end']),None)
+ mode='ink' if any(a<=fr<b for a,b in lay['ink_ranges']) else 'white'
+ im=Image.fromarray(frame(top/'cache/master.mp4',fr,864))
+ if k!=None:
+  over=img(k,mode)
+  im.paste(over,(0,0),over)
+ return im.resize((w,w*4//3),Image.Resampling.LANCZOS)
+_,out,w,n,b,*T=sys.argv
+w=int(w);n=int(n);b=float(b);T=list(map(float,T));h=round(w*4/3*b)
+cont=Image.new('RGB',(w*n,((len(T)+n-1)//n)*(h+16)),(5,7,13))
+draw=ImageDraw.Draw(cont)
+with ThreadPoolExecutor(max_workers=3) as ex:
+ for j,(t,p) in enumerate(zip(T,ex.map(show,T))):
+  x=j%n*w;y=(j//n)*(h+16)
+  cont.paste(p.crop((0,p.height-h,w,p.height)),(x,y+16))
+  draw.text((x+4,y+1),str(t),fill='white')
+cont.save(top/'cache'/out,quality=95,subsampling=0)

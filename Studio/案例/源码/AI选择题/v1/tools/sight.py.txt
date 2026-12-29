@@ -1,0 +1,29 @@
+"""为本期统一下沿找正确切换时刻。只分析灰度，产出时码和截线的均值等。"""
+import sys
+sys.path.insert(0,'src')
+from assemble import *
+import numpy as np
+def luminance():
+ n=216
+ a=sp.Popen(['ffmpeg','-v','error','-threads','5','-i',str(CLEAN),'-an','-vf','crop=3840:384:0:2496,scale=144:14:flags=area:in_range=tv:out_range=full,format=gray','-fps_mode','passthrough','-f','rawvideo','-'],stdout=sp.PIPE)
+ buf=a.communicate()[0]
+ assert not a.returncode
+ dat=np.frombuffer(buf,np.uint8).reshape(N,14,144)
+ np.save('review/下沿测试.npy',dat)
+def readbase():
+ d=np.load('review/下沿测试.npy')
+ e=d[:,3:10,36:-36].mean((1,2))
+ for start in [18.1,27.92,189.15,218.9,325.05]:
+  a=tick(start)
+  print(start,[(round(position(i/60),3),round(e[i]))for i in range(a-24,a+34,3)])
+ ink=np.zeros(N,bool)
+ for a,b in json.load(open('edit/画面区间.json'))['ink_ranges']:ink[a:b]=True
+ present=np.zeros(N,bool)
+ for a,b in json.load(open('edit/旁白区间.json'))['narration_ranges']:present[a:b]=True
+ mismatches=np.where((((e>=129)&~ink)|((e<118)&ink))&present)[0]
+ if len(mismatches):
+  for r in np.split(mismatches,np.where(np.diff(mismatches)>1)[0]+1):print('核对',r[0],r[-1],position(r[0]/60),position(r[-1]/60))
+ print('Luma',np.quantile(e[present&~ink],[0,.5,.95,.99,1]),np.quantile(e[ink],[0,.05,.5,.95,1]))
+if __name__=='__main__':
+ if not Path('review/下沿测试.npy').exists():luminance()
+ readbase()

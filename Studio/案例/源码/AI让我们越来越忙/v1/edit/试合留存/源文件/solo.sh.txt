@@ -1,0 +1,21 @@
+#!/bin/zsh
+set -eu
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+cd "${0:a:h:h}"
+id=$1
+shift
+case $id in
+ craft) scene=Craft;;
+ wing) scene=Wing;;
+ cinema) scene=Cinema;;
+ studio) scene=Studio;;
+ report) scene=Report;;
+ *) exit 1;;
+esac
+export GLYPH_FILE="review/$id/glyphs.bin"
+mkdir -p "review/$id/stills"
+if [[ "${NO_COMPILE:-0}" = 0 ]]; then
+ python3 src/atlasgen.py "$id"
+ clang++ -std=c++20 -O3 -ffast-math -fobjc-arc -Wno-deprecated-declarations -Wno-deprecated-anon-enum-enum-conversion -framework Foundation -framework CoreGraphics -framework ImageIO -framework Metal -DSOLO="$scene" -DONE_SCENE="\"$id.h\"" -DLOCAL_ATLAS="\"../review/$id/atlas.h\"" src/film.mm -o "review/$id/film"
+fi
+[[ $# = 0 ]] || "review/$id/film" "$@"

@@ -1,0 +1,69 @@
+"""《等在门外》第四版。四个上行乐句共用落点，最后只让房间和球留在近处。"""
+from orchestra import notes,play,nt,rng
+def fourSteps():
+ # Lock all previously performed notes, including their sample selections, outside this phrase.
+ notes[:]=[r for r in notes if r['beat']<224.55 or r['beat']>235.52]
+ rng.seed(72924)
+ def hit(f,i,n,d,g,p=None,slow=False):
+  play(f/60,i,n,d,g,pan=p,exact=not slow)
+  notes[-1]['cue']='书桌四阶'
+ starts=[13491,13580,13672,13781,13907]
+ for j in range(4):
+  f,g=starts[j:j+2]; span=(g-f)/60
+  r=nt(['D2','F2','G2','A2'][j])
+  top=nt(['F4','A4','Bb4','C#5'][j])
+  fifth=r+7
+  # A repeating hard consonant at the bottom; the principal sound moves up in pitch.
+  hit(f-9,'sw',67-2*j,.28,-45+2.55*j)
+  hit(f,'bm',63-1.5*j,.46,-28.2+1.78*j)
+  hit(f+.43,'ta',62-.95*j,.74,-34.6+2.22*j)
+  if j>=1:hit(f,'bd',56-.9*j,.764+.1*j,[-36,-31.4,-28.2,-25.1][j])
+  hit(f,'pf',r,.993,-28.35+1.62*j,-.142)
+  hit(f+.6,'pf',fifth+12,.84,-35+1.99*j,.126)
+  hit(f+.2,'sb',r-(12 if j>=2 else 0),.63,-31.8+1.75*j)
+  hit(f,'sc',r+12,.493,-30.25+1.56*j)
+  hit(f+.43,'sv',top,.42,-32.22+1.72*j,-.263)
+  hit(f-.3,'vc',fifth+12,span*.914,-36.22+1.46*j,.364)
+  hit(f+1,'vn',top,span*.88,-36.67+1.03*j,-.457)
+  if j>=1:
+   hit(f+1,'cb',r-12,span*.86,-37.6+1.79*j,.09)
+   hit(f,'hn',r+12,span*.813,-37.1+j*1.55,-.182)
+  if j>=2:
+   hit(f+.3,'pf',top,1.032,-31+1.83*(j-2),.41)
+   hit(f+.8,'sc',fifth,.392,-32.1+1.77*(j-2),-.33)
+   hit(f+1,'cr',57,1.4,-40.7+1.76*j)
+  # Pulse grows from three weight shifts to a compressed run without resetting the sustained layer.
+  count=[4,5,7,10][j]
+  for i in range(1,count):
+   t=f+(g-f)*i/count;p=i/count
+   n=[r+12,fifth,r+12,fifth+12][(i-1)%4]
+   hit(t,'sc',n,.242,-36+1.3*j+1.74*p,.317)
+   if i%2 or j>=2:hit(t+.58,'sv',top+[0,0,2,5][(i+1)%4],.238,-37.4+1.543*j+1.1*p,-.48)
+   if i%2==0 and j>=1:hit(t,'sb',r,.31,-37.23+1.256*j,.21)
+   if i%2==1 and j>=2:hit(t,'bm',61,.216,-36.38+1.617*j)
+  # One little three-note pickup in EACH breath. The next downbeat completes its ascent.
+  line=['A3 D4 E4','C4 F4 G4','D4 G4 A4','E4 G4 Bb4 C#5 E5'][j].split()
+  for k,n in enumerate(line):
+   at=g-(len(line)-k)*[7.6,7.1,6.69,6.07][j]-1
+   lead=-32.78+1.84*j+.69*k
+   hit(at,'sv',n,.229,lead,-.317)
+   hit(at+.07,'pf',nt(n)-12,.411,lead-2.4,.275)
+   if j>=1:hit(at+.23,'sc',nt(n)-12,.241,lead-2.2,.364)
+   if j>=2:hit(at,'hp',n,.314,lead-7.54,-.239)
+  if j==3:
+   hit(f,'pf','A1',1.314,-28.71)
+   hit(f+.1,'vn','E5',1.553,-33.58,.45)
+   hit(f+.34,'hn','E4',1.376,-30.1,-.29)
+   hit(g-37,'sw',60,.571,-32.16)
+ # The cheek lands on the sketchbook. Short low termination, no optimistic answer chord.
+ f=starts[-1]
+ hit(f,'bm',52,.268,-23.25)
+ hit(f,'sb','D2',.173,-25.42)
+ hit(f+.17,'pf','D2',.238,-24.3,.036)
+ hit(f+.24,'sc','D3',.202,-25.95)
+ hit(f+.12,'sv','D5',.158,-30.31)
+ # The ball comes to rest and the quiet question returns with a single open interval.
+ hit(14009,'pf','A4',1.182,-37.5,.076)
+ hit(14009.38,'hp','E5',1.172,-42.37,-.244)
+ hit(14047,'vc','D3',1.67,-38.4,.28)
+

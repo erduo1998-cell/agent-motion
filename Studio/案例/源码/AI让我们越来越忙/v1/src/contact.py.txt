@@ -1,0 +1,12 @@
+from PIL import Image, ImageDraw, ImageFont
+import sys,os,glob
+from pathlib import Path
+def sheet(paths,out,cols=3,w=420):
+ h=round(w*.75);rows=(len(paths)+cols-1)//cols
+ im=Image.new('RGB',(w*cols,(h+21)*rows),(12,13,18));d=ImageDraw.Draw(im)
+ font=ImageFont.truetype('/System/Library/Fonts/Menlo.ttc',14)
+ for i,f in enumerate(paths):
+  pic=Image.open(f);x=(i%cols)*w;y=(i//cols)*(h+21)
+  im.paste(pic.resize((w,h),Image.Resampling.LANCZOS),(x,y));fr=int(Path(f).stem[1:]);d.text((x+6,y+h+1),f'{fr:05d}   {fr//3600:02d}:{fr%3600/60:06.3f}    {fr/60:.3f}',font=font,fill=(241,194,120))
+ im.save(out,quality=95,subsampling=0)
+if __name__=='__main__':sheet(sys.argv[4:],sys.argv[1],int(sys.argv[2]),int(sys.argv[3]))

@@ -1,0 +1,41 @@
+from probe import *
+import numpy as np,cv2 as cv,glob,hashlib,json
+cv.setNumThreads(1)
+# Offline video plates & stills. Only public workspace remains readable.
+D=P('art/live');D.mkdir(exist_ok=True)
+def decode(v,start,dur,scale,prefix):
+ sp.run(['ffmpeg','-y','-v','error','-ss',str(start),'-threads','4','-i',str(v),'-t',str(dur),'-vf',f'fps=24,scale={scale}:-2:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt601','-an','-c:v','mjpeg','-threads','3','-q:v','2','-start_number','0',str(D/(prefix+'%03d.jpg'))],check=True)
+def ui(t):
+ b=sp.check_output(['ffmpeg','-v','error','-ss',str(t),'-threads','3','-i',str(M),'-frames:v','1','-vf','scale=in_color_matrix=bt709','-an','-threads','1','-f','image2pipe','-c:v','png','-compression_level','1','-'])
+ x=cv.imdecode(np.frombuffer(b,np.uint8),cv.IMREAD_COLOR)
+ if t==1624 or t==1629:
+  y=702 if t==1624 else 854
+  for j,left in enumerate([636,922,1208,1494]):
+   cv.imwrite('art/g%d.png'%(1+j+(4 if t==1629 else 0)),x[y:y+480,left:left+270])
+ if t==2515:cv.imwrite('art/error.png',x[694:1352,2589:2958])
+ if t==255:cv.imwrite('art/result.png',x[273:1590,2188:2924])
+ if t==759:cv.imwrite('art/place.png',x[492:1467,2173:2722])
+ if t==324:cv.imwrite('art/bust.png',x[118:1766,1896:2935])
+ if t==405.6:cv.imwrite('art/logo.png',x[507:687,1702:1882])
+ # Obscure all history, account and avatar before rendering
+ x[925:,0:557]=cv.resize(cv.GaussianBlur(cv.resize(x[925:,0:557],(14,22)),(5,5),2),(557,973))
+ cv.imwrite(f'art/desk{t}.png',x,[cv.IMWRITE_PNG_COMPRESSION,1])
+times=[404,404.6,405,405.1,405.2,405.6,406,407,410,420,422,427,428,428.1,428.2,428.3,429,431,444,192,208,255,324,571,759,817,854,932,1000,1065,1074,1137,1170,1566,1624,1629,1638,1740,2515,2637,3104,3129,3255,3318,3506,3759,3888,3946,2910]
+if __name__=='__main__':
+ with cf.ThreadPoolExecutor(4) as pool:list(pool.map(ui,times))
+ for v in [0,1,3,4,6]:decode(V[v],0,15.05,1152 if v!=6 else 720,'c%d_'%v)
+ print([(k,len(list(D.glob('c%d*'%k)))) for k in range(7)])
+ for n in range(3):
+  h,w=1080,1440
+  y,x=np.ogrid[0:h,0:w];rng=np.random.default_rng(8+n)
+  a=np.zeros((h,w,3),np.float32);a[:]=[[5,9,17],[224,228,235],[5,8,21]][n]
+  def glow(cx,cy,rad,values):
+   a[:]+=np.exp(-((x-cx)**2+(y-cy)**2)/rad**2)[:,:,None]*np.array(values)
+  if n==0:glow(1180,160,800,[24,43,85]);glow(-10,1050,655,[7,17,40]);glow(80,10,521,[17,16,18])
+  if n==1:glow(0,100,540,[25,25,15]);glow(1220,840,460,[-57,-28,15]);glow(1075,15,420,[23,14,8])
+  if n==2:glow(470,325,650,[20,55,156]);glow(1470,-12,555,[28,63,122])
+  a+=rng.normal(0,1.25,(h,w,1))
+  cv.imwrite('art/bg%d.png'%n,np.clip(a[:,:,::-1],0,255).astype(np.uint8))
+
+if __name__=='__main__':
+ sp.run(['ffmpeg','-v','error','-ss','2929.77','-i',str(M),'-vf','fps=24,crop=826:1470:2096:290,scale=in_color_matrix=bt709:out_color_matrix=bt601','-frames:v','90','-q:v','2','-start_number','0','-an','art/live/c7_%03d.jpg','-y'],check=True)

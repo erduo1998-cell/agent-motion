@@ -1,0 +1,202 @@
+from pen import *
+from objects_ import *
+def blank(p,t):
+ if p.fr>=378:return
+ p.back('#FBFBFE','#ECF3FC','#B4D5FF','#FFD8C8',.42,.34,phase=t*.7-.8,wash=.062)
+ if t<2.85:startWave(p,t)
+ # The Chinese title springs up from the waveform with a shallow hinge.
+ if .55<t<2.96:
+  q=ease(t,2.13,2.91)
+  for i,c in enumerate(['AI','口','播','动','画']):
+   d=[.63,1.03,1.16,1.34,1.47][i]
+   k=pop(t,d,d+.53,.75)
+   x=800+[-419,-138,55,248,441][i]
+   h=-(1-k)*143-q*145
+   with p.group(x,531+h,rx=66*(1-k)-50*q,ry=-18*(1-k)+9*q,s=.8+.2*k-.22*q,a=sm(k,0,.83)*(1-sm(q,.09,.72))):
+    if i==0:p.txt('AI',0,0,229,'#2AB2F7','eb',track=-.037,to='#3338EC',ang=15,res=610)
+    else:p.txt(c,0,0,188,'#131821','pb',res=510)
+ if 2.08<t<7.79:
+  on=ease(t,2.11,2.96)
+  span=ease(t,2.39,3.46)
+  turn=swell(t,2.56,3.55,4.29,5.39)
+  retreat=ease(t,5.21,6.32)
+  exit=ease(t,6.73,7.55)
+  u=bump(t,6.73,.19)
+  cturn=9*turn-13*exit
+  w=mix(780,1320,on)
+  h=mix(31,208,on)+52*retreat
+  with p.group(800+82*turn-72*exit,754-150*on+22*u-1480*exit,78*turn,rx=-13*turn-27*exit,ry=cturn,rz=-6.8*turn-9*exit,s=1+.085*turn-.114*retreat-.06*u+.08*exit,a=sm(on,0,.50)):
+   g=swell(t,2.28,3.25,4.82,6.10)
+   entryBox(p,0,0,w,h,g,phase=t*.54,fan=span,action=t>=4.18)
+   content='请描述你想要的画面'
+   times=(2.97,3.065,3.22,3.36,3.56,3.72,3.96,4.17,4.33)
+   n=sum(t>=z for z in times)
+   n=min(n,max(0,9-round(9*ease(t,5.32,5.86))))
+   col=tint('#2E3645','#161B25',span)
+   txt=content[:n]
+   if n:p.txt(txt,-456,0,76,col,'pf',align='l',res=200)
+   cursor=-456+76*n+7
+   bl=.6+.4*cos(t*8)
+   p.box(cursor,0,7,88,BLUE,4,sm(on,.37,1)*(bl if t>4.63 else 1))
+   if t>5.88:
+    for j in range(3):
+     t0=5.88+.146*j
+     p.circle(-390+j*46,-1,22,'#B1B9C8',sm(t,t0,t0+.1))
+ if t>6.76:
+  # A totally empty sheet comes up under the field. One punctuation mark hesitates.
+  arrive=ease(t,6.87,7.68)
+  empty=ease(t,8.37,9.54)
+  tap=pop(t,7.57,8.17,.96); blankout=ease(t,9.22,10.53)
+  with p.group(800,600+1286*(1-arrive),rx=-13*(1-arrive)+4*empty,ry=14*(1-arrive)-3*empty,rz=6*(1-arrive)+2.2*empty,s=1-.13*empty+.38*blankout,a=1-blankout):
+   p.shade(0,0,1186,738,53,a=.73,lift=1.15)
+   p.box(0,0,1186,738,'#FDFDFF',53,to='#FFFFFF',rim=2.2)
+   for u in (-1,1):
+    for v in (-1,1):
+     p.line(u*535,v*310,u*489,v*310,3,'#D7DDE9')
+     p.line(u*535,v*310,u*535,v*264,3,'#D7DDE9')
+   with p.group(0,19*(1-tap),s=.79+.21*tap,rz=-10+8*pop(t,7.87,8.63)+4*empty,a=(1-sm(t,8.94,9.46))*tap):
+    p.txt('?',-6,0,295,'#AAB7CC','em',to='#DFE5F2',ang=-80,res=630)
+   p.box(0,0,8,95,BLUE,4,sm(t,9.38,9.67)*(.53+.47*cos(8.6*t)))
+  if t>9.71:
+   # Match the disappearing I-beam to the blue listening lights.
+   dim=ease(t,9.79,11.02)
+   p.box(800,600,1600,1200,'#03050A',a=dim)
+   c=rise(t,10.14,10.91)
+   off=ease(t,11.90,12.70)
+   with p.group(800,600-121*c+98*off,s=1-.21*off,a=1-off):
+    p.glow(0,0,890,457,'#1A59FF',.21*c)
+    for j in range(-6,7):
+     u=(j+6)/12;h=19+121*peaks()[round((t-j*.029)*200)]*(1-abs(j)/7)**.78
+     b=9+c*16
+     ht=mix(98 if j==0 else b,h,c)
+     p.box(j*43*c,0,b,max(ht,b),tint('#5BCFFF','#6E70FF',u),b/2,c if j else 1)
+    p.txt('听这一段口播',0,238,72,'#F8FAFF','pm',sm(t,10.52,11.1),track=.015,res=165)
+   p.glow(800,600,84,84,'#2668FC',.49*sm(t,12.2,12.42))
+   p.box(800,600,1600,1200,0.,a=sm(t,12.46,12.605))
+def imagine(p,t):
+ # Restart out of true black. First the sentence. No image until the audience has had a choice.
+ p.box(800,600,1600,1200,0.)
+ p.dark(phase=.8,la=.43,ra=.4,a=sm(t,18.6,19.38))
+ if t<21.42:
+  entry=rise(t,18.564,19.45);vanish=ease(t,20.02,20.94)
+  for i,c in enumerate('该配什么画面？'):
+   tm=18.69+i*.065
+   e=rise(t,tm,tm+.56)
+   p.txt(c,800+(i-3)*132,592+105*(1-e)-36*vanish,129,'#FEFFFF' if i<4 else '#76B6FF','pm',e*(1-vanish),rx=42*(1-e),res=369)
+  if t<20.82:
+   # The question draws its own frame.
+   u=ease(t,18.65,20.22)
+   aperture(p,800,600,1290,497,91,u,2.9,sm(entry,0,.8)*(1-sm(t,20.03,20.82)),c='#85A6F8',halo=1-sm(u,.9,1))
+ if t<20.03:return
+ k=ease(t,20.03,21.27)
+ p.back('#F5F8FD','#E2EAF6','#CCE0FE','#C1CEEE',.46,.46,phase=.54*t,a=k)
+ # A lighttable, with a real perspective projection and single, movable cut-out.
+ tintA=swell(t,27.77,28.22,28.55,29.03);tintB=ease(t,28.5,28.97)
+ red=sm(t,27.81,28.58)
+ end=ease(t,28.81,29.33)
+ if tintA:p.back('#FBE4C6','#DE9A78','#FFCFA5','#F9BF82',.48,.7,phase=1,wash=.09,a=tintA)
+ if tintB:p.back('#9BBBF6','#334C9F','#8DAFFE','#8195EE',.78,.68,phase=4,wash=.09,a=tintB)
+ appear=rise(t,20.34,21.11)
+ stage=inter(t,20.34,1.23,21.8,1.11,23.48,.97,24.59,1.04,26.8,.92,27.86,.86,29.34,.85,fn=ease)
+ turn=inter(t,20.3,-7,21.66,-.8,23.48,.8,24.67,-5,26.56,6,27.69,0,29.2,0,fn=ease)
+ ft=ease(t,27.39,28.16)
+ with p.group(800,601-108*ft+924*end,rx=2.8*(1-ft)+54*end,ry=turn*1.7,rz=.33*turn+4*end,s=stage,a=appear*(1-end),anchor=(800,600)):
+  floor=888
+  p.glow(811,floor,1563,389,'#536F9B',.12)
+  with p.group(800,floor,rx=75,a=.45):
+   for j in range(-7,8):
+    power=1-(abs(j)/8)**.62
+    p.line(j*175,-1150,j*175,765,1.45,'#708EC2',.32*power)
+    p.line(-1400,j*145,1400,j*145,2.6,'#708EC2',.30*power)
+  for sign in (1,-1):
+   # rounded slot in a physical paper model
+   X=800+sign*368
+   p.box(X,889,221,7,'#315188',4,.2*sm(t,22.3,23.2),soft=1.5)
+  if t<21.93:
+   p.box(800,888,360*appear,14,'#50618B',7,.42*glide(t,20.47,21.1,21.5,21.89),soft=5)
+  # Landing focuses the model by bringing it to the plane.
+  start=pop(t,21.04,21.77,.72)
+  rocketX=inter(t,21.36,800,22.65,632,23.52,626,24.7,868,25.4,897,26.1,735,27.38,643,28.74,648,fn=ease)
+  height=inter(t,21.16,626,22.38,702,23.64,687,24.9,620,26.6,798,27.68,730,29.1,707)
+  uiAlpha=swell(t,22.78,23.57,27.28,27.87)
+  if start:
+   cutout(p,'slsRocket',rocketX,floor,height,tilt=-88*(1-start),swivel=-7+turn,roll=3*(1-start),a=sm(start,.01,.66),tone=red,lift=0)
+  man=pop(t,22.21,22.91,.66)
+  if man>0:
+   X=inter(t,22.0,1132,23.56,1036,24.56,432,25.25,431,26.23,1210,26.72,1211,27.48,1001,29.34,1021,fn=ease)
+   lift=151*(1-man)+139*bump(t,24.01,.289)+147*bump(t,25.76,.286)+61*bump(t,27.1,.232)
+   roll=9*bump(t,24.08,.25)-12*bump(t,25.79,.28)+5*bump(t,27.05,.21)
+   H=inter(t,22.11,351,23.4,353,24.62,413,26.39,307,27.64,407)
+   Z=84+lift
+   if uiAlpha:
+    with p.group(X,floor,rx=72):
+     p.arc(0,0,294,5,BLUE,0,1,uiAlpha*.46,ticks=33,weight=.31)
+     p.arc(0,0,252,5,BLUE,0,1,uiAlpha*.48)
+   cutout(p,'earthGazer',X,floor,H,tilt=18*(1-man),swivel=roll*.88,roll=roll,z=Z,lift=lift,tone=red,a=man)
+   if uiAlpha:
+    with p.group(X,floor-H*.5-lift,Z,rz=roll):
+     frameH=H+56;frameW=H*.56+44
+     cropCorners(p,0,0,frameW,frameH,31,4,BLUE,uiAlpha*.86)
+     p.circle(0,-frameH/2-42,27,'#236EFF',uiAlpha,rim=3)
+     p.line(0,-frameH/2-28,0,-frameH/2,3,BLUE,uiAlpha)
+   # Two ghost print-register targets on unoccupied ground.
+   for spot in [432,1204]:
+    g=sm(abs(spot-X),300,520)*uiAlpha
+    crosshair(p,spot,floor,27,BLUE,g*.66)
+    p.line(spot,245,spot,floor,1.4,'#6C8ED5',g*.33)
+  # reveal a broad set of framing marks once the user considers composition
+  g=swell(t,25.15,26.24,27.39,27.99)
+  if g:cropCorners(p,800,548,1280,922,54,4,'#5273A2',g*.62)
+ if t>27.31:swatches(p,t)
+def swatches(p,t):
+ fold=ease(t,28.94,29.713)
+ for i,col in enumerate(('#FC6441','#F9AA48','#F8DBB5','#93D3FF','#3156C6')):
+  e=pop(t,27.37+i*.084,27.97+i*.084,.55)
+  side=i-2
+  with p.group(800+side*154*e*(1-fold),993+389*(1-e)+14*abs(side)-373*fold,rx=-8*(1-fold),ry=side*-4*(1-fold),rz=(side*6.5*e-20*(1-e))*(1-fold)+fold*82,s=.96+.23*fold,a=sm(e,.12,.72)*(1-sm(fold,.63,1))):
+   p.shade(0,0,188,258,24,lift=.42,c='#202D5F')
+   p.box(0,0,188,258,'#FFFFFF',24,rim=6)
+   p.box(0,-15,161,201,col,13,to=tint(col,'#FFFFFF',.18),ang=-88)
+   p.circle(0,105,11,'#AAB1C2',rim=2)
+def reveal(p,t):
+ # The two sources of the work meet. A luminous seam grows into a screen.
+ p.back('#9BBBF6','#334C9F','#8DAFFE','#8195EE',.78,.68,phase=4,wash=.09)
+ dawn=ease(t,29.335,30.035)
+ p.back('#F9FBFE','#EAF2FF','#9BC5FF','#FFCABD',.42,.42,phase=.54*t,wash=.071,a=dawn)
+ if t<29.8:swatches(p,t)
+ enter=pop(t,29.49,30.43,.63)
+ couple=ease(t,31.09,32.17)
+ collide=ease(t,33.28,34.47)
+ night=ease(t,33.46,34.88)
+ p.dark(phase=5.16,la=.43,ra=.39,a=night)
+ if t<34.54:
+  ax=800-346*couple*(1-collide);ay=505+22*couple+89*collide
+  with p.group(ax,ay+116*(1-enter),ry=38*(1-enter)-7*couple,rz=-7*(1-enter),s=enter*(1-.23*couple)*(1-.82*collide),a=enter*(1-sm(collide,.51,.93))):
+   p.shade(0,8,336,338,79,a=.88,lift=.93)
+   p.img('art/doubao.png',0,0,441)
+  p.txt('豆包工作',ax,824-34*couple,101,'#161E30','pb',sm(t,29.9,30.44)*(1-sm(t,33.33,33.85)),track=-.015,s=1-.24*couple,res=268)
+  book=pop(t,31.34,32.48,.84)
+  with p.group(800,ay,a=sm(couple,.26,.82)*(1-sm(collide,.33,.66))):
+   plus(p,0,0,63,6,'#74839E',angle=45*couple)
+  if book>0:
+   bx=800+(352+233*(1-book))*(1-collide)
+   paperbook(p,bx,512+102*(1-book)+91*collide,.671*book*(1-.74*collide),open_=.95*bump(t,32.09,.39),phase=t*2.9,a=sm(book,.13,.79)*(1-sm(collide,.58,.89)),angle=10+21*(1-couple))
+   p.txt('纸艺长镜头',1150,790,78,INK,'pb',sm(t,31.85,32.42)*(1-sm(t,33.4,33.88)),track=-.014,res=215)
+   p.txt('Skill',1150,886,55,'#386EEB','em',sm(t,32.0,32.46)*(1-sm(t,33.4,33.88)),res=144)
+ if t>33.46:
+  # light cone in the almost-closed split, rhythmically resolves into one camera aperture
+  spark=bump(t,34.27,.32)
+  p.glow(800,600,1066,781,'#95BAFF',spark*.74)
+  p.glow(800,600,622,466,'#FDF1E8',spark*.92)
+  p.glow(800,600,1220,23,'#EDEFFF',.66*spark)
+  f=ease(t,34.08,35.55);door=ease(t,35.50,36.308)
+  if f>0:
+   with p.group(800,600,ry=14*(1-f),rz=-3.*(1-f),s=.75+.25*f+.50*door):
+    w=1302;h=751+99*door
+    p.box(0,0,w,h,'#0E1119',75,.9*sm(f,.07,.43),to='#000000')
+    p.edge(0,0,w,h,75,42,.52*sm(f,.12,1),.7,.58,7,.12,soft=36)
+    aperture(p,0,0,w,h,75,f,3.9,sm(f,0,.17),c='#D5ECFF',halo=1-sm(f,.86,1))
+    v=sm(t,34.68,35.17)*(1-sm(t,35.7,36.12))
+    if v:
+     p.txt('看效果',0,-4,136,'#F8FBFF','pm',v,track=.012,res=326)
+     p.box(-244+488*rise(t,34.76,35.43),102,18,18,BLUE,9,a=v)

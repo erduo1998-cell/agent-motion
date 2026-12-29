@@ -1,0 +1,282 @@
+#pragma once
+namespace Craft {
+namespace StudioSet {
+using Stage::jet;
+using Stage::burnished;
+using Stage::pad;
+int bendMesh,barMesh;
+void build(){
+ beginShape();
+ grid(64,6,[](float a,float b){
+  float x=a-.5;
+  float r=step(0,.37,a),curl=1-r;
+  V p=v(x,b-.5,-.063*curl*curl-.033*x*x);
+  V n=norm(v(-.126*curl/.37+.066*x,0,1));
+  return Vertex{w(p,a),w(n,1-b)};
+ });
+ bendMesh=endShape();
+ beginShape();
+ grid(1,1,[](float a,float b){return Vertex{w(v(a-.5,b-.5+1.635*(a-.5),0),a),w(Z,1-b)};});
+ barMesh=endShape();
+}
+const float level=.774;
+const V stopFoot=v(.879,.912,.915);
+const float haltX=.879f-.039f-.022f-.674f*.586f;
+inline float turnOn(float frame,float hit){return e(hit-4,hit,frame)+.31*shock((frame-hit)/60,43,9);}
+inline float headway(float f){return e5(5421,5664,f);}
+inline V vehicle(float f){
+ float develop=e(5262,5424,f),t=step(5447,5674,f);
+ float run=t*.19+(.81*(t<.22?.5*t*t/.22:t-.11)/.89);
+ float recoil=e(5674,5688,f)*(1-e(5750,5791,f));
+ float jump=step(5785,5868,f);
+ float air=e(5802,5868,f);
+ const float off=sin((f-5196)/31.f);
+ float x=mix(-.327f,-.604f,develop)+run*(haltX+.604)-.118*recoil+2.244*jump*jump;
+ float y=1.216+.086*develop+.019*off*(1-e(5574,5620,f))+.013*shock((f-5674)/60,26,7.3)+.82*jump*jump;
+ return v(x,y,.915+.796*air*jump);
+}
+inline M planeRoot(float f){
+ V c=vehicle(f);
+ float hinge=e(5297,5457,f);
+ float lift=e(5788,5866,f);
+ float kick=shock((f-5674)/60,24,6.6);
+ float bank=-.193*cosf((f-5201)*.039)*(1-hinge)+.51*lift;
+ float yaw=(-.325-.113*sinf(.048*f))*(1-hinge)-.49*lift;
+ float pitch=(.062+.081*sinf((f-5189)*.08))*(1-e(5508,5620,f))-.057*kick+.316*lift;
+ return T(c)*Ry(yaw)*Rz(pitch)*Rx(bank)*S(.586);
+}
+inline void chassis(float f){
+ float lift=1-e(5784,5812,f);
+ V pos=vehicle(f);
+ V cart=v(min(pos.x,haltX),level+.124,.915);
+ M m=T(cart);
+ block(m,O,v(.294,.039,.193),jet,.008);
+ block(m,Y*.024,v(.288,.017,.184),brass,.004);
+ block(m,Y*.046,v(.18,.024,.115),pad,.007);
+ for(float sd:{-1.f,1.f})for(float side:{-1.f,1.f}){
+   M a=m*T(sd*.108,-.017,side*.094)*Rz(-pos.x*18);
+   coin(a,O,.042,.019,jet);
+   coin(a,Z*(.01*side),.03,.009,burnished);
+   if(side>0)stud(a,Z*.017,.013,.839);
+ }
+ // A polished elevator pin retracts under the belly when the plane takes off.
+ float h=(min(pos.y,1.311f)-cart.y-.134)*lift;
+ cyl(m,Y*.079,.046,.083,oldBrass);
+ if(h>.01){
+  rod(m,Y*.071,Y*(.073+h),.012,chrome);
+  rod(m,Y*.076,Y*(.072+h*.51),.024,burnished);
+  ball(m,Y*(.073+h),.018,bright);
+ }
+}
+void runway(float f){
+ M deck=T(0,level,.908);
+ block(deck,Y*.012,v(3.344,.021,1.147),wood(0x673627),.008);
+ block(deck,Y*.026,v(3.315,.022,1.119),Stage::glaze,.007);
+ for(int sd:{-1,1}){
+  block(deck,v(0,.046,.522*sd),v(3.297,.021,.033),rimGold,.004);
+  block(deck,v(1.636*sd,.046,0),v(.026,.02,1.069),brass,.004);
+ }
+ for(int i=-22;i<=22;i++){
+  M slat=deck*T(i*.069,.044,.007);
+  block(slat,O,v(.032,.018,.318),wood(i%3?0x87532f:0x70402a),.005);
+  for(int j:{-1,1}){
+    cyl(slat,v(.0,.013,j*.131),.006,.004,chrome,pinID);
+    block(slat,v(.0,.002,.232*j),v(.024,.007,.02),i%3==0?lamp(0xffa939,.135+.712*e(5741+2*i,5747+2*i,f)):oldBrass,.003);
+  }
+ }
+ for(int j:{-1,1}){
+  beam(deck,v(-1.571,.058,.095*j+.007),v(1.571,.058,.095*j+.007),.018,.038,steel,.002);
+  rod(deck,v(-1.574,.074,.095*j+.007),v(1.574,.074,.095*j+.007),.012,burnished,rodID);
+ }
+ for(int i=0;i<45;i++){
+  int seed=61+354*i;
+  float z=.257+.221*rnd(seed+17);
+  ell(deck,v(-1.4+2.82*rnd(seed),.039,i%2?z:-z),v(.022+.044*rnd(seed+5),.0015,.00473),Mat(0x86cfbf,.39,.266,GLAZE,.082),tinyID);
+ }
+ Air::lighthouse(deck*T(-1.316,.041,-.326)*S(.214));
+ Air::yacht(deck*T(.313,.041,-.397)*Ry(.412)*S(.186),f/60,1);
+ Air::yacht(deck*T(-.137,.041,.396)*Ry(-.598)*S(.117),f/60,2);
+ chassis(f);
+}
+inline void plank(M m,float y,float span,float w,Mat c){
+ block(m,v(0,y,.0),v(w,span,.01),c,.003);
+}
+void directorLamp(float f,int side){
+ float timing=side<0?5320:5366;
+ float lift=elastic(f,timing-67,timing,.018);
+ float live=turnOn(f,timing);
+ V at=v(side*1.03,level,.284);
+ M root=T(at);
+ cyl(root,Y*.029,.148,.044,jet);cyl(root,Y*.054,.134,.012,brass);
+ float h=.293+lift*(side<0?.793:.718);
+ for(int k=0;k<3;k++){
+   float b=.065+h*k/3,t=.073+h*(k+1)/3,rad=.029-.006*k;
+   rod(root,Y*b,Y*t,rad,steel,rodID);
+   cyl(root,Y*(t-.014),rad+.005,.027,burnished,rodID);
+   rod(root,v(0,t-.015,0),v(-.043*side,t-.018,.0),.005,bright,pinID);
+ }
+ V a=at+Y*(.113+h);
+ V target=v(.06,1.178,1.381-.929*e(5452,5554,f));
+ M head=look(a,a-(target-a))*Rx(.79*(1-lift));
+ for(float s:{-1.f,1.f}){
+  rod(root,Y*(h+.044),v(.166*s,h+.037,0),.011,burnished);
+  rod(root,v(.166*s,h+.037,0),v(.166*s,h+.139,0),.011,burnished);
+  cyl(head*T(.159*s,0,0)*Rz(PI*.5),O,.036,.041,bright);
+ }
+ coin(head,O,.138,.237,jet);
+ for(int k=-3;k<=3;k++)coin(head,Z*(.031*k),.143,.01,k%3?steel:burnished);
+ coin(head,Z*.124,.151,.034,brass);
+ coin(head,Z*.147,.144,.02,pad);
+ coin(head,Z*.156,.121,.011,lamp(side<0?0xffd187:0xa1e5ff,.019+3.89*live));
+ for(int i=1;i<7;i++)rim(head,Z*.161,.018*i,.0016,Mat(0xf0d8b2,.52,.17,GLAZE,.21*live),1);
+ for(int k=0;k<4;k++){
+  M leaf=head*Rz(k*PI*.5)*T(0,.132,.152)*Rx(.53-.962*lift);
+  block(leaf,Z*.066,v(.19,.009,.128),jet,.005);
+  rod(leaf,-X*.069,X*.069,.008,oldBrass,rodID);
+  block(leaf,Z*.121,v(.161,.014,.003),steel);
+ }
+}
+void movieCamera(float f){
+ float roll=elastic(f,5337,5447,.021);
+ M cart=T(-1.588+.499*roll,level+.083,1.332)*Ry(.579);
+ cyl(cart,Y*.011,.134,.02,jet);
+ for(int k=0;k<3;k++){
+  M p=cart*Ry(k*tau/3);
+  rod(p,v(.11,.012,0),v(.034,.262,0),.018,oldBrass,rodID);
+  rod(p,v(.083,.12,0),v(0,.084,0),.009,bright,rodID);
+ }
+ M b=cart*T(0,.395,0)*Rz(.044);
+ cyl(b,-Y*.119,.072,.053,burnished);
+ block(b,O,v(.346,.218,.172),jet,.014);
+ block(b,v(.0,0,.084),v(.287,.167,.013),brass,.004);
+ block(b,v(.0,0,.092),v(.26,.147,.01),pad,.004);
+ inlay(b,Z*.098,.211,.104,.002,oldBrass,.005);
+ for(int n=-3;n<=3;n++)block(b,v(n*.02,.0,.101),v(.012,.067,.01),steel,.003);
+ for(int i:{-1,1})wheel(b*T(i*.123,.16,-.011)*S(.493),i*(f-5311)*.054,burnished,false);
+ M eye=b*T(.183,0,0)*Ry(PI*.5);
+ coin(eye,Z*.058,.073,.128,jet);
+ for(int k=0;k<8;k++)coin(eye,Z*(.037+.011*k),.075,.004,k%4?steel:burnished);
+ cyl(eye*T(0,0,.149)*Rx(-.5*PI),O,.117,.069,jet,cone2ID);
+ coin(eye,Z*.182,.087,.007,Air::glass);
+ rim(eye,Z*.181,.114,.004,bright);
+ coin(b,v(.121,.071,.096),.012,.021,lamp(0xf14225,.114+1.54*e(5413,5421,f)));
+}
+inline Actor creator(float f){
+ Pose p;p.observer=true;p.sit=1;p.time=f/60;
+ float grin=e(5223,5267,f),delight=e(5320,5379,f),look=e(5406,5447,f);
+ float watch=e(5460,5651,f);
+ float bump=e(5669,5687,f)+.231*shock((f-5674)/60,18,5.9);
+ float away=e(5774,5845,f);
+ p.lean=-.049+.231*grin-.082*delight-.066*look-.108*bump;
+ p.nod=.269-.136*grin+.092*delight+.174*look-.187*bump-.414*away;
+ p.roll=.114-.294*grin+.211*delight+.14*look-.257*bump+.208*away;
+ p.yaw=.139-.258*grin-.347*look+.939*watch-.123*bump+.411*away;
+ p.gaze=.245-.427*grin-.408*look+.958*watch+.139*away;
+ p.eyeY=-.525+.256*grin-.33*look+.26*bump+.774*away;
+ p.smile=.117+.691*grin-.289*look-.874*bump+.838*away;
+ p.uneasy=.114-.23*grin+.071*look+.738*bump-.516*away;
+ p.open=flick(f,5241)*flick(f,5358)*flick(f,5422)*flick(f,5534)*flick(f,5682)*flick(f,5758);
+ p.forearmRoom=.907;
+ for(int j=0;j<2;j++){
+   float sd=j?1:-1;
+   p.set(j,v(sd*(.438+.184*delight-.264*look),.936+.093*grin+.318*delight-.514*look,.345-.16*look));
+   p.carry[j]=1;
+   p.guides[j]=v(sd*(.377+.116*delight-.187*look),.873+.085*delight-.157*look,.066);
+ }
+ return castMember(earLoc*T(.162-.167*look,.037*grin,.0),p);
+}
+void door(float f){
+ float raised=elastic(f,5481,5584,.027);
+ if(raised<=.001)return;
+ float bump=shock((f-5674)/60,27,7);
+ float gold=e(5736,5740,f);
+ float kick=elastic(f,5754,5812,.021);
+ M stand=T(stopFoot-Y*(.938*(1-raised)));
+ M face=stand*Rz(-.023*bump-PI*.5*kick);
+ const Mat warning(0x21333a,.51,.216,ENAMEL,.09);
+ // Wood end stop, spring buffer on the left and a toothed brake at the hinge.
+ block(face,Y*.389,v(.078,.785,.878),wood(0x85482d,2.66),.017);
+ for(int edge:{-1,1}){
+  M plate=face*T(edge*.041,.399,0)*Ry(edge*PI*.5f);
+  block(plate,O,v(.822,.703,.009),warning,.003);
+  inlay(plate,Z*.005,.821,.718,.002,bright,.008);
+  for(int i=-2;i<=2;i++)emit(barMesh,plate*T(0,.119*i,.007)*S(.808,.057,1),Mat(0xe1a04d,.51,.079,ENAMEL,.074));
+  for(int i:{-1,1})for(int j:{-1,1})stud(plate,v(i*.385,j*.333,.007),.011,.433*i);
+ }
+ M buffer=face*T(-.05,.39,0)*Ry(-PI*.5);
+ coin(buffer,O,.145,.016,jet);coin(buffer,Z*.008,.125,.006,pad);
+ for(int i=0;i<3;i++)rim(buffer,Z*.011,.084+i*.017,.003,steel);
+ for(int j=0;j<2;j++){
+  float sd=j?1:-1;
+  M cap=face*T(0,.394,sd*.44);
+  block(cap,O,v(.089,.794,.029),burnished,.011);
+  for(int n=-2;n<=2;n++)block(cap,v(0,.122*n,.016*sd),v(.052,.068,.009),warning,.001);
+ }
+ block(face,Y*.784,v(.09,.02,.905),rimGold,.007);
+ for(int k=0;k<3;k++){
+  M tip=face*T(0,.826,.237*(k-1));
+  cyl(tip,O,.052,.059,jet);
+  ell(tip,Y*.04,v(.039,.051,.039),gold>.5?jadeLight:lamp(0xff4521,.823),softID);
+ }
+ M pivot=stand*T(0,-.007,.492);
+ coin(pivot,O,.121,.088,oldBrass);
+ coin(pivot,Z*.041,.104,.022,jet);
+ for(int n=0;n<24;n++){
+   M cog=pivot*Rz(n*PI/12-PI*.5*kick);
+   block(cog,Y*.114,v(.016,.028,.049),burnished,.004);
+ }
+ // Brass pawl withdraws before the heavy board tips towards the free side.
+ M pawl=pivot*T(.109+.112*e(5740,5754,f),-.023,.001);
+ block(pawl,O,v(.118,.034,.039),steel,.007);
+ stud(pawl,v(.024,0,.026),.015,.73);
+ M control=pivot*T(0,.163,.066)*S(1.358);
+ block(pivot,v(0,.108,.048),v(.191,.334,.043),teal,.021);
+ float awake=1-e(5814,5830,f);
+ button(control,e(5736,5740,f)*(1-e(5748,5757,f)),gold*awake,awake);
+}
+void lights(float f){
+ float l=turnOn(f,5320),r=turnOn(f,5366);
+ float follow=e(5438,5654,f),escape=e(5794,5868,f);
+ V a=vehicle(f);
+ key(mix(v(-1.38,2.624,-.572),a+v(-.976,1.487,-.979),follow),mix(v(.0,1.229,.03),a,follow),0xffbd64,4.523+1.14*l,20+12*r,1.947,1.68);
+ C.ambient=rgb(0x6399cd)*(.118+.036*r);
+ C.rim=rgb(0x78c8fe)*(1.32+.967*r);C.rimDir=v(.88,.44,-1);
+ C.bulb(0,mix(mix(v(-.39,1.503,.48),a+v(-.273,.273,.472),e(5238,5318,f)),a+v(-.273,.273,.472),follow),0xffc573,.947+.587*l,.72+.34*follow);
+ C.bulb(1,mix(v(.362,1.249,.622),v(.89,1.337,1.662),follow),0xffd08a,1.19+.27*r,.824);
+ C.vignette=.551-.16*escape;C.beam=.094+.122*l-.072*follow;C.glow=.128+.048*r;C.place=.584;
+}
+void wipe(float f){
+ if(f<5857)return;
+ float u=step(5857,5882,f);
+ float cover=e(5864,5879,f);
+ M cam=look(C.eye,C.target,C.cameraUp,C.roll);
+ float drift=1-e(5857,5882,f);
+ M page=cam*T(-.027+.338*drift,-.018+.022*drift,-.237)*Rz(-.093+.177*drift)*Ry(-.112)*S(.37,.393,.129);
+ emit(bendMesh,page,Mat(0xf8c491,.91,0,PAPER,1.031,11));
+ float catchLight=e(5858,5874,f);
+ C.bulb(1,mix(C.lp[1],pt(cam,v(-.087,.075,-.11)),catchLight),0xfff6e5,.78,.218);
+ C.lower=.721*(1-e(5870,5879,f));C.vignette*=1-.909*cover;C.place*=1-cover;C.beam*=1-cover;C.glow*=1-cover;
+ C.focus=mix(C.focus,.238f,e(5861,5876,f));
+}
+void scene(float f){
+ ground(f,false);
+ Actor a=creator(f);
+ runway(f);directorLamp(f,-1);directorLamp(f,1);movieCamera(f);door(f);
+ Air::plane(planeRoot(f),(f-5195-.756*clamp(f-5674,0,83))/60,1);
+ lights(f);
+ if(f<5447){
+   V eye=tracking(f,{{5222,v(.962,1.528,1.488)},{5267,v(.761,1.465,1.722)},{5320,v(.384,1.745,3.225)},{5378,v(.088,1.864,3.733)},{5447,v(-.143,1.857,4.118)}});
+   V at=tracking(f,{{5222,v(.163,1.267,.124)},{5267,v(.135,1.294,.19)},{5320,v(-.099,1.298,.419)},{5378,v(-.018,1.263,.574)},{5447,v(-.061,1.21,.701)}});
+   camera(eye,at,38.3,.021-.011*e(5279,5394,f),0,-.062+.101*e(5245,5424,f));
+   focus(mix(a.eye,vehicle(f),e5(5280,5364,f)));
+ }else{
+   V ctr=vehicle(f);
+   V eye=tracking(f,{{5447,v(-1.004,1.607,2.351)},{5524,v(-.556,1.39,2.204)},{5586,v(-.27,1.493,2.421)},{5674,v(-.11,1.48,2.727)},{5726,v(.024,1.426,2.773)},{5761,v(.113,1.315,2.695)},{5812,v(.273,1.353,2.854)},{5843,v(1.112,1.71,3.087)},{5878,v(2.496,2.29,2.917)}});
+   V at=tracking(f,{{5447,v(-.466,1.236,.899)},{5524,v(-.141,1.222,.927)},{5586,v(.275,1.229,.971)},{5674,v(.574,1.266,1.039)},{5726,v(.612,1.238,1.108)},{5761,v(.658,1.208,1.121)},{5812,v(.793,1.215,1.14)},{5843,v(1.563,1.628,1.212)},{5878,v(2.911,2.266,1.884)}});
+   camera(eye,at,39,.014,0,.028-.076*e(5610,5711,f)+.061*e(5758,5822,f)-.162*e(5826,5875,f));
+   focus(mix(ctr,stopFoot+v(-.07,.21,.426),e(5673,5732,f)*(1-e(5754,5819,f))));
+   wipe(f);
+ }
+}
+}
+}

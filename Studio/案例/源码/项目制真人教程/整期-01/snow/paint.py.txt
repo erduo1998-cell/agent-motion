@@ -1,0 +1,90 @@
+"""Local raster studio for original travel plates. Coordinates are master pixels."""
+from pathlib import Path
+import math
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+from functools import lru_cache
+import random
+F=np.float32
+cv2.setNumThreads(1)
+ROOT=Path(__file__).resolve().parent
+LAY=ROOT/'layers'
+QA=ROOT/'proof'
+LAY.mkdir(exist_ok=True)
+QA.mkdir(exist_ok=True)
+W,H=2880,1620
+
+@lru_cache(None)
+def rgb(c):
+    if isinstance(c,str):
+        c=c.lstrip('#')
+        return tuple(bytes.fromhex(c))
+    return c
+
+def a(c):
+    return np.array(rgb(c), F)
+def col(c):
+    return tuple(int(min(255,max(0,float(t)))) for t in c)
+def mix(x,y,t):
+    return x + (y-x) * t
+def clamp(x):
+    return np.clip(x,0,1)
+def smooth(x):
+    x=clamp(x)
+    return x*x*(3-2*x)
+def grad(t,palette):
+    ks,cs=zip(*palette)
+    cs=np.array([rgb(c) for c in cs],F)
+    return np.stack([np.interp(t,ks,c).astype(F) for c in cs.T],-1)
+def img(arr):
+    return Image.fromarray(np.asarray(np.clip(arr+.5,0,255),np.uint8))
+def fit(im,width=1152):
+    return im.resize((width,round(im.height*width/im.width)),Image.Resampling.LANCZOS)
+def save(im,name):
+    im.save(LAY/(name+'.png'),compress_level=3)
+def preview(im,name,width=1152):
+    fit(im,width).save(QA/(name+'.jpg'),quality=96,subsampling=0)
+def noise(w,h,scale,rng,sy=None,cubic=True):
+    x=max(2,round(w/scale)+1)
+    y=max(2,round(h/(sy or scale))+1)
+    l=rng.standard_normal((y,x),dtype=F)
+    return cv2.resize(l,(w,h),interpolation=cv2.INTER_CUBIC if cubic else cv2.INTER_LINEAR)
+def fbm(w,h,scale,rng,oct=6,gain=.53,sy=None,cubic=True):
+    arr=noise(w,h,scale,rng,sy,cubic)
+    for j in range(1,oct):
+        arr+=gain**j*noise(w,h,scale/2**j,rng,sy/2**j if sy else None,cubic)
+    return arr
+def softlight(arr,x,y,rx,ry,color,brightness=1):
+    h,w=arr.shape[:2]
+    x1=max(0,int(x-3*rx))
+    x2=min(w,int(x+3*rx)+1)
+    y1=max(0,int(y-3*ry))
+    y2=min(h,int(y+3*ry)+1)
+    if x1>=x2 or y1>=y2: return
+    yy,xx=np.ogrid[y1:y2,x1:x2]
+    s=np.exp(-.5*(((xx-x)/rx)**2+((yy-y)/ry)**2)).astype(F)*brightness
+    arr[y1:y2,x1:x2,:3]+=s[:,:,None]*a(color)
+def blur(arr,s):
+    if s<8:
+        return cv2.GaussianBlur(arr,(0,0),s)
+    h,w=arr.shape[:2]
+    d=max(2,int(s//3))
+    v=cv2.resize(arr,(w//d,h//d),interpolation=cv2.INTER_AREA)
+    return cv2.resize(cv2.GaussianBlur(v,(0,0),s/d),(w,h),interpolation=cv2.INTER_CUBIC)
+def bloom(im,levels=((3,.16),(12,.12),(38,.08)),threshold=135):
+    arr=np.array(im.convert('RGB'),F)
+    lit=arr*clamp((arr[:,:,0:1]-threshold)/105)*clamp((arr[:,:,0:1]-arr[:,:,2:3])/89)
+    for size,ratio in levels:
+        arr+=blur(lit,size)*ratio
+    return img(arr)
+def over(im,layer):
+    out=im.convert('RGBA')
+    out.alpha_composite(layer.convert('RGBA'))
+    return out.convert('RGB')
+def line_pts(x1,y1,x2,y2,dx,seed,slope=.65,scales=5):
+    rng=np.random.default_rng(seed)
+    n=max(3,int(abs(x2-x1)/dx))
+    p=np.linspace(0,1,n,dtype=F)
+    v=fbm(n,1,2**scales,rng,scales+1,slope)[0]
+    return p,v

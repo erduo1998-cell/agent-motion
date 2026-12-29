@@ -1,0 +1,17 @@
+from director.stage import *
+from art.kit import *
+k=Kit();p=Plates(k)
+a,b=3646,4182
+proc=subprocess.Popen(['ffmpeg','-v','error','-nostdin','-f','rawvideo','-framerate','30','-pix_fmt','rgb24','-s','960x720','-i','-','-i','music/preview/why-speaker.wav','-vf','scale=out_color_matrix=bt709,format=yuv420p','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-c:v','libx264','-preset','fast','-crf','15','-c:a','aac','-y','director/trial.mp4'],stdin=subprocess.PIPE)
+for f in range(a,b):
+ if f<3838:
+  im=k.bg(f/30);k.pdsa(im,(f-a)/30,focus=None,alpha=1-u(f,3814,3838))
+ elif f<3966:
+  im=slate(k,f,3838,3966,'为什么')
+ else:
+  im=p(f)
+  if f<3980:im=transfer(k,slate(k,3965,3838,3966,'为什么'),im,(f-3966)/14,mode='lamp')
+  im=lower(im)
+ proc.stdin.write(im.tobytes())
+proc.stdin.close();assert proc.wait()==0
+p.close()

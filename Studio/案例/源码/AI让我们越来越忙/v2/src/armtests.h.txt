@@ -1,0 +1,39 @@
+#pragma once
+namespace Craft{namespace StudioSet {inline M planeRoot(float f);}}
+// Evaluate the same deformed vertices rendered by Metal at the time of exposure.
+const char *testnames[2][2][3]={
+ {{"armL.face","armL.lens","armL.ear"},{"palmL.face","palmL.lens","palmL.ear"}},
+ {{"armR.face","armR.lens","armR.ear"},{"palmR.face","palmR.lens","palmR.ear"}}
+};
+inline void workTests(int f,int j,bool hand){
+ if(f<227||(f>=1128&&f<1290)||(f>=14251)){
+  inspectPart(hand?"palm.mat":"arm.mat",T(0,.791,.664),v(.885,.0095,.456));
+  inspectPart(hand?"palm.desk":"arm.desk",T(0,.733,.689),v(1.444,.048,.536));
+  if(f<227||(f>=1128&&f<1290))inspectPart(hand?"palm.keys":"arm.keys",T(-.016,.801,.501),O,9);
+  if(f>=14251)inspectPart(hand?"palm.keys":"arm.keys",T(.072,.801,.422)*Ry(-.038)*S(.867),O,9);
+ }
+ if((f>=1932&&f<4276)||(f>=5222&&f<5880)){
+  inspectPart(hand?"palm.desk":"arm.desk",T(0,.754,.907),v(2.22,.018,.761));
+  if(f<4276){
+   inspectPart(hand?"palm.editor":"arm.editor",T(0,.865,.78),v(1.386,.0455,.545));
+   inspectPart(hand?"palm.slot":"arm.slot",T(.444,.939,.543),v(.314,.042,.074));
+   if(f<4276)inspectPart(hand?"palm.key":"arm.key",T(0,.916,.445),O,8);
+   inspectPart(hand?"palm.sound":"arm.sound",T(-.412,.93,.456),v(.225,.022,.106));
+  }
+ }
+}
+inline void armTests(M m,M head,int j,bool hand,int carry){
+ for(int k=0;k<3;k++)inspectPart(testnames[j][hand][k],head,O,5+k);
+ workTests(frameIndex,j,hand);
+ if(frameIndex>=1128&&frameIndex<1290){
+  inspectPart(hand?"palm.chair":"arm.chair",m*T((j?1:-1)*.323,.694,.04),v(.045,.029,.191));
+ }
+ if(frameIndex>=5222&&frameIndex<5880){
+  // Test all points against the inflated propeller, wing and fuselage boxes.
+  M a=Craft::StudioSet::planeRoot(frameIndex);
+  inspectPart(hand?"palm.upperwing":"arm.upperwing",a*T(.157,.278,0),v(.189,.068,.829));
+  inspectPart(hand?"palm.lowerwing":"arm.lowerwing",a*T(.061,-.073,0),v(.179,.063,.774));
+  inspectPart(hand?"palm.nose":"arm.nose",a*T(.561,0,0),v(.119,.34,.34));
+  inspectPart(hand?"palm.air":"arm.air",a,v(.755,.299,.38));
+ }
+}

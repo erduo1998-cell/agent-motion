@@ -1,0 +1,33 @@
+#include "engine.h"
+#include "scenes.h"
+#include <iomanip>
+static long objects=0,errors=0;
+void finiteTest(void* p,size_t bytes){
+ auto a=(uint32_t*)p;
+ for(size_t j=0;j<bytes/4;j++)if((a[j]&0x7f800000)==0x7f800000){
+  if(++errors<20)std::cerr<<frameIndex<<" : invalid component "<<j<<"\n";
+  return;
+ }
+}
+int main(){
+ initGeo();initAssets();
+ std::cout<<"frame,time,shot,from,to,objects,x,y,z,tx,ty,tz,fov,focus,blur,closest\n"; 
+ for(int i=0;i<18715;i++){
+  frameIndex=i;t=i/60.f;auto seq=sequence(t);
+  for(int j=0;j<(seq.from==seq.to?1:2);j++){
+   int k=j?seq.to:seq.from;
+   C=Config();for(auto& r:shapes)r.instances.clear();prepareScene(k,t);auto a=globals(3840,2880,t);
+   finiteTest(&a,sizeof(a));int n=0;float dist=1e5;
+   for(auto &g:shapes){
+    finiteTest(g.instances.data(),sizeof(Draw)*g.instances.size());
+    n+=g.instances.size();
+    for(auto &b:g.instances)dist=min(dist,length(C.eye-b.model.columns[3].xyz));
+   }
+   objects+=n;
+   if(n>=60000||a.eye.w<=0||a.forward.w<.003)errors++;
+   printf("%d,%.5f,%d,%d,%d,%d,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.4f,%.5f,%.5f,%.5f\n",i,t,k,seq.from,seq.to,n,C.eye.x,C.eye.y,C.eye.z,C.target.x,C.target.y,C.target.z,C.lens,a.eye.w,a.up.w,dist);
+  }
+ }
+ std::cerr<<"18715 frames checked, "<<objects<<" objects, "<<errors<<" invalid\n";
+ return errors>0;
+}

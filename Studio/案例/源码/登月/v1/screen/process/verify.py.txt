@@ -1,0 +1,49 @@
+from pathlib import Path
+import json,numpy as np,cv2,hashlib,subprocess
+from PIL import Image
+from grab import src
+cv2.setNumThreads(1)
+index=json.load(open('index.json'))
+def sha(p):
+ with open(p,'rb') as f:return hashlib.file_digest(f,"sha256").hexdigest()
+for i in [3,4]:
+ assert sha(src[i-1]['path'])==src[i-1]['sha256']
+print('source hashes matched')
+for z in index['still']:
+ a=Image.open(z['frame']);x,y,w,h=z['xywh'];b=Image.open(z['file'])
+ assert np.array_equal(np.asarray(a.crop((x,y,x+w,y+h))),np.asarray(b))
+ if z['id'] not in ['after','ready','playing','lander','rocket','crew','orion']:
+  a=np.asarray(b);assert max(a[0].max(),a[-1].max(),a[:,0].max(),a[:,-1].max())<12,z['id']
+print('stills',len(index['still']))
+source_table=json.load(open('cut/log_sources.json'))
+img=np.asarray(Image.open('cut/log_strip.png'))
+assert img.shape==(15962,696,3)
+i=0;cache={}
+for z in source_table['rows']:
+ x,y,w,h=z['source_xywh'];a=z['strip_ystart'];b=z['strip_yend']
+ assert i==a and b-a==h;i=b
+ if z['recording']==3:
+  j=next(m['j'] for m in source_table['matching'] if m['time']==z['t'])
+  path=f'thumbs/log_{j+1:03d}.png';x-=594;y-=114
+ else:
+  path='frames/4_228.700.png'
+ if path not in cache:cache[path]=np.asarray(Image.open(path))
+ assert np.array_equal(img[a:b],cache[path][y:y+h,x:x+w]),z
+assert i==len(img)
+assert img[182:,680:,:].max()<20
+print('strip coverage',i)
+for z in index['video']:
+ c=cv2.VideoCapture(z['file']);n=int(z['probe']['nb_frames'])
+ for j in range(n):
+  ok,b=c.read();assert ok
+  if z['id']=='cover_hover':assert np.max(b[0,:])<12
+  if z['id']=='expand' and j in (32,33,42):
+   if j==32:assert b[244:277,306:336].max()<110
+   if j==33:assert b[244:277,306:336].max()>110
+   if j==42:assert b[480:514,140:202].max()>95
+  if z['id']=='press_play' and j in (49,50):
+   roi=b[659:697,104:134].mean(axis=2)
+   print('play, pause',j,round(roi.mean(),1))
+ c.release();print(z['file'],n,'frames decoded')
+print('All checks passed.')
+Path('checksums.txt').write_text(''.join(f'{sha(p)}  {p}\n' for p in [Path('index.json'),Path('artemis-source.json')]+sorted(Path('cut').glob('*'))))

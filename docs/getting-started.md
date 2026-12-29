@@ -1,6 +1,58 @@
-# 从你想做的那件事开始
+# 将 Studio 安装到自己的项目
 
-下载并解压仓库，在能读本地文件的 Agent 里打开整个文件夹。说“先给我看样片”或直接描述想改哪句话。想用已有工程，可先看[《AI 带来的不只是提效》](../examples/originals/ai-beyond-efficiency/README.md)和[《PDSA 循环》](../examples/originals/pdsa-cycle/README.md)，各自的说明都从对应的定稿和制作文件讲起。
+## 把仓库网址交给 Agent
+
+在电脑上新建并打开项目文件夹，开一个新会话，发下面整段话，项目名按需替换。
+
+```text
+请把 Agent Motion 的完整视频制作工作区 Studio 配置到我当前打开的「我的视频制作」项目里。
+仓库地址是 https://github.com/erduo1998-cell/agent-motion
+请按仓库的安装指南只安装 Studio，保留已有文件，不下载其他工作流或样片包。
+检查本机环境，补齐项目依赖，给我看四款字幕实样，再问我配乐、字幕和混音偏好。
+保存我的选择，跑一次自检，告诉我素材放在哪里。等我交第一期素材再开始制作。
+```
+
+## Agent 执行安装
+
+1. 确认目标是用户当前的本地项目。检查 Python 3.10+、FFmpeg、ffprobe 和中文字体，系统组件缺失时按[首次使用](../Studio/首次使用.md)办理。已有 Studio 时先核对本地版本，优先在项目里继续配置。
+2. **只取 [install.py](https://raw.githubusercontent.com/erduo1998-cell/agent-motion/main/install.py)**，读过脚本后用下方命令执行。它校验并展开 `downloads/studio.zip` 到当前项目根目录。不要克隆仓库、用 GitHub 的 Download ZIP、安装全局 Skill 或运行其他流程。下载失败留在这条路径排查。
+3. 读取安装后项目自己的 `AGENTS.md` 和 `首次使用.md`。展示 `.runtime/字幕对照.png`，收集并保存偏好，用项目解释器跑自检。告诉创作者素材目录和本次验证结果。只委托安装时到此结束。制作前核实 6.3 Astra 持续模式，预告 3 分钟成片约 1 小时。
+
+在目标文件夹里运行，脚本另存到临时目录，命令中的点代表当前项目。macOS / Linux 例如：
+
+```sh
+tmp="$(mktemp -d)"
+curl -fsSL https://raw.githubusercontent.com/erduo1998-cell/agent-motion/main/install.py -o "$tmp/install.py"
+python3 -B "$tmp/install.py" --target .
+```
+
+Windows PowerShell 可用：
+
+```powershell
+$installer = Join-Path ([System.IO.Path]::GetTempPath()) ("agent-motion-" + [guid]::NewGuid() + ".py")
+Invoke-WebRequest -Uri "https://raw.githubusercontent.com/erduo1998-cell/agent-motion/main/install.py" -OutFile $installer
+py -3 -B $installer --target .
+```
+
+**本地分包方式**　已取得源码时，在源码仓根目录运行 `python3 -B install.py --from-dir downloads --target "../我的视频制作"`。双击 `start.command`、`start.bat` 或运行 `npm run onboard` 时，默认在源码仓旁创建 `Agent Motion Studio`。仅手动下载 [studio.zip](../downloads/studio.zip?raw=1) 也可以，解压后把含有 `启动.py` 的目录作为项目根，执行 `python3 -B 启动.py --install`。已有同名不同内容的文件时，保留原文件，先解决冲突。需要离线部署文件时与本地分包一起使用 `--files-only`。
+
+## 单独安装一套专项工作流
+
+只在用户点名时选装。用上面取得的安装器和单独的目标路径。例如在 Studio 项目中要求“只帮我装口播动效，放在旁边的口播项目”。从当前项目运行：
+
+```sh
+python3 -B "$tmp/install.py" --workflow talk-motion --target "../口播项目"
+```
+
+| 选装标识 | 工作流 |
+| --- | --- |
+| `template-library` | 拆片建库 |
+| `talk-motion` | 口播动效 |
+| `ai-shots` | AI 镜头生成 |
+| `story-film` | 故事短片 |
+| `paperstage` | 纸艺长镜头 |
+
+每次只取一个包，随后在新目录打开会话，按它的 README 和 AGENTS 配置所需的工具。全仓开发者可在源码仓里继续使用文末的 Node 命令。
 
 ## 选一件要做的事
 
@@ -26,19 +78,18 @@
 | 从一个问题做故事短片 | 先按[Claude Code、WorkBuddy 等工具的开工说明](../04-故事短片/HOSTS.md)建立独立岗位会话。用 Blender 搭景拍摄，FFmpeg 合装。声音用本人有权使用的整轨录音，或在授权预算内接自己的 MiniMax 语音服务。[准备制作工具](../04-故事短片/BACKENDS.md) |
 | 用配音和 SRT 做纸艺长镜头 | Python 3.11+、Chromium、FFmpeg，按授权和预算选择生图路径，也可自行交回图片。[Paperstage 安装与使用](../05-纸艺长镜头/README.md) |
 
-已有口播工程可继续用旧入口。Node.js 22+ 下运行 `node scripts/bootstrap.mjs --plan` 能先看要装什么。`npm run onboard` 安装口播、抠像和渲染所需的工具，并启用口播画面设计、动效素材制作、动效制作、动效配声四个岗位。其他流程按上表选择。云端账户、API 凭据与个人素材在你自己的机器上配置。
+已有口播工程可继续用旧入口。Node.js 22+ 下运行 `node scripts/bootstrap.mjs --plan` 能先看要装什么。`npm run onboard:talk` 安装口播、抠像和渲染所需的工具，并启用口播画面设计、动效素材制作、动效制作、动效配声四个岗位。其他流程按上表选择。云端账户、API 凭据与个人素材在你自己的机器上配置。
 
 ## 在 Windows 或 Linux 上开始
 
-本机适配由你自己的编程 Agent 操作。在电脑上用它打开解压后的整个仓库，把下面这段话发给它。
+Studio 的首次配置请按上方步骤执行。以下说明仅适用于已选择的专项流程。打开单独解压的流程包，把下面这段话发给编程 Agent。
 
 > 我要用 Agent Motion 做【填写流程】。请检查我这台电脑的系统、处理器和这套流程需要的软件，按仓库说明安装。遇到路径、系统依赖或权限报错，请根据实际报错修好。用随仓示例跑通我选的流程，告诉我结果保存在哪里。先用本地示例验证，付费镜头留到我确认后再生成。
 
-例如，要做真人口播，让 Agent 在仓库目录运行下面三条命令。第一条安装工具并检查抠像；第二条运行测试；第三条用浏览器画一段动画并导出视频。
+只有选择了真人抠像时，才在口播包根目录准备工具并测试。
 
 ```sh
-npm run onboard
-npm test
+npm run onboard:talk
 npm run smoke
 ```
 

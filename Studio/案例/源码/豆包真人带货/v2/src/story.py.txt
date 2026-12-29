@@ -1,0 +1,15 @@
+from first import *
+def film(p,t,k):
+ if k<60.48:first(p,t,k)
+ elif k<87.65:
+  from desktop import desk
+  desk(p,t,k)
+ elif k<161.16:
+  from photo import images
+  images(p,t,k)
+ elif k<215.31:
+  from boards import board
+  board(p,t,k)
+ else:
+  from last import motion
+  motion(p,t,k)

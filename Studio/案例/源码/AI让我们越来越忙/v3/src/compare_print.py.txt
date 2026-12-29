@@ -1,0 +1,35 @@
+"""Ensure only the requested change made it into the new film. Run before disposing of old exports."""
+import os,json,hashlib,subprocess as sp
+from pathlib import Path
+import soundfile as sf, numpy as np
+from pack_v3 import approved, dest, sha, ref
+os.chdir(Path(__file__).resolve().parents[1])
+def packets(p):
+ data=sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_packets','-show_entries','packet=pts,dts,duration,size,flags,data_hash','-show_data_hash','sha256','-of','json',str(p)])
+ a=json.loads(data)['packets']
+ assert len(a)==16200 and all(q['data_hash'].startswith('SHA256:') for q in a)
+ return a
+v=packets(approved)
+w=packets(dest)
+assert v==w
+prev=approved.relative_to('../v2')
+assert sha(approved)==ref[str(prev)]
+r={'old':str(approved),'new':str(dest),'video_packets':len(v),'pts_dts_duration_size_flags_and_data_identical':True,'video_packets_combined':hashlib.sha256(json.dumps(w,sort_keys=True).encode()).hexdigest(),'matching_files':{},'matching_audio':{}}
+for f in ['plan/词音-字幕对位.tsv','edit/时间映射.json','captions/轨道/中英.srt','captions/轨道/中文.srt','captions/轨道/英文.srt','captions/轨道/中英字幕 Alpha.mov']:
+ first,second=sha(Path('../v2')/f),sha(Path(f))
+ assert first==second,f
+ r['matching_files'][f]=first
+for f in ['mix/01-旁白.wav','mix/分轨/01-口播.wav','score/score.wav']:
+ with sf.SoundFile(Path('../v2')/f) as old,sf.SoundFile(f) as new:
+  assert len(old)==len(new)==12960000 and old.samplerate==new.samplerate==48000 and old.channels==new.channels
+  d=0; n=0; h=hashlib.sha256()
+  for a in old.blocks(blocksize=48000*12,dtype='float32',always_2d=True):
+   b=new.read(len(a),dtype='float32',always_2d=True)
+   d=max(d,float(np.max(abs(a-b))));n+=len(b);h.update(b.tobytes())
+  print(f,n,d)
+  r['matching_audio'][f]=dict(samples=n,max_abs_delta=d,channels=new.channels,pcm_f32=h.hexdigest())
+  assert d==0 and n==len(old)
+r['bilingual_cues']=Path('captions/轨道/中英.srt').read_text().count('-->')
+assert r['bilingual_cues']==126
+print('video packets and captions matched',len(w),r['bilingual_cues'])
+Path('qa/画面与口播比对.json').write_text(json.dumps(r,ensure_ascii=False,indent=2))

@@ -1,0 +1,125 @@
+#pragma once
+#include "waiting.hpp"
+// The score runs in groups of five. Each part of the helix carries a different day.
+// Azimuth is measured in degrees from the front of the tower.
+inline V stairPos(float k,float r=3.072f){
+ return ground(rad*(k*21.6f-47.3f))*r+Y*(.363f*k);
+}
+inline void lanternspire(M m,float t){
+ for(int i=0;i<26;i++){
+  float z=2.87-.044*i;
+  M a=m*T(0,i*.931,0)*RY(i*5.41);
+  drum(a,z,.937,Brush(i%2?0x17636a:0x1b455c,7,.074,.181,1.24));
+  draw(art.ring,a*T(0,.443,0)*S(z,.611,z),gold);
+  for(int j=0;j<24;j++){
+   M h=a*RY(j*15)*T(0,-.116,z+.008);
+   tablet(h,.297,.484,((i*37+j*41)%7<2)?light:Brush(0x081e31,0,.028));
+   if(i%4==1&&j%2==1)draw(art.spark,h*T(0,.261,.031)*S(.09,.103,.054),gilt);
+  }
+ }
+ M p=m*T(0,24.131,0);
+ drum(p,2.14,.224,Brush(0x143a49,14));
+ draw(art.ring,p*S(2.057,.94,2.057),gilt);
+ for(int k=0;k<8;k++){
+  M j=p*RY(45*k)*T(0,0,1.921);
+  spindle(j,.271,2.346,gold);
+  arch(j*T(.741,.802,-.191)*RY(22.5),1.228,1.526,.112,.101,jade,true,14);
+  pearLamp(j*T(0,1.82,.187)*S(.343),t);
+ }
+ M tip=m*T(0,26.739,0);
+ drum(tip,2.271,.26,bronze);
+ draw(art.cone,tip*T(0,3.143,0)*S(2.304,6.49,2.304),Brush(0x115258,12,.046,.314,2.526));
+ for(int j=0;j<12;j++)join(tip*RY(j*30),V{0,0,2.313},V{0,6.37,.069},.017,gold);
+ rod(tip*T(0,7.129,0),.03,1.873,gold);
+ for(int j=0;j<5;j++)bead(tip*T(0,6.444+.137*j,0),.198-.026*j,gilt);
+ 
+}
+inline void pagesUp(float t,float k){
+ for(int i=-5;i<62;i++){
+  M p=T(stairPos(i,4.037f))*RY(i*21.6f-47.3f);
+  float f=sm(i-6.66,i-.477,k);
+  if(i<6)f=1;
+  p=p*T(0,-.183-(1-f)*1.071,0)*RZ((1.f-f)*-73);
+  Brush binding(i%3==0?0x742530:i%3==1?0x1f5b52:0x112c44,6,.021,.111,1);
+  box(p,V{1.519,.223,2.021},ivory);
+  box(p*T(0,.132,0),V{1.522,.043,2.084},binding);
+  box(p*T(0,-.132,0),V{1.518,.043,2.079},binding);
+  box(p*T(0,0,1.023),V{1.534,.294,.142},binding);
+  for(int j:{-1,1})box(p*T(j*.612,0,1.103),V{.043,.283,.025},gold);
+  if(i>0 && i%4==2){
+   M day=p*T(0,.161,.346)*RY(-21)*S(sm(i-6.164,i-1.181,k)+.001f);
+   switch((i+2)/4%6){
+    case 1:bicycle(day,.326);break;
+    case 2:flower(day,t,.85,.326,.096,veil);break;
+    case 3:tea(day*S(2.132),t);break;
+    case 4:claw(day*T(-.29,0,0)*S(.326),t,3,1);break;
+    case 5:easel(day*S(.444),t);break;
+    case 0:lampTree(day*S(.216),t,i);break;
+   }
+  }
+  if(i%4==0){
+   M post=p*T(0,.143,.908);
+   spindle(post,.106,.787,gold);
+   if(i>=0){
+    float tt=sm(i-5,i-.311,k);
+    draw(art.ring,post*T(0,.821,.021)*S(.196,.283,.196),gilt);
+    egg(post*T(0,1.033,0),V{.187,.283,.187},Brush(0xffbf70,9,-.887+2.61*tt));
+    draw(art.cone,post*T(0,1.319,0)*S(.197,.236,.19),bronze);
+    draw(art.cone,post*T(0,1.503,0)*S(.023,.253,.023),gilt);
+   }
+   if(i>=4)for(int j=0;j<2;j++){
+    auto line=[&](float v){return stairPos(i-4*v,4.946)+Y*(.662f-j*.332f-.144f*sinf(pi*v));};
+    curve(I,19,.019f,gold,line);
+   }
+  }
+ }
+}
+inline float ascend(float t){return path(t,{{268.78,V{0,0,0}},{270.56,V{0,0,3.861}},{273.314,V{0,0,9.569}},{275.534,V{0,0,16.68}},{276.57,V{0,0,20.755}},{278.24,V{0,0,34.311}},{280.739,V{0,0,52.462}},{282.32,V{0,0,59.08}},{283.931,V{0,0,61.16}},{286.74,V{0,0,62.411}}}).z;}
+void living(Stage&s){
+ float t=s.time;
+ float k=ascend(t);
+ float fly=sm(275.78,281.66,t),rise=sm(280.448,285.556,t);
+ float angle=k*21.6f-47.3f;
+ float wind=io(273.2,277,282,284,t);
+ float r=path(t,{{269,V{0,0,7.67}},{271.2,V{0,0,10.66}},{273.93,V{0,0,10.13}},{275.701,V{0,0,8.88}},{277.06,V{0,0,11.31}},{279.49,V{0,0,15.38}},{281.619,V{0,0,17.843}},{282.617,V{0,0,14.836}},{284.753,V{0,0,6.618}},{286.417,V{0,0,2.871}}}).z;
+ V e=stairPos(k-.691,r)+Y*(1.94f+3.25f*fly+6.417f*rise);
+ V a=stairPos(k+.357,3.851f)+Y*(1.037f+sm(271,274,t)*1.56f+fly*1.643f);
+ a=ler(a,V{0,34.893,0},rise);
+ s.camera(e,a,57.366f+4.611*wind-6*rise,4*sinf(t*1.411)+wind*13.411-9.127*rise,length(e-a),.202);
+ s.air(0x0c2342,0x97678a,0x264763,.026f-.009f*fly,-.073,1.891);
+ s.u.post={.241,.974,1.043,0};s.u.tilt.w=.23f;
+ s.u.low.xyz=ler(s.u.low.xyz,rgb(0xf58945),fly);s.u.fog.xyz=ler(s.u.fog.xyz,rgb(0xcc7453),fly*.612f);
+ s.sunlight(V{-.771,.844,.69},V{0,k*.36f+3.641f,0},14,V{1.071,.822,.611},V{.489,.521,.659});
+ lanternspire(I,t);
+ draw(art.star,s.face(V{0,34.893,0})*RZ(2.11*(t-286))*S(.714,.967,.121),light);
+ pagesUp(t,k);
+ // tiny sun runs along the rail, exactly one lamp for each year
+ V sun=stairPos(k,4.386f)+Y*(1.199f+.213f*wsin(2*t));
+ s.lamp(sun,5.711,0xff9536,2.224*sm(281,277,t));
+ if(t<281.62){
+  draw(art.orb,T(sun)*S(.206f*sm(281.59,280.091,t)),light);
+  for(int j=0;j<149;j++){
+   float f=j/148.f;
+   V x=stairPos(k-f*4.166,4.386f)+Y*(1.199f+.213f*wsin(2*t-3*f))+rv(j)*.23f*f;
+   float l=sm(281.614,279.46,t);
+   if(l>.001)s.sparkle(x,l*(.031f+.06f*rnd(j*72+43))*(1.f-f),t*22+j);
+  }
+ }
+ // a red bookmark streams behind chapter fifteen
+ silk(I,[&](float u){return stairPos(k-.127f-u*(5.9f+2.453f*fly),4.862f+.651f*sinf(u*twopi*2-t))+Y*(1.221f+.216f*sinf(17*u-t*3)+u*rise*3.419f);},t,.317f,red,.577,1,true,117);
+ for(int i=0;i<15;i++){
+  M p=RY(i*24)*T(0,-2.191,23.217+4.987*rn(i));
+  float h=14.161f+rnd(28*i+13)*13.4f;
+  spire(p,h,1.081+.431*rnd(i+771),i,Brush(i%3?0x215c67:0x3c4a69,4,.114,.121,2.17));
+  if(i%3==0)skyline(p*T(0,0,11.1)*RY(180)*S(1.674),t,18,14,8,312*i);
+  if(i%2==0)smallCloud(p*T(0,15.53+3.764*rn(i*29),8.17),3.37,t,i*22,22,0xfac382);
+  smallCloud(p*T(0,3.69+3.141*rn(i*51),-7.538),3.144,t,i*77,17,0xf2caa9);
+ }
+ for(int l=0;l<7;l++){
+  M q=T(0,24.16,0)*RY(31*l+t*5.211)*RX(64+l*6.771);
+  dotring(q,l*.347+6.66,gold,1);
+  draw(art.orb,q*RZ(21*t+88*l)*T(0,l*.347+6.66,0)*S(.147+.033*l),l%2?light:gilt);
+ }
+ motes(s,V{0,15,0},V{9,22,9},1481,1.082);cluster(s,V{0,21,0},42,39,1.436,2037);
+ s.lamp(V{.611,34.842,0},4.391,0xffbd45,1.83);
+}

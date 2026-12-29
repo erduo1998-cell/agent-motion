@@ -1,0 +1,67 @@
+void dialClose(int k,float s){
+ float a=shots[k].start;float dur=shots[k+1].start-a;
+ float u=drift(a,a+dur,s);float life=s*.4;
+ bool reverse=k==46;
+ C.near=.004;
+ if(k==1){
+  stage(O,.22,.62);
+  key(v(.21,.29,.31),O,0xffc47a,2.9,22,.22,2.75);
+  C.dust=.12;C.beam=.027;C.glow=.12;C.fade=1;C.near=.003;
+  C.rim=rgb(0x71def2)*1.7;C.rimDir=v(-1,.55,-.44);
+  M m=Rx(PI*.50)*Ry(.92*e(.5,1.22,s));
+  block(Id,v(0,0,-.035),v(.88,.61,.041),night,.015);
+  spinWheel(m,1.67*out(.55,1.24,s)+.42*s,1);
+  spinWheel(m*T(.104,0,0),-1.67*out(.55,1.24,s)-.42*s,.56);
+  spinWheel(m*T(-.069,-.01,-.072),-1.67*out(.55,1.24,s)-.42*s,.8);
+  for(int i=0;i<4;i++)screw(m,v(.061*(i%2?1:-1),-.015,.056*(i/2?1:-1)),i*1.9);
+  camera(v(.031-.07*u,.021,.165-.042*u),v(.009*u,0,0),33,.041,0,.13-.31*u);return;
+ }
+ if(k==2||k==3){
+  stage(O,.23,.61);C.near=.004;C.lower=.533;
+  key(v(-.24,.34,.04),O,0xffdb9f,2.3,34,.29,2.4);C.beam=.011;C.dust=.16;
+  C.rim=rgb(0x83dbff)*.81;C.bulb(0,v(.08,.17,.045),0xeba45e,.35,.09);
+  chronos(Id,e(1.24,1.83,s),0,15,2.5*out(1.19,2.69,s));
+  if(k==2){
+   camera(v(.14-u*.06,.18+u*.022,.122),v(.016,.121,.082),26,.054,0,-.17+.29*u);
+  }else{
+   camera(v(-.041+u*.046,.247+u*.143,.079+.048*u),v(0,.132,.03),30,.04,0,.082*(1-u));
+  }
+  return;
+ }
+ dialScene(s);
+ C.fade=1;C.near=.006;
+ if(k==4){
+  float q=out(2.46,4.43,s),b=e(5.87,8.63,s);
+  V from=mix(v(-.11,.208,.21),v(-.148,.352,.511),q)+v(.037*(s-4),-.028*b,-.035*b);
+  V aim=mix(v(0,.18,-.053),v(0,.126,0),q)-Y*.022*b;
+  camera(from,aim,36,.012+.018*b,0,-.045*(1-q));
+  C.lower=.57;
+  C.eye=mix(C.eye,v(-.092,.392,.315),b);C.target=mix(C.target,v(0,.127,.027),b);C.blur=.013+.046*b;
+  C.bulb(0,v(.02,.173,.022),0xff9348,.38+.15*sin(.5*s),.12);
+  C.rim=rgb(0x79d1e8)*1.19;
+  C.texture=.12;
+  C.ambient*=.8f;
+ }
+ if(k==9){
+  float r=e(39.64,40.47,s);
+  // digits are re-staged below before the camera changes
+  camera(v(.238-u*.36,.228+u*.11,.451-.15*u),v(0,.14,-.03),34,.018);
+ }
+ if(k==17){
+  float p=e(99.62,100.4,s);C.lower=.564;
+  camera(v(-.152-.044*p,.224-.026*p,.237-.055*p),v(0,.144,.034),31,.027);
+  C.wash=rgb(0xffdfb8)*.37f*pulse(100.1,100.6,.2,s);
+ }
+ if(k==40){
+  float p=e(244.18,248.58,s);
+  camera(v(.126-.34*u,.33*1.0-.08*u,.395+.13*u),v(0,.121-.022*u,.017),37,.017+p*.015);
+  C.ambient*=.35;C.rim*=.43;
+  float y=e(241.15,243.67,s)*(1-e(246.8,248.66,s));C.eye=mix(C.eye,v(-.177,.32,.304),y);C.target=mix(C.target,v(0,.141,.035),y);C.blur+=.017*y;C.bulb(0,v(.08,.25,.12),0xffa756,.74-p*.6,.11);
+  C.bulb(1,v(-.3,.16,.12),0x73d1f5,.68,.18);
+  C.vignette=.63;C.exposure=.86-.14*p;
+ }
+ if(k==46){
+  camera(v(.27-.38*u,.30+.07*u,.505-.11*u),v(0,.128,-.023),34,.018);
+  C.rim=rgb(0xa2cfff)*1.7;C.bulb(1,v(.01,.356,-.077),0x78d4ff,1.6,.23);
+ }
+}

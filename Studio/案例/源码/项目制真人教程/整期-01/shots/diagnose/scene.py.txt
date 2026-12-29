@@ -1,0 +1,631 @@
+"""《去看雪》02. TL01 P/D. Every cut here has an absolute, integer frame."""
+from director.stage import *
+from art.kit import *
+from art.titles import _initial, _STEP_COLORS
+from snow.scene import frame as cable_frame
+
+cv2.setNumThreads(1)
+
+FIRST, LAST = 19349,21748
+CUES = ('需求','构图','出图','验收')
+FILES = ('需求.txt','构图.txt')
+EVIDENCE = ('右上留给片名','红缆车置于右上')
+OLD = '先放主体，再加标题'
+CORRECT = '先框出标题区，再放主体'
+PEACH = (255,164,140)
+DARK = (14,18,38)
+BLUEINK = (46,71,110)
+
+def _frame(cx,cy,w):
+    return cx-w*.5, cy-w*9/32, cx+w*.5, cy+w*9/32
+
+def _at(box,x,y):
+    return mix(box[0],box[2],x),mix(box[1],box[3],y)
+
+def _reserve(box):
+    return *_at(box,.575,.1),*_at(box,.95,.42)
+
+def _tint(a,b,t):
+    return tuple(int(round(mix(v,w,t))) for v,w in zip(a,b))
+
+def _lift(f,a,b):
+    # A narrow overshoot just before contact. Monotonic through most of the stroke.
+    v=phase(f,a,b)
+    return ease(v) + .085*sin(v*pi)**2*max(0,v-.4)*3
+
+def _bracket(k,im,box,col,alpha=1,length=22,wide=3,trace=1,edge=True):
+    if alpha<=0: return
+    x0,y0,x1,y1=box
+    if edge: k.rect(im,box,1,None,alpha*.6,col,1)
+    for x,sx in [(x0,1),(x1,-1)]:
+        for y,sy in [(y0,1),(y1,-1)]:
+            dx=x+length*sx*trace
+            dy=y+length*sy*trace
+            k.rect(im,(min(x,dx)-wide/2,y-wide/2,max(x,dx)+wide/2,y+wide/2),wide/2,col,alpha)
+            k.rect(im,(x-wide/2,min(y,dy)-wide/2,x+wide/2,max(y,dy)+wide/2),wide/2,col,alpha)
+
+def _marker(k,im,box,color,a,begin,thick=2.5):
+    """Thin optical frame. A pair of reflected dots meet at the diagonal."""
+    if a<=0:return
+    q=clamp(begin)
+    _bracket(k,im,box,color,a,min(22,(box[3]-box[1])*.245),thick,q)
+    if 0<q<1:
+        x,y,r,b=box
+        for m in [q,1-q]:
+            k.glow(im,mix(x,r,m),y if m==q else b,20,color,a*.72)
+
+def _header(k,im,alpha=1):
+    if alpha<=0:return
+    label(k,im,alpha=alpha)
+    k.text(im,'去看雪   /   02',906,54,18,MUTED,'medium','rm',alpha)
+
+def _step(k,im,f,ch,name,at,zh,exit_start,exit_end):
+    hue=_STEP_COLORS['PDSA'.index(ch)]
+    g=u(f,exit_start,exit_end)
+    a=out(phase(f,at-8,at+4))
+    b=out(phase(f,zh-6,zh+6))
+    opacity=u(f,at-8,at-1)*(1-g)
+    word=u(f,zh-6,zh+1)*(1-g)
+    if opacity>0:
+        x,y=350-58*(1-a),304+20*(1-a)-54*g
+        k.glow(im,x,y,190,hue,.19*opacity)
+        obj=_initial(ch,round(218*k.s*(.74+.26*a)),True)
+        k.paste(im,obj,x,y,opacity,'mm')
+        k.text(im,name,474+38*(1-b),306-54*g,80,WHITE,'bold','lm',word,4)
+        k.rect(im,(474,382-54*g,474+60*u(f,zh,zh+9),387-54*g),2.5,hue,word)
+    return im
+
+@lru_cache(8)
+def _draft(w,what):
+    """The same ridge and suspension cable as 02, redrawn on tracing film.
+       what 0 reserves the title; 1 follows the actual first draft; 2 is plain."""
+    sk=Kit(w/960)
+    h=round(w*9/16); box=(0,0,960,540)
+    im=Image.new('RGB',(w,h))
+    sk.gradient(im,box,('#132d55','#263f70','#293661'),0,1,68)
+    # Projected grid and registration marks.
+    for i in range(0,961,30):
+        sk.rect(im,(i,0,i+1,540),0,ICE,.14 if i%120==0 else .062)
+    for i in range(0,541,30):
+        sk.rect(im,(0,i,960,i+1),0,ICE,.14 if i%120==0 else .062)
+    # Relief and ridge contours taken from this episode's own image.
+    a=np.asarray(pic('snow_02_before',w))
+    lum=cv2.cvtColor(a,cv2.COLOR_RGB2GRAY)
+    bl=cv2.GaussianBlur(lum,(0,0),max(.72,w/1250))
+    edge=cv2.Canny(bl,22,58)
+    y,x=np.mgrid[0:h,0:w]
+    field=np.clip((y/h-.415+np.exp(-((x/w-.458)*8.5)**2)*.19)*25,0,1)
+    field[(x>.617*w)&(y<.44*h)]=0
+    al=np.clip((lum*.4+edge*.52)*field,0,210).astype('uint8')
+    im.paste((173,209,252),(0,0,w,h),Image.fromarray(al))
+    # The catenary used in the physical snow rig.
+    cord=[(round(i*w/250),round((.36575-.44772727*i/250+.055*(i/250-.305)*(i/250-.745))*h)) for i in range(251)]
+    d=ImageDraw.Draw(im)
+    d.line(cord,(176,209,250),width=max(1,round(2*sk.s)))
+    for x0,y0 in [(60,60),(60,480),(900,480),(480,270)]:
+        sk.rect(im,(x0-8,y0-.75,x0+8,y0+.75),0,ICE,.81)
+        sk.rect(im,(x0-.75,y0-8,x0+.75,y0+8),0,ICE,.81)
+    if what==0:
+        zone=_reserve(box)
+        sk.rect(im,zone,2,MINT,.13)
+        _bracket(sk,im,zone,MINT,1,27,4)
+        snowtype(sk,im,box)
+    elif what==1:
+        # Restyle a real silhouette, retaining its exact relation to the cable.
+        na=np.asarray(pic('snow_02_before',w)).astype('int16')
+        a0,b0,a1,b1=map(round,(w*.627,h*.128,w*.862,h*.409))
+        na=na[b0:b1,a0:a1]
+        hsv=cv2.cvtColor(na.astype('uint8'),cv2.COLOR_RGB2HSV)
+        warm=np.uint8(((na[:,:,0]-na[:,:,2]>9)|(hsv[:,:,2]>190))*255)
+        cc,_=cv2.findContours(warm,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
+        cover=np.zeros_like(warm)
+        cv2.drawContours(cover,[max(cc,key=cv2.contourArea)],0,255,-1)
+        edges=cv2.Canny(cv2.GaussianBlur(na.astype('uint8'),(3,3),0),45,113)
+        base=Image.new('RGB',cover.shape[::-1],(199,69,72))
+        light=np.clip(na[:,:,1].astype('float32')*1.15-100,0,255)
+        base.paste((250,164,104),(0,0,*base.size),Image.fromarray(light.astype('uint8')))
+        base.paste((255,227,182),(0,0,*base.size),Image.fromarray(edges))
+        im.paste(base,(a0,b0),Image.fromarray(cover))
+        d=ImageDraw.Draw(im)
+        def guide(points,weight=3):
+            d.line([(round(x*sk.s),round(y*sk.s)) for x,y in points],(240,217,195),max(1,round(sk.s*weight)))
+        guide([(692,82),(708,20),(722,20),(748,77)])
+        guide([(678,27),(749,7)],6)
+        _bracket(sk,im,_reserve(box),PEACH,1,28,3.5)
+    sk.rect(im,box,0,None,.82,ICE,1.5)
+    return im
+
+@lru_cache(10)
+def _asset(i,w):
+    if i in (0,1):return _draft(w,i)
+    im=pic('snow_02_before',w).copy()
+    if i==3:
+        sk=Kit(w/960)
+        snowtype(sk,im,(0,0,960,540))
+    return im
+
+def _plate(k,im,i,box,alpha=1,emboss=True,src=None):
+    if alpha<=0 or box[0]>960 or box[2]<0:return
+    width=box[2]-box[0]
+    r=max(4,min(23,width*.024))
+    if emboss:
+        k.shadow(im,box,r,13,7,alpha*.59)
+        k.rect(im,(box[0],box[1]+2.8,box[2],box[3]+2.8),r,(75,83,115),alpha)
+    if src is None:
+        src=_asset(i,round((832 if width>345 else 416)*k.s))
+    k.fit(im,src,box,r,alpha)
+    if emboss:k.rect(im,box,r,None,.45*alpha,WHITE,.8)
+
+def _rail(k,im,idx,cy=513,alpha=1,hue=GOLD,spacing=194,hot=0):
+    """The four physical stops of one reverse travel, not an app control."""
+    if alpha<=0:return
+    xs=[480+spacing*(i-1.5) for i in range(4)]
+    xx=xs[0]+spacing*idx
+    k.gradient(im,(xs[0],cy-1,xs[3],cy+1),[ICE,LILAC,GOLD],1,.39*alpha,0)
+    k.glow(im,xx,cy,44+12*hot,hue,alpha*(.25+hot*.24))
+    for i,x in enumerate(xs):
+        v=1-ease(abs(i-idx))
+        r=4.5+2.8*v
+        k.rect(im,(x-r-2,cy-r-2,x+r+2,cy+r+2),r+2,DARK,alpha)
+        k.rect(im,(x-r,cy-r,x+r,cy+r),r,_tint(MUTED,hue,v),alpha*(.67+.33*v))
+        k.text(im,CUES[i],x,cy+38,24,_tint(MUTED,hue,v),'medium','mm',alpha*(.86+.14*v))
+    k.rect(im,(xx-5,cy-5,xx+5,cy+5),5,WHITE,alpha)
+
+def _strip(k,im,f,open_at,take_end,arrival,move):
+    """All four objects expand from the same optical track into one inspection."""
+    birth=u(f,open_at,open_at+17)
+    if birth<=0:return
+    v=u(f,take_end,arrival)
+    w=mix(198,move[2],v)
+    cy=mix(308,move[1],v)
+    for i in range(4):
+        pop=u(f,open_at+(3-i)*2,open_at+11+(3-i)*2)
+        x=mix(480+(i-1.5)*222,move[0]+(i-3)*(move[2]+77),v)
+        y=cy+44*(1-pop)
+        a=pop if i==3 else pop*(1-u(v,.0,.64))
+        _plate(k,im,i,_frame(x,y,w),a)
+    return v
+
+def _opening(k,f):
+    im=k.bg(f/30)
+    if f<19365:
+        v=u(f,19349,19365)
+        box=_frame(480-118*v,315+56*v,832+490*v)
+        k.fit(im,pic('snow_02_before',round(832*k.s)),box,22)
+        snowtype(k,im,box)
+        if f>19349:
+            k.focus(im,(-100,-100,-90,-90),0,10,.78,v,1)
+            im=blend(im,k.bg(f/30),v*v)
+    if f<19406:
+        _step(k,im,f,'P','计划',19365,19377,19392,19406)
+    if f<19398:return im
+    if f<19505:
+        _strip(k,im,f,19398,19477,19505,(480,316,788))
+        idx=ramp(f,(19413,3),(19430,2),(19449,1),(19476,1),(19504,3))
+        a=win(f,19404,19415,19474,19485)
+        _rail(k,im,idx,414,a,GOLD,222)
+        k.text(im,'往回查',480,167,48,WHITE,'bold','mm',a,3)
+        return im
+    # Match the small rejected print to a closer view, never losing the title edge.
+    z=u(f,19511,19553)
+    box=_frame(480-330*z,316+174*z,788+930*z)
+    _plate(k,im,3,box,src=_asset(3,round(1616*k.s)))
+    region=_reserve(box)
+    focus=u(f,19520,19540)
+    if focus:k.focus(im,region,8,4,.53,focus,16)
+    _marker(k,im,region,PEACH,u(f,19517,19531),u(f,19517,19539),3)
+    return im
+
+def _fileline(k,im,i,x,y,a,size=32):
+    if a<=0:return
+    k.text(im,EVIDENCE[i],x,y,size,(MINT,PEACH)[i],'bold','mm',a)
+
+def _reverse(k,f):
+    im=k.bg(f/30)
+    _header(k,im,u(f,19735,19751))
+    def travel(n):return ramp(n,(19822,3),(19842,2),(19884,2),(19906,1),(19948,1),(19970,0))
+    idx=travel(f)
+    velocity=round(abs(travel(f+.5)-travel(f-.5))*741*.34)
+    if f<19806:
+        _strip(k,im,f,19723,19777,19806,(480,262,596))
+        _rail(k,im,3,mix(414,513,u(f,19777,19806)),u(f,19740,19750),GOLD,mix(222,194,u(f,19777,19806)))
+        return im
+    compare=u(f,19998,20025)
+    if f<20025:
+        for i in range(4):
+            distance=i-idx
+            vis=1-ease(abs(distance))
+            x=480+distance*741
+            # The two quoted files survive the track and settle alongside each other.
+            if i in (0,1):x=mix(x,(259,701)[i],compare)
+            cy=mix(262,271,compare)
+            w=mix(596,408,compare)
+            b=_frame(x,cy,w)
+            if b[0]>=960 or b[2]<=0:continue
+            a=.2+.8*vis
+            if i==0:a=mix(a,1,compare)
+            if i==2 and f<19819:a*=u(f,19806,19819)
+            if i==1 and idx==0:a=mix(.2,1,compare)
+            tex=None
+            if velocity>1:
+                mat=_asset(i,round(832*k.s))
+                blur=max(1,round(velocity*832*k.s/w))
+                tex=Image.fromarray(cv2.blur(np.asarray(mat),(blur|1,1)))
+            _plate(k,im,i,b,a,src=tex)
+            if i in (0,1):
+                opacity=max(compare,vis*u(f,19890,19904))*u(x,242,363)*(1-u(x,736,802))*(1-u(velocity,2,11))
+                if i==0 and f>=19998:opacity=1
+                k.text(im,FILES[i],x,mix(63,112,compare),23,WHITE,'medium','mm',opacity)
+                _fileline(k,im,i,x,mix(467,435,compare),opacity,mix(32,30,compare))
+        if f<19846:
+            _marker(k,im,_reserve(_frame(480,262,596)),PEACH,win(f,19804,19813,19816,19822),1)
+    else:
+        for i,x in enumerate([259,701]):
+            area=_frame(x,271,408)
+            _plate(k,im,i,area)
+            film=win(f,20048,20062,20086,20098) if i==1 else 0
+            ref=1-win(f,20042,20050,20094,20102) if i==1 else 1
+            if film:
+                _plate(k,im,2,area,film,False)
+                snowtype(k,im,area,a=film*(1-u(f,20069,20081)))
+                k.text(im,'验收',x,112,23,WHITE,'medium','mm',win(f,20050,20057,20070,20075))
+                k.text(im,'出图',x,112,23,WHITE,'medium','mm',win(f,20075,20080,20090,20094))
+            k.text(im,FILES[i],x,112,23,WHITE,'medium','mm',ref)
+            _fileline(k,im,i,x,435,ref,30)
+        # A handoff pulse crosses the three copies in reverse, stopping at the first contradiction.
+        pulse=ramp(f,(20065,3),(20081,2),(20097,1))
+        idx=0 if f<20049 else pulse
+        trace=u(f,20095,20113)
+        line=126*trace
+        if trace:
+            k.glow(im,701,453,117,PEACH,.18*trace)
+            k.rect(im,(701-line,466,701+line,470),2,PEACH,trace)
+            k.text(im,'首次偏离',701,66,27,PEACH,'bold','mm',u(f,20100,20113))
+        for x,b,c in [(259,20032,MINT),(701,20097,PEACH)]:
+            p=u(f,b,b+15)
+            if p:
+                z=_reserve(_frame(x,271,408))
+                k.glow(im,*_at(z,.5,.5),88,c,.22*sin(pi*p))
+                _bracket(k,im,z,c,p,17,3)
+    _rail(k,im,idx,513,1-win(f,20035,20046,20051,20062),GOLD if f<20097 else PEACH,194,win(f,20064,20075,20113,20126))
+    return im
+
+def _live(k,f,live):
+    # Preserve both the soft denial and the hand opening in #336; only reframe.
+    if f<19667:
+        return crop(live,mix(1.09,1.14,u(f,19572,19665)),485,282)
+    if f<19731:return live.copy()
+    return crop(live,mix(1.0,1.077,u(f,20219,20339)),463,269)
+
+def _pass_down(k,f):
+    """Forward replay, same image coordinates. Spec becomes camera-ready, then titled."""
+    im=k.bg(f/30)
+    _header(k,im)
+    b=_frame(480,264,604)
+    exposure=win(f,20392,20412,20514,20536)
+    letters=win(f,20444,20458,20514,20528)
+    caret=ramp(f,(20391,1),(20408,2),(20442,2),(20459,3),(20512,3),(20534,1))
+    _plate(k,im,1,b)
+    if exposure>0:_plate(k,im,2,b,exposure,False)
+    zoom=1+.7*(1-out(phase(f,20446,20464)))
+    if letters:
+        # Each glyph comes to rest on the same window. No fabricated feedback from a product.
+        ax,ay=_at(b,.765,.26)
+        framed=tuple((ax if i%2==0 else ay)+(v-(ax if i%2==0 else ay))*zoom for i,v in enumerate(b))
+        snowtype(k,im,framed,a=letters)
+    p=win(f,20355,20371,20400,20423)
+    if p:
+        k.glow(im,*_at(b,.755,.245),103,PEACH,.27*sin(p*pi))
+        _bracket(k,im,_reserve(b),PEACH,p)
+    _marker(k,im,_reserve(b),PEACH,win(f,20460,20472,20510,20524),u(f,20457,20474))
+    a=max(1-u(f,20391,20402),u(f,20523,20535))
+    k.text(im,FILES[1],480,61,23,WHITE,'medium','mm',1-u(f,20391,20402))
+    _fileline(k,im,1,480,467,a)
+    k.text(im,'首次偏离',480,61,25,PEACH,'bold','mm',u(f,20537,20549))
+    _rail(k,im,caret,513,1,PEACH,194,win(f,20517,20533,20543,20558))
+    return im
+
+
+@lru_cache(4)
+def _detail(w,right):
+    im=pic('snow_02_after' if right else 'snow_02_before',w).copy()
+    snowtype(Kit(w/960),im,(0,0,960,540))
+    return im.crop(tuple(round(v) for v in (.575*w,.1*im.height,.95*w,.42*im.height)))
+
+def _lens(k,im,f,j,box,col,t0):
+    """Same region, same magnification. The loupe lifts from the true source rectangle."""
+    if f<=t0-15:return
+    p=u(f,t0-15,t0+2)
+    rx,ry,rw,rh=_reserve(box)
+    cx=mix((rx+rw)/2,(259,701)[j],p)
+    cy=mix((ry+rh)/2,148,p)
+    width=mix(rw-rx,298,p)
+    height=width*.48
+    b=(cx-width*.5,cy-height*.5,cx+width*.5,cy+height*.5)
+    if p>.55:
+        w=u(p,.55,.94)
+        # One registration line, from the source's inner edge to the enlarged proof.
+        ax=(rw+rx)*.5
+        k.rect(im,(ax-.75,b[3],ax+.75,max(b[3],ry)),.75,col,w*.75)
+        k.glow(im,ax,ry,21,col,w*.45)
+    tex=_detail(round(1010*k.s),bool(j))
+    k.shadow(im,b,16,13,6,.75*p)
+    k.fit(im,tex,b,13,u(p,0,.3))
+    k.rect(im,b,13,None,p,col,2)
+    gl=win(f,t0-9,t0,t0+2,t0+12)
+    k.glow(im,b[2]-17,b[1]+3,34,col,.63*gl)
+
+def _proof_pair(k,f):
+    """A rejected and a passing print; automatic inspection never implied."""
+    im=k.bg(f/30)
+    _header(k,im,1-u(f,20865,20883))
+    p=u(f,20581,20605)
+    q=u(f,20621,20642)
+    study=u(f,20724,20750)
+    y=mix(264,308,p)+51*study
+    w=mix(604,408,p)
+    x=mix(480,259,p)
+    b=_frame(x,y,w)
+    _plate(k,im,1,b)
+    _plate(k,im,3,b,u(f,20584,20599),False)
+    if p<1:
+        z=1-u(f,20581,20592)
+        k.text(im,'首次偏离',480,61,25,PEACH,'bold','mm',z)
+        _fileline(k,im,1,480,467,z)
+        _rail(k,im,1,513,z,PEACH)
+    # Two prints preserve the same crop, light and title registration.
+    # The right-hand print separates physically, then the hero travels down the cable.
+    bx=_frame(701,y,408)
+    if q>0:
+        bp=_frame(701+92*(1-q),y,408)
+        right=cable_frame(round(408*k.s),u(f,20626,20661),min(2.5,(f-20621)/30))
+        _plate(k,im,2,bp,q,True,right)
+        snowtype(k,im,bp,a=q)
+    aa=u(f,20598,20608)
+    ab=u(f,20645,20658)
+    k.text(im,'反例',259,153,30,WHITE,'bold','mm',aa*(1-u(f,20722,20738)))
+    k.text(im,'正例',701,153,30,WHITE,'bold','mm',ab*(1-u(f,20722,20738)))
+    for j,(box,c,t0,a) in enumerate([(b,PEACH,20758,aa),(bx,MINT,20790,ab)]):
+        if not a:continue
+        flash=win(f,t0-10,t0,t0+7,t0+21)
+        m=_reserve(box)
+        _marker(k,im,m,c,a*(.66+.34*flash),a,2+flash)
+        if flash>0:
+            k.glow(im,*_at(m,.5,.5),96,c,flash*.15)
+            k.rect(im,m,1,c,flash*.10)
+        xx=(259,701)[j]
+        k.text(im,('片名压住缆车','右上留给片名')[j],xx,465+39*study,25,c,'medium','mm',a)
+        if f>=t0-12:
+            sweep=u(f,t0-12,t0)
+            k.rect(im,(xx-84,525,xx-84+sweep*168,528),1.5,c,sweep)
+        _lens(k,im,f,j,box,c,t0)
+    guide=win(f,20672,20690,20802,20810)
+    k.text(im,'修改计划',480,548+14*study,30,GOLD,'medium','mm',guide,3)
+    lock=u(f,20810,20822)
+    k.text(im,'只改构图步骤',480,560+6*(1-lock),32,GOLD,'bold','mm',lock)
+    # The two registration frames seat on the eighth-beat pin.
+    if f>=20837:
+        v=u(f,20837,20854)
+        for rect in (b,bx):
+            d=6+(1-v)*11
+            x0,y0,x1,y1=rect
+            _bracket(k,im,(x0-d,y0-d,x1+d,y1+d),GOLD,v,20,3,1,False)
+    return im
+
+def _d_header(k,f):
+    im=k.bg(f/30)
+    if f<20896:
+        prior=_proof_pair(k,f)
+        im=transfer(k,prior,im,phase(f,20883,20896),mode='focus')
+    return _step(k,im,f,'D','执行',20899,20907,20928,20943)
+
+# D. A single exploded set of four translucent production layers.
+# The nearest plane becomes optically flat before giving the viewer a working example.
+NAMES = ('长期规则','构图步骤','检查工具','当期方案')
+HUES = (MINT,ICE,LILAC,GOLD)
+SAMPLES = ('右上留给片名',OLD,'计算重叠面积','红缆车，窗内暖光')
+CHOOSE = [(21065,21087,21169,21186),(21177,21197,21336,21353),
+          (21343,21364,21467,21485),(21475,21499,21599,21617)]
+
+def _plane_quad(i,spread,openp):
+    shift=(i-1.5)*114*spread
+    base=np.float32([(390,276),(756,234),(872,331),(477,381)])
+    base[:,1]+=shift
+    base[:,0]+=18*(1-spread)*i
+    aim=np.float32([(346,119),(894,119),(894,427.25),(346,427.25)])
+    return base*(1-openp)+aim*openp
+
+@lru_cache(24)
+def _foil(i,w,is_open):
+    sk=Kit(w/960)
+    box=(0,0,960,540)
+    src=[_draft(w,0),_draft(w,1),_asset(3,w),_asset(2,w)][i].copy()
+    if is_open:
+        if i in (0,1):src=_draft(w,2).copy()
+        if i==3:
+            # A neutral material proof first; the warm-window direction is introduced later.
+            src=Image.blend(src,src.convert('L').convert('RGB'),.85)
+    else:
+        sk.rect(src,box,0,HUES[i],.12)
+        if i==2:
+            _bracket(sk,src,_reserve(box),HUES[2],1,38,7)
+    return src
+
+def _hatch(k,im,box,alpha):
+    """Geometric overlap example only; no invented percentages or measured result."""
+    x0,y0,x1,y1=box
+    if alpha<=0:return
+    tile=Image.new('RGBA',(max(1,round((x1-x0)*k.s)),max(1,round((y1-y0)*k.s))),(62,37,82,76))
+    d=ImageDraw.Draw(tile)
+    for x in range(-tile.height,tile.width,round(14*k.s)):
+        d.line([(x,tile.height),(x+tile.height,0)],fill=(255,224,178,180),width=max(1,round(4*k.s)))
+    k.paste(im,tile,x0,y0,alpha)
+
+def _sample(k,f,i,w):
+    sk=Kit(w/960)
+    obj=_foil(i,w,True).copy()
+    box=(0,0,960,540)
+    b=_reserve(box)
+    if i==0:
+        p=u(f,21081,21109)
+        q=u(f,21105,21125)
+        _bracket(sk,obj,b,MINT,p,32,5,p)
+        sk.rect(obj,b,1,MINT,.15*p)
+        snowtype(sk,obj,box,a=q)
+        gl=win(f,21125,21141,21147,21160)
+        sk.glow(obj,735,143,235,MINT,.24*gl)
+    elif i==1:
+        a=u(f,21196,21217)
+        if a:obj=Image.blend(obj,_draft(w,1),a)
+        snowtype(sk,obj,box,a=u(f,21226,21242))
+        p=win(f,21236,21252,21304,21330)
+        _bracket(sk,obj,b,PEACH,p,26,5)
+        sk.glow(obj,735,143,182,PEACH,.2*p)
+    elif i==2:
+        p=u(f,21364,21383)
+        q=u(f,21386,21404)
+        # Bounding regions for the actual lettering and the car body.
+        _bracket(sk,obj,b,LILAC,p,24,4)
+        sk.rect(obj,(610,78,822,214),4,None,q,GOLD,3)
+        _hatch(sk,obj,(647,112,822,168),u(f,21395,21413))
+        # The narrow scan follows the inspection area and clips to its true boundaries.
+        scan=win(f,21377,21382,21427,21438)
+        x=mix(b[0],b[2],u(f,21377,21438))
+        sk.rect(obj,(x-1,b[1],x+2,b[3]),1,WHITE,scan)
+        sk.glow(obj,x,144,83,LILAC,scan*.31)
+    elif i==3:
+        p=u(f,21508,21539)
+        if p:obj=Image.blend(obj,_asset(2,w),p)
+        t=win(f,21526,21543,21568,21599)
+        sk.glow(obj,716,139,140,(255,172,82),.27*t)
+        sk.glow(obj,688,129,57,(255,234,164),.37*t)
+    return obj
+
+def _float_plane(k,im,src,quad,a,hue,flat):
+    """Perspective-project a single thin substrate with a cold edge and a reflected lip."""
+    if a<=0:return
+    p=np.array(quad*k.s,dtype=np.float32)
+    x0,y0=np.floor(p.min(0)).astype(int)
+    x1,y1=np.ceil(p.max(0)).astype(int)
+    d=(int(x1-x0+3),int(y1-y0+3))
+    p=p-np.float32([x0-1,y0-1])
+    corners=np.float32([(0,0),(src.width,0),(src.width,src.height),(0,src.height)])
+    mat=cv2.getPerspectiveTransform(corners,p)
+    arr=cv2.warpPerspective(np.asarray(src),mat,d,flags=cv2.INTER_LINEAR,borderMode=cv2.BORDER_REPLICATE)
+    mask=np.zeros(arr.shape[:2],np.uint8)
+    corners=np.round(p*16).astype('int32')
+    cv2.fillConvexPoly(mask,corners,255,cv2.LINE_AA,shift=4)
+    cv2.polylines(arr,[corners],True,_tint(hue,WHITE,.52),max(1,round(k.s*(3.7-2.1*flat))),cv2.LINE_AA,shift=4)
+    skin=Image.fromarray(mask)
+    obj=Image.fromarray(arr)
+    obj.putalpha(skin)
+    # Reuse a single projected matte for the 2.5 D acrylic thickness.
+    x,y=(x0-1)/k.s,(y0-1)/k.s
+    lip=Image.new('RGBA',d,_tint(hue,DARK,.58))
+    lip.putalpha(skin)
+    k.paste(im,lip,x,y+4.2-flat,a)
+    k.paste(im,obj,x,y,a)
+
+def _stack(k,f):
+    im=k.bg(f/30)
+    show=u(f,20934,20951)
+    spread=u(f,20945,20975)
+    peel=u(f,21624,21646)
+    _header(k,im,show*(1-peel))
+    opening=[win(f,*v) for v in CHOOSE]
+    front=max(opening)
+    active=opening.index(front)
+    pin=ramp(f,(20972,0),(21014,3),(21062,0),(21168,0),(21189,1),(21334,1),
+             (21355,2),(21467,2),(21486,3),(21600,3),(21620,1))
+    # Four shelves of one light box separate. Distant foils transmit, selected one is opaque.
+    if f<21647:
+        stack_alpha=1-peel
+        if front<.97:
+            for j,col in enumerate(HUES):
+                y=159+114*j
+                k.rect(im,(237,y-1,457,y+1),1,col,spread*stack_alpha*.46*(1-front))
+        for i in range(4):
+            if opening[i]>0:continue
+            ex=.91*(1-front)**1.8
+            if f>=21612 and i!=1:ex*=1-.83*u(f,21612,21625)
+            if f>=21623:ex*=1-u(f,21623,21635)
+            skin=_foil(i,round(480*k.s),False)
+            _float_plane(k,im,skin,_plane_quad(i,spread,0),show*stack_alpha*ex,HUES[i],0)
+        if front>0:
+            for i in sorted(range(4),key=lambda x:opening[x]):
+                b=opening[i]
+                if not b:continue
+                plane=_plane_quad(i,spread,b)
+                w=round(688*k.s)
+                src=_sample(k,f,i,w)
+                if b<.75:src=blend(_foil(i,w,False),src,u(b,0,.75))
+                k.glow(im,639,307,313,HUES[i],b*.12)
+                _float_plane(k,im,src,plane,show*(.91+.09*b),HUES[i],b)
+        # Left edge keeps its registration as four different sheets move in front of it.
+        for i,(txt,col) in enumerate(zip(NAMES,HUES)):
+            y=159+i*114
+            q=1-ease(abs(i-pin))
+            a=spread*stack_alpha
+            if f>=21612 and i!=1:a*=1-.76*u(f,21612,21626)
+            x=73+9*q
+            k.text(im,txt,x,y,30,_tint(MUTED,col,q),'bold','lm',a*(.68+.32*q))
+            secondary=(('AGENTS.md',u(f,21114,21133)),('Skill',u(f,21259,21278)),
+                       ('',0),('',0))[i]
+            k.text(im,secondary[0],x,y+39,25,WHITE,'medium','lm',a*secondary[1]*(.40+.60*q))
+            if q>0:
+                k.glow(im,x-20,y,36,col,.23*q*a)
+                k.rect(im,(x-24,y-15,x-19,y+15),2.5,col,a*q)
+
+        if front>0:
+            b=u(front,.72,1)
+            if active==1 and f>=21249:
+                h=win(f,21249,21269,21323,21337)
+                k.rect(im,(491,509,491+258*h,512),2,PEACH,h)
+            k.text(im,SAMPLES[active],620,483+12*(1-b),31,WHITE,'bold','mm',b)
+        if f<20943:
+            _step(k,im,f,'D','执行',20899,20907,20928,20943)
+    if f>=21621:
+        # Only the composition instruction is pulled out. Everything else stays seated.
+        p=u(f,21621,21646)
+        if p>0:
+            cx,cy=mix(625,480,p),mix(259,315,p)
+            k.paper(im,cx,cy,mix(430,686,p),mix(120,382,p),alpha=u(f,21622,21636))
+            heading=u(f,21632,21642)
+            k.text(im,'构图步骤',cx,cy-76*p,26,INK,'medium','mm',heading)
+            old=win(f,21636,21643,21653,21662)
+            k.text(im,OLD,cx,cy+10,42,INK,'bold','mm',old)
+            if 21641<=f<21662:
+                w=u(f,21641,21652)
+                k.rect(im,(287,323,287+386*w,328),2,PEACH,old)
+            # Retype along the line, then release the selection. The last frame is an exact handoff.
+            if f>=21663:
+                end=21684
+                p2=phase(f,21663,end)
+                if f<end:
+                    n=math.floor(p2*len(CORRECT))
+                    tx=480-k.tw(CORRECT,42,'bold')/2
+                    caret=tx+k.tw(CORRECT[:n],42,'bold')+2
+                    # Clip the final ink, keeping exact side-bearings and baseline throughout.
+                    plate=im.copy()
+                    k.text(plate,CORRECT,480,325,42,INK,'bold','mm')
+                    im.paste(plate.crop((0,0,round(caret*k.s),k.H)),(0,0))
+                    k.rect(im,(caret,300,caret+3,351),1,'#3975cf')
+                else:
+                    k.text(im,CORRECT,480,325,42,INK,'bold','mm')
+                h=win(f,21682,21694,21707,21716)
+                if h:k.rect(im,(242,363,718,368),2.5,'#4d8dcb',h)
+            k.text(im,'其余保持不变',480,555,24,MUTED,'medium','mm',win(f,21636,21650,21703,21716))
+    return im
+
+def render(k,f,live):
+    if not FIRST<=f<LAST:raise ValueError(f)
+    if f<19572:return _opening(k,f)
+    if f<19723:return _live(k,f,live)
+    if f<19731:
+        return transfer(k,_live(k,f,live),_reverse(k,f),phase(f,19723,19731),center=(475,520),mode='lamp')
+    if f<20161:return _reverse(k,f)
+    if f<20340:return _live(k,f,live)
+    if f<20581:return _pass_down(k,f)
+    if f<20883:return _proof_pair(k,f)
+    if f<20934:return _d_header(k,f)
+    return _stack(k,f)

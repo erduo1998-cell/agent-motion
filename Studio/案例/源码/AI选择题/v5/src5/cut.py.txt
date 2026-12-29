@@ -1,0 +1,75 @@
+"""V5 唯一时钟。帧区间含头不含尾，帧率 60，音频每帧正好 800 个采样。"""
+from pathlib import Path
+import sys,os,json,math
+P=Path(__file__).resolve().parent.parent
+os.chdir(P)
+sys.path.insert(0,str(P/'src'))
+V4=P.parent/'v4'
+F,S,Z,N=60,48000,800,19080
+B=931
+GAP=216
+OMIT=[(5108,5150),(5417,5470),(6618,6702),(6918,6955)]
+REMOVED={5110:'我说',5419:'他说了一句话',6616:'他给我发过来',6918:'我说'}
+DELIVER=P/'delivery/AI选择题-v5-4K60-中英字幕.mp4'
+REF=V4/'delivery/AI选择题-v4-4K60-中英字幕.mp4'
+SPLICE=[(931,1051,'三个高级'),(5006,5246,'第一句'),(5366,5606,'第二句'),(6566,7046,'金鱼和眼泪'),(11286,11495,'穿过胶片')]
+# 旁白删句只影响微信，五次试镜等后半段全长不变。
+def remap(f):
+    return f+(GAP if f>=B else 0)-sum(max(0,min(f,b)-a) for a,b in OMIT)
+def legacy(f):
+    if f<B:return f
+    if f<B+GAP:return None
+    f-=GAP
+    for a,b in OMIT:
+        if f>=a:f+=b-a
+    return f
+def cutpieces():
+    return [(0,B,0,B),(B,B+GAP,None,None)]+[(remap(a),remap(b),a,b) for a,b in zip([B]+[x[1] for x in OMIT],[x[0] for x in OMIT]+[N])]
+def save(f,v):Path(f).write_text(json.dumps(v,ensure_ascii=False,indent=2)+'\n')
+def src(n):return json.loads((V4/'edit'/n).read_text())
+def sections():
+    a=0
+    for l,r,n in SPLICE+[(N,N,None)]:
+        if l>a:yield (a,l,remap(a),remap(l) if l!=B else B,'')
+        if n:yield (l,r,remap(l) if l!=B else B,remap(r),n)
+        a=r
+def make():
+    assert remap(N)==N and remap(11259)==11259
+    assert all(z is None or remap(z)==f for f in range(N) if (z:=legacy(f)) is not None)
+    assert sum(y-x for a,b,x,y,n in sections())==N
+    caps=[];active={}
+    for c in src('双语提示点.json'):
+        a,b=c['start'],c['end']
+        if a in REMOVED:
+            assert c['zh']==REMOVED[a]
+            continue
+        c.update(start=remap(a),end=remap(b))
+        assert c['end']>c['start'] and (not caps or c['start']>=caps[-1]['end'])
+        caps.append(c)
+        for f in range(c['start'],c['end']):active[f]=legacy(f)
+    save('edit/双语提示点.json',caps)
+    save('edit/剔除与挪时.json',dict(reference='v4',fps=F,frames=N,insert=[B,B+GAP],deleted=OMIT,parts=list(sections()),audio=cutpieces()))
+    roles=[]
+    for r in src('分句角色.json'):
+        if r['n'] in [15,17,23]:continue
+        if r['n']==21:
+            r.update(text=r['text'].split('他给我发过来')[0],end=6616)
+            r['b']=round(r['a']+(6616-r['first'])*1.15/60,5)
+        r.update(first=remap(r['first']),end=remap(r['end']))
+        roles.append(r)
+    save('edit/分句角色.json',roles)
+    chunks=[]
+    for c in caps:
+        if chunks and c['start']==chunks[-1][-1]:chunks[-1][1]=c['end']
+        else:chunks.append([c['start'],c['end']])
+    save('edit/旁白区间.json',dict(narration_ranges=chunks))
+    title='\n\n'.join(f"{r['zh']}\n{r['en']}" for r in caps)
+    Path('edit/中英分句.txt').write_text(title+'\n')
+    for f in ('提示词与操作.json','读速表.json','画面区间.json','音乐动作.json','全台词对位-勿叠入画面.srt','映射.json','底片装配.json','镜头表.json','声音粗剪.wav'):
+        file=P/'edit'/f
+        if file.exists() and not (P/'build/底片时码'/f).exists():
+            (P/'build/底片时码').mkdir(exist_ok=True)
+            file.rename(P/'build/底片时码'/f)
+    print(len(caps),'cues',list(sections()))
+    print([(r['n'],r['first'],r['end']) for r in roles if 12<=r['n']<=25])
+if __name__=='__main__':make()

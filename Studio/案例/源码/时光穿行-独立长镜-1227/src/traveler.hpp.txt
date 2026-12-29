@@ -1,0 +1,199 @@
+#pragma once
+#include "decor.hpp"
+const Brush wool(0x152a46,3,.032,.106,1.5),wool2(0x1c4055,7,.031,.14,1.11),bone(0xf6dbb6,0,.047,.12),boot(0x271d22,0,.038,.39);
+inline void limb(M m,V a,V b,float r,Brush c,float top=1,float bottom=.73f,int folds=1){
+ float h=length(b-a);
+ if(h<.001f)return;
+ int nd=art.cached("sleeve"+std::to_string(int(100*top))+"-"+std::to_string(int(100*bottom))+":"+std::to_string(folds),[=](G&g){
+  g.grid(22,17,[=](float u,float v0){
+   float z=ler(top,bottom,v0);
+   float f=twopi*u;
+   float k=z*(1.f+.071f*cosf(f*4+.93f+2.5f*v0)+.041f*sinf(f*9.f-v0*7.f)+folds*.049f*sinf(38*v0+sinf(f*2.f+v0*3)))*(.69f+.31f*sm(0,.10,v0))*(.76f+.24f*sm(1,.965,v0));
+   return V{k*cosf(f),v0-.5f,k*sinf(f)};
+  });
+ });
+ draw(nd,m*along(a,b)*S(r,h*1.052f,r),c);
+}
+inline void glove(M m,float reach=0,float hold=0,Brush c=bone){
+ // Local fingers extend along Y, knuckles lie on +Z, thumb at -X
+ egg(m*T(.001,.096,0),V{.113,.151,.052},c);
+ egg(m*T(-.057,.097,-.012),V{.063,.093,.058},c);
+ for(int k=0;k<4;k++){
+  float x=(-1.5f+k)*.052f;
+  float len=(k==0?.207f:k==1?.219f:k==2?.195f:.147f);
+  float angle=(k==0?1-reach:1)*(18.f+16.f*k+hold*43.f);
+  float bend=hold+(k==0?1-reach:1)*.43f;
+  M p=m*T(x,.197f-.008f*abs(k-1),0)*RZ((1.27f-k)*4.0f+reach*(k==0?2.f:-.58f))*RX(-angle);
+  float r=.026f-k*.0013f;
+  for(int j=0;j<3;j++){
+   float d=len*(j==0?.46f:j==1?.31f:.23f);
+   bulb(p,r,c);draw(art.taper,p*T(0,d*.5,0)*S(r,d*1.2f,r),c);p=p*T(0,d,0);
+   r*=.906f;if(j<2)p=p*RX(-bend*(j==0?61.f:37.f));
+  }
+  bulb(p,r,c);
+  cubic(m,V{x*.63f,.032f,.040f},V{x*.9f,.066f,.058f},V{x,.156f,.051f},V{x,.188f,.034f},.0018f,Brush(0xb58a56),10,true);
+ }
+ M th=m*T(-.087,.065,-.006)*RZ(48-7*hold)*RX(-36-24*hold);
+ egg(th*T(0,.046,0),V{.037,.087,.037},c);
+ th=th*T(0,.108f,0)*RZ(-41-31*hold)*RX(-12);
+ egg(th*T(0,.028,0),V{.031,.061,.033},c);
+}
+inline void cuff(M m,Brush coat=wool,float r=1){
+ M a=m*S(r);rod(a*T(0,-.042,0),.094,.127,ivory);rod(a*T(0,-.119,0),.119,.133,coat.pattern(4));
+ rod(a*T(0,-.065,0),.122,.012,gilt);rod(a*T(0,-.166,0),.122,.006,gold);
+ bead(a*T(.009,-.117,.128),.017,gilt);
+}
+inline void watchHand(M m,float t,float point=1,float grasp=0,Brush coat=wool){
+ cuff(m,coat);limb(m,V{.031,-.98,-.03},V{0,-.143,0},.146f,coat,1.127,.742);
+ glove(m,point,grasp);
+}
+inline void sunface(M a,float t,float size=.342f,int mode=0){
+ M m=a*S(size);
+ if(mode==1){smallCloud(m*RY(7),.74,t*.61,63,44,0xffeacb);return;}
+ // A pocket eclipse set in the collar. The little planet never portrays a real person.
+ const Brush head(0x13263a,0,.117,.091,1.3);
+ draw(art.orb,m*S(.814f,.876f,.81f),head);
+ egg(m*T(-.129,.058,-.097),V{.866,.889,.83},Brush(0xffbf64,2,.42,.14));
+ dotring(m,1.f,gilt);dotring(m*RZ(.9*t),1.07f,gold,1);
+ for(int j=0;j<32;j++){
+  float len=(j%4==0?.464f:j%2?.146f:.274f)+.036f*sinf(t*2+j);
+  M p=m*RZ(j*11.25f+t*1.4f);
+  draw(art.pyramid,p*T(0,1+len*.5f,0)*S(.057,len,.048),gilt);
+  if(j%4==0)bead(p*T(0,1.079f+len,0),.038f,light);
+ }
+ for(int f:{-1,1}){
+  V a=V{f*.278f,.039f,.758f};
+  float blink=1-sm(.082,0,fabsf(remainderf(t+2.1,5.13)));
+  egg(m*T(a)*RY(f*16),V{.032,.021+.082f*blink,.029},gilt.light(.39));
+  cubic(m,a+V{-.088,.21f,.007},a+V{-.008,.23,.037},a+V{.039,.219,.037},a+V{.10,.196,.005},.012f,gold,12,true);
+ }
+ draw(art.spark,m*T(0,.539,.677)*RX(-36)*S(.092),gilt.light(.186));
+}
+struct Act{
+ float gait=0,walk=0,lean=0,nod=0,turn=0,reach=0,wave=0,scarf=1,sit=0;
+ int who=0;
+};
+inline void sole(M m,Brush c=boot){
+ egg(m*T(0,.102,.066),V{.112,.097,.212},c);
+ egg(m*T(0,.07,.183),V{.101,.062,.134},c);
+ egg(m*T(0,.045,.088),V{.112,.045,.226},ebony);
+ box(m*T(0,.036,-.048),V{.168,.074,.137},ebony);
+ egg(m*T(0,.191,0),V{.087,.176,.098},c);
+ for(int j=0;j<3;j++)box(m*T(0,.169-.016*j,.081+.023*j)*RX(23),V{.101,.014,.013},bronze);
+}
+inline void childHead(M m,int who,float t){
+ // Original cut-wood figures in a track jacket. Faces kept in 3/4 or rear view.
+ Brush hair(0x271e28,3,0,.086),skin(0xe7a874,0,.064,.067);
+ egg(m,V{.318,.368,.305},skin);
+ egg(m*T(0,.09,-.057),V{.351,.338,.339},hair);
+ for(int i=0;i<14;i++){
+  float a=i*twopi/14;
+  V p=V{.262f*sinf(a),.09f+.058f*cosf(a)+.036f*rnd(i*83),.246f*cosf(a)-.044f};
+  egg(m*T(p)*RY(18-360*i/14.f)*RZ(21+30*rnd(i)),V{.104,.188,.099},hair);
+ }
+ for(float j:{-1.f,1.f}){
+  egg(m*T(.29f*j,-.065,0),V{.059,.092,.046},skin);
+  egg(m*T(.124*j,-.038,.277)*RY(j*18),V{.015,.037,.014},ink);
+ }
+ if(who==3){
+  bulb(m*T(0,.221,-.32),.109,red);
+  egg(m*T(0,.045,-.445)*RX(18+8*sinf(t*4)),V{.173,.28,.123},hair);
+  ribbon(m,V{0,.22,-.37},V{.15,.18,-.35},V{.17,-.12,-.47},V{.11,-.21,-.44},t,.058,red,.042);
+ }
+}
+inline void person(M floor,float t,Act a={}){
+ float time=a.gait*twopi,walk=a.walk,dy=.053f*(1-cosf(2*time))*walk,index=a.who;
+ bool youth=a.who>=2;
+ Brush coat=youth?Brush(a.who==2?0x164468:0x1f615e,3,.026,.085,1.67):(index?wool2:wool);
+ Brush pants=youth?coat.tint(.86):Brush(0x192437,3,.027,.092,.8);
+ M m=floor*T(0,dy-.73f*a.sit,0);
+ for(int j:{-1,1}){
+  float phase=time+(j>0?0:pi);
+  float lift=walk*.311f*fmaxf(0,sinf(phase));
+  float sx=-cosf(phase)*walk;
+  V h=V{j*.138f,1.62f,.038f*sx};
+  V k=V{j*.165f,.856f+.47f*lift+.738f*a.sit,.059f+sx*.30f+lift*.94f+a.sit*.72f};
+  V ankle=V{j*.187f,.158f+lift-dy+.73f*a.sit,sx*.57f+j*.079f+.76f*a.sit};
+  limb(m,h,k,.164f,pants,1,.81,2);limb(m,k,ankle,.137f,pants,.998,.693,2);
+  egg(m*T(k),V{.124,.14,.124},pants);
+  if(youth){
+   join(m,h+X*(j*.161),k+X*(j*.137),.014,ivory);
+   join(m,k+X*(j*.137),ankle+X*(j*.096),.011,ivory);
+  }
+  M sh=m*T(ankle)*RY(j*4)*RX(lift*69)*T(0,-.158,0);
+  sole(sh,youth?ivory:boot);
+ }
+ M torso=m*T(0,1.61,0)*RX(a.lean+3.4f*walk+.6f*sinf(t*1.2f))*RZ(-1.44f*cosf(time)*walk)*RY(7*walk*sinf(time));
+ if(!youth){
+  G&g=art.dyn();
+  g.grid(44,11,[=](float u,float f){
+   float v=(.154f+.692f*u)*twopi;
+   float scl=(1-.47f*f)*(.556f+.038f*sinf(u*27+t*2.1f)+.018f*sinf(u*62));
+   return V{sinf(v)*scl,ler(-.78f-.092f*cosf(u*4*pi),.49f,f),cosf(v)*scl-.32f*(1-f)-.129f*walk*(1-f)*sin(time+u*6)};
+  });g.add(torso,coat);
+ }
+ // Shaped double-breasted bodice
+ int id=art.cached("jacket",[&](G&g){
+  g.grid(38,21,[](float u,float f){
+   float a=u*twopi;
+   float w=.352f-.051f*sinf(f*pi)+.058f*sm(.45,.78,f)-.17f*sm(.87,1,f);
+   w+=.009f*cosf(a*16+2*f)+.003f*sinf(a*22+23*f);
+   return V{sinf(a)*w,f*1.292f-.149f,.661f*cosf(a)*w};
+  });
+ });
+ draw(id,torso,coat);
+ if(!youth){
+  for(int j:{-1,1}){
+   M lapel=torso*T(j*.143f,.882,.221)*RZ(-j*21)*RY(j*22)*RX(-6);
+   G&lap=art.dyn();
+   lap.grid(3,8,[=](float u,float f){
+    float s=f>.72f?.78f:1.f;return V{(.013f+.205f*f)*(u-.5f)*s,.71f*(f-.55f),.019f*sinf(pi*f)};
+   });
+   lap.add(lapel,Brush(0x553522,4,.271,.44,.624));
+   box(lapel*T(-j*.05,0,.008)*RZ(j*7),V{.009f,.515f,.012f},gilt);
+   for(int i=0;i<5;i++)bead(torso*T(j*.061,.02+i*.145,.212),.023,gilt);
+   box(torso*T(j*.239,.18,.139)*RY(j*37)*RZ(j*12),V{.176,.017,.034},gold);
+  }
+  box(torso*T(0,.423,.218),V{.009,1.096,.013},bronze);
+ }else{
+  for(int j:{-1,1}){
+   box(torso*T(.19*j,.837,0)*RZ(j*16),V{.382,.16,.505},ivory);
+   box(torso*T(.248*j,.665,.163)*RZ(-j*6)*RY(j*27),V{.082,.774,.077},boot);
+  }
+  box(torso*T(0,.527,.236),V{.014,1.098,.032},ivory);
+  M bag=torso*T(0,.512,-.325)*RX(-3);Brush bc(index==2?0x863b25:0xc08f54,3,.022,.118);
+  box(bag,V{.62,.706,.282},bc);egg(bag*T(0,.296,.01),V{.315,.169,.15},bc);
+  box(bag*T(0,-.124,-.161),V{.51,.285,.112},bc.tint(.83));
+  for(float j:{-.217f,.217f})box(bag*T(j,-.05,-.182),V{.031,.55,.111},boot);
+  box(bag*T(0,.102,-.149),V{.18,.074,.026},ivory);
+ }
+ // swinging sleeve and gloved hand, pose independent of the scarf
+ for(int j:{-1,1}){
+  float wave=j>0?a.wave:0;
+  float push=j>0?a.reach:0;
+  float f=-j*walk*cosf(time);
+  V shoulder=V{.354f*j,.93f,0};
+  V elbow=V{j*(.438f+.191f*wave),.357f+.236f*push+.401f*wave+.058f*walk,.17f*f+.316f*push-.065f};
+  V wrist=V{j*(.414f+.511f*wave-.19f*push),-.177f+.811f*push+1.175f*wave+.148f*walk+.429f*a.sit,.144f+.472f*f+.677f*push+.343f*a.sit};
+  egg(torso*T(shoulder),V{.166,.194,.19},coat);
+  limb(torso,shoulder,elbow,.163,coat,1.03,.772,2);
+  limb(torso,elbow,wrist,.139,coat,.984,.73,2);
+  bulb(torso*T(elbow),.116,coat);
+  M hand=torso*along(elbow,wrist)*T(0,length(wrist-elbow)*.5f,0)*RY(j*56-12*f)*RX(-9);
+  if(youth){
+   join(torso,shoulder+X*(.166f*j)+Y*.048f,elbow+X*(.135f*j),.031,ivory);
+   join(torso,elbow+X*(.133f*j),wrist+X*(.092f*j),.026,ivory);
+   rod(hand*T(0,-.078,0),.107,.11,ivory);
+  }else cuff(hand,coat);
+  glove(hand*S(.85f),push,.15-.12*wave,youth?Brush(0xe7b482):bone);
+ }
+ drum(torso*T(0,1.2,0),.136,.31,bronze);
+ if(a.scarf>.001f){
+  M sc=torso*T(0,1.05,0);
+  for(int j=0;j<3;j++)draw(art.hoop,sc*T(0,.044*j,0)*RZ(-12+j*10)*S(.249,.61,.255),red);
+  float l=1.42f*a.scarf;
+  silk(sc,[=](float f){return V{.111f+f*l*(1.17f+.14f*sinf(5*f+t)),.078f+.155f*sinf(9*f-3*t)*f-.155f*f+.16f*f*sinf(t*2.7f),-.096f-f*l*.68f-.21f*f*sinf(t*2.4f-f*11)};},t,.17f,red,1.13,1,true,42);
+ }
+ M head=torso*T(0,1.482+cosf(t*1.89f)*.014f,.046)*RY(a.turn+sin(t*1.53f)*2)*RX(a.nod+1.6*sinf(t*1.38));
+ if(youth)childHead(head,index,t);else sunface(head,t,.351f,index==1);
+}

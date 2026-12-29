@@ -1,0 +1,66 @@
+"""Run with /opt/homebrew/bin/python3 -m shots.close.check from the TL01 root."""
+import hashlib, json, statistics as stats, time
+from pathlib import Path
+import cv2
+import numpy as np
+from PIL import Image,ImageDraw
+from art.kit import Kit
+from director.stage import Plates,lower,source
+from .scene import render
+OUT=Path(__file__).parent
+cv2.setNumThreads(1)
+shotframes=[
+24100,24130,24179,24201,24210,
+24266,24497,24551,24558,24566,
+24571,24589,24607,24624,24625,
+24769,24809,24810,24858,24891,
+24900,24915,24930,24960,25000,
+25015,25024,25044,25074,25092,
+25102,25110,25146,25192,25217]
+EXTRA={24100,24123,24182,24203,24220,24555,24562,24568,24599,24624,24625,24770,24809,24894,24924,24971,25001,25016,25036,25044,25045,25069,25088,25102,25113,25153,25187,25217}
+def main():
+    k=Kit()
+    p=Plates(k)
+    tile=Image.new('RGB',(5*320,7*240))
+    diffs={};times=[];prev=None;fingerprints={};blacks=[];means={}
+    try:
+        for f in range(24100,25218):
+            live=p(f)
+            t=time.perf_counter()
+            shot=render(k,f,live)
+            times.append((time.perf_counter()-t)*1000)
+            if shot.mode!='RGB' or shot.size!=(960,720):raise ValueError(f)
+            if f in EXTRA:fingerprints[f]=hashlib.sha256(shot.tobytes()).hexdigest()
+            if f==24100:
+                ref=k.bg(f/30);k.folder(ref,480,310,332,1,'生图项目')
+                assert ref.tobytes()==shot.tobytes()
+            if f in shotframes:
+                l=shotframes.index(f)
+                ps=lower(shot).resize((320,240),Image.Resampling.LANCZOS)
+                ImageDraw.Draw(ps).text((7,6),str(f),fill='white',stroke_width=1,stroke_fill='black')
+                tile.paste(ps,((l%5)*320,(l//5)*240))
+            g=np.asarray(shot.resize((240,180),Image.Resampling.BILINEAR).convert('L')).astype('float32')
+            if g.mean()<9:blacks.append(f)
+            if prev is not None:diffs[f]=float(np.abs(g-prev).mean())
+            if f>=25173:means[f]=round(float(g.mean()),3)
+            prev=g
+        for f in sorted(EXTRA,reverse=True):
+            assert hashlib.sha256(render(k,f,p(f)).tobytes()).hexdigest()==fingerprints[f],f
+    finally:p.close()
+    ev=json.loads((OUT/'events.json').read_text())
+    assert all(24100<=q['f']<q['end']<=25218 and q['weight'] in (1,2,3) for q in ev)
+    report={
+        'interval':'TL01 [24100,25218)', 'frames':len(times),'mode':'RGB 960x720',
+        'first_frame_matches_folder':True,'out_of_order_identical':len(fingerprints),
+        'render_ms_mean':round(stats.mean(times),2),'p95_ms':round(float(np.percentile(times,95)),2),
+        'event_count':len(ev),
+        'unchanged_frames':[f for f,q in diffs.items() if q==0],
+        'mean_luma_below_9':blacks,
+        'largest_frame_differences':[(int(f),round(q,3)) for f,q in sorted(diffs.items(),key=lambda v:-v[1])[:20]],
+        'last_light_mean_luma':means,
+        'sha256_scene':hashlib.sha256((OUT/'scene.py').read_bytes()).hexdigest(),
+    }
+    print(json.dumps(report,ensure_ascii=False))
+    (OUT/'check.json').write_text(json.dumps(report,indent=2,ensure_ascii=False)+'\n')
+    tile.save(OUT/'sample.jpg',quality=93,subsampling=0)
+if __name__=='__main__':main()

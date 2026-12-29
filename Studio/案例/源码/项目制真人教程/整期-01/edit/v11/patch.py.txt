@@ -1,0 +1,60 @@
+"""Two isolated de-duplications on the frame-locked TL01 VO stem."""
+from pathlib import Path
+import json,hashlib,csv
+import numpy as np
+import soundfile as sf
+here=Path(__file__).resolve().parent
+edit=here.parent
+sr=48000;spf=1600
+def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+def rms_db(x):return float(10*np.log10(max(np.mean(x*x),1e-14)))
+vo=edit/'voice.wav'
+original_hash=digest(vo)
+assert original_hash=='eb994f48ea8b4c65172bc8b99ce434236a17d3c89a468937ee660190411c46cd'
+tl=json.loads((edit/'timeline.json').read_text())
+a,fs=sf.read(vo,dtype='float64')
+assert fs==sr and len(a)==tl['total_frames']*spf
+edits=[
+ (142,8229,8251,14564,-61.,28,23,8252,'那最简单','最简单的方式'),
+ (152,8888,8900,14589,-60.,17,21,8900,'其实','其实在今天跟 AI 去搞项目制')]
+details=[]
+with sf.SoundFile(edit/'TL01_continuous_118.wav') as room:
+ for cue,left,right,r0,level,fadein,fadeout,start,removed,text in edits:
+  p,q=left*spf,right*spf
+  raw=a[p:q].copy()
+  room.seek(r0*spf);bed=room.read(q-p,dtype='float64')
+  room_db=rms_db(bed)
+  assert -66<room_db<-56 and max(abs(bed))<.015
+  bed*=10**((level-room_db)/20)
+  n=fadein*48;m=fadeout*48
+  assert n+m<len(bed)
+  # Constant-power curve between uncorrelated air samples in low-energy tails.
+  w=np.ones(len(bed));w[:n]=np.linspace(0,1,n);w[-m:]=np.linspace(1,0,m)
+  a[p:q]=np.cos(w*np.pi/2)*raw+np.sin(w*np.pi/2)*bed
+  seg=next(s for s in tl['segments'] if s['kind']=='voice' and s['start']<=left<right<=s['end'])
+  orig_t=[round((f-seg['start']+seg['continuous_start'])*1.18/30,6) for f in (left,right)]
+  details.append(dict(cue=cue,region_frames=[left,right],region_samples=[p,q],region_seconds=[round(left/30,6),round(right/30,6)],source_approx_s=orig_t,
+                     removed=removed,retained=text,recommended_onscreen_start_f=start,unchanged_cue_end_f=tl['cues'][cue-1]['end'],
+                     air_from_continuous_f=[r0,r0+right-left],air_original_dbfs=round(room_db,2),fade_ms=[fadein,fadeout],
+                     input_dbfs=round(rms_db(raw),2),patched_dbfs=round(rms_db(a[p:q]),2)))
+out=here/'voice.wav'
+sf.write(out,a,sr,subtype='PCM_24')
+del a
+x0=sf.SoundFile(vo);x1=sf.SoundFile(out)
+assert len(x0)==len(x1)==40348800
+assert x0.samplerate==x1.samplerate==sr and x0.channels==x1.channels==1 and x0.subtype==x1.subtype=='PCM_24'
+outside=0;inside=0;index=0
+for f0,f1 in zip(x0.blocks(blocksize=sr,dtype='int32'),x1.blocks(blocksize=sr,dtype='int32')):
+ diff=np.flatnonzero(f0!=f1)+index
+ allowed=np.zeros(len(diff),dtype=bool)
+ for row in details:
+  p,q=row['region_samples']
+  allowed|=((diff>=p)&(diff<q))
+ inside+=int(allowed.sum());outside+=int((~allowed).sum())
+ index+=len(f0)
+assert index==40348800 and outside==0 and inside>53000 and digest(vo)==original_hash
+x0.close();x1.close()
+q=dict(version='TL01-v1.1',total_frames=tl['total_frames'],rate_hz=sr,samples=index,pcm_changes_outside=outside,pcm_changes_inside=inside,
+       source_sha256=original_hash,result_sha256=digest(out),patches=details)
+(here/'patch.json').write_text(json.dumps(q,ensure_ascii=False,indent=2)+'\n')
+print(json.dumps(q,ensure_ascii=False,indent=2))

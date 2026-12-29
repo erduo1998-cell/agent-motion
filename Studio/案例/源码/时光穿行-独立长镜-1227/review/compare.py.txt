@@ -1,0 +1,33 @@
+"""Only compare the two encodes of the same cut. 144 x 192 luma blocks track the subtitle presence."""
+from pathlib import Path
+import subprocess as sp,sys,json,os
+import numpy as np
+P=Path(__file__).resolve().parents[1];os.chdir(P)
+sys.path.insert(0,str(P/'src'))
+from conform import main,clean
+W,H,N=144,192,18085
+def check():
+ expected=np.zeros(N,bool)
+ for cue in json.load(open('titles/cues.json')):expected[cue['start']:cue['end']]=True
+ args=['ffmpeg','-nostdin','-v','error','-xerror','-threads','4','-i',str(Path('交付')/main),'-threads','4','-i',str(Path('交付')/clean),'-filter_complex_threads','3','-filter_complex','[0:v]scale=144:192:flags=area,format=gray[a];[1:v]scale=144:192:flags=area,format=gray[b];[a][b]hstack=inputs=2[v]','-map','[v]','-an','-pix_fmt','gray','-f','rawvideo','pipe:1']
+ ps=sp.Popen(args,stdout=sp.PIPE)
+ result=[]
+ while True:
+  raw=ps.stdout.read(W*2*H*36)
+  if not raw:break
+  im=np.frombuffer(raw,np.uint8).reshape(-1,H,2*W).astype(np.int16)
+  a,b=im[:,:,:W],im[:,:,W:]
+  err=abs(a-b)
+  off=err[:,:164,:]
+  on=err[:,167:185,:]
+  # Look for a genuine two-line change, robust to independent H.264 quantization in background.
+  result.append(np.column_stack([off.mean((1,2)),off.max((1,2)),np.count_nonzero(on>23,axis=(1,2)),on.max((1,2)),a.mean((1,2)),b.mean((1,2))]))
+ assert ps.wait()==0
+ data=np.vstack(result)
+ assert len(data)==N
+ err,errmax,hits,hitpk,m1,m2=data.T
+ stats=dict(frames=N,hasCaption=int(expected.sum()),empty=int((~expected).sum()),maxNoCaptionBlocks=int(hits[~expected].max()),minWithCaptionBlocks=int(hits[expected].min()),isolatedEmpty=np.flatnonzero((hits<2)&expected).tolist()[:32],unexpected=np.flatnonzero((hits>=2)&~expected).tolist()[:32],meanUpper=float(err.mean()),peakUpperMean=float(err.max()),peakUpperTime=round(float(err.argmax()/60),4),maxUpperBlock=int(errmax.max()),dark=np.flatnonzero((m1<5)&(np.arange(N)>30)&(np.arange(N)<N-85)).tolist()[:18])
+ Path('review/双版图像.json').write_text(json.dumps(stats,indent=1))
+ print(stats)
+ assert not stats['isolatedEmpty'] and not stats['unexpected'] and stats['peakUpperMean']<2
+if __name__=='__main__':check()

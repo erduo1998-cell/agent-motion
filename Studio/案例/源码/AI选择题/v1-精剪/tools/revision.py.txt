@@ -1,0 +1,28 @@
+import sys
+sys.path.insert(0,'src')
+from assemble import *
+import numpy as np
+expect={0,3,5,6,10,11,14,15,17,18,19,20,24,25,26,28}
+orig=json.load(open('../v1/edit/底片装配.json'))
+doc=json.load(open('edit/镜头表.json'))
+assert not list(Path('render').glob('*.render.mp4'))
+changes=[]
+for i,(p,q) in enumerate(zip(orig['parts'],doc['parts'])):
+ assert {k:p[k] for k in q}==q
+ d=sha(q['file'])
+ if d!=p['sha256']:changes.append(i)
+print('精剪替换分段',changes)
+assert set(changes)==expect,(expect-set(changes),set(changes)-expect)
+assert sha('build/stereo.m4a')==sha('../v1/build/stereo.m4a')
+for f in list(Path('mix').glob('*.wav'))+[Path('edit/映射.json'),Path('edit/双语提示点.json')]:
+ assert sha(f)==sha(Path('../v1')/f)
+for e in changes:
+ a=doc['parts'][e];assert a['frames']==a['end']-a['first']
+def rgb(f,t):
+ raw=sp.check_output(['ffmpeg','-v','error','-ss',str(t),'-i',f,'-vframes','1','-vf','scale=640:480:flags=area','-pix_fmt','rgb24','-f','rawvideo','-'])
+ return np.frombuffer(raw,'uint8').astype('i')
+delta=abs(rgb('render/00.mp4',0)-rgb('render/28.mp4',14.15))
+assert len(delta)==640*480*3 and delta.mean()<1.
+write('review/精剪记录.json',{'changed_indices_0':changes,'intact_clips':29-len(changes),'same_frames':True,'same_cues':True,'same_audio':True,'end_start_MAE_RGB_640':round(float(delta.mean()),4),'peak_delta':int(delta.max())})
+print('首尾抽测',delta.mean(),delta.max())
+

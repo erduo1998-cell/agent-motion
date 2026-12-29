@@ -1,0 +1,39 @@
+"""Check that the speed changes happen within existing shots and measure the four falls."""
+from pathlib import Path
+import csv,json
+import numpy as np
+def table(path):
+ return np.loadtxt(path,delimiter=',',skiprows=1)
+base=table('../v3/qa/三维轨迹.csv')
+v4=table('qa/三维轨迹.csv')
+assert np.array_equal(base[:,:6],v4[:,:6])
+assert np.array_equal(np.unique(v4[:,0]),np.arange(19039))
+def shot_report(v):return json.load(open('qa/'+v+'版轨迹.json'))
+v3r,v4r=map(shot_report,('三','四'))
+assert v3r['within_set_changes']==v4r['within_set_changes'] and not v4r['short_returns']
+assert v3r['solo_ranges']==v4r['solo_ranges']
+assert v4r['end_class']==[[11492,11626,132],[11626,12033,33]],v4r['end_class']
+rows=list(csv.reader(open('qa/长镜头速度对照.tsv'),delimiter='\t'))[1:]
+longer=[x for x in rows if float(x[5])>float(x[4])+.01]
+acc=[x[1] for x in longer if float(x[9])>float(x[8])]
+def metric(x,k): return round(sum(float(s[k]) for s in x),3)
+def med(x,k): return round(float(np.median([float(s[k]) for s in x])),3)
+desk=v4[v4[:,3]==37]
+def at(frame):
+ row=desk[desk[:,0]==frame]
+ assert len(row)==1
+ return float(row[0,8])
+drops=[]
+last=at(13476)
+for i,f in enumerate([13491,13580,13672,13781]):
+ landed=at(f)
+ height=max(at(n) for n in range(f+1,f+16))
+ assert at(f-1)>landed<at(f+1) and height>landed
+ drops.append(dict(frame=f,time=round(f/60,4),height=landed,drop_cm=round(100*(last-landed),1),bounce_cm=round(100*(height-landed),1)))
+ last=landed
+for k in ('drop_cm','bounce_cm'):
+ assert all(x[k]<y[k] for x,y in zip(drops,drops[1:]))
+assert abs(at(13781)-.797)<.001
+info=dict(frames=19039,same_frames_scenes_cuts=True,short_returns=v4r["short_returns"],classroom=v4r["end_class"],longer_travel=[r[1] for r in longer],longer_count=len(longer),screen_increase=acc,screen_count=len(acc),path_sum=[metric(longer,k) for k in (4,5)],median_flow=[med(longer,k) for k in (8,9)],median_slow_share=[med(longer,k) for k in (12,13)],drops=drops)
+print(json.dumps(info,ensure_ascii=False))
+Path('qa/运镜与四拍.json').write_text(json.dumps(info,ensure_ascii=False,indent=2))

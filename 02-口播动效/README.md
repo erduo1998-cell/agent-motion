@@ -37,7 +37,7 @@
 
 ```sh
 node scripts/workflows.mjs enable talk-motion
-npm run onboard
+npm run onboard:talk
 ```
 
 先决定哪句话留真人、哪句话用图解，再做素材、排动作，按需要配声。一位 Agent 可以连贯做完整段，多人合作时沿用同一份原声和时间表。平面的字和图可用浏览器画布，立体场景可用 Three.js，最后用 FFmpeg 导出。[口播画面设计](skills/am-plan-talk/SKILL.md) · [动效素材制作](skills/am-build-motion-assets/SKILL.md) · [动效制作](skills/am-animate-talk/SKILL.md) · [动效配声](skills/am-sound-motion/SKILL.md)

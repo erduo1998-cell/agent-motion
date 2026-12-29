@@ -1,0 +1,41 @@
+#include <libavformat/avformat.h>
+#include <libavutil/error.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#define CHECK(q) do{if(!(q)){fprintf(stderr,"fail %d %s\n",__LINE__,#q);return 2;}}while(0)
+int main(int argc,char **argv){
+ CHECK(argc==4 && access(argv[3],F_OK)!=0);
+ AVFormatContext *original=NULL,*out=NULL;
+ CHECK(avformat_open_input(&original,argv[1],NULL,NULL)>=0);
+ CHECK(avformat_find_stream_info(original,NULL)>=0 && original->nb_streams==1);
+ CHECK(avformat_alloc_output_context2(&out,NULL,"mp4",argv[3])>=0);
+ AVStream* s=avformat_new_stream(out,NULL);
+ CHECK(s&&avcodec_parameters_copy(s->codecpar,original->streams[0]->codecpar)>=0);
+ s->time_base=original->streams[0]->time_base;
+ CHECK(avio_open(&out->pb,argv[3],AVIO_FLAG_WRITE)>=0);
+ AVDictionary *opts=NULL;
+ av_dict_set(&opts,"movie_timescale","48000",0);
+ out->avoid_negative_ts=AVFMT_AVOID_NEG_TS_DISABLED;
+ CHECK(avformat_write_header(out,&opts)>=0);
+ FILE *files=fopen(argv[2],"rb");CHECK(files);
+ AVPacket *p=av_packet_alloc(),*r=av_packet_alloc();int n=0;
+ while(av_read_frame(original,p)>=0){
+  unsigned char hdr[7];
+  CHECK(fread(hdr,1,7,files)==7 && hdr[0]==255 && (hdr[1]&1));
+  int size=(((int)hdr[3]&3)<<11)|((int)hdr[4]<<3)|(hdr[5]>>5);
+  CHECK(size>7 && av_new_packet(r,size-7)>=0);
+  CHECK(fread(r->data,1,size-7,files)==(size_t)(size-7));
+  CHECK(av_packet_copy_props(r,p)>=0);
+  r->pos=-1;r->stream_index=0;
+  av_packet_unref(p);
+  CHECK(av_interleaved_write_frame(out,r)>=0);n++;
+ }
+ CHECK(n==13080 && fgetc(files)==EOF);
+ fclose(files);
+ CHECK(av_write_trailer(out)>=0);
+ av_packet_free(&p);av_packet_free(&r);av_dict_free(&opts);
+ avformat_close_input(&original);
+ CHECK(avio_closep(&out->pb)>=0);avformat_free_context(out);
+ return 0;
+}

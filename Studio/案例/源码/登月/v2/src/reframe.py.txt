@@ -1,0 +1,105 @@
+"""续镜：任务证据、词点、真实播放器。"""
+from pen import *
+from objects_ import *
+from timebase import T,demo_frame,leaf_frame
+from custom import word,letter
+from desk import window,room,shot,panel
+def detective(p,t):
+ if t<120.21:return
+ dt=p.now
+ intro=ease(t,120.34,121.02)
+ q1=glide(t,120.85,121.36,121.92,122.35)
+ q2=glide(t,122.15,122.77,123.41,123.88)
+ q3=glide(t,123.79,124.32,124.68,125.31)
+ if t<122.15:
+  tx=shot(p,'artemis',21+(t-120.38)*30)
+ elif t<123.79:tx=shot(p,'search_result',(t-122.16)*30)
+ else:tx=shot(p,'files',None,b=True)
+ exit=ease(t,124.47,125.69)
+ by=592+1164*(1-intro)-960*exit
+ room(p,dt,a=intro*(1-exit))
+ window(p,tx,max(q1,q2,q3)*.78,ry=15*(1-intro)-11*exit,y=by,a=intro*(1-exit))
+ if t<122.15:
+  panel(p,tx,(612,1406,573,115),q1,1283,790,674,by=by)
+ elif t<123.79:
+  panel(p,tx,(612,1406,573,115),q2,1263,803,637,by=by)
+ else:
+  panel(p,tx,(616,972,861,165),q3,1101,801,548-901*exit,by=by,fade=1-exit)
+def frame_analysis(p,t):
+ # Full launch shot pulls back from its final visible rocket frame, then returns to the same frame.
+ a=ease(t,149.54,150.235);b=ease(t,152.08,153.09);c=ease(t,154.27,155.245)
+ k=a*(1-c)
+ # Voice time anchors are measured phoneme boundaries in original footage, including zheng.
+ timepiece=inter(t,149.54,24.28,149.59,24.28,150.135,22.239,150.35,22.545,150.76,23.01,151.92,23.12,152.83,23.168,153.251,23.605,153.67,23.94,154.47,24.186,155.245,24.28,fn=lin)
+ st=demo_frame(timepiece)
+ p.dark(phase=.36*t,la=.24,ra=.2)
+ W=mix(2218.667,1336,k)
+ B=mix(1920,664+890*b,k)
+ cx=960+(298-328*b)*k;cy=540+(143-177*b)*k
+ with p.group(800,600-163*k,ry=3.9*sin(pi*a)-3.2*sin(pi*b),rz=1.25*sin(pi*c),rx=-1.75*sin(pi*a)):
+  if k>.002:p.edge(0,0,W+10,W*.5625+10,k*49,11,k*.45,.31*t,.42,12,.34,soft=14)
+  p.img(p.film(st),0,0,W,W*.5625,46*k,crop=(cx-B*.5,cy-B*.28125,B,B*.5625))
+  p.box(0,0,W,W*.5625,'#FFFFFF',46*k,k*.43,stroke=1.5)
+  if 150.54<t<152.45:
+   for i,x in enumerate((1181,1234,1287,1342)):
+    q=pop(t,150.745+.146*i,151.156+.146*i,.68)
+    if q>0:
+     x0=(x-cx)*W/B;y0=(614-cy)*W/B-37*q
+     alpha=q*(1-sm(t,151.98,152.31))
+     p.glow(x0,y0,90,90,'#1E52FF',.72*alpha)
+     p.circle(x0,y0,16,'#FFFFFF',alpha)
+  q=swell(t,153.04,153.46,154.35,154.85)
+  if q:
+   u=sm(st,23.65,24.96);x=(626-cx)*W/B
+   y1=(792-cy)*W/B;y2=(721-94*u-cy)*W/B
+   with p.group(a=q):
+    p.line(x-19,y1,x+19,y1,3,'#FCFBF3')
+    p.line(x,y1,x,y2,3,'#FCFBF3')
+    p.line(x-13,y2+15,x,y2,4,'#FCFBF3');p.line(x+13,y2+15,x,y2,4,'#FCFBF3')
+ show=sm(t,149.78,150.22)*(1-sm(t,154.56,155.15))
+ if show:
+  with p.group(800,940+412*(1-show),rx=17*(1-show),a=show):
+   # Rhythm belongs to the original utterance, not to estimates from the subtitle boundary.
+   for i,(w,x,wid,u,col) in enumerate([('新一批',-485,298,0.,'#2775FF'),('宇航员',-134,303,swell(t,150.1,150.38,152.25,152.7),'#2E6BFF'),('踏上',189,206,sm(t,152.58,152.91),'#F7673C'),('征程',445,213,sm(t,153.035,153.28),'#F7673C')]):
+    amp=1+.060*u
+    if u:p.box(x,-18,(wid+37)*amp,148,col,21,u,to=tint(col,'#571768',.27),ang=63,rim=3)
+    word(p,w,x,-20,wid*amp,tint('#B6C4D9','#FFFFFF',u),1.)
+   progress=lin(timepiece,21.98,24.28)
+   bars(p,0,125,1277,67,115,21.98,24.28,progress=progress,c=lambda q:tint('#53B1FF','#FF7750',sm(q,.51,.67)),off='#405686')
+   cursor=-638.5+1277*progress
+   p.glow(cursor,125,161,175,'#6B83FF',.47)
+   p.box(cursor,125,4,127,'#F3F7FF',1.5)
+def backstage(p,t):
+ now=p.now
+ # Full capture of the camera and word-check work log, followed by a different complete screen.
+ v=ease(t,155.245,156.22)
+ q=glide(t,155.93,156.52,157.28,157.67)
+ k=glide(t,157.71,158.12,158.57,159.01)
+ h=sm(t,158.77,159.4)
+ x0=800+1748*(1-v)-1390*h
+ room(p,now)
+ tx=shot(p,'work_stage' if t<157.68 else 'camera',None,b=True)
+ window(p,tx,max(k,q)*.82,w=1500,x=x0,ry=-14*(1-v)+7*h)
+ if v<1:
+  st=leaf_frame(26.44)+(t-155.245)*.965
+  x=800-1641*v
+  with p.group(x,600,ry=34*v,s=1-.4*v,a=1-sm(v,.77,1)):
+   p.img(p.film(st),0,0,2218.667,1248,r=47*v)
+ if q:panel(p,tx,(602,520,636,355),q,1068,787,568,bx=x0)
+ if k:panel(p,tx,(602,689,598,296),k,1003,817,579,bx=x0)
+def gallery(p,t):
+ # One actual click in the generation list, and one continuous push in to the selected asset.
+ v=t-168.96
+ room(p,p.now)
+ r=ease(v,0,.74)
+ focus=glide(v,.48,.815,1.018,1.32)
+ z=ease(v,1.87,2.76)
+ # Playback accelerates only between already opened image previews.
+ frame=inter(v,0,0,.60,10,.89,19,1.224,40,1.635,90,1.97,116,2.72,131,fn=lin)
+ tx=shot(p,'expand',frame) if v<2.4 else shot(p,'generation_capsule')
+ window(p,tx,focus*.78+z*.64,x=800+1650*(1-r),ry=18*(1-r))
+ if focus:panel(p,tx,(607,455,546,195),focus,980,834,570,bx=800+1650*(1-r),fade=1-sm(v,1.13,1.33))
+ if v<.85:
+  with p.group(800-1570*r-183*(1-r),600,ry=32*r,s=1-.35*r,a=1-sm(r,.84,1)):
+   p.img(p.film(24.74+p.fr/30-163.97),0,0,2133.33333,1200,r*65)
+ if z:panel(p,tx,(1128,655,768,512),z,1308,800,594,r=50)

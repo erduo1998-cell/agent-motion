@@ -1,0 +1,15 @@
+#!/bin/zsh
+set -euo pipefail
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+export GLYPH_FILE="review/cinema/glyphs.bin"
+root=review/cinema
+[[ "${1:-}" == "noBuild" ]] || /bin/zsh src/solo.sh cinema
+make_proof(){
+ local name="$1" fr="$2" to="$3" sound="$4" offset="$5" duration="$6"
+ "$root/film" 960 2 - range "$fr" "$to" 1 | ffmpeg -loglevel error -nostdin -y -f rawvideo -pixel_format bgra -video_size 960x720 -framerate 60 -i pipe:0 -ss "$offset" -t "$duration" -i "$sound" -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709' -c:v libx264 -preset veryfast -crf 15 -pix_fmt yuv420p -colorspace bt709 -color_trc bt709 -color_primaries bt709 -c:a aac -b:a 256k -movflags +faststart "$root/$name.mp4"
+ ffprobe -loglevel error -select_streams v:0 -show_entries stream=nb_frames,duration,width,height,avg_frame_rate -of csv "$root/$name.mp4"
+}
+make_proof 影院B-间奏暂配 10140 11076 'score/review/影院五小节-166.4至186.8.wav' 2.6 15.6
+[[ "${2:-}" == "B" ]] && exit 0
+make_proof 影院A-对白 8385 9681 'mix/01-旁白.wav' 139.75 21.6
+make_proof 影院C-对白 11376 12036 'mix/01-旁白.wav' 189.6 11

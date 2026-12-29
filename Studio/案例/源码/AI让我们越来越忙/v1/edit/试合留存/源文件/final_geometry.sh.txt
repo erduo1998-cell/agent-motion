@@ -1,0 +1,23 @@
+#!/bin/zsh
+set -euo pipefail
+cd "${0:a:h:h}"
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+/bin/zsh src/build.sh
+/bin/zsh src/checkposes.sh master
+/bin/zsh src/group.sh master-seating
+/bin/zsh review/cinema/check.sh
+python3 src/clearance.py master > qa/poses/master.touch
+python3 src/shoecheck.py master > qa/poses/master.boots
+python3 src/contacts.py master > qa/poses/master.notes
+python3 - <<'PY'
+from pathlib import Path
+p=Path('qa/poses')
+assert len((p/'master.camera.tsv').read_text().splitlines())==15894
+assert len((p/'master.near.tsv').read_text().splitlines())==1
+assert len((p/'master-seating.log').read_text().splitlines())==1
+assert 'risk frames []' in (p/'master.boots').read_text()
+assert 'close=0 invalid=0 boots=0' in Path('review/cinema/motion.log').read_text()
+skin=(p/'master.touch').read_text().splitlines()
+print('mesh contact groups',len(skin))
+assert len(skin)>28 and all('×0)' in s for s in skin)
+PY

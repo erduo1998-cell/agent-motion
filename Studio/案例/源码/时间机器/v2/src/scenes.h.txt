@@ -1,0 +1,84 @@
+#include "sequence.h"
+#include "device.h"
+#include "actor.h"
+#include "close.h"
+#include "interview.h"
+#include "life.h"
+#include "return.h"
+#include "choice.h"
+#include "bay.h"
+#include "factory.h"
+#include "memory.h"
+#include "class.h"
+#include "avenue.h"
+#include "play.h"
+#include "years.h"
+#include "walk.h"
+#include "cabinet.h"
+#include "playbill.h"
+#include "fugue.h"
+#include "lenses.h"
+#include "schoolLens.h"
+#include "runway.h"
+#include "coda.h"
+void initAssets(){propsMeshes();actorMeshes();interviewMeshes();locationMeshes();}
+void baseScene(int k,float s){
+ if(k==0||k==51||k==55){observerSet(s,k);chronos(T(.021,.764,.644)*Ry(-.237),.87,0,15,s*.611);return;}
+ if(k==4){buttonFace(s);return;}
+ if(k==52){springHit(s);return;}
+ if(k==53||k==54){diorama(k,s);return;}
+ if(k>=60&&k<71){interlude(k);return;}
+ if(k==71){interviewPlate(s);return;}
+ if(k==72){coda(s);return;}
+ if(k==46){reverseMachine(s);return;}
+ if(k==5||k==8){micShot(k,s);return;}
+ if(s>401){
+   stage(v(0,1.22,0),.74,.76);
+   floorBoards(Id);
+   C.rimDir=v(.58,.56,-1); C.rim=rgb(0xffc88d)*2.4;C.beam=.022;C.lower=.76;
+   key(v(-1.87,2.86,1.66),v(0,1.12,0),0xffe2bf,2.34,32,2.33,2.4);
+   C.bulb(1,v(.82,1.79,.52),0x70e7fc,1.36,.91);C.ambient=rgb(0x88afdc)*.21;
+   Pose h;int r=int(s)-402;h.observer=r==0||r==4;h.child=r==2||r==3;h.age=r==5;
+   h.backpack=h.child;h.friendship=r==2;h.time=s;h.smile=.55; h.open=1;
+   h.yaw=.14;h.roll=-.073;h.nod=.01;
+   castMember(Ry(.19-(r%4)*.14),h);
+   camera(v(-.24,1.46,3.32),v(0,1,0),36,.009);if(s>=406)camera(v(.34,1.404,1.52),v(0,1.389,.09),39,.009);return;
+ }
+ if(k==0||k==47||k==48){lookUp(k,s);return;}
+ if(k==49){doorFriend(s);return;}
+ if(k==10){tomorrow(s);return;}
+ if(k==14){portHole(s);return;}
+ if(k==16||k==18){portrait(k,s);return;}
+ if(k==11){dawn(s);return;}
+ if(k==13||k==19||k==45){bayView(k,s);return;}
+ if(k==12){assembly(s);return;}
+ if(k==15){compare(s);return;}
+ if(k==20){arcHall(s);return;}
+ if(k==21){gallery(s);return;}
+ if(k==22){memoryClock(s);return;}
+ if(k==23){homework(s);return;}
+ if(k==27||k==32||k==132){classroom(k,s);return;}
+ if(k==24||k==29||k==39){avenue(k,s);return;}
+ if(k==28||k==36){seatMate(k,s);return;}
+ if(k==38){schoolGate(s);return;}
+ if(k==25||k==31){breakfast(k,s);return;}
+ if(k==26||k==30){rally(k,s);return;}
+ if(k==33){transitionWord(s);return;}
+ if(k==34){timeline(s);return;}
+ if(k==35){scaleOfLife(s);return;}
+ if(k==37){waiting(s);return;}
+ if(k==41){riseFromChair(s);return;}
+ if(k==42||k==43){onFoot(k,s);return;}
+ if(k==44){ordinaryDays(s);return;}
+ if(k==5||k==8){interview(k,s);return;}
+ if(k==6){meeting(s);return;}
+ if(k==7){cocktail(s);return;}
+ if(k>=1&&k<=4||k==9||k==17||k==40||k==46){dialClose(k,s);return;}
+ fprintf(stderr,"Unassigned shot %d",k);std::abort();
+}
+void prepareScene(int k,float s){
+ baseScene(k,s);
+ cameraEdits(k,s);
+ schoolCoverage(k,s);
+ forward(k,s);
+}

@@ -1,0 +1,71 @@
+"""The ranges use the 48fps output timeline. Source offsets continue to index the original performance."""
+from cc4k import *
+from fractions import Fraction
+from copy import deepcopy
+import re
+V3=Path('../v3/edit')
+changes={22:'最近豆包工作也接入了很多第三方模型',27:'和你喜欢的摄影参考图发给豆包工作',33:'我给豆包工作生图用到的提示词',65:'让豆包工作从刚才三个维度帮你拆解一下',68:'和场景图一起发给豆包工作',85:'那哪里有问题，直接告诉豆包工作',94:'让豆包工作根据确认好的分镜'}
+translations={
+22:'Doubao Work now supports third-party models',
+26:'Once you pick a model, send Doubao Work',
+33:'The prompt I gave Doubao Work for this image.',
+65:'Ask Doubao Work to analyze those three aspects.',
+68:'and the scene, and send all three to Doubao Work.',
+85:'Tell Doubao Work exactly what’s wrong.',
+94:'Have Doubao Work use the approved frames',
+95:'to plan how she moves in each shot'}
+def create():
+ orig=load(V3/'cues.json')
+ cues=deepcopy(orig); layout=load(V3/'layout.json')
+ anchors=load(V3/'字幕锚点.json')
+ for k,v in changes.items():cues[k-1]['zh']=v
+ for k,v in translations.items():cues[k-1]['en']=v
+ def align(k,sec):
+  jj=round(sec*F)
+  if k>1 and cues[k-2]['end']==cues[k-1]['start']:cues[k-2]['end']=jj
+  cues[k-1]['start']=jj
+ align(23,67.00)
+ align(33,88.86)
+ align(69,165.56)
+ align(86,200.29)
+ align(87,201.36)
+ align(94,217.31)
+ align(95,219.35)
+ for k,newend in [(27,76.44),(87,202.94)]:
+  prev=cues[k-1]['end']
+  for zone in layout['narration_ranges']:
+   if zone[1]==prev:zone[1]=round(F*newend)
+  for zone in layout['blank_ranges']:
+   if zone[0]==prev:zone[0]=round(F*newend)
+  cues[k-1]['end']=round(F*newend)
+ assert len(cues)==len(orig)==len(anchors)==120
+ assert all(orig[k-1]==cues[k-1] for k in [3,10,20,21,*range(96,121)])
+ assert [k for k,c in enumerate(cues,1) if re.search(r'豆包(?!工作)',c['zh'])]==[20,109,114]
+ assert [k for k,c in enumerate(cues,1) if re.search(r'Doubao(?! Work)',c['en'])]==[20,109,114]
+ assert [k for k,c in enumerate(cues,1) if '豆包工作' in c['zh']]==[3,10,*changes]
+ assert [k for k,c in enumerate(cues,1) if orig[k-1]['zh']!=c['zh']]==list(changes)
+ assert [k for k,c in enumerate(cues,1) if orig[k-1]['en']!=c['en']]==list(translations)
+ edits=[]
+ print('VO frame count',sum(b-a for a,b in layout['narration_ranges']))
+ lines=(V3/'字幕源.tsv').read_text().splitlines()
+ for k,c in enumerate(cues,1):
+  a=anchors[k-1]
+  assert a['index']==k
+  a['line']=c['zh'];a['start_frame']=c['start']
+  if c!=orig[k-1]:edits.append(dict(cue=k,before=orig[k-1],after=c))
+  prefix=lines[k-1].split(' ',1)[0]
+  lines[k-1]=f"{prefix} {c['zh']}|{c['en']}"
+ Path('edit/字幕源.tsv').write_text('\n'.join(lines)+'\n')
+ save('edit/字幕锚点.json',anchors)
+ save('edit/字幕变更.json',edits)
+ save('edit/layout.json',layout)
+ save('edit/cues.json',cues)
+ for key,name in [('zh','中文'),('en','英文'),('both','中英')]:
+  ra.write_srt(Path('delivery/字幕')/(name+'.srt'),cues,key,Fraction(48))
+ build()
+ old=load(V3/'4K中英字幕/图层表.json')['states']
+ old={(r['id'],r['style']):r['sha256'] for r in old if r.get('id')}
+ diff=sorted({r['id']for r in load(catalog)['states'] if 'file' in r and old.get((r['id'],r['style']))!=r['sha256']})
+ assert diff==sorted(set(changes)|set(translations)),diff
+ print('Tile difference:',diff)
+if __name__=='__main__':create()

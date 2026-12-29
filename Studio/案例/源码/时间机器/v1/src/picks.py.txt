@@ -1,0 +1,14 @@
+from pathlib import Path
+import sys,cv2
+video,folder=sys.argv[1:3]
+targets=[round(float(x)*60) for x in sys.argv[3:]]
+p=Path("review",folder);p.mkdir(exist_ok=True)
+cap=cv2.VideoCapture(video)
+for i in sorted(set(targets)):
+ d=i-int(cap.get(cv2.CAP_PROP_POS_FRAMES))
+ if d<0 or d>120:cap.set(cv2.CAP_PROP_POS_FRAMES,i)
+ else:
+  for j in range(d):assert cap.grab()
+ ok,img=cap.read();assert ok
+ if img.shape[1]>1610:img=cv2.resize(img,(1536,1152),interpolation=cv2.INTER_AREA)
+ cv2.imwrite(f'{p}/f{i:05d}.jpg',img,[cv2.IMWRITE_JPEG_QUALITY,96])

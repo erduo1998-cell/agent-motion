@@ -23,6 +23,10 @@ The silent greenery comparison MP4 is the same face-blurred file previously appr
 
 The original font notices accompany the files in `reference-library/typography/fonts`. Project diagrams use the project license. For the production footage, source files and applicable terms, see the project notes for [AI 带来的不只是提效](examples/originals/ai-beyond-efficiency/README.md) and [PDSA 循环](examples/originals/pdsa-cycle/README.md). Upstream rights in all materials remain with their owners.
 
+## Studio
+
+Studio uses the Python packages listed in its requirements.txt (NumPy, Pillow, OpenCV headless and fontTools). The installer checks or installs dependencies separately. It uses the creator’s own local fonts and FFmpeg tools. The four subtitle styles in the documentation are a preview from one Mac. The Echo preview is a silent example for viewing. Historical text copies are reading material, not a grant of rights to any third-party content. Check the original source and permissions before reusing any part. The tools described below belong to optional workflows.
+
 ## Local matting backend
 
 The original production workflow used RVM MobileNetV3 FP32 through ONNX Runtime on CPU. The installer downloads the same official v1.0.0 ONNX asset; its SHA-256 is pinned in `scripts/rvm-model.json`. The upstream license is also downloaded from a fixed commit and hash-checked. The v1.0.0 code tag and the pinned current code commit contain the same GPL license text; no separate permissive grant for the weight file was found.

@@ -3,4 +3,4 @@ description: Agent Motion workflow routing
 alwaysApply: true
 ---
 
-进入本仓库时先读 [Agent Motion 总入口](../../AGENTS.md)，按本次要做的作品加载对应的流程和岗位。
+进入本仓库时先读 [Agent Motion 总入口](../../AGENTS.md)，默认只配置 Studio，明确选装时再读取对应流程。

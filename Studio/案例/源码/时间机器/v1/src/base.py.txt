@@ -1,0 +1,21 @@
+from pathlib import Path
+import os,json,math,sys
+import numpy as np
+import soundfile as sf
+sys.path.append('LOCAL_ENV')
+from scipy import signal,ndimage
+SR=48000
+MAP=json.load(open('edit/时间映射.json'))
+N=MAP['frames']*800
+L=N/SR
+def db(x):return 10.**(x/20.)
+def rms(x):return np.sqrt(np.mean(x*x)+1e-15)
+def frame(t):return round(t*SR)
+def power(x):return 20*np.log10(rms(x))
+def env(t,pts):return np.interp(t,[i[0] for i in pts],[i[1] for i in pts])
+def put(y,x,a):
+ b=min(a+len(x),len(y));lo=max(a,0)
+ if b>lo:y[lo:b]+=x[lo-a:b-a]
+def save(name,y):
+ print(name,round(power(y),3),20*np.log10(abs(y).max()+1e-9))
+ sf.write(name,y,SR,subtype='FLOAT')

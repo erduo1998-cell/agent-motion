@@ -1,0 +1,32 @@
+from director.stage import source, crop, PROXY
+from PIL import Image
+from pathlib import Path
+import cv2,numpy as np
+cv2.setNumThreads(1)
+v=cv2.VideoCapture('stage/native/paths.mkv')
+src=cv2.VideoCapture(str(PROXY))
+targets=[13098,13106,13132,13176,13210,13246,13773,13797,13836,13852,13853,13871,13904,13948,14378,14410,14444,14489,14510,14680,14705,14731,14771,14789,15365,15379,15426,15469,15496]
+rows=[]
+for f in range(12791,15500):
+ if f not in targets:
+  v.grab();continue
+ ok,a=v.read();assert ok
+ s=source(f)
+ if not src.set(cv2.CAP_PROP_POS_FRAMES,s-2):raise ValueError(s)
+ errors=[]
+ for j in [-2,-1,0,1,2]:
+  ok,b=src.read();assert ok
+  if f<13251:
+   x=max(0,min(1,(f-13098)/96)); z=1+.065*(1-x*x*(3-2*x))
+  elif 13773<=f<13853:z=1.105
+  elif 14680<=f<14790:z=1.09
+  else:z=1.
+  if z!=1:b=np.asarray(crop(Image.fromarray(b),z))
+  def roi(im):return cv2.cvtColor(im[178:335,353:590],cv2.COLOR_BGR2GRAY).astype('float32')
+  x,y=roi(a),roi(b)
+  err=np.mean(np.abs((x-x.mean())-(y-y.mean())))
+  errors.append(round(float(err),3))
+ rows.append([f,s,int(np.argmin(errors))-2,*errors])
+v.release();src.release()
+print(len(rows),'samples. zero offsets',sum(q[2]==0 for q in rows),'others',[q for q in rows if q[2]!=0])
+Path('reviews/paths/final/sync.tsv').write_text('frame\tsource\toffset\t-2\t-1\t0\t+1\t+2\n'+'\n'.join('\t'.join(map(str,row)) for row in rows)+'\n')

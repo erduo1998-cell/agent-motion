@@ -1,0 +1,22 @@
+from probe import *
+import cv2 as cv,numpy as np
+# Crop to active UI only. No sidebar or unrelated task contents.
+cuts=[
+ ('switch',404.03,1.32,(1330,429,932,620)),('send',426.1,2.38,(774,1444,2052,450)),
+ ('words',408.42,1.75,(774,1444,2052,450)),('msg',428.01,.59,(1520,109,1268,367)),
+ ('brief',759.0,.73,(572,1114,1310,778)),('fix',3107.46,1.0,(570,1511,1314,384)),
+ ('fix2',3105.458333,1.42,(570,1511,1314,384))]
+def run(q):
+ name,start,dur,rect=q
+ u,v,w,h=rect;path=P('art/actions')/name;path.mkdir(exist_ok=True,parents=True)
+ n=round(dur*24)
+ sp.run(['ffmpeg','-v','error','-threads','3','-ss',str(start),'-i',str(M),'-an','-vf',f'fps=24,crop={w}:{h}:{u}:{v},scale=in_color_matrix=bt709,format=rgb24','-frames:v',str(n),'-c:v','png','-compression_level','1','-threads','2','-start_number','0','-y',str(path/'%03d.png')],check=True)
+ ims=[];thumb=Image.new('RGB',(4*366,(round(h*360/w)+23)*4))
+ for j,k in enumerate(np.linspace(0,n-1,16).round().astype(int)):
+  im=Image.open(path/f'{k:03d}.png').resize((360,round(h*360/w)))
+  x=j%4*366;y=j//4*(im.height+23)
+  thumb.paste(im,(x,y));ImageDraw.Draw(thumb).text((x+9,y+im.height),str(k),font_size=15)
+ thumb.save('review/'+name+'.jpg',quality=91)
+if __name__=='__main__':
+ with cf.ThreadPoolExecutor(2) as p:list(p.map(run,cuts))
+

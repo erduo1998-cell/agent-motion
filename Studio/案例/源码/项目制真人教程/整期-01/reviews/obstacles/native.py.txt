@@ -1,0 +1,27 @@
+from director.stage import *
+from subs.overlay import at_frame
+from pathlib import Path
+import subprocess as sp
+cv2.setNumThreads(1)
+dest=ROOT/'reviews'/'obstacles'
+ref=json.loads((dest/'scan.json').read_text())
+proc=sp.Popen(['ffmpeg','-nostdin','-threads','2','-v','error','-i','stage/native/obstacles.mkv','-filter_threads','1','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=sp.PIPE)
+nums=[];old=None;deltas=[];f=3966
+while True:
+ buf=proc.stdout.read(960*720*3)
+ if not buf:break
+ arr=np.frombuffer(buf,dtype=np.uint8).reshape(720,960,3)
+ thumb=cv2.resize(arr,(240,180),interpolation=cv2.INTER_AREA)
+ gray=cv2.cvtColor(thumb,cv2.COLOR_RGB2GRAY)
+ diff=cv2.absdiff(gray,old).mean() if old is not None else -1
+ nums.append((f,round(float(diff),3),round(float(gray.mean()),1),round(float(gray.std()),2)))
+ old=gray
+ f+=1
+print('Decoded',len(nums),'return code',proc.wait())
+inp=np.array(ref);native=np.array(nums)
+print('pixel check statistics abs difference vs render progress median/p99.9/max',np.quantile(abs(inp-native),(.5,.999,1),axis=0))
+print('outliers',sorted(zip(np.max(abs(inp-native),axis=1).tolist(),inp[:,0].tolist()),reverse=True)[:10])
+print('min, max of gray and std',inp[:,2:].min(axis=0),inp[:,2:].max(axis=0))
+for k in range(1,6):
+ s=[(f,a['bbox']) for f in range(3966,7357) if (a:=at_frame(f))];print('subtitle frames, extreme bboxes',len(s),np.min(np.array([a for f,a in s]),axis=0),np.max(np.array([a for f,a in s]),axis=0));break
+print('gaps with any subtitles',[(i,G[i],H[i]) for i in (71,84,99,110,122) if any(at_frame(f) for f in range(G[i],H[i]))])

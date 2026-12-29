@@ -1,0 +1,80 @@
+"""V6 verify exported picture, time, sound and decode against V5."""
+from v6 import W,H,N,F,CC,MASTER,PD,ra,catalog,load,save,digest,audio_sha
+from fractions import Fraction
+from pathlib import Path
+import numpy as np
+import re, subprocess as sp,sys,os,importlib.util,tempfile,json,hashlib
+from PIL import Image
+N=13392
+def capture(*cmd):
+ return sp.check_output([str(x) for x in cmd])
+def packets(f,t,keys='pts,dts,duration,size'):
+ return capture('ffprobe','-v','error','-select_streams',t+':0','-show_entries','packet='+keys,'-of','csv=p=0',f)
+def info():
+ v,a=ra.streams(MASTER)
+ assert ra.picture_format(v)==((W,H),Fraction(F),N)
+ assert v['codec_name']=='h264' and v['pix_fmt']=='yuv420p'
+ assert v['display_aspect_ratio']=='4:3' and v['sample_aspect_ratio']=='1:1'
+ assert all(v[k]=='bt709' for k in ('color_space','color_primaries','color_transfer'))
+ assert v['color_range']=='tv'
+ assert int(v['start_pts'])==int(a['start_pts'])==0
+ assert a['codec_name']=='aac' and a['channels']==2 and int(a['sample_rate'])==48000
+ assert Fraction(a['time_base'])*int(a['duration_ts'])==Fraction(N,F)
+ ts=np.array([list(map(int,x.split(b','))) for x in packets(MASTER,'v','pts,dts,duration').strip().splitlines()])
+ ticks=Fraction(1,F)/Fraction(v['time_base'])
+ assert ts.shape==(N,3) and ticks.denominator==1
+ assert np.array_equal(np.sort(ts[:,0]),np.arange(N)*int(ticks))
+ assert np.all(np.diff(ts[:,1])==int(ticks)) and np.all(ts[:,2]==int(ticks))
+ ah=audio_sha(MASTER)
+ assert ah!=audio_sha(CC)==load('../v5/review/4K/规格核验.json')['audio_stream_sha256']
+ check_a=packets(MASTER,'a','pts,dts,duration')
+ assert check_a==packets('edit/配音.m4a','a','pts,dts,duration')
+ with open(MASTER,'rb') as f:header=f.read(4*1024*1024)
+ assert 0<header.find(b'moov')<header.find(b'mdat')
+ data={'name':MASTER.name,'file_bytes':MASTER.stat().st_size,'sha256':digest(MASTER),'video':{key:v[key] for key in ['codec_name','profile','level','pix_fmt','width','height','display_aspect_ratio','sample_aspect_ratio','duration','start_pts','avg_frame_rate','nb_frames','color_space','color_primaries','color_transfer','color_range','bit_rate']},'audio':{key:a[key] for key in ['codec_name','profile','sample_rate','channels','duration','start_pts','bit_rate']},'video_pts_contiguous':True,'moov_before_mdat':True,'audio_packet_pts_dts_duration_match_v6_pcm_encode':True,'audio_stream_sha256':ah,'audio_timeline_sha256':hashlib.sha256(check_a).hexdigest()}
+ save(PD/'规格核验.json',data)
+ print(data,flush=True)
+def scan():
+ spec=importlib.util.spec_from_file_location('frame_inspection',Path('../../../工具/闪帧.py').resolve())
+ flash=importlib.util.module_from_spec(spec);spec.loader.exec_module(flash)
+ sel=[round(t*F) for t in [0.,.85,1,1.88,3,4.1,5.25,6.17,7.75,9.4,10.75,277.10]]
+ select='+'.join(f'eq(n\\,{n})' for n in sel)
+ with tempfile.TemporaryDirectory(dir=PD) as td:
+  r=Path(td).resolve()
+  graph=('''[0:v]split=3[inspect][small][review];'''
+      '''[inspect]scale=32:18:flags=area,format=rgb24,metadata=mode=add:key=scan:value=1,metadata=mode=print:key=scan:file=times.txt[f];'''
+      '''[small]scale=160:120:flags=area,format=gray[q];'''
+      f'''[review]select={select},scale=504:378:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt601,format=yuvj444p,tile=3x4:padding=4:color=0x10151E[t]''')
+  cmd=['ffmpeg','-nostdin','-v','error','-xerror','-threads','9','-i',str(MASTER.resolve()),'-filter_complex_threads','5','-filter_complex',graph,
+   '-map','[f]','-threads','1','-fps_mode','passthrough','-f','rawvideo','flash.rgb',
+   '-map','[t]','-threads','1','-frames:v','1','-update','1','-q:v','2','check.jpg',
+   '-map','[q]','-threads','1','-fps_mode','passthrough','-progress',str((PD/'复核.log').resolve()),'-f','rawvideo','pipe:1']
+  buf=sp.check_output(cmd,cwd=r)
+  low=np.frombuffer(buf,np.uint8).reshape((-1,120,160))
+  assert len(low)==N
+  frames=np.fromfile(r/'flash.rgb',np.uint8).reshape((-1,flash.CELLS,3))
+  stamps=(r/'times.txt').read_text()
+  times=np.array([float(x) for x in re.findall(r'pts_time:(\S+)',stamps)])
+  assert len(frames)==len(times)==N and np.max(abs(times-np.arange(N)/F))<.00055
+  assert (np.diff(times)>0).all()
+  events=flash.inspect(frames,times,{})
+  save(PD/'闪帧快检.json',dict(video=MASTER.name,frames=len(frames),review=len(events),events=events,scope='实测编码后时码。使用项目工具的 32×18 RGB 比较，检查 1 到 4 帧短跳。'))
+  (PD/'成片实帧.jpg').write_bytes((r/'check.jpg').read_bytes())
+  with Image.open(PD/'成片实帧.jpg') as im:assert im.size==(1520,1524)
+  print('full decoded frames',len(frames),'inspect',events,flush=True)
+  return low,sel,events
+
+def inspect():
+ info()
+ low,sel,events=scan()
+ np.save(PD/'画面亮度.npy',low)
+ other=np.load('../v5/review/4K/画面亮度.npy',mmap_mode='r')
+ assert other.shape==low.shape
+ diff=np.zeros(N)
+ for a in range(0,N,192):
+  d=np.abs(low[a:a+192].astype(np.int16)-other[a:a+192])
+  diff[a:a+192]=d.mean((1,2))
+ assert not diff[474:].any()
+ print('Unchanged',N-474,'decoded frames. Crossings',diff[470:481])
+ save(PD/'画面对齐.json',dict(offset=0,compared_frames=N,unchanged_frame_count=N-474,regions=[[474,N]],mean_abs_error=0,scanned='全片 160 × 120 逐帧亮度，另核 H.264 数据包'))
+if __name__=='__main__':inspect()

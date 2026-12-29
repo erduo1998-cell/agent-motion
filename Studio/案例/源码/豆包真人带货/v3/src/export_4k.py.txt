@@ -1,0 +1,123 @@
+"""Re-render V3 on a 3840x2880 surface, re-typeset only the narration and pass through its approved audio."""
+import os
+os.environ['DOUBAO_LOCAL_ONLY']='1'
+from cc4k import W,H,N,F,load,save,digest,catalog,ra
+from show import Pen,render
+from pathlib import Path
+import subprocess as sp, json, time, shutil, sys, hashlib
+from PIL import Image
+from fractions import Fraction
+import cv2,numpy as np
+cv2.setNumThreads(1)
+CC=Path('delivery/豆包工作·活人感服装带货教程-v3-中英字幕.mp4')
+MASTER=Path('delivery/豆包工作·活人感服装带货教程-v3-4K-中英字幕.mp4')
+PD=Path('review/4K')
+PD.mkdir(exist_ok=True)
+TMP=Path('edit/4K-编码中.mp4')
+SCENES=load('edit/镜头表.json')['parts']
+assert len(SCENES)==33 and sum(p['frames'] for p in SCENES)==N
+assert all(p['end_frame']==q['first_frame'] for p,q in zip(SCENES,SCENES[1:]))
+def audio_sha(f):
+ return sp.check_output(['ffmpeg','-v','error','-nostdin','-i',str(f),'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-']).decode().strip().split('=')[-1]
+def reference():
+ table=load(catalog)
+ assert (table['width'],table['height'],table['frames'],table['fps'])==(W,H,N,F)
+ assert table['sha_cues']==digest('edit/cues.json') and table['sha_layout']==digest('edit/layout.json')
+ assert digest(CC)==load('review/编码核验.json')['videos'][0]['sha256']
+ seq=[None]*N
+ for r in table['states']:
+  if 'file' not in r:continue
+  assert digest(r['file'])==r['sha256']
+  seq[r['start']:r['end']]=[r]*(r['end']-r['start'])
+ assert sum((x is not None) for x in seq)==11081 and not any(seq[288:1248]) and not any(seq[12566:13288])
+ return seq
+class Film(Pen):
+ def __init__(self):
+  self.rows=reference();super().__init__(W,H)
+ def flush(self,sub=0,count=1):
+  r=self.rows[self.tick]
+  if r:
+   x,y=r['position'];w,h=r['shape']
+   tag='subtitle-4k'
+   if self.active.get(tag)!=r['file']:
+    with Image.open(r['file']) as tile:self.load(tag,tile,mip=0)
+    self.active[tag]=r['file']
+   # Last layer, pixel-locked and independent of the camera and its motion samples.
+   self.matrix=np.eye(4,dtype=np.float32);self.alpha=1
+   k=1600/W
+   self.img(self.surfs[tag],(x+w*.5)*k,(y+h*.5)*k,w*k,h*k,bleed=0)
+  return super().flush(sub,count)
+def encode():
+ assert not MASTER.exists(),f'Existing export protected: {MASTER}'
+ assert not TMP.exists(),f'Partial file exists: {TMP}'
+ p=Film()
+ target=load('review/编码核验.json')['videos'][0]
+ ref=np.load('review/字幕版亮度.npy',mmap_mode='r')
+ trace=np.zeros((N,3),dtype=np.float32)
+ ff=['ffmpeg','-v','error','-nostdin','-n','-f','rawvideo','-framerate',str(F),'-pixel_format','rgba','-video_size',f'{W}x{H}','-i','pipe:0',
+  '-i',str(CC),'-map','0:v:0','-map','1:a:0','-map_metadata','-1','-map_chapters','-1','-filter_threads','4',
+  '-vf','scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd,format=yuv420p,setsar=1',
+  '-fps_mode','passthrough','-c:v','libx264','-preset','veryfast','-crf','13.5','-profile:v','high','-threads','10',
+  '-g','96','-maxrate','118M','-bufsize','200M','-pix_fmt','yuv420p','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv',
+  '-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0',
+  '-video_track_timescale','48000','-movie_timescale','48000','-c:a','copy','-movflags','+faststart+write_colr',
+  '-metadata','title=豆包工作 · 活人感服装带货教程','-metadata:s:v:0','handler_name=4K 4:3 • 中英字幕',
+  '-progress',str(PD/'编码.log'),str(TMP)]
+ w=sp.Popen(ff,stdin=sp.PIPE);clock=time.monotonic()
+ samples={round(t*F) for t in [1.47,5.48,7.94,16.41,28.90,35.48,49.65,52.4,65.4,73.665,80.55,108.69,112.61,124.35,125.68,193.55,212.98,239.08,240.79,245.04,265.3,280.51,292.11]}
+ emitted=0;pieces=[]
+ try:
+  for s in SCENES:
+   tick=time.monotonic()
+   for f in range(s['first_frame'],s['end_frame']):
+    assert emitted==f
+    arr=render(p,f,s.get('samples',2))
+    assert arr.shape==(H,W,4)
+    if f%24==0 or f in samples:
+     small=cv2.resize(arr,(160,120),interpolation=cv2.INTER_AREA)
+     grey=cv2.cvtColor(small,cv2.COLOR_RGBA2GRAY)
+     diff=cv2.absdiff(ref[f],grey)
+     trace[f]=[1,diff[:107].mean(),diff[108:].mean()]
+     if diff[:107].mean()>12 or diff[108:].mean()>26:print('CHECK',f,trace[f],flush=True)
+    if f in samples:
+     cv2.imwrite(str(PD/f'帧-{f}.jpg'),cv2.resize(arr,(880,660),interpolation=cv2.INTER_AREA)[:,:,2::-1],[cv2.IMWRITE_JPEG_QUALITY,94])
+    assert w.stdin.write(arr.data)==W*H*4
+    emitted+=1
+    if emitted%120==0:
+     print('at',emitted,'/',N,'fps',round(emitted/(time.monotonic()-clock),2),'MB',TMP.stat().st_size//1000000,'headroom MB',shutil.disk_usage('.').free//1000000,flush=True)
+   p.purge()
+   pieces.append(dict(part=s['id'],through=emitted,render_seconds=round(time.monotonic()-tick,1)))
+   print('done',s['id'],s['name'],emitted,flush=True)
+   np.save(PD/'与V3小图对照.npy',trace)
+   save(PD/'渲染进度.json',pieces)
+ finally:
+  w.stdin.close();rc=w.wait()
+ assert emitted==N and rc==0
+ finish()
+ print('elapsed seconds',round(time.monotonic()-clock,2))
+def finish():
+ assert not MASTER.exists()
+ target=load('review/编码核验.json')['videos'][0]
+ v,a=ra.streams(TMP)
+ assert ra.picture_format(v)==((W,H),Fraction(F),N)
+ if any(v.get(k)!='bt709' for k in ('color_space','color_transfer','color_primaries')):
+  # The MP4 muxer can omit two VUI values on first pass. Fix the tags without decoding.
+  import delivery_finish as finalize
+  finalize.F=48000
+  finalize.tags(TMP)
+  rec=Path('review')/('VUI-'+TMP.stem+'.json')
+  if rec.exists():rec.replace(PD/'Rec709.json')
+  v,a=ra.streams(TMP)
+ assert ra.picture_format(v)==((W,H),Fraction(F),N)
+ assert v['display_aspect_ratio']=='4:3' and v['sample_aspect_ratio']=='1:1'
+ assert all(v[k]=='bt709' for k in ('color_space','color_primaries','color_transfer'))
+ assert a['codec_name']=='aac' and int(a['duration_ts'])==N*1000 and a['channels']==2
+ assert int(v['start_pts'])==int(a['start_pts'])==0
+ assert audio_sha(TMP)==target['aac_sha']
+ assert not MASTER.exists()
+ TMP.rename(MASTER)
+ print('SUCCESS',str(MASTER),MASTER.stat().st_size,flush=True)
+if __name__=='__main__':
+ if '--finish' in sys.argv:finish()
+ else:encode()
+

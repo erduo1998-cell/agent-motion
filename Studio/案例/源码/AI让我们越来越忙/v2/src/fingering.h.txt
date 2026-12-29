@@ -1,0 +1,39 @@
+#pragma once
+// Three compact, rounded digits and an opposing thumb. A key stroke starts
+// in the metacarpal, drives the fingertip and key down, then releases.
+void typingHand(Pose &p,int j,float key,float turn,float recoil,float jolt,float flight=0,float beat=0,M kit=Id,float enter=0){
+ shapeBegin(j);
+ float sd=j?1.f:-1.f;
+ float q=recoil;
+ V spread=v(sd*(.059+.013*j),.059+.015*j,-.058-.026*j);
+ V wr=v(-.016+sd*(.200+.004*j),.959+.002*j-.005*key+.008*turn+.013,.396+.001*j)+q*spread+v(.012*sd,.025,-.014)*jolt;
+ wr+=v(.003*sd,.007,.004)*beat;
+ wr+=v(.1024,.005+.028*sin(PI*enter),.052)*enter;
+ p.set(j,pt(kit,wr));
+ p.carry[j]=2;
+ p.elbowY[j]=.929+.018*j+.012*q+.011*jolt;
+ p.reachDir[j]=v(-sd*.22,-.16,1);
+ M glove=kit*T(wr)*Ry(-.145*sd-.025*sd*turn)*Rx(.186-.147*q)*Rz(-sd*(.068+.09*q));
+ Mat skin=toySkin();
+ ell(glove,v(0,-.002,.034),v(.073,.046,.069),skin,faceID);
+ ell(glove,v(0,-.002,-.009),v(.051,.044,.044),skin);
+ ell(glove,v(-sd*.041,-.012,.032),v(.034,.031,.05),skin);
+ Tailor::digit(2+j*4,glove,v(-sd*.045,-.014,.017),v(-sd*.064,-.024,.034),v(-sd*.079,-.028,.058),v(-sd*.074,-.035+.009*q,.079),.021,skin);
+ for(int n=0;n<3;n++){
+  float x=sd*.044f*(n-1);
+  V a=pt(glove,v(x,.003,.064-.006*abs(n-1)));
+  V b=pt(glove,v(x*1.042,.003-.006*(n==0)*key,.101-.008*(n==2)));
+  float offset=.02112f;
+  V hit=v(-.016+sd*(.1536+.0506*n),.8738+offset+(n?.010+.004*n+.003*sinf(beat+.97*n)-key*.002:.022-.036f*key),.527+.008*(n==1)-.013*(n==2));
+  hit.y+=.010f*turn+.007f*beat;
+  hit.z+=.007*beat;
+  hit+=v(.1024,.009*(n>0),.052)*enter;
+  hit=pt(kit,hit);
+  V up=pt(glove,v(x*1.147,-.047-.011*(n==2),.115-.007*n));
+  V d=mix(hit,up,q);
+  V c=d+v(.0,.028+.003*key,-.002-.003*n);
+  Tailor::digit(3+j*4+n,Id,a,b,c,d,.0208f*length(vec(kit,X)),skin);
+  if(!n)witness(j?"FINGER_R":"FINGER_L",T(d),.0416);
+ }
+ shapeEnd();
+}

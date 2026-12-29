@@ -1,0 +1,170 @@
+#pragma once
+// Close-up rig for the editor. The two sleeves are a single continuous knitted
+// surface each. Their control rings follow the two bones, with a larger radius
+// on the outside of a bent elbow and a gathered inside fold. No joint spheres.
+namespace Tailor {
+constexpr int around=40,rows=48;
+constexpr int nVertices=(around+1)*(rows+1);
+constexpr int dynamicCount=10;
+int mesh[dynamicCount];
+unsigned first[dynamicCount];
+inline void create(){
+ for(int j=0;j<dynamicCount;j++){
+  first[j]=(unsigned)vertices.size();
+  beginShape();
+  grid(around,rows,[](float u,float t){
+   return Vertex{w(v(sinf(tau*u),t,cosf(tau*u)),u),w(Y,t)};
+  });
+  mesh[j]=endShape();
+ }
+}
+struct Bones {V shoulder,elbow,wrist;};
+inline Bones solve(V a,V b,float side,float upper,float lower,float guide){
+ // The pole is the height of the elbow. Solve the two intersecting
+ // spheres, then select the lateral point of their circle, without
+ // switching coordinate systems as the hand turns.
+ float dist=length(b-a);
+ V u=norm(b-a);
+ float limit=(upper+lower)*.981f;
+ float reach=max(0.f,dist-limit);
+ if(reach>.0f){
+  float move=min(.06f,reach);
+  a+=u*move;dist-=move;
+ }
+ float f=max(1.f,dist/limit);
+ upper*=f;lower*=f;
+ float c=(sq(upper)-sq(lower)+sq(dist))/(2*max(.001f,dist));
+ V base=a+c*u;
+ float r=sqrtf(max(.0001f,sq(upper)-sq(c)));
+ V lateral=side*norm(cross(Y,u));
+ V high=norm(Y-u*u.y);
+ float incline=clamp((guide-base.y)/(max(.003f,r*high.y)),-.94,.94);
+ V elbow=base+r*(lateral*sqrtf(max(0.f,1-incline*incline))+high*incline);
+ return {a,elbow,b};
+}
+inline void shape(int j,M unit,const Bones& b,Mat fabric){
+ V a=b.shoulder,e=b.elbow,z=b.wrist;
+ V u=norm(e-a),v1=norm(z-e);
+ V spin=norm(cross(u,v1));
+ float r=length(e-a),d=length(z-e),angle=acosf(clamp(dot(u,v1),-.999f,.999f));
+ float arc=min(min(.81f*r,.765f*d),.105f*tanf(angle*.5f));
+ const float start=.094,end=.0455;
+ float delta=.055+.044*angle;
+ // The common elbow tangent blends smoothly into both bones.
+ V r1=e-u*arc,r2=e+v1*arc;
+ float arm=r-arc,fore=d-arc-end;
+ float round=max(.0005f,arc/tanf(.5f*angle)),sweep=angle*round;
+ V mid=r1+cross(spin,u)*round;
+ float total=start+arm+sweep+fore;
+ struct Ring {V p,normal;float width,thick;};
+ Ring rings[rows+1];
+ for(int i=0;i<=rows;i++){
+  float k=float(i)/rows;
+  float firstPart=step(0,.167,k);
+  float s=k<.167?start*firstPart:start+(total-start)*step(.167,1,k);
+  float h=s-start;
+  V p=a,axis=u;float rad=.097,thick=1;
+  if(h<0){
+   float h0=(firstPart-1.f)*PI*.5f;
+   p=a+u*(.094f*sin(h0));rad=.097f*max(.001f,cosf(h0));
+  }else if(h<=arm){
+   p=a+h*u;
+  }else if(h<arm+sweep){
+   float q=(h-arm)/round;
+   axis=u*cosf(q)+cross(spin,u)*sinf(q);p=mid-cross(spin,axis)*round;
+  }else{
+   p=r2+v1*(h-arm-sweep);axis=v1;
+  }
+  V inward=norm(cross(spin,axis));
+  float f=::e(0,total-start,h);
+  float fromEnd=total-s;
+  float bend=::e(.23f,1.62f,angle);
+  float knee=expf(-sq((h-arm-sweep*.5f)/delta));
+  float compression=(1.f-.205f*bend*knee);
+  p-=inward*(.011f*bend*knee);
+  rad*=1.f-.135f*f+.027f*sinf(f*PI*3.f)+.028f*expf(-sq((fromEnd-.044f)/.027f));
+  rad*=1-.183*::e(.048,.002,fromEnd);
+  rad+=.0027*expf(-sq((fromEnd-.064)/.036))*sinf(fromEnd*202);
+  rings[i]={p,inward,rad,compression};
+ }
+ auto pos=[&](int i,float theta){
+  Ring g=rings[i];float c=cosf(theta),z=sinf(theta);
+  float seam=.0011f*cosf(theta*5.f+.18f*i)*sinf(PI*i/rows);
+  return g.p+(g.normal*(g.thick*c)+spin*z)*(g.width+seam);
+ };
+ for(int i=0;i<=rows;i++)for(int x=0;x<=around;x++){
+  float theta=tau*x/around;
+  V p=pos(i,theta);
+  V edge=pos(i,theta+.04)-pos(i,theta-.04);
+  V tangent=pos(min(rows,i+1),theta)-pos(max(0,i-1),theta);
+  V normal=norm(cross(edge,tangent));
+  if(dot(normal,p-rings[i].p)<0)normal=-normal;
+  if(!i)normal=-u;
+  vertices[first[j]+(around+1)*i+x]=Vertex{w(p,float(x)/around),w(normal,float(i)/rows)};
+ }
+ emit(mesh[j],unit,fabric);
+}
+// Single cubic, parallel transported cross sections, softly oval pads.
+inline void digit(int slot,M parent,V a,V b,V c,V d,float r,Mat skin){
+ float r0=r*1.18f;
+ V start=norm(b-a),end=norm(d-c);
+ struct Ring { V p,x,y;float width; };
+ Ring rings[rows+1];V old=X;
+ for(int i=0;i<=rows;i++){
+  float q=float(i)/rows,u=clamp((q-.17f)/.655f);
+  V here=bez(a,b,c,d,u),dir=norm(bez(b-a,c-b,d-c,u));
+  V x=norm(old-dir*dot(dir,old));V y=norm(cross(dir,x));
+  old=x;
+  float theta=q<.17f?(.5f*PI)*(q/.17f-1.f):q>.825f?(.5f*PI)*(q-.825f)/.175f:0.f;
+  float rad=mix(r0,r,u)+r*.023f*cosf(2*PI*u+.5f)*sinf(PI*u);
+  here+=dir*(rad*.964f*sinf(theta));
+  rings[i]={here,x,y,rad*max(.001f,cosf(theta))};
+ }
+ auto pos=[&](int i,float theta){
+  auto g=rings[i];return g.p+(g.x*cosf(theta)+g.y*(.982f*sinf(theta)))*g.width;
+ };
+ for(int i=0;i<=rows;i++)for(int k=0;k<=around;k++){
+  float q=tau*k/around;
+  V p=pos(i,q);
+  V n=norm(cross(pos(i,q+.035f)-pos(i,q-.035f),pos(min(rows,i+1),q)-pos(max(0,i-1),q)));
+  if(dot(n,p-rings[i].p)<0)n=-n;
+  if(!i)n=-start;else if(i==rows)n=end;
+  vertices[first[slot]+i*(around+1)+k]=Vertex{w(p,float(k)/around),w(n,float(i)/rows)};
+ }
+ emit(mesh[slot],parent,skin);
+}
+inline void rib(M parent,V elbow,V wrist,Mat dark,Mat pale){
+ V axis=norm(wrist-elbow);
+ M m=parent*pointY(wrist-axis*.059,wrist);
+ cyl(m,O,.0805,.062,dark);
+ cyl(m,Y*(-.007),.0817,.011,pale);
+ ring(m,-Y*.027,.077,.0044,dark);
+ ring(m,Y*.027,.073,.005,dark);
+ cyl(m,Y*.019,.078,.022,dark);
+}
+inline M orient(V wrist,V fwd,V up,float twist=0){
+ V d=norm(fwd),r=norm(cross(up,d));
+ return basis(r,norm(cross(d,r)),d,wrist)*Rz(twist);
+}
+// The thumb is always on the inside edge of the hand. Local +Z is the
+// direction of the middle finger, and +Y is the back of the hand.
+inline void fingers(M m,float side,Mat skin,float fold=.26f,float spread=0.f){
+ ell(m,v(0,.0,.032),v(.068,.046,.067),skin,faceID);
+ ell(m,v(0,-.001,-.005),v(.053,.043,.043),skin);
+ float h=clamp(fold);
+ for(int i=-1;i<=1;i++){
+  float off=(i*side),x=i*.039f;
+  float len=.068f-.009f*abs(i)-.004f*off;
+  float curl=.055f+.424f*h+.052f*off;
+  V p=v(x,.003,.067f-.005f*abs(i));
+  V q=p+v(i*(.003+.012*spread),-sinf(curl)*len*.52f,cosf(curl)*len*.52f);
+  V t=q+v(i*(.001+.009*spread),-sinf(curl+1.49*h)*len*.48f,cosf(curl+1.49*h)*len*.48f);
+  // Keep the knuckle tangents continuous, even as the palm turns over.
+  digit((side>0?6:2)+1+i,m,p-Z*.012,q*.69+p*.31,q*.78+t*.22,t,.0201,skin);
+ }
+ V a=v(-.046*side,-.009,.018);
+ V b=v(-(.071f+.007f*spread)*side,-.024,.046);
+ V c=v(-(.076f-.036f*h+.016*spread)*side,-.042-.012*h,.077+.004*spread);
+ digit((side>0?9:5),m,a,b,mix(b,c,.63),c,.0238,skin);
+}
+} // namespace Tailor

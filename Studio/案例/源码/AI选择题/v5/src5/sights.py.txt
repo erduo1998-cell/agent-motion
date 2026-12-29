@@ -1,0 +1,38 @@
+"""由实际交付路径解码局部连续序列，不留额外视频。"""
+from cut import *
+import numpy as np,subprocess as sp
+from PIL import Image,ImageDraw
+import math
+def reel(a,b,w=320):
+    h=w*3//4
+    cmd=['ffmpeg','-xerror','-v','error','-nostdin','-ss',f'{a/60:.9f}','-threads','5','-i',str(DELIVER),'-frames:v',str(b-a),'-an','-vf',f'scale={w}:{h}:flags=area,format=rgb24','-f','rawvideo','-']
+    x=np.frombuffer(sp.check_output(cmd),np.uint8).reshape(-1,h,w,3)
+    assert len(x)==b-a
+    return x
+def page(title,idx,c=4,w=320):
+    h=w*3//4
+    page=Image.new('RGB',((w+2)*c,(h+19)*math.ceil(len(idx)/c)),'#121721')
+    pen=ImageDraw.Draw(page)
+    groups=[]
+    for f in idx:
+        if not groups or f>groups[-1][-1]+106:groups.append([])
+        groups[-1].append(f)
+    k=0;metrics={}
+    for group in groups:
+        l,r=group[0],group[-1]+1
+        raw=reel(l,r,w)
+        d=np.mean(np.abs(np.diff(raw.astype('i2'),axis=0)),axis=(1,2,3))
+        metrics.update({int(i+l+1):round(float(q),3) for i,q in enumerate(d)})
+        for f in group:
+            x,y=k%c*(w+2),k//c*(h+19);k+=1
+            page.paste(Image.fromarray(raw[f-l]),(x,y))
+            pen.text((x+3,y+h+2),f'{f:05d}   {int(f/3600):02d}:{f/60%60:06.3f}',font_size=13,fill='#F7DB9A')
+    page.save(f'review/成片-{title}.jpg',quality=95,subsampling=0)
+    save(f'review/帧差-{title}.json',metrics)
+    print(title,len(metrics),flush=True)
+if __name__=='__main__':
+    page('间奏',[912,929,939,952,967,979,995,1006,1019,1035,1046,1078,1096,1114,1134,1146,1172,1197,1218,1267],4,332)
+    page('微信',[5002,5086,5292,5326,5342,5446,5563,5596,5617,5780,5812,5960,6708,6745,6770,6851,6934,6981,7046,7072],4,312)
+    page('穿框',[11279,11302,11312,11320,11330,11341,11351,11361,11372,11374,11375,11376,11391,11437,11460,11495],4,312)
+    page('五选与收尾',[13010,13057,13104,13151,13199,13246,14868,14921,16999,18871,18952,19079],4,312)
+

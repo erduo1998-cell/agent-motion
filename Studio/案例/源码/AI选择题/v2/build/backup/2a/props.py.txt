@@ -1,0 +1,75 @@
+
+def segment(w,a,b,r,color,kind=33,round=.23):
+ a=np.array(a,dtype='f');b=np.array(b,dtype='f')
+ dir=norm(b-a);z=norm(np.cross([0.,1.,0.],dir))
+ rot=np.eye(4);rot[:3,:3]=np.stack([z,dir,np.cross(z,dir)],axis=1)
+ with w.group(*(.5*(a+b)),extra=rot):
+  w.orb(0,0,0,r,np.linalg.norm(b-a)*.5+r*round,r,color,kind,p=(.33,0.,0.,0.),k=.87,n=40)
+def photoPlane():
+ u,v=plane(15,15)
+ return grid(xyz(u-.5,v-.5,0))
+def holder(w,t,shape,pose=(0,355,492,-5,0,-4),filled=True,withdraw=0):
+ """两只手捏着纸框。关节跟随卡纸，手指则在纸框自己的坐标内展开。"""
+ wid,hei=shape
+ tx,ty,tz,rx,ry,rz=pose;mt=mat(*pose)
+ px,py=wid*.5-8,hei*.5-71
+ for s in (-1,1):
+  hand=(LOCAL_CONTACT([s*(px+44),py+10,-2,1]))[:3]
+  shoulder=(s*222,394,-33)
+  down=(s*359,517-.56*(437-hand[1]),167)
+  segment(w,shoulder,down,95,WOOL,33,.71)
+  segment(w,down,hand,73,WOOL,33,.33)
+  segment(w,.767*hand+.233*np.array(down),.926*hand+.074*np.array(down),75,HONEY,33,.37)
+ with w.group(*pose):
+  for s in (-1,1):
+   w.box(s*(wid*.5-15),0,0,30,hei,9.5,2.1,'#FDDDB3',2)
+   w.box(0,s*(hei*.5-14.94),0,wid-58,30,9.5,1.3,'#FDDDB3',2)
+   for i in range(6):
+    w.box(s*(wid*.5-14),i*31-95,5,11,18,1.8,.76,'#5E3C23',1)
+   with w.group(s*px,py,0):
+    w.orb(49*s,0,-13,52,52,34,SKIN,31,rz=s*8,n=40)
+    for j in range(4):
+     w.orb(27*s,-36+j*21.9,-27,45-2*j,14.6,19,SKIN,31,rz=1.*j,n=25)
+    w.orb(17*s,-12,18,48,24,25,SKIN,31,rz=s*28,n=40)
+    w.orb(-3*s,-26,39,12,9,4,'#F4C191',31,rz=s*26,n=16)
+  if filled and withdraw<.999:
+   with w.group(946*withdraw,-462*withdraw-151*sin(pi*withdraw),-6+40*withdraw,ry=45*withdraw,rz=49*withdraw):
+    w.box(0,0,-5,wid-53,hei-53,6,2,'#F6D6B2',2)
+    w.shape('paperSurface',photoPlane,37,1.,0,0,0,wid-55,hei-55,1)
+def nothing(p,t):
+ from reference import second
+ intro=sm(t,188.62,189.334)
+ if intro<1:second(p,t)
+ if intro<=0:return
+ q=sm(t,189.871,191.117);v=sm(t,191.77,192.732)
+ lost=ease(t,193.996,194.918);lookup=sm(t,194.69,195.515);end=sm(t,196.414,197.099)
+ f=inter(t,189.47,0.,190.06,1.,190.47,0,191.4,1.,192.82,.77,193.68,.5,194.269,1.,194.79,.1,195.73,1.,196.74,.04)
+ x=inter(t,188.81,0.,190.186,-106.,191.793,117.,193.449,-63.,194.719,62.,195.634,0.,196.97,-46.)
+ lift=sm(t,195.112,196.19);wobble=sin(12*t)*swell(t,195.097,195.42,196.36,196.958)
+ with p.group(800,600+617*(1-intro),a=intro,anchor=(800,600)):
+  deskback(p,t,1.192+.15*v,.003,.33)
+  w=setup(p,EYE,SNOWPIC)
+  with w.group(803+x,413+21*f+75*lift+60*end,0,s=.97+.091*q-.226*v+.171*lift,ry=-4+12*v-8*lift):
+   sweater(w,t,sin(t*4.1))
+   with w.group(11*sin(t*3),24*(1-f)+28*lift,1,rx=-8+10*f,ry=2-6*v+20*sin(pi*lost)-4*lift,rz=4.-7*f+4.6*lift):
+    gaze=inter(t,189.29,-3.,190.55,14.,191.96,-13,192.629,4,194.131,2,194.52,18,194.964,18,195.42,-5,196.74,2)
+    face(w,t,(gaze,11-22*lost+8*lift),bl(t,189.438,190.09,192.26,194.81,195.42,196.63),(.43+.86*q-.85*f,.46+1.12*lost),-5.2+19*lost,(.23+.21*f,.51+.18*f-1.197*lost,-.34+f*.47),sin(6*t),.044,(0,0),3*lift)
+   holder(w,t,(520,354),(64-103*v+103*lift-45*lift,433+465*(1-q)-80*v-331*lift+34*end+14*wobble,475+233*v+45*lift,-4+7*lift,-7.1+5*v-3*lift,8-15*v+7.5*lift+4*wobble),True,lost)
+  p.img(w.end('holding'),800,600,1600,1200)
+  lower(p)
+def imagine(p,t):
+ from polar import PHOTO
+ a=sm(t,261.22,261.876);s=sm(t,261.822,263.63);v=sm(t,263.503,264.79);q=sm(t,264.59,265.863);back=ease(t,266.539,267.511);r=sm(t,268.392,269.59);fade=sm(t,270.45,270.913)
+ deskback(p,t,1.37-.24*v,.137,.37)
+ w=setup(p,'cat/记住的画面.png',CAT)
+ with w.group(800+61*sin(t*1.97)*(1-v),491-92*v+83*back,-36,s=1.79-.98*v+.542*back+.426*r,ry=-9+16*s-7*v):
+  sweater(w,t,sin(t*1.8))
+  with w.group(17*sin(3.13*t),5+7*sin(t*3.1),-1,ry=8-18*s+8*v-4*r,rx=2-11*v+15*back,rz=-3+8*q-9*back):
+   gaze=inter(t,261.33,-5.,262.379,-17,262.675,-14,262.832,15,263.64,12,264.951,1.,266.061,-5.,266.437,2.,267.654,-13.5,268.56,10.,269.11,0.)
+   face(w,t,(gaze,-2+15*v-25*back+11*r),bl(t,261.525,262.719,263.899,266.42,268.027,269.725),(.4+1.1*v-.65*back,.1-.732*v+1.9*back),-7.+13*v+4*back-18*r,(.205+.11*v+.11*r,-.38-.31*back+.995*r,.18*v),sin(t*8),(.73*(1-a)+.89*r)*(1-fade),(0,0),5.57*back)
+  holder(w,t,(384,391),(53-72*q,772-343*v+146*back,439+276*q-247*back,-5.-13*back,13-24*q+9*back,7.7-14*q+15.9*back))
+ p.img(w.end('holding'),800,600,1600,1200)
+ lower(p)
+ if not a:
+  p.glow(812,451,761,538,'#19537D',.19)
+

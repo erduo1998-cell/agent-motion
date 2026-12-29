@@ -1,0 +1,175 @@
+#import <Foundation/Foundation.h>
+#import <Metal/Metal.h>
+#include <fstream>
+#include <sstream>
+#include <iomanip>
+#include <chrono>
+#include <unistd.h>
+#include "route.hpp"
+using namespace std::chrono;
+using Tex=id<MTLTexture>;
+using Buf=id<MTLBuffer>;
+using Cmd=id<MTLCommandBuffer>;
+using Render=id<MTLRenderPipelineState>;
+using Kernel=id<MTLComputePipelineState>;
+using Dstate=id<MTLDepthStencilState>;
+struct Item {Buf v,i,p;size_t vo,io,po,n,c;};
+#include "inscriptions.hpp"
+struct Gate{Q spec,center,frame,caption,move;};
+auto mark(){return high_resolution_clock::now();}
+float elapsed(decltype(mark()) p){return duration_cast<duration<float>>(mark()-p).count();}
+struct Renderer {
+ id<MTLDevice> gpu;id<MTLCommandQueue> qu;id<MTLLibrary> lib;
+ Render sky,lit,shade;
+ Kernel polish,print;
+ Dstate less,lessEq;
+ int w,h,W,H,sr;
+ Tex field,dep,shad,base,layers[2],acc;
+ Buf mem[3],dest[3];int cur=0;size_t cursor;
+ uint64_t cap[3]={};
+ vector<Item> batch;
+ size_t tris=0,vertices=0,draws=0;
+ void stop(NSError* e){if(e){NSLog(@"%@",e);exit(2);}}
+ Render graphics(NSString*v,NSString*f){
+  NSError*e=nil;
+  MTLRenderPipelineDescriptor*d=[MTLRenderPipelineDescriptor new];d.vertexFunction=[lib newFunctionWithName:v];d.label=v;
+  if(f){d.fragmentFunction=[lib newFunctionWithName:f];d.colorAttachments[0].pixelFormat=MTLPixelFormatRGBA16Float;}
+  d.depthAttachmentPixelFormat=MTLPixelFormatDepth32Float;
+  auto p=[gpu newRenderPipelineStateWithDescriptor:d error:&e];stop(e);return p;
+ }
+ Kernel kernel(NSString*f){
+  NSError*e=nil;
+  auto p=[gpu newComputePipelineStateWithFunction:[lib newFunctionWithName:f] error:&e];stop(e);return p;
+ }
+ Dstate depth(bool wr){
+  auto d=[MTLDepthStencilDescriptor new];d.depthCompareFunction=wr?MTLCompareFunctionLess:MTLCompareFunctionLessEqual;d.depthWriteEnabled=wr;return [gpu newDepthStencilStateWithDescriptor:d];
+ }
+ Tex tex(int a,int b,bool isdepth=false,bool mip=false){
+  auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:isdepth?MTLPixelFormatDepth32Float:MTLPixelFormatRGBA16Float width:a height:b mipmapped:mip];
+  d.storageMode=MTLStorageModePrivate;
+  d.usage=MTLTextureUsageShaderRead|MTLTextureUsageRenderTarget;
+  if(!isdepth)d.usage|=MTLTextureUsageShaderWrite;
+  return [gpu newTextureWithDescriptor:d];
+ }
+ Renderer(int ww,int hh,float scale):w(ww),h(hh),W(round(ww*scale)),H(round(hh*scale)){
+  gpu=MTLCreateSystemDefaultDevice();if(!gpu){std::cerr<<"Metal unavailable"<<std::endl;exit(3);}qu=[gpu newCommandQueue];
+  NSMutableString*src=[NSMutableString string];NSError*e=nil;
+  for(NSString*f in @[@"src/paint.metal",@"src/optics.metal"]){[src appendString:[NSString stringWithContentsOfFile:f encoding:NSUTF8StringEncoding error:&e]];stop(e);[src appendString:@"\n"];}
+  lib=[gpu newLibraryWithSource:src options:nil error:&e];if(!lib)stop(e);
+  sky=graphics(@"skyvert",@"horizon");lit=graphics(@"paintvert",@"paint");shade=graphics(@"zvert",nil);
+  polish=kernel(@"varnish");print=kernel(@"printFrame");less=depth(true);lessEq=depth(false);
+  sr=(w<=540?1280:(w<1600?2048:3584));
+  dep=tex(W,H,true);shad=tex(sr,sr,true);
+  base=tex(W,H,false,true);for(int k=0;k<2;++k)layers[k]=tex(w,h);
+  acc=tex(w,h);
+  int N=1536;
+  auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:N height:N mipmapped:YES];d.textureType=MTLTextureType2DArray;d.arrayLength=4+phraseLayers;d.usage=MTLTextureUsageShaderRead;d.storageMode=MTLStorageModeShared;
+  field=[gpu newTextureWithDescriptor:d];
+  std::ifstream in("art/fields.bin",std::ios::binary);
+  std::ifstream legends("art/inlays.bin",std::ios::binary);
+  std::ifstream labels("art/font.bin",std::ios::binary);
+  vector<uint8_t> bits(N*N*4);
+  for(int i=0;i<4+phraseLayers;i++){
+   if(i>3){if(!legends.read((char*)bits.data(),bits.size())){std::cerr<<"invalid inlays"<<std::endl;exit(4);}}
+   else if(i<3){if(!in.read((char*)bits.data(),bits.size())){std::cerr<<"invalid field map"<<std::endl;exit(4);}}
+   else{std::fill(bits.begin(),bits.end(),0);if(labels)labels.read((char*)bits.data(),bits.size());}
+   [field replaceRegion:MTLRegionMake2D(0,0,N,N) mipmapLevel:0 slice:i withBytes:bits.data() bytesPerRow:N*4 bytesPerImage:N*N*4];
+  }
+  Cmd c=[qu commandBuffer];auto bl=[c blitCommandEncoder];[bl generateMipmapsForTexture:field];[bl endEncoding];[c commit];[c waitUntilCompleted];
+  for(int i=0;i<3;i++)dest[i]=[gpu newBufferWithLength:w*h*4 options:MTLResourceStorageModeShared];
+ }
+ template<class T>size_t push(vector<T>&x){
+  size_t pos=cursor;size_t size=x.size()*sizeof(T);cursor=(cursor+size+255)&~size_t(255);
+  if(cursor>cap[cur]){std::cerr<<"Too many vertices "<<cursor<<std::endl;exit(3);}memcpy((char*)[mem[cur] contents]+pos,x.data(),size);return pos;
+ }
+ void prepare(){
+  batch.clear();size_t needed=0;
+  auto pack=[&](int op){
+  auto one=[&](G&g){
+   if(g.items.empty()||g.idx.empty())return;
+   if(!op){needed+=g.verts.size()*sizeof(Vertex)+g.idx.size()*4+g.items.size()*sizeof(Instance)+768;return;}
+   Item b={mem[cur],mem[cur],mem[cur],push(g.verts),push(g.idx),push(g.items),g.idx.size(),g.items.size()};
+   batch.push_back(b);
+   tris+=g.items.size()*g.idx.size()/3;vertices+=g.verts.size();draws++;
+  };
+  for(auto&g:art.ms)one(g);
+  for(int i=0;i<art.used;++i)one(art.dynamic[i]);
+  };
+  pack(0);
+  if(cursor+needed>cap[cur]){
+   cap[cur]=std::max(uint64_t(12*1024*1024),uint64_t(cursor+needed+6*1024*1024));
+   mem[cur]=[gpu newBufferWithLength:cap[cur] options:MTLResourceStorageModeShared];
+   if(!mem[cur])exit(5);
+   cursor=0;
+  }
+  pack(1);
+ }
+ void mesh(id<MTLRenderCommandEncoder> e){
+  for(auto&b:batch){
+   [e setVertexBuffer:b.v offset:b.vo atIndex:0];[e setVertexBuffer:b.p offset:b.po atIndex:1];
+   [e drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:b.n indexType:MTLIndexTypeUInt32 indexBuffer:b.i indexBufferOffset:b.io instanceCount:b.c];
+  }
+ }
+ void pass(Cmd c,float t,int k,int layer){
+  art.reset();Stage s(t);stage(s,k);prepare();Uniform&u=s.u;
+  u.meta=Q{float(W),float(H),t,float(k)};
+  auto d=[MTLRenderPassDescriptor renderPassDescriptor];
+  d.depthAttachment.texture=shad;d.depthAttachment.clearDepth=1.;d.depthAttachment.loadAction=MTLLoadActionClear;d.depthAttachment.storeAction=MTLStoreActionStore;
+  id<MTLRenderCommandEncoder> en=[c renderCommandEncoderWithDescriptor:d];[en setDepthStencilState:less];[en setRenderPipelineState:shade];
+  [en setVertexBytes:&u length:sizeof(u) atIndex:2];[en setDepthBias:1.25f slopeScale:1.45f clamp:.0015];mesh(en);[en endEncoding];
+  d.depthAttachment.texture=dep;
+  d.colorAttachments[0].texture=base;d.colorAttachments[0].loadAction=MTLLoadActionClear;d.colorAttachments[0].storeAction=MTLStoreActionStore;d.colorAttachments[0].clearColor=MTLClearColorMake(.05,.04,.03,1);
+  en=[c renderCommandEncoderWithDescriptor:d];
+  [en setFragmentTexture:field atIndex:0];[en setFragmentTexture:shad atIndex:1];
+  [en setFragmentBytes:&u length:sizeof(u) atIndex:0];[en setVertexBytes:&u length:sizeof(u) atIndex:2];
+  [en setRenderPipelineState:lit];[en setDepthStencilState:less];mesh(en);
+  [en setDepthStencilState:lessEq];[en setRenderPipelineState:sky];[en drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];[en endEncoding];
+  auto bl=[c blitCommandEncoder];[bl generateMipmapsForTexture:base];[bl endEncoding];
+  auto co=[c computeCommandEncoder];[co setComputePipelineState:polish];[co setTexture:base atIndex:0];[co setTexture:dep atIndex:1];
+  [co setTexture:field atIndex:2];[co setTexture:layers[layer] atIndex:3];[co setBytes:&u length:sizeof(u) atIndex:0];
+  [co dispatchThreads:MTLSizeMake(w,h,1) threadsPerThreadgroup:MTLSizeMake(16,8,1)];[co endEncoding];
+ }
+ void frame(Cmd c,double tm,int samples,float shutter){
+  cursor=0;
+  for(int i=0;i<samples;i++){
+   float t=std::max(0.,tm+((i+.5)/samples-.5)*shutter/60.);
+   Plan p=plan(t);pass(c,t,p.a,0);
+   if(p.b>=0)pass(c,t,p.b,1);
+   Gate g={p.trans,p.center,{t,float(i),float(samples),p.fade}};
+   for(auto h:phrases)if(t>h.a&&t<h.d){
+    float up=lin(h.a,h.b,t),down=sm(h.c,h.d,t);
+    float r=lin(h.a,h.d,t),lift=(1-up)*(1-up);
+    float w=h.w*(1-.056*lift+.052*down+.021*r);
+    g.caption={h.x+h.dir*(.043*down-.04*lift),h.y+.023*lift-.022*down-r*h.drift,w,h.id};
+    g.move={h.g,h.dir,up,down};
+   }
+   auto co=[c computeCommandEncoder];[co setComputePipelineState:print];
+   [co setTexture:layers[0] atIndex:0];[co setTexture:layers[1] atIndex:1];[co setTexture:field atIndex:2];[co setTexture:acc atIndex:3];
+   [co setBytes:&g length:sizeof(g) atIndex:0];[co setBuffer:dest[cur] offset:0 atIndex:1];
+   [co dispatchThreads:MTLSizeMake(w,h,1) threadsPerThreadgroup:MTLSizeMake(16,8,1)];[co endEncoding];
+  }
+ }
+};
+int main(int argc,char**argv){@autoreleasepool{
+ if(argc<6){std::cerr<<"Use flight width sampling scale shutter 0.1 0.2 ... | --frames start n [stride]"<<std::endl;return 1;}
+ int w=atoi(argv[1]),h=w*4/3;int sampling=atoi(argv[2]);float scale=atof(argv[3]),shutter=atof(argv[4]);vector<double>tt;
+ if(string(argv[5])=="--frames"&&argc>=8){int st=atoi(argv[6]),n=atoi(argv[7]),step=argc>8?atoi(argv[8]):1;for(int i=0;i<n;i++)tt.push_back((st+i*step)/60.);}
+ else for(int i=5;i<argc;i++)tt.push_back(atof(argv[i]));
+ if(w<60||w>3200||w%3||sampling>10||sampling<1||isatty(1))return 1;
+ auto a=mark();Renderer R(w,h,scale);
+ fprintf(stderr,"[%s · %d×%d · %.2fs] %lu frames, %d passes\n",[R.gpu.name UTF8String],w,h,elapsed(a),tt.size(),sampling);
+ Cmd cc[3]={nil,nil,nil};auto begin=mark();int n=(int)tt.size();
+ auto emit=[&](int i){
+  [cc[i] waitUntilCompleted];if(cc[i].status==MTLCommandBufferStatusError){NSLog(@"%@",cc[i].error);exit(6);}
+  if(fwrite([R.dest[i] contents],4,w*h,stdout)!=w*h)exit(7);cc[i]=nil;
+ };
+ for(int i=0;i<n;i++){@autoreleasepool{
+  int k=i%3;if(i>=3)emit(k);
+  R.cur=k;
+  cc[k]=[R.qu commandBuffer];R.frame(cc[k],tt[i],sampling,shutter);[cc[k] commit];
+  if(i>0&&!(i%360))fprintf(stderr,"%d/%d %.2f fps\n",i,n,i/elapsed(begin));
+ }}
+ for(int i=std::max(0,n-3);i<n;i++)emit(i%3);
+ fprintf(stderr,"%.2fs · %.1f fps · %lu tris %lu dynamic vertices %lu groups per frame\n",elapsed(begin),n/elapsed(begin),R.tris/n,R.vertices/n,R.draws/n);
+ return 0;
+}}

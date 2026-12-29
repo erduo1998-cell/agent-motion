@@ -1,0 +1,28 @@
+from pathlib import Path
+import json,subprocess as sp,sys,hashlib
+import numpy as np,soundfile as sf
+src=Path('../../豆包真人带货/v3/sound')
+d=Path('media/reactions')
+reg={}
+for j in [*(src/'audition').glob('*-files.json'),*(d/'search').glob('*-files.json')]:
+ for q in json.load(open(j))['assets']:
+  code=str(q['freesound_id'])
+  assert q['license']=='CC0'
+  ps=[*(src/'可选录音').glob('sound-'+code+'-*'),*d.glob('sound-'+code+'-*')]
+  if not ps:continue
+  f=ps[0]
+  b=f.read_bytes();sig=hashlib.sha256(b).hexdigest()
+  if 'sha256' in q:assert q['sha256']==sig
+  assert sig[:12] in f.name
+  if f.parent!=d:(d/f.name).write_bytes(b)
+  reg[code]={k:q.get(k) for k in ('title','creator','duration_s','license','source_url','download_url','preview_only','license_basis')}|dict(name=f.name,sha256=sig)
+(d/'出处.json').write_text(json.dumps(reg,indent=2,ensure_ascii=False))
+mix=[]
+for q in sys.argv[1:]:
+ n,t,l=(q+':0:1.6').split(':')[:3] if ':' not in q else (q+':1.6').split(':')[:3]
+ f=d/reg[n]['name']
+ x=np.frombuffer(sp.check_output(['ffmpeg','-v','error','-ss',t,'-t',l,'-i',str(f),'-ac','1','-ar','24000','-f','f32le','-']),np.float32)
+ if not len(x):continue
+ print(n,reg[n]['title'][:30],'peak',round(np.argmax(abs(x))/24000+float(t),3))
+ mix.extend([.6*x/max(.001,abs(x).max()),np.zeros(4800)])
+if mix:sf.write('build/反应试听.wav',np.concatenate(mix),24000)

@@ -1,0 +1,23 @@
+from recon import *
+from functools import lru_cache
+@lru_cache(maxsize=8)
+def preview(i):return np.load(R/f'{i}.npy',mmap_mode='r')
+def details(name,rows,width=112):
+ h=round(width*16/9)
+ q=np.zeros((len(rows)*(h+18),max(len(v[1])for v in rows)*(width+2),3),np.uint8)+15
+ for j,(k,ids) in enumerate(rows):
+  z=preview(k)
+  for t,n in enumerate(ids):
+   x=t*(width+2);y=j*(h+18)
+   q[y:y+h,x:x+width]=cv.resize(z[n],(width,h),interpolation=cv.INTER_AREA)
+   cv.putText(q,str(k)+'/'+str(n),(x+2,y+h+13),cv.FONT_HERSHEY_SIMPLEX,.405,(227,238,246),1,cv.LINE_AA)
+ cv.imwrite(str(R/f'{name}.jpg'),q,[cv.IMWRITE_JPEG_QUALITY,96])
+def half(name,t,w=124):
+ details(name,[(i,np.rint(np.linspace(a,b,9)).astype(int))for i,a,b in t],w)
+if __name__=='__main__':
+ half('turn',[(4,272,298),(0,193,219),(1,182,209),(3,287,311),(2,276,306),(4,239,271)],120)
+ half('look',[(4,23,46),(1,0,22),(2,307,335),(1,300,326),(3,312,334),(0,163,192),(3,228,254)],118)
+ half('step',[(4,155,180),(0,78,106),(2,72,95),(6,0,20),(5,150,178),(3,170,198)],119)
+ half('hand',[(4,181,207),(6,267,317),(3,72,95),(0,249,280),(1,47,71),(2,215,246)],120)
+ half('suit',[(6,28,58),(6,62,87),(6,113,140),(6,142,181),(6,193,224),(6,225,247)],132)
+

@@ -1,0 +1,509 @@
+#pragma once
+namespace Cinema {
+struct Guest {
+ int r,c,n;
+ bool lead,first;
+ V at;
+ float size;
+ Guest(int i,int j):r(i),c(j),n(i*97+27*(j+6)+15),lead(i==1&&j==0),first(i==0&&j==0){
+  at=place(r,c);size=lead?.954f:first?1.01f:.911f+.109f*rnd(n+128);
+ }
+ float riseAt()const{
+  constexpr float marks[]={146.667,149.283,149.683,150.033,150.40,150.767,151.117};
+  return marks[r]+(c==0?0:.086f*abs(c)+.129f*rnd(n+72));
+ }
+ float lockAt()const{
+  if(lead)return 1e4f;
+  if(first)return 176.6f;
+  if(r==1&&c==-1)return 178.60f;
+  if(r==1&&c==1)return 179.00f;
+  if(r==0&&c==1)return 179.40f;
+  if(r==0&&c==-1)return 180.60f;
+  if((r==3||r==2)&&c==0)return r==2?179.0f:179.4f;
+  // Leave several latecomers for the return from the editing room.
+  if(c==-2&&r<4)return 190.2f+.52f*r-1.47f;
+  int delay=(r*2+abs(c)+(c<0?1:0));
+  float p=min(10,delay-2);
+  return 179.8f+p*.2f+.04f*rnd(n+35);
+ }
+ float revealAt()const{return 159.683f-.264f*abs(c)-.073f*abs(1-r);}
+ int seatDigit()const{
+  int keys[]={L::CI_N1,L::CI_N2,L::CI_N3,L::CI_N4,L::CI_N5,L::CI_N6,L::CI_N7,L::CI_N8,L::CI_N9};
+  return keys[c+4];
+ }
+};
+inline void popcorn(M m,int n,bool hi){
+ // A fluted carton which also serves as the visual anchor in the seat-level shot.
+ Mat stripe(0xe52c2e,.74,.07,PAPER),box(0xffe1a0,.64,.04,PAPER);
+ float h=.256;
+ emit(taperID,m*T(0,h*.5,0)*Rx(PI)*S(.119,h,.119),stripe);
+ ring(m,Y*h,.113,.008,box,wireID);
+ for(int i=0;i<(hi?10:6);i++)block(m*Ry(i*tau/(hi?10:6))*T(0,h*.5,.103)*Rx(.12),O,v(hi?.034:.044,h*.943,.008),box,.001);
+ for(int i=0;i<(hi?35:12);i++){
+  float a=rnd(i*7+n)*tau, d=.089*sqrtf(rnd(i+23+n)), l=.029+.014*rnd(i+186);
+  ell(m*T(d*cosf(a),h+.069-.541*d+.023*rnd(i+n+2),d*sinf(a))*Ry(a)*Rx(i),O,v(l*1.13,l,l*.758),i%3==0?cream:box,popID);
+ }
+}
+inline void seat(Guest g,float s,bool hi){
+ M m=T(g.at);
+ Mat red=g.n%4==0?wine:verm;
+ M back=m*T(0,.709,-.241)*Rx(-.083);
+ // Tufted outer shell, velvet insert and a rolled contrasting welt.
+ ell(back,v(0,0,-.06),v(.504,.474,.092),shell,hi?velourID:rollID);
+ ell(back,v(0,.008,-.019),v(.493,.464,.086),hi?piping:wine,hi?velourID:rollID);
+ ell(back,v(0,.008,0),v(.484,.461,.112),red,hi?velourID:rollID);
+ if(hi){
+  ell(back,v(0,.292,.062),v(.427,.15,.078),red*1.076,velourID);
+  for(int i=-2;i<=2;i++){
+   V a=v(.142*i,.066,.107+.009*sq(i));
+   ball(back,a,.017,port,smallID);
+   strip(back,a+Y*.029f,a+Y*.088f,.003,port);
+   strip(back,a-Y*.032f,a-Y*.167f,.003,port);
+  }
+  block(back,v(0,.323,-.165),v(.217,.107,.025),gilt,.011);
+  label(back*Ry(PI),g.seatDigit(),v(0,.323,.179),.089,carbon);
+ }
+ float stand=s-g.riseAt();
+ float lift=e(-.27,.006,stand);
+ // Seat pan flips back against the spine when weight comes off.
+ float angle=-1.273f*lift-.118f*expf(-8*max(stand,0.f))*sinf(max(0.f,stand)*35.f);
+ M seat=m*T(0,.311,-.135)*Rx(angle);
+ block(seat,v(0,-.037,.254),v(.848,.089,.521),rus,hi?.044:.008);
+ block(seat,v(0,.012,.243),v(.849,.091,.528),red,hi?.042:.008);
+ if(hi)block(seat,v(0,-.026,.257),v(.851,.011,.531),piping,.005);
+ for(int j:{-1,1}){
+  M side=m*T(.493*j,0,.051);
+  block(side,v(0,.266,0),v(.099,.494,.355),ebon,hi?.038:.006);
+  block(side,v(0,.063,.01),v(.152,.105,.612),shell,.007);
+  block(side,v(0,.498,.084),v(.148,.095,.561),rus,hi?.036:.007);
+  block(side,v(0,.538,.077),v(.149,.056,.539),port,hi?.025:.009);
+  if(hi){
+   block(side,v(0,.47,.078),v(.148,.015,.569),gilt,.006);
+   block(side,v(0,.26,.177),v(.051,.341,.017),gilt,.008);
+   block(side,v(0,.109,.02),v(.106,.023,.406),gilt,.008);
+   cyl(side*Rz(PI*.5),v(.305,0,-.148),.068,.164,brass,rodID);
+   cyl(side*Rz(PI*.5),v(.305,0,-.148),.043,.17,carbon,pinID);
+   cyl(side,v(0,.498,.323),.098,.103,shell,rodID);
+   ring(side,v(0,.552,.323),.09,.009,gilt,wireID);
+   cyl(side,v(0,.552,.323),.081,.011,carbon,rodID);
+  }
+ }
+ if((g.n%5==0||g.lead)&&!g.first)popcorn(m*T(.493,.54,.377),g.n,hi);
+ else if(g.n%4==1){
+  M a=m*T(.494,.551,.374);
+  cyl(a,Y*.119,.082,.24,Mat(0x14788a,.47,.03,PAPER),rodID);
+  cyl(a,Y*.239,.09,.027,ivory,pinID);
+  strip(a,Y*.25,v(.033,.38,0),.011,piping);
+ }
+}
+struct Motion {
+ float s,stand,height,look,yaw,head,gaze,unease,smile,lean,tilt,shrug,show;
+ V root,wrist[2],foot[2];
+ M prop,card;
+ float open,extend,lock,d;
+ bool reveal,take;
+};
+inline Motion play(Guest g,float s){
+ const float a=s-g.riseAt(),b=s-g.lockAt(), R=g.revealAt();
+ const
+ float stand=e(-.489f,0,a),excite=expf(-sq((a+.368f)/.197f));
+ float search=g.lead?pulse(146.96,148.8,.245,s):pulse(-1.104,-.239,.218,a);
+ float fidget=g.lead?e(146.91,147.47,s)-2*e(147.54,148.02,s)+e(148.17,148.715,s):search*sinf((a+1.1)*7.5+g.n*.1f);
+ float peek=pulse(-2.5,-.74,.29,b)*sinf((b+2.5)*5.97);
+ if(g.lead)peek=1.0*e(177.71,178.2,s)-2*e(178.26,178.64,s)+e(178.8,179.15,s);
+ if(g.lead)fidget+=.86*pulse(196.87,197.97,.28,s);
+ Motion o{};
+ o.s=s;o.stand=stand;o.lock=b;
+ float scale=g.size;
+ float phase=g.n*.831f+s*(3.041+.13*rnd(g.n+1));
+ float breath=.013*sinf(phase);
+ float settle=.025*sinf(18*max(a,0.f))*expf(-6*max(a,0.f));
+ float forward=.54f*stand;
+ float footMove=.567f*e(153.1,155.44,s)*(1-e(165,168.67,s));
+
+ float squint=g.first?pulse(144.29,146.435,.51,s):0;
+ o.smile=.29f+.183f*cosf(phase*.56f)-.67f*search;
+ if(g.first)o.smile=.255+.491*e(146.48,146.95,s)+.188*pulse(-1.9,2,.47,b);
+ if(g.lead)o.smile-=.879*e(176.7,179.14,s);
+ o.unease=.84*search+.64*abs(peek)+.527*squint+(g.lead?.94*e(177.06,179.2,s):0);
+ o.yaw=-.051*g.c+.052*sin(phase*.72)+.29*fidget+.183*peek;
+ o.head=-.17-.11*stand+.01*g.r+.12*search+.13*squint;
+ o.gaze=.76*fidget+.51*peek-.05*g.c;
+ o.tilt=-.28*fidget-.213*peek+.021*cosf(phase*.89);
+ o.lean=-.044+.23*excite+.264*squint+.038*sin(phase*.646)+.065*stand;
+ o.look=.048*peek+.027*fidget;
+ // Some turn towards their neighbours, others brace against the armrest or
+ // insist on following the plane. These impulses precede the standing wave.
+ float check=0,flinch=0;
+ if(!g.lead&&!g.first){
+  float tim=.61*rnd(g.n+72);
+  check=pulse(145.823+tim,148.81+tim,.716,s)*.68f
+       +pulse(150.08+2.72*tim,154.46+tim,.842,s)*.44f
+       +pulse(169.347+1.29*tim,174.238+tim,.862,s)*.77f
+       +pulse(178.997+tim,182.899+tim,.364,s)*.22f
+       +pulse(189.63+1.86*tim,192.118+tim,.515,s)*.47f;
+  check*=1-e(-3.7,-3.23,b)+e(1.17,1.58,b);
+  check*=g.c==0?(g.r%2?-.48:.33):(g.c>0?-1:1);
+  float grin=e(1.245,1.554,b);
+  o.yaw+=check+.085*sinf(.81*phase);
+  o.gaze+=check+.155*sinf(.654*phase);
+  o.head+=.063*sin(phase)-.095*grin;
+  o.tilt+=-.21*check+.068f*sinf(.731*phase);
+  o.lean+=.056*sinf(.769*phase)+.084*grin;
+  o.smile-=.457f*abs(check);
+  o.unease+=.651f*abs(check);
+  flinch=.11f+.081f*sin(.914*phase)+.217f*abs(check);
+ }
+ o.shrug=search;
+ o.root=v(.026*peek+.022*fidget,.442+(scale*.746-.442)*stand+breath+settle-.048*excite,.027+forward+.081*excite);
+ o.height=scale;
+ // Seat tray brings the folded ladder to the lip. Front man hoists on the word 搬.
+ float reveal=e5(R-.471f,R,s);
+ o.reveal=s>=R-.686f;
+ float turnEnd=g.first?170.122f:g.lockAt()-3.68f;
+ float turn=e(turnEnd-.815f,turnEnd,s);
+ float hoist=g.first?e(171.096,171.892,s):e(-3.32,-2.81,b);
+ float pull=g.first?e(170.924,171.49,s):e(-3.45,-3.11,b);
+ float around=g.first?e5(171.874,173.311,s):e5(-2.8,-1.76,b);
+ float plant=g.first?e(173.338,174.03,s):e(-1.72,-1.19,b);
+ float leanDown=g.first?e(170.09,171.025,s):e(-3.7,-3.43,b);
+ o.extend=g.first?e(174.046,174.85,s):e(-1.18,-.68,b);
+ o.open=g.first?e(175.686,176.6,s):e(-.66,0,b);
+ float approach=turn-around;
+ float reach=leanDown*(1-e(.54,1,o.extend));
+ float bend=leanDown*(1-hoist);
+ float rotate=PI*(turn-around);
+ o.d=rotate;
+ float latch=plant*(1-o.extend);
+ float down=.214*bend+.156*latch;
+ float sway=.032*sinf(g.n+s*23)*approach;
+
+ o.root.z+=.272f*turn-.47f*plant+footMove;
+ o.root.y-=down;
+ o.root.x+=sway;
+ o.head+=.333*bend;
+ o.tilt+=sway;
+ o.lean+=.642*bend+.331*latch;
+
+ V low=v(0,.119,-.864+.678*reveal);
+ low.z+=.097*pull;
+ low.y+=.238*hoist;
+ float pivot=(1.579-.132*reveal)*(1-hoist);
+ V axis=vec(Ry(rotate),Z);
+ V base=o.root+axis*(.519f+.043f*plant);
+ base.y=.352-.352*plant;
+ base.z+=.129*plant;
+ V lower=mix(low,base,hoist);
+ o.prop=T(lower)*Ry(-PI*around)*Rx(pivot);
+ o.take=reach>.001;
+ // Positive X of the actor is the negative X of the ladder. The hands are
+ // constrained to its brass shoulder while the actor turns to face the screen.
+ o.card=Id;
+ o.show=g.lead?e(194.74,195.78,s):0;
+ if(g.lead){
+  float slip=e(197.47,198.08,s);
+  o.head+=.638*pulse(195.15,196.95,.39,s)+.112*e(199.12,199.78,s);
+  o.unease+=.362*o.show;
+  o.card=T(v(.002,.375+.579*o.show-.22*slip+.016*sin(phase),.268+.254*o.show))*Rz(.014-.036*o.show-.128*slip)*Rx(-.38+.28*o.show);
+ }
+ // Stair climb. The two planted feet alternate. Each lifted shoe clears its
+ // own tread before moving forward. Both feet settle on the upper platform.
+ float speed=(g.first||(g.c==-2&&g.r<4))?1.f:1.47f;
+ float d=b*speed,climb=e(-.074,1.603,d);
+
+ float rootFoot=g.first?.369f:.36f;
+ auto footAt=[&](int j,int k)->V{
+  V rest=v((j?1:-1)*.134*scale,0,rootFoot+(j?-.04:.052));
+  if(k==0)return rest;
+  V pos=ladderStep(k);pos.z*=-1;
+  if(k<4)pos.z-=.106;
+  pos+=v(rest.x,0,lower.z);
+  return pos;
+ };
+ for(int j=0;j<2;j++){
+  float sign=j?1:-1;
+  float push=e(-.409f+j*.09f,-.16f+j*.101f,a);
+  float slide=e(153.29+j*.407+g.c*.046,154.45+j*.424+g.c*.046,s);
+  slide*=1-e(165+j*.385,167.5+j*.385,s);
+  V rest=v(sign*.138*scale,.053*(sinf(push*PI)+sinf(slide*PI)),mix(.387f,.586f,push)+.567f*slide);
+  V approachFoot=o.root+vec(Ry(rotate),X*sign*.139f*scale+Z*.031f);
+  approachFoot.y=.083f*max(0.f,sign*sinf(rotate*3))*turn;
+  rest=mix(rest,approachFoot,turn);
+  rest=mix(rest,footAt(j,0),plant);
+  int idx=0;
+  for(int i=1;i<=5;i++){
+   int setter=(i+1)%2;
+   if(setter!=j)continue;
+   float on=i<4?i*.4f:i==4?1.467f:1.754f;
+   float start=i==1?.004f:i==2?.397f:i==3?.794f:i==4?1.122f:1.41f;
+   int next=min(i,4);
+   if(d>start){
+    float u=step(start,on,d);
+    rest=footAt(j,idx);
+    V goal=footAt(j,next);
+    rest.x=mix(rest.x,goal.x,smooth(u));
+    rest.z=mix(rest.z,goal.z,e(.34,1,u));
+    rest.y=mix(rest.y,goal.y,e(0,.74,u))+.086f*sinf(u*PI);
+   }
+   idx=next;
+  }
+  o.foot[j]=rest;
+ }
+ if(d>=0){
+  float weight=e(0,.14,d);
+  float mid=.5*(o.foot[0].y+o.foot[1].y);
+  float zd=.5*(o.foot[0].z+o.foot[1].z);
+  o.root.y=mix(o.root.y,.716f*scale+mid-.062f*(1-climb)+breath+.033f*sinf(d*15.709f)*pulse(.01,1.73,.163,d),weight);
+  o.root.z=mix(o.root.z,zd+.081f*weight*(1-climb),weight);
+  o.root.x+=.059f*sinf((d-.11)*7.85398)*pulse(.012,1.811,.176,d);
+  o.lean+=.175f*(1-climb);
+  o.head+=.105f*(1-climb);
+  o.smile+=.365*e(1.111,1.61,d);
+ }
+ // The plane banks up across the screen, prompting an answering sweep
+ // of faces, with the spectators at the rear catching it a moment later.
+ float cueUp=182.12f+.094f*g.r+.381f*rnd(g.n+32);
+ float arced=e(cueUp,cueUp+1.076f,s)*(1-e(188.95,190.79,s));
+ o.head-=(g.first?.508f:g.lead?.399f:.396f)*arced;
+ o.look+=.243*arced;o.gaze+=.082*arced;
+ o.yaw+=.204f*arced*(.75-e(183.32,184.46,s));
+ for(int j=0;j<2;j++){
+  float sign=j?1:-1;
+  V place=v(sign*(.285+.019*search),mix(.676f,.726f,stand)+.14*search,.297+.347*stand+footMove);
+  if(!g.lead&&!g.first){
+   if((g.n+j)%3==1)place+=v(-sign*.067,flinch,.034*sinf(phase));
+   else if((g.n+j)%3==2)place+=v(sign*.055f,-.131f*stand+.031f*cosf(phase),-.131*stand);
+   else place+=v(-sign*.093f,.044f*cosf(phase),.073f+.059f*check);
+  }
+  V point=v(sign*.333,.026,.119);
+  if(!g.lead&&!g.first&&d>=1.55f){
+   V end=(g.n+j)%3==1?v(-sign*.055f,.028f+flinch,.153f):
+         (g.n+j)%3==2?v(-sign*.022f,-.116f+.037f*sinf(phase),-.028f):
+                       v(-sign*.116f,.048f+.03f*cosf(phase),.153f);
+   point+=end*e(1.55f,1.987f,d);
+  }
+  if(b>-.5&&d<1.824)point+=v(0,.098+.185f*sign*sinf(d*7.85f),.087f-.243*sign*sinf(d*7.85f))*pulse(-.5,1.824,.25,d);
+  V wrist=mix(place,o.root+vec(Ry(rotate),point),turn);
+  V fixed=pt(o.prop,v(-sign*.316,ladderTop(o.open,o.extend)-.086,.007));
+  wrist=mix(wrist,fixed,reach);
+  if(g.lead){
+   V ticketPoint=pt(T(o.root)*o.card,v(sign*.295,.0,.0))-v(0,.698,0);
+   wrist=mix(wrist,ticketPoint,e(194.146,194.74,s));
+   if(!j)wrist+=v(-.036,.254,.046)*e(177.03,178.1,s)*(1-e(193.18,194.4,s));
+  }
+  o.wrist[j]=wrist;
+ }
+ return o;
+}
+}
+namespace Cinema {
+inline void hairAndFace(Guest g,const Motion&o,M head,bool hi){
+ float s=o.s;
+ int wig=g.lead?2:g.first?0:choice(g.n+444,9);
+ int chair=g.n%7;
+ int hairColors[]={0x231c21,0x393036,0xa94d2b,0x613726,0x542a26,0xcc8450,0x787276,0x161f2e,0x8f4527};
+ Mat hair(hairColors[wig],.49,.018,HAIR),hat=cloth(g.lead?0x0da38c:0x435573);
+ int skinColor[]={0xffbd85,0xf7a263,0xfed2ab,0x9d5132,0xec874f,0xd78652,0xe5a177};
+ Mat skin=Mat(g.lead?0xf7ad75:g.first?0xffc290:skinColor[chair],.54,.021,SKIN);
+ bool full=g.lead||g.first;
+ if(full){
+  Pose p;p.time=s+g.n*.58f;p.friendship=g.lead;p.age=0;
+  p.smile=clamp(o.smile,-1,.61);p.uneasy=o.unease;
+  p.open=lid(s,g.lead?.76:1.76);
+  p.gaze=o.gaze;p.eyeY=-o.head*.69;
+  p.roll=o.tilt;p.nod=o.head;
+  face(head,p);
+ }else{
+  int mesh=hi?smallHeadID:rollID;
+  float op=lid(s,g.n*.22);
+  ell(head,O,v(.385,.35,.349),skin,mesh);
+  ell(head,v(0,.071,-.091),v(.406,.341,.321),hair,smallHeadID);
+  for(int j:{-1,1}){
+   ell(head,v(j*.38,-.059,.012),v(.064,.081,.059),skin,rollID);
+   ell(head,v(j*.324,.084,.079),v(.074,.145,.136),hair,smallHeadID);
+   if(wig==1||wig==6||wig==8)ell(head,v(j*.302,-.076,-.153),v(.155,.246,.183),hair,mesh);
+   float ox=.146*j+o.gaze*.023;
+   M eye=head*T(ox,-.048,.321)*Ry(.28*j)*Rx(.129);
+   ell(eye,O,v(.041,.062*op+.005,.019),ebony,tinyID);
+   if(op>.21)ball(eye,v(-.009,.023*op,.018),.011,floss,tinyID);
+   ell(head*T(j*.215,-.12,.278)*Ry(.54*j),O,v(.058,.027,.017),Mat(0xf07150,.55,.04,SKIN),tinyID);
+   ell(head*T(.157*j,.078,.316)*Ry(.291*j)*Rz(j*(.116-.32*o.unease)),O,v(.055,.013,.014),hair,tinyID);
+  }
+  if(hi){
+   M lip=head*T(0,-.148,.322)*Rx(.36);
+   pipe3(lip,v(-.046,.014*o.smile,0),v(.004,-.008-.058*o.smile,.004),v(.046,.014*o.smile,0),.009,ebony,4);
+  }else ell(head,v(0,-.157,.32),v(.039,.009,.009),ebony,tinyID);
+  if(wig==3||wig==8){ell(head,T(0,.153,.238).columns[3].xyz,v(.271,.083,.093),hair,smallHeadID);}
+  else if(wig==4||wig==5){
+   for(int k=-2;k<=2;k++)ell(head*Ry(.47*k)*T(0,.225,.246),O,v(.148,.126,.127),hair*(1+.056*k),mesh);
+   ell(head,v(0,.379,.119),v(.143,.086,.11),hair,mesh);
+  }else{
+   ell(head*T(-.099,.235,.201)*Rz(.426),O,v(.263,.127,.136),hair,mesh);
+   ell(head*T(.216,.217,.161)*Rz(-.51),O,v(.148,.114,.106),hair,mesh);
+   if(wig==0||wig==1||wig==7)ell(head*T(.038,.388,.092)*Rz(.525+.041*sin(o.s*6)),O,v(.102,.077,.086),hair,mesh);
+  }
+ }
+ if(g.lead){
+  // One mint beret and two red tails give the holdout a readable outline,
+  // even when we cut away from the close-up to a sea of faces.
+  M top=head*T(.026,.339,-.035)*Rz(-.113)*Rx(.095);
+  ell(top,O,v(.462,.159,.391),hat,hi?clothID:smallHeadID);
+  ell(top,v(.025,.073,-.029),v(.413,.12,.344),hat*.965,hi?clothID:smallHeadID);
+  cyl(top,v(0,.196,0),.034,.043,night,rodID);
+
+  M button=top*T(.221,.072,.355)*Ry(.491)*Rx(PI*.5);
+  cyl(button,O,.066,.022,foil,rodID);cyl(button,Y*.012,.05,.012,port,rodID);
+  for(int i=0;i<5;i++)ell(button*Ry(i*tau/5),v(0,.023,.021),v(.012,.007,.019),cream,tinyID);
+  ball(button,Y*.026,.013,brass,tinyID);
+  for(float j:{-1.f,1.f}){
+   M pony=head*T(j*.306,-.107,-.156)*Rz(j*.41-.087*o.tilt+.069*sin(4.76*s+j));
+   ell(pony,O,v(.143,.152,.119),hair,smallHeadID);
+   ring(pony,-Y*.077,.109,.015,hat,ringID);
+   for(int k:{1,2})ell(pony,v(-j*.029*k,-.105*k,.026),v(.111,.118,.103),hair*(1-.055*k),smallHeadID);
+   M eye=head*T(j*.155,-.055,.349)*Ry(j*.19)*Rx(.087);
+   ring(eye*Rx(PI*.5),O,.112,.009,bright,ringID);
+   strip(eye,X*(j*.109),v(j*.203,.034,-.22),.006,gilt);
+  }
+  pipe3(head,v(-.042,-.049,.355),v(0,-.02,.38),v(.043,-.049,.354),.009,gilt,8);
+ }else if(g.first){
+  // A burnt-orange pompom and striped scarf belong to the first mover.
+  M top=head*T(-.016,.3,-.044)*Rx(-.253);
+  Mat cap=Mat(0xe45f24,.76,.02,KNIT);
+  ell(top,O,v(.412,.241,.36),cap,clothID);
+  ell(top*T(.014,-.072,0),O,v(.442,.083,.403),cap*.83,clothID);
+  // Ribbed band follows the actual cap ellipse.
+  ell(top*T(.014,-.075,0),O,v(.449,.016,.412),cap*1.14,clothID);
+  M bob=top*T(-.037+.014*sin(7*s),.263,-.015);
+  ball(bob,O,.093,cream,smallID);
+  for(int i=0;i<9;i++)ball(bob*Ry(tau*i/9),v(0,.024*sin(i*5),.071),.041,cream,tinyID);
+ }else if(wig==3||wig==8){
+  Mat cap=cloth(wig==8?0xc8b259:0x567b97);
+  ell(head,v(0,.278,-.018),v(.431,.193,.382),cap,smallHeadID);
+  ell(head,v(.004,.203,.264),v(.359,.043,.184),cap,rollID);
+  ball(head,v(0,.461,-.046),.043,cap,rollID);
+ }else if(wig==6){
+  for(int j:{-1,1})ring(head*T(j*.144,-.052,.342)*Ry(.26*j)*Rx(PI*.5),O,.108,.014,ebon,wireID);
+  strip(head,v(-.05,-.033,.369),v(.05,-.033,.369),.013,ebon);
+ }
+}
+inline void guest(Guest g,const Motion& o,bool hi){
+ float s=o.s;bool full=g.lead||g.first;
+ M m=T(g.at);
+ int clrs[]={0x3f86a9,0x71558d,0xc77e46,0x6c8876,0xcca457,0x418784,0xc15c54,0x40619e,0x803d56,0xa87361,0x23577e,0x708682};
+ int dark[]={0x19243c,0x60284b,0x1a565d,0x654529,0x243648,0x35394a};
+ int skinColor[]={0xffbd85,0xf7a263,0xfed2ab,0x9d5132,0xec874f,0xd78652,0xe5a177};
+ Mat skin=Mat(g.lead?0xf7ad75:g.first?0xffc290:skinColor[g.n%7],.56,.008,SKIN);
+ Mat suit=cloth(g.lead?0x16a691:g.first?0x2d516e:clrs[choice(g.n+8,12)]);
+ Mat pants=cloth(g.lead?0x164545:g.first?0x4d3436:dark[choice(g.n+15,6)]);
+ Mat cuff=cloth(g.first?0xf89334:g.lead?0xffba50:0xe8cc96);
+ Mat sole=Mat(0xffe1b6,.58,.035,LEATHER);
+ int blob=hi?smallHeadID:rollID;
+ int glove=hi?smallID:tinyID;
+ int jointShape=hi?limbID:rollID;
+ const float h=o.height;
+ M base=T(o.root)*Ry(o.d)*S(h);
+ M body=base*Rz(o.tilt*.823)*Rx(o.lean);
+ ell(m*body,v(0,.021,.002),v(.228,.126,.178),pants,blob);
+ ell(m*body,v(0,.207,.002),v(.261,.241,.19),suit,hi?bodiceID:rollID);
+ ell(m*body,v(0,.056,.002),v(.253,.043,.186),suit*.751,blob);
+ ell(m*body,v(0,.424,-.031),v(.282,.101,.194),cuff,blob);
+ if(g.first||g.lead){
+  for(int i=-1;i<=1;i++)ell(m*body,v(0,.418+.039*i,-.006),v(.296,.044,.215),i==0?cream:cuff,blob);
+  M scarf=m*body*T(.087,.376,.189)*Rz(.114+.031*sin(6*s))*Rx(-.161);
+  block(scarf,v(.004,-.092,0),v(.112,.26,.057),cuff,.026);
+  for(int j:{1,2})block(scarf,v(.004,-.107-.042*j,.01),v(.113,.018,.044),cream,.006);
+ }
+ if(hi||full){
+  strip(m*body,v(0,.068,.169),v(0,.339,.181),.008,pants);
+  for(int j=0;j<3;j++)ball(m*body,v(-.013,.136+.079*j,.188),.014,gilt,tinyID);
+ }
+ for(int j=0;j<2;j++){
+  float sign=j?1:-1;
+  V hip=pt(base,v(sign*.128,.006,.005));
+  V solePoint=o.foot[j],ankle=solePoint+Y*(.132*h);
+  V bend=vec(Ry(o.d),v(.08*sign,-.13,1));
+  float leg=max(.305f*h,.507f*length(hip-ankle));
+  V knee=joint(hip,ankle,bend,leg*1.029f,leg);
+  // Keep the shank behind the next rung when weight transfers to the other boot.
+  if(o.lock>0&&o.lock<1.82f){
+   float lift=e(.09,.297,solePoint.y)*(1-e(.935,1.16,solePoint.y));
+   knee.z=mix(knee.z,min(knee.z,ankle.z+.021f),lift);
+  }
+  softly(m,hip,knee,.112*h,.113*h,pants,jointShape,.168*h);
+  softly(m,knee,ankle,.103*h,.1*h,pants,jointShape,.145*h);
+  ball(m,knee,.105*h,pants,glove);
+  M shoe=m*T(ankle)*Ry(o.d+.09*sign)*S(h);
+  ell(shoe,v(0,-.016,.029),v(.122,.095,.153),pants*.69,hi?loaferID:rollID);
+  ell(shoe,v(0,-.101,.034),v(.128,.031,.161),sole,hi?loaferID:rollID);
+  if(hi){
+   ell(shoe,v(0,-.043,.14),v(.123,.062,.06),cuff,jointShape);
+   for(int n=0;n<2;n++)strip(shoe,v(-.058,.047,.066+.033*n),v(.058,.047,.066+.033*n),.009,sole);
+  }
+  V shoulder=pt(body,v(sign*.213,.34,0));
+  V wrist=o.wrist[j];
+  V pole=vec(Ry(o.d),v(.764*sign,-.687,-.363));
+  float arm=max(.211f*h,.523f*length(shoulder-wrist));
+  V elbow=joint(shoulder,wrist,pole,arm*1.06f,arm);
+  softly(m,shoulder,elbow,.111*h,.115*h,suit,jointShape,.159*h);
+  ball(m,elbow,.107*h,suit,glove);
+  softly(m,elbow,wrist,.101*h,.102*h,suit,jointShape,.044*h);
+  M sleeve=m*pointY(wrist,elbow);
+  if(hi||full)cyl(sleeve,Y*(.038f-.5f*length(elbow-wrist)),.103*h,.051*h,cuff,rodID);
+  M palm=m*T(wrist)*Ry(o.d)*S(h);
+  ell(palm,O,v(.081,.081,.075),skin,glove);
+  if(hi||full){
+   ell(palm,v(-sign*.044,.04,.054),v(.042,.053,.04),skin,smallID);
+   if(o.take||o.show>.04)for(int u=-1;u<=1;u++)ell(palm,v(-sign*.037,.033*u,.053),v(.049,.022,.034),skin,smallID);
+  }
+ }
+ M skull=m*body*T(.024*o.look,.837,.005)*Ry(o.yaw)*Rx(.82*o.head-.414*o.lean)*Rz(.56*o.tilt)*S(1.045f);
+ if(g.first)witness("CINEMA_FIRST",skull,.856f);
+ if(g.lead)witness("CINEMA_LEAD",skull,.873f);
+ hairAndFace(g,o,skull,hi);
+ if(g.lead&&s>194.02){
+  M ticket=m*T(o.root-Y*.698f)*o.card;
+  witness("CINEMA_TICKET",ticket,.546f);
+  scoreTicket(ticket,.546f);
+ }
+}
+inline void gear(Guest g,const Motion& o,bool hi){
+ M m=T(g.at);
+ // A fixed recess and a face sliding down its runners. The tray stays above
+ // the floor throughout its travel, even before the audience can see it.
+ if(o.s>=152.34&&o.s<171.35){
+  const float R=g.revealAt(),p=e(R-.679,R-.423,o.s);
+  M cabinet=m*T(0,0,-.485);
+  block(cabinet,v(0,.145,-.413),v(.809,.288,.02),ebon,.008);
+  for(int side:{-1,1})block(cabinet,v(.405*side,.129,0),v(.018,.257,.831),shell,.008);
+  block(cabinet,v(0,.246,0),v(.818,.031,.831),ebon,.008);
+  M shutter=cabinet*T(0,.116-.249*p,.417);
+  block(shutter,O,v(.799,.225,.041),rus,.012);
+  for(int side:{-1,1})block(shutter,Y*(.076*side),v(.746,.007,.051),oldBrass);
+  block(shutter,v(0,0,.026),v(.161,.031,.026),gilt,.01);
+ }
+ if(!o.reveal)return;
+ if((g.lead&&o.s<168.7)||(g.first&&o.s>=168.7)){
+  witness("CINEMA_LADDER",m*o.prop*T(0,ladderTop(o.open,o.extend)*.5f,0),.718f);
+  witness("CINEMA_LADDER_TOP",m*o.prop*T(0,ladderTop(o.open,o.extend),0),.718f);
+ }
+ bool folded=g.lead||o.lock<-3.17f;
+ if(g.first)folded=o.s<171.35;
+ ladder(m*o.prop,o.open,o.extend,hi||g.first||g.lead,!folded);
+ if(folded){
+  float shine=e(g.revealAt()+.086,g.revealAt()+.45,o.s);
+  M mark=m*o.prop*T(0,ladderTop(0,0)-.091,-.069)*Rx(-PI);
+  if((g.lead&&o.s<168.7)||(g.first&&o.s>=168.7))witness("CINEMA_AI",mark,.263f);
+  block(mark,O,v(.263,.127,.019),Mat(0x123447,.31,.41,ENAMEL,.16),.009);
+  twinRule(mark*T(0,0,.012),.247,.112,.005,gilt);
+  label(mark,L::AI,v(0,0,.022),.128,lamp(0x84f5ff,.097+3.65*shine));
+ }
+ if(o.s>=155.89&&o.s<171.35){
+  // A brass carriage slides out from under the chair. Its blue enamel
+  // inscription catches the light only once the slide reaches the stop.
+  V low=pt(o.prop);
+  M ledge=m*T(0,low.y-.083,low.z+.313);
+  block(ledge,v(0,-.019,0),v(.79,.041,.714),ebon,.018);
+  for(int side:{1,-1})block(ledge,v(.394*side,.019,0),v(.023,.093,.717),gilt,.008);
+ }
+}
+}

@@ -1,0 +1,36 @@
+from director.stage import *
+from shots.handoff.scene import render
+from subs.overlay import apply,at_frame
+from pathlib import Path
+import time,hashlib
+cv2.setNumThreads(1)
+out=Path("reviews/handoff");k=Kit(); p=Plates(k)
+events=json.loads(Path('shots/handoff/events.json').read_text())
+ab={f for ev in events for f in (ev['f'],ev['end']-1)}
+ab |= {7356,7357,7427,7428,7432,7439,7440,7536,7537,7898,7899,7900,8104,8105,8224,8225,8230,8270,8447,8448,8823,8824,8888,8944,8945,8957,9215,9216,9387,9388,9733,9734,10092,10100,10104,10110,10117,10121,10124,10129,10135,10142,10166,10177,10190,10275,10276,10402,10403,10563,10564,10815,10816,10959,10960}
+ab|={f for q in TL['cues'] if 123<=q['id']<=187 for f in [int((q['start']+q['end'])/2)]}
+ab |= set(range(7357,10960,13))
+def sample(f):
+ if f<7357:
+  from shots.obstacles.scene import render as prev
+  frame=prev(k,f,p(f))
+ elif f>=10960:
+  from shots.build.scene import render as nex
+  frame=nex(k,f,p(f))
+ else:
+  frame=render(k,f,p(f) if f<7440 or 8105<=f<8225 or 10403<=f<10564 else None)
+ return apply(lower(frame,.8),f)
+def sheet(ff,j,width=304,n=4):
+ h=round(width*.75);im=Image.new('RGB',(n*width,(h+18)*math.ceil(len(ff)/n)))
+ d=ImageDraw.Draw(im)
+ for i,f in enumerate(ff):
+  im0=sample(f); x=i%n*width;y=i//n*(h+18)
+  im.paste(im0.resize((width,h),Image.Resampling.LANCZOS),(x,y))
+  d.text((x+5,y+h+1),str(f),fill='white')
+ im.save(out/f'{j}.jpg',quality=91)
+ print(j,ff[0],ff[-1],flush=True)
+if __name__=='__main__':
+ ab=sorted(ab)
+ print(len(ab),hashlib.sha256(Path('shots/handoff/scene.py').read_bytes()).hexdigest())
+ for j in range(0,len(ab),24):sheet(ab[j:j+24],j//24)
+ p.close()

@@ -1,0 +1,39 @@
+from director.stage import *
+from subs.overlay import apply
+from shots.obstacles.scene import render
+from pathlib import Path
+import subprocess as sp
+cv2.setNumThreads(1)
+dest=ROOT/'reviews'/'obstacles'
+proc=sp.Popen(['ffmpeg','-nostdin','-threads','2','-v','error','-i','stage/native/obstacles.mkv','-filter_threads','1','-f','rawvideo','-pix_fmt','rgb24','-'],stdout=sp.PIPE)
+ref={};actual={};f=3966;k=Kit();p=Plates(k)
+spans=[(3980,4110),(4689,4781),(5222,5287),(5287,5409),(5409,5502),(6235,6337),(6675,6758),(7029,7181)]
+fs=[3989,4106,4186,4239,4340,4476,4494,4512,4566,4712,4786,4889,5001,5106,5198,5286,5287,5373,5408,5409,5570,5642,5713,5749,5766,5785,5804,5839,5909,5910,5946,6000,6105,6180,6264,6420,6530,6603,6626,6657,6701,6815,6861,6926,6998,7056,7213,7249,7280,7303,7356]
+cols=4;w=420;h=315
+def face(im):
+ gray=cv2.cvtColor(im[70:460,310:715,:],cv2.COLOR_RGB2GRAY)
+ gray=cv2.resize(gray,(180,176),interpolation=cv2.INTER_AREA)
+ return gray.astype('float32')-cv2.GaussianBlur(gray,(9,9),2.5).astype('float32')
+while True:
+ buf=proc.stdout.read(960*720*3)
+ if not buf:break
+ arr=np.frombuffer(buf,dtype=np.uint8).reshape(720,960,3)
+ if any(start<=f<end for start,end in spans):
+  actual[f]=face(arr);ref[f]=face(np.asarray(render(k,f,p(f))))
+ if f in fs:
+  ix=fs.index(f)%12
+  if ix==0:
+   sheet=Image.new('RGB',(w*4,(h+24)*3));d=ImageDraw.Draw(sheet)
+  frame=apply(lower(Image.fromarray(arr),.8),f)
+  x=(ix%4)*w;y=(ix//4)*(h+24)
+  sheet.paste(frame.resize((w,h),Image.Resampling.LANCZOS),(x,y));d.text((x+5,y+h+2),str(f),font_size=16,fill='white')
+  if ix==11 or f==7356:sheet.save(dest/f'native-{fs.index(f)//12}.jpg',quality=94)
+ f+=1
+print('Decoded',len(actual),'real frames, return',proc.wait());p.close()
+for start,end in spans:
+ shifts=[]; errs=[]; all_lags=[]; miss=[]
+ for f in range(start+3,end-3):
+  candidates=[float(np.mean(abs(actual[f]-ref[f+l]))) for l in range(-3,4)];all_lags.append(candidates)
+  shift=int(np.argmin(candidates))-3;shifts.append(shift)
+  if shift!=0: miss.append(f)
+ print(start,end,'lag avg MAE for each ±3 frame',np.round(np.mean(all_lags,axis=0),2),'mode',np.argmax(np.bincount(np.array(shifts)+3))-3, 'correct',shifts.count(0),len(shifts), 'wrong',miss[:10])

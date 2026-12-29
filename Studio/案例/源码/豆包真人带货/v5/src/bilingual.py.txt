@@ -1,0 +1,31 @@
+"""Author only two cues on source time, then ripple all captions exactly 768 frames."""
+from cc4k import *
+from fractions import Fraction
+from copy import deepcopy
+def conform():
+ src=load('../v4/edit/cues.json')
+ cues=deepcopy(src)
+ cues[19].update(zh='首先，打开豆包工作电脑版',en='First, open the Doubao Work desktop app',end=3021)
+ cues[20].update(zh='点击左侧的 AI 创作',en='and click AI Creation on the left.',start=3021,end=3102)
+ layout=load('../v4/edit/layout.json')
+ layout['narration_ranges']=[[a,b if b!=3090 else 3102] for a,b in layout['narration_ranges']]
+ layout['blank_ranges']=[[a if a!=3090 else 3102,b] for a,b in layout['blank_ranges']]
+ save('edit/cues.json',cues);save('edit/layout.json',layout)
+ build()
+ old=load('../v4/'+str(catalog))['states'];new=load(catalog)['states']
+ assert [r for r in old if r.get('id') and r['id'] not in [20,21]]==[r for r in new if r.get('id') and r['id'] not in [20,21]]
+ out=[dict(c,start=c['start']-768,end=c['end']-768) for c in cues[2:]]
+ meta=dict(layout,total_frames=13392)
+ for k in ('narration_ranges','blank_ranges','ink_ranges'):
+  meta[k]=[[max(480 if k!='blank_ranges' else 0,a-768),b-768] for a,b in layout[k] if b>768]
+ assert meta['blank_ranges'][0]==[0,480] and out[0]['start']==480
+ d=Path('delivery/字幕');d.mkdir(exist_ok=True,parents=True)
+ save('edit/V5-成片字幕.json',out)
+ save('edit/V5-成片时轴.json',meta)
+ checked,ink=ra.read_input(Path('edit/V5-成片字幕.json'),meta,13392)
+ assert checked==out
+ for lg,name in [('both','中英'),('zh','中文'),('en','英文')]:
+  ra.write_srt(d/('豆包工作-v5-'+name+'.srt'),out,lg,Fraction(48))
+ Path('edit/字幕源.tsv').write_text(''.join("%.6f %s|%s\n"%(c['start']/48,c['zh'],c['en'])for c in out))
+ print(len(out),out[17:19],out[-1])
+if __name__=='__main__':conform()

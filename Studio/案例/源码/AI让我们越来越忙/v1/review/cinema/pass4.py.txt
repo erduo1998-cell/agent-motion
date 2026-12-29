@@ -1,0 +1,54 @@
+from pathlib import Path
+p=Path('src/cinema_people.h');x=p.read_text()
+x=x.replace('float reveal=e(R-.466f,R,s);','float reveal=e5(R-.471f,R,s);')
+x=x.replace('o.reveal=s>=R-.47f;','o.reveal=s>=R-.686f;')
+x=x.replace('V low=v(0,-.16+.274*reveal,-.285+.099*reveal);','V low=v(0,.119,-.864+.678*reveal);')
+x=x.replace('float pivot=1.447*(1-hoist);','float pivot=(1.579-.132*reveal)*(1-hoist);')
+x=x.replace('  V pos=ladderStep(k);pos.z*=-1;','  V pos=ladderStep(k);pos.z*=-1;\n  if(k<4)pos.z-=.106;')
+x=x.replace('  V knee=joint(hip,ankle,bend,leg*1.029f,leg);','''  V knee=joint(hip,ankle,bend,leg*1.029f,leg);
+  // Keep the shank behind the next rung when weight transfers to the other boot.
+  if(o.lock>0&&o.lock<1.82f){
+   float lift=e(.09,.297,solePoint.y)*(1-e(.935,1.16,solePoint.y));
+   knee.z=mix(knee.z,min(knee.z,ankle.z+.021f),lift);
+  }''')
+x=x.replace(' if(!o.reveal)return;\n M m=T(g.at);',''' M m=T(g.at);
+ // A fixed recess and a face sliding down its runners. The tray stays above
+ // the floor throughout its travel, even before the audience can see it.
+ if(o.s>=155.24&&o.s<168.71){
+  const float R=g.revealAt(),p=e(R-.679,R-.423,o.s);
+  M cabinet=m*T(0,0,-.485);
+  block(cabinet,v(0,.145,-.413),v(.809,.288,.02),ebon,.008);
+  for(int side:{-1,1})block(cabinet,v(.405*side,.129,0),v(.018,.257,.831),shell,.008);
+  block(cabinet,v(0,.246,0),v(.818,.031,.831),ebon,.008);
+  M shutter=cabinet*T(0,.116-.249*p,.417);
+  block(shutter,O,v(.799,.225,.041),rus,.012);
+  for(int side:{-1,1})block(shutter,Y*(.076*side),v(.746,.007,.051),oldBrass);
+  block(shutter,v(0,0,.026),v(.161,.031,.026),gilt,.01);
+ }
+ if(!o.reveal)return;''')
+x=x.replace('M ledge=m*T(0,low.y-.083,low.z+.313);','M ledge=m*T(0,low.y-.083,low.z+.313);')
+p.write_text(x)
+p=Path('src/cinema_ladder.h');x=p.read_text().replace('float depth=mix(.081f,.166f,p);','float depth=mix(.081f,.131f,p);')
+p.write_text(x)
+p=Path('src/cinema.h');x=p.read_text()
+x=x.replace('if(s<171.54)','if(s<171.355)')
+x=x.replace('171.52,v(1.563,1.123,1.775)','171.345,v(1.077,.823,1.635)')
+x=x.replace('171.49,v(.036,1.043,.678)','171.354,v(-.036,.718,.531)')
+x=x.replace('camera(eye,goal,47,.012,0,.034f*cosf','camera(eye,goal,47+8*(1-e(171.37,172.24,s)),.012,0,.034f*cosf')
+x=x.replace('176.599,v(-.811,.255,1.287)},{177.224,v(-.741,.739,1.448)},{177.79,v(-.725,1.562,2.647)', '176.599,v(-.731,.227,.216)},{177.224,v(-.786,.606,.355)},{177.79,v(-.825,1.535,2.605)')
+x=x.replace('176.592,v(.02,.293,.678)},{177.244,v(-.023,.61,.778)','176.592,v(.02,.265,.627)},{177.244,v(-.023,.515,.673)')
+x=x.replace('camera(eye,goal,42+19*e(177.13,177.92,s),.011','camera(eye,goal,49+12*e(177.13,177.92,s),.006')
+x=x.replace('V eye=v(-3.587,1.889+1.447*q,2.502-8.843*q);','V eye=v(-3.875,1.884+.991*q,4.857-10.017*q);')
+x=x.replace('camera(eye,eye+v(1.694,.113,-1.255),69,.009,0,-.04+.045*q);','camera(eye,eye+v(1.694,.211,-1.553),69,.009,0,-.04+.045*q);')
+x=x.replace('183.949,v(.147,8.012,3.747)},{184.7,v(.035,8.035,3.847)','183.949,v(.112,8.116,4.437)},{184.7,v(.021,8.191,4.761)')
+x=x.replace('184.24,v(.001,1.693,-3.602)},{184.79,v(0,1.691,-3.553)','184.24,v(.001,1.759,-3.542)},{184.79,v(0,1.778,-3.523)')
+x=x.replace('camera(eye,goal,61+6*e(182.203,183.49,s),.005,0,-.051-.045*sinf((s-180.27)*2.117)+.049*e(182.3,183.99,s));','camera(eye,goal,61+6*e(182.203,183.49,s),.005-.0029*e(182.43,183.561,s),0,(-.051-.045*sinf((s-180.27)*2.117))*(1-e(182.3,184.06,s)));')
+x=x.replace('if(shot==5||shot==8&&s>=169.69||shot==13||shot==14||shot==15){', 'if(shot==5||(shot==8&&s>=169.69)||shot==13||shot==14||shot==15){')
+x=x.replace(' C.day=shot==1?', ''' if(shot==15){
+  V focus=C.eye+v(1.51,.395,-1.588);
+  key(focus+v(-2.14,2.242,-1.356),focus,0xffac5d,4.38,26,4.621,2.471);
+  C.bulb(0,focus+v(.61,.41,1.07),0xffcf92,1.78,2.083);
+  C.bulb(1,focus+v(-.917,.773,.914),0x96d5ff,1.045,2.238);
+ }
+ C.day=shot==1?''')
+p.write_text(x)

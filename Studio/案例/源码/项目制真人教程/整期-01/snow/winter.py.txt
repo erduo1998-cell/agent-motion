@@ -1,0 +1,241 @@
+"""Plate 01, a snow path to a timber retreat beneath an overhanging fir."""
+from paint import *
+from trees import curve,tree,wooded_slope
+from cottages import house
+from village import home
+from alpine import sky,ridge
+from finish import winter_grade
+from lacquer import Studio,rounded,path,move
+from scene import export
+
+def sky01():
+    base=np.array(sky(4931,1550,False),F)
+    rng=np.random.default_rng(9821)
+    x=(np.arange(W,dtype=F)/W)[None,:]
+    y=(np.arange(H,dtype=F)/H)[:,None]
+    base*=a((.48,.81,.96))
+    base+=a('020c14')*smooth(1-y)[:,:,None]
+    # A faint sea-green curtain low on the horizon.
+    xx=fbm(W,1,270,rng,8,.59)[0,:][None,:]
+    droop=.27+.084*np.sin(6.9*x+.7)+.022*xx
+    slope=fbm(W,H,29,rng,6,.56,600)*.12
+    curtain=np.exp(-((y-droop)/.094)**2)*smooth((.86-x)/.43)*(.74+.19*xx+slope)
+    base+=curtain[:,:,None]*a('17463e')
+    base+=np.exp(-((y-.49)/.17)**2)[:,:,None]*a('030916')
+    # A low, snow-covered saddle is visible through the trees.
+    peaks=[(0,.397,.28,.67,1),(.158,.384,.31,.76,.88),(.223,.399,.30,.65,1),(.38,.472,.40,.60,1),(.483,.471,.30,.66,1),(.535,.425,.32,.82,.94),(.60,.474,.33,.76,.96),(.661,.483,.43,.93,.98),(.81,.535,.34,.68,.92),(.95,.482,.34,.77,1),(.993,.41,.3,.65,1)]
+    distant=ridge(peaks,seed=12366,depth=910,base=1270,grit=.66,air=.21,storm=1,haze=.17)
+    p=np.array(distant,F)
+    p[:,:,:3]*=a((.59,.83,.94))
+    return over(img(base),img(p))
+
+def garden():
+    r=random.Random(953)
+    rng=np.random.default_rng(7383)
+    base=sky01()
+    hill=wooded_slope([(0,688),(550,784),(920,910),(1224,948),(1535,941),(2188,952),(2498,886),(2880,801)],572,'38527a','8fa5ce',12,38,59,85,'6c89ac',1,.44)
+    base=over(base,hill)
+    y0=891
+    h=H-y0
+    x=np.arange(W,dtype=F)[None,:]
+    y=np.arange(y0,H,dtype=F)[:,None]
+    phi=fbm(W,h,590,rng,7,.46,102)
+    micro=fbm(W,h,100,rng,6,.63,16)
+    top=curve([(0,1134),(345,1067),(816,1096),(1191,1083),(1680,1102),(2143,1096),(2451,1040),(2880,1049)])+phi[0]*10
+    field=mix(a('2a4074'),a('91add5'),clamp(.7+.15*phi-.27*smooth((y-1350)/180)+.023*micro)[:,:,None])
+    field+=rng.normal(0,2.6,(h,W,1)).astype(F)
+    field*=1-.41*smooth((np.abs(x-1290)-456)/810)[:,:,None]
+    def point(x,y,rx,ry,c,v): softlight(field,x,y-y0,rx,ry,c,v)
+    for xx,yy,wd in [(329,1205,170),(1309,1198,630),(2188,1291,298),(2643,1187,297)]:point(xx,yy,wd,74,'18223c',-.39)
+    for xx,yy,wd in [(1231,1217,263),(1017,1182,353),(1395,1306,246),(457,1120,190)]:
+        point(xx,yy,wd,wd*.26,'ff8d2d',.163 if xx>700 else .075)
+    # A lightly trampled path with alternating footprints.
+    xx=curve([(1157,1247),(1209,1280),(1265,1315),(1300,1457),(1376,1625),(1437,1705),(1493,1641),(1558,1614),(1620,1803)],np.arange(y0,H))
+    vv=clamp((y-1210)/410)
+    half=49+vv**1.12*256
+    distance=np.abs(x-xx[:,None]+micro*6+phi*8)
+    walk=smooth((half-distance)/(half*.48))*smooth((y-1160)/54)
+    field*=1-walk[:,:,None]*.165
+    field+=walk[:,:,None]*micro[:,:,None]*a('06060a')
+    field+=np.exp(-((distance-half)/(half*.19))**2)[:,:,None]*a('10111f')
+    for i in range(24):
+        y1=1215+(i/24)**1.4*420
+        x1=xx[int(y1-y0)]+(-1 if i%2 else 1)*(13+(y1-1215)*.061)
+        rad=6+(y1-1215)*.037
+        point(x1,y1,rad,rad*.51,'222c43',-.79)
+        point(x1,y1+rad*.43,rad*.95,rad*.19,'a2bfce',.21)
+    ground=Image.new('RGBA',(W,H))
+    ground.paste(img(np.dstack((field,255*smooth((y-top+44)/80)))),(0,y0))
+    base=over(base,ground)
+    layer=Image.new('RGBA',(W,H))
+    for j in range(5):
+        for k in range(int(220/(j+1))):
+            xx=r.uniform(-50,W+70)
+            yy=top[int(np.clip(xx,0,W-1))]+r.uniform(-80,55)+j*16
+            ht=(126+44*j)*r.uniform(.53,1.36)
+            if xx>.56*W:ht=min(ht,yy-.447*H)
+            if j>2 and 400<xx<1940:continue
+            tree(layer,xx,yy,ht,r,[54,43,35,29,21][j],'7291b6',83)
+    mid=over(base,layer)
+    ar=np.array(mid,F)
+    for x0,y1 in [(1650,982),(2110,920),(389,958)]:
+        softlight(ar,x0,y1,529,142,'a6c6db',.16)
+    for j in range(58):
+        xx=r.uniform(1601,2497); yy=r.gauss(1002,12)
+        rad=r.uniform(1,3)
+        softlight(ar,xx,yy,rad,rad*.83,'ffc98a',.73)
+        softlight(ar,xx,yy,9,6,'ff9325',.27)
+    bgl=Image.new('RGBA',(W,H))
+    for xx,yy,ht in [(471,1265,910),(178,1266,864),(653,1186,602),(356,1193,713),(1795,1154,430),(1646,1157,359),(2295,1094,341),(2091,1067,288),(2626,1177,378)]:
+        tree(bgl,xx,yy,ht,r,10,'678ab2',79)
+    panel=Image.new('RGBA',(W,H))
+    home(panel,1110,1248,1005,3,0)
+    part=np.array(panel,F)
+    part[:,:,:3]*=.85
+    bgl.alpha_composite(img(part))
+    im=over(img(ar),bgl)
+    # Hearth haze and smoke taper from the chimney up into the aurora.
+    ar=np.array(im,F)
+    smoke=fbm(520,665,102,rng,6,.58,64)
+    sy,sx=np.mgrid[0:665,0:520].astype(F)
+    v=smooth((500-sy)/405)
+    plume=clamp((smoke*.20+.36))*np.exp(-((sx-(442-347*v+smoke*29))/(14+105*v))**2)*smooth((sy-65)/369)*smooth((486-sy)/70)
+    ar[0:665,503:1023,:]+=plume[:,:,None]*a('9689a8')
+    for xx,yy,rx,ry,brightness in [(1170,886,431,346,.055),(1316,1067,169,110,.09),(913,1055,258,138,.069),(1371,1266,338,126,.105)]:
+        softlight(ar,xx,yy,rx,ry,'ff8429',brightness)
+    im=img(ar)
+    near=Image.new('RGBA',(W,H))
+    for xx,yy,ht in [(2360,1331,467),(2432,1306,545),(2803,1324,793),(192,1591,1173),(353,1433,820),(537,1321,488),(624,1392,421),(1588,1320,303),(1668,1306,244),(388,1686,525),(-35,1810,1408),(2712,1608,630),(2904,1715,1105)]:
+        tree(near,xx,yy,ht,r,3,'6586b2',73)
+    im=over(im,near)
+    ar=np.array(im,F)
+    # Contact shadows are warm where the hearth melts the frost.
+    for xx,yy,rx,ry,force in [(335,1417,238,71,.8),(185,1591,164,51,.8),(628,1335,171,31,.68),(1603,1315,131,30,.68),(2418,1310,161,38,.68),(2691,1491,211,91,.61),(1160,1246,236,18,.74),(999,1217,321,28,.56),(928,1094,395,212,.28)]:
+        softlight(ar,xx,yy,rx,ry,'293654',-force)
+    for xx,yy,rx,ry in [(368,1571,240,76),(2243,1304,519,214),(1388,1583,937,312),(2530,1529,486,113)]:
+        softlight(ar,xx,yy,rx,ry,'152658',.51)
+    im=img(ar)
+    return im
+
+def fence(im):
+    c=Studio(W,H,1)
+    r=random.Random(1123)
+    for pts in [[(335,1470,160),(663,1375,117),(821,1331,88),(959,1306,73),(1071,1270,60)],[(1595,1257,68),(1794,1299,94),(2084,1388,133),(2389,1451,165),(2780,1516,206)]]:
+        for k,((x0,y0,h0),(x1,y1,h1)) in enumerate(zip(pts,pts[1:])):
+            for j in [.35,.68]:
+                p=[(x0,y0-h0*j),(x1,y1-h1*j)]
+                c.stroke(p,'15162f',h1*.17)
+                c.stroke(move(p,dy=-h1*.061),'4d3435',h1*.09)
+                c.stroke(move(p,dy=-h1*.12),'8ba2c8',h1*.084)
+                c.stroke(move(p,dy=-h1*.15),'b4c3e2',h1*.033)
+            # A continuous strand of low gold bulbs, curved between the posts.
+            p=[(mix(x0,x1,j/32),mix(y0-h0*.84,y1-h1*.84,j/32)+math.sin(math.pi*j/32)*h1*.31) for j in range(33)]
+            c.stroke(p,'24172b',2.1)
+            for x,y in p[2::4]:
+                c.dot(x,y+2,h1*.027,'ffeb96')
+                c.glow(x,y+2,h1*.061,'ff8c17',.84)
+                c.glow(x,y+2,h1*.12,'ff5e0e',.26)
+        for i,(x,y,h) in enumerate(pts):
+            c.shape(rounded(x-h*.112,y-h,h*.225,h,h*.035),'2a2131')
+            c.stroke([(x-h*.066,y-h*.96),(x-h*.066,y)],'724136',h*.042)
+            c.dot(x,y-h,h*.133,'6c8dbe',h*.069)
+            c.dot(x,y-h*1.02,h*.114,'d5dee7',h*.046)
+            c.dot(x,y,h*.21,'7c94be',h*.061)
+            if i in [1,3]:
+                c.stroke([(x,y-h),(x,y-h*1.44)],'251927',h*.033)
+                c.shape(rounded(x-h*.128,y-h*1.47,h*.256,h*.39,h*.016),'332231')
+                c.shape(rounded(x-h*.087,y-h*1.43,h*.174,h*.31,h*.016),'ffda65')
+                c.stroke([(x,y-h*1.43),(x,y-h*1.06)],'6c3030',.022*h)
+                c.shape([(x-h*.171,y-h*1.43),(x,y-h*1.62),(x+h*.171,y-h*1.43)],'1f2134')
+                c.dot(x,y-h*1.56,h*.113,'adbdd7',h*.049)
+                c.glow(x,y-h*1.29,h*.23,'ffad1d',.97)
+                c.glow(x,y-h*1.29,h*.52,'ff4811',.37)
+    arr=np.array(over(im,c.im),F)
+    for x,y,rx,ry in [(335,1470,108,19),(663,1375,81,14),(821,1331,52,11),(959,1306,43,8),(1071,1270,32,7),(1595,1257,41,10),(1794,1299,57,14),(2084,1388,88,24),(2389,1451,99,26),(2780,1516,127,33)]:
+        softlight(arr,x+rx*.3,y,rx,ry,'202f50',-.83)
+        softlight(arr,x+rx*.09,y-ry*.3,rx*.27,ry*.36,'9badd1',.33)
+    for e in c.emit:softlight(arr,*e)
+    return img(arr)
+
+def bough(seed=212):
+    r=random.Random(seed)
+    u=r.uniform
+    branch_canvas=(1200,1080)
+    c=Studio(*branch_canvas,2)
+    # Pendulous limbs anchored just beyond the upper-left edge.
+    limbs=[(-85,11,1044,304,60),(-95,-10,806,96,33),(-70,88,683,582,38),(-80,370,315,730,22),(-50,47,456,347,22)]
+    for x0,y0,x1,y1,k in limbs:
+        def pt(s):return (mix(x0,x1,s),mix(y0,y1,s)+k*math.sin(math.pi*s)*1.3)
+        path0=[pt(i/50) for i in range(51)]
+        c.stroke(path0,'161527',k)
+        c.stroke(move(path0,dy=-k*.13),'3c2330',k*.49)
+        c.stroke(move(path0,dy=-k*.54),'253456',k*1.24)
+        for j in range(34):
+            f=j/33
+            X,Y=pt(f)
+            rn=k*u(.56,1.41)*(1.1-.59*f)
+            for z in range(4):
+                x=X+rn*u(-.9,.9)
+                y=Y-rn*u(.37,1.28)
+                c.dot(x,y,rn*1.5,'3e5383',rn*.69)
+                c.dot(x,y-rn*.24,rn*1.36,'798dc0',rn*.60)
+                c.dot(x,y-rn*.48,rn*1.23,'aec5ed',rn*.43)
+            if j%3==0 and j>8:
+                c.shape([(X-4,Y-10),(X+5,Y),(X-1,Y+u(25,71))],'95afd9')
+        for j in range(33):
+            f=(j+1)/34
+            X,Y=pt(f)
+            sgn=-1 if j%4==0 else 1
+            L=u(72,189)*(1.05-.29*f)*k**.36*.26
+            angle=u(.02,1.48)*sgn
+            dx=math.cos(angle)*L
+            dy=math.sin(angle)*L
+            def P(s): return (X+dx*s,Y+dy*s+s**2*L*.26)
+            c.stroke([P(s/8) for s in range(9)],'221c24',u(4,10))
+            tone=u(.69,1.31)
+            for n in range(15):
+                px,py=P(n/14)
+                size=(1-.31*n/14)*u(.88,1.21)
+                for t in range(23):
+                    a0=angle+u(-1.33,1.38)
+                    w=L*u(.19,.39)*size
+                    p1=(px+math.cos(a0)*w,py+math.sin(a0)*w+.12*L)
+                    col0=col(a(r.choice(['101832','0c1726','16314a','345478','193553','1c2a53']))*tone)
+                    c.stroke([(px,py),p1],col0,u(.9,3.4))
+                    if t==0:c.stroke([(px,py),p1],'7e9dc3',1.3)
+            # Weight of the snow accumulates in rounded masses along the branch.
+            if r.random()<.76:
+                for n in range(9):
+                    px,py=P(n/9)
+                    b=L*u(.1,.2)
+                    dx0=u(-.8,.8)*b
+                    py-=b*.66
+                    c.dot(px,py,b*1.31,col(a('263a69')*tone),b*.93)
+                    c.dot(px+dx0,py-b*.36,b*1.21,col(a('5778a9')*tone),b*.84)
+                    c.dot(px+.24*b,py-b*.8,b*.89,col(a('8da6ce')*tone),b*.61)
+                    c.dot(px+.18*b,py-b*1.09,b*.62,col(a('ccdcf7')*tone),b*.33)
+    # Small cones warm the close needles.
+    for x,y,rx in [(148,463,20),(681,391,17),(761,220,20),(468,556,14),(324,302,22)]:
+        c.stroke([(x,y-56),(x,y)],'473448',4)
+        for j in range(9):
+            k=rx*(.47+.50*math.sin(j/8*math.pi))
+            px=x+j*.8
+            yy=y+rx*j*.34
+            for i in range(4):
+                xx=px+k*(i-1.5)*.49+.08*rx*((j%2)-.5)
+                c.dot(xx,yy,k*.39,'1c1a32',rx*.30)
+                c.dot(xx,yy-rx*.06,k*.31,r.choice(['4a3642','633d38','513741']),rx*.20)
+                c.dot(xx,yy-rx*.13,k*.28,'896457',rx*.075)
+        c.dot(x,y-5,rx*.91,'9fb4d9',rx*.58)
+    im=c.finish(39,1.86,5.4)
+    return im.resize(branch_canvas,Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(1.1))
+
+def run():
+    im=garden()
+    im=fence(im)
+    im=bloom(im,levels=((3,.095),(14,.105),(46,.095),(100,.048)))
+    im=winter_grade(im,4410)
+    save(im,'cabin_bg')
+    save(bough(),'bough')
+    export('01')
+if __name__=='__main__':run()

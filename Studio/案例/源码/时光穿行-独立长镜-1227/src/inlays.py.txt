@@ -1,0 +1,167 @@
+"""Full-frame editorial inlays. Type is set in shots, the subtitle track stays separate.
+Coverage, gilt, inner bevel and darkening of fibres in the varnish. 4 plates per sheet.
+Ornaments redrawn from the hour dial, score anticipations are specified in the table."""
+from PIL import ImageDraw as ID,ImageFont as IF,Image as IMG
+import numpy as np,cv2,csv,math
+from pathlib import Path
+cv2.setNumThreads(3)
+W,H=1536,384
+zh='/System/Library/Fonts/Supplemental/Songti.ttc'
+en='/System/Library/Fonts/Supplemental/Baskerville.ttc'
+def typeset(mark,size,face=0,gap=0):
+ latin=mark.isascii()
+ font=IF.truetype(en if latin else zh,int(size*2),index=face)
+ img=IMG.new('L',(max(1500,2*size*len(mark)+200+max(gap,0)*len(mark)*2),int(size*3.7)))
+ d=ID.Draw(img);x=32
+ for x1 in mark:
+  d.text((x,28),x1,font=font,fill=255,stroke_width=round(size*.019) if not latin else 1)
+  x+=font.getlength(x1)+gap*2
+ img=img.crop(img.getbbox())
+ return img.resize((img.width//2,img.height//2),IMG.Resampling.LANCZOS)
+class Plate:
+ def __init__(self):
+  self.ink=np.zeros((H,W),np.uint8);self.gilt=self.ink.copy()
+ def mark(self,mark,size,x=768,y=184,gold=False,face=0,gap=6,sx=1.,sy=1.):
+  it=typeset(mark,size,face,gap)
+  it=it.resize((round(it.width*sx),round(it.height*sy)),IMG.Resampling.LANCZOS)
+  x=round(x-it.width/2);y=round(y-it.height/2)
+  assert x>=0 and y>=1 and x+it.width<=W and y+it.height<=H,(mark,x,y)
+  a=self.gilt if gold else self.ink
+  a[y:y+it.height,x:x+it.width]=np.maximum(a[y:y+it.height,x:x+it.width],np.asarray(it))
+  return x,x+it.width
+ def star(self,x,y,r=19):
+  cv2.fillPoly(self.gilt,[np.int32([(x-r,y),(x-r*.2,y-4),(x,y-r*1.46),(x+r*.2,y-4),(x+r,y),(x+r*.2,y+4),(x,y+r*1.46),(x-r*.2,y+4)])],255,cv2.LINE_AA)
+ def rule(self,x,y,x2,y2,w=3):
+  cv2.line(self.gilt,(int(x),int(y)),(int(x2),int(y2)),245,w,cv2.LINE_AA)
+ def track(self,x0,x1,y,d=0):
+  if d<0:x0,x1=x1,x0
+  if d!=0:
+   self.rule(x0,y,x1-d*33,y,3)
+   cv2.fillPoly(self.gilt,[np.int32([(x1,y),(x1-d*92,y-21),(x1-d*63,y),(x1-d*92,y+21)])],255,cv2.LINE_AA)
+   for x in range(15):
+    u=x0+(x1-x0-d*116)*x/14;h=16 if x%7==0 else 7
+    self.rule(u,y-h,u,y+h,4)
+  else:
+   self.star((x0+x1)/2,y,22)
+   for sign in (-1,1):self.rule((x0+x1)/2+sign*32,y,(x0+x1)/2+sign*(x1-x0)*.5,y)
+ def dial(self,x,y,r,a=1):
+  a*=math.pi/180;self.star(x,y,11)
+  cv2.ellipse(self.gilt,(x,y),(r,r),0,7,340,226,3,cv2.LINE_AA)
+  self.rule(x,y,x+math.sin(a)*r*1.22,y-math.cos(a)*r*1.22,4)
+  self.rule(x,y,x-r*.48,y-r*.21,6)
+  for i in range(12):
+   b=i*math.pi/6;u=math.sin(b);v=math.cos(b)
+   self.rule(x+r*u,y-r*v,x+(r-9)*u,y-(r-9)*v,3)
+ def pack(self):
+  m=np.maximum(self.ink,self.gilt)
+  k=np.clip((cv2.Sobel(m,cv2.CV_32F,0,1)+cv2.Sobel(m,cv2.CV_32F,1,0)*.41)*.078+124,0,255).astype('uint8')
+  shadow=cv2.GaussianBlur(cv2.dilate(m,np.ones((15,15),np.uint8)),(0,0),14)
+  return np.stack((m,self.gilt,k,shadow),axis=2)
+sheets=[];events=[]
+def put(q,word,a,b,y,w,g=1,d=1,x=.5,hold=.47,end=.34,drift=.01):
+ i=len(sheets);sheets.append(q.pack())
+ events.append([i,round(a,4),round(a+hold,4),round(b-end,4),round(b,4),x,y,w,g,d,drift,word])
+def pair(q,first,nextt,ask=False):
+ si=229
+ a=typeset(first,si,0,13).width;b=typeset(nextt,si,0,12).width
+ x=(W-a-b-29-108*ask)/2
+ q.mark(first,si,x+a/2,168,False,gap=13)
+ q.mark(nextt,si,x+a+29+b/2,168,True,gap=12)
+ if ask:q.mark('?',302,1346,172,False,4)
+ q.track(x+4,x+a+b+28,327)
+ return q
+def echo(s1,s2,a,b,y,w,side=1,dark=1):
+ q=Plate()
+ l=typeset(s1,194,1,13).width;r=typeset(s2,216,0,13).width
+ x=(1536-l-r-40)/2
+ q.mark(s1,194,x+l*.5,171,False,1,gap=13)
+ q.mark(s2,216,x+l+40+r*.5,169,True,0,gap=13)
+ q.track(x,x+l+r+40,319,side);put(q,s1+s2,a,b,y,w,dark,side,drift=.018)
+q=Plate()
+q.mark('15',353,363,191,True,1,-6,1.29,1.23)
+q.mark('年后',215,827,205,False,1,18)
+q.dial(1189,195,76,46)
+put(q,'15 年后',3.475,5.07,.474,.896,1,1,hold=.269,end=.259,drift=.011)
+def agi(a,b,y,w):
+ q=Plate();q.mark('AGI',321,473,176,True,4,18);q.mark('时代',235,1112,177,False,0,32)
+ q.track(215,1354,331)
+ put(q,'AGI 时代',a,b,y,w,1,1,hold=.367,end=.397)
+agi(5.045,7.281,.163,.753)
+put(pair(Plate(),'加倍','努力',True),'加倍努力？',18.634,22.887,.224,.853,1,1)
+put(pair(Plate(),'直接','收工',True),'直接收工？',24.553,27.664,.203,.836,1,1)
+q=Plate();q.mark('10',257,375,165,False,4,3);q.mark('年',149,619,207,False,1)
+q.mark('15',311,915,151,True,1,2);q.mark('年',149,1167,207,True,1);q.track(251,1243,321,1)
+put(q,'10 年至 15 年',38.41,40.863,.718,.869,1,1,hold=.498)
+q=Plate();q.mark('跳过',267,769,174,True,0,26);q.track(407,1129,331,1)
+put(q,'跳过',48.599,50.986,.502,.983,1,1,hold=.66)
+echo('机器','接手生产',57.916,61.408,.173,.81)
+echo('时间','留给自己',64.967,68.444,.743,.825,1)
+def polarity(left,a,b):
+ q=Plate()
+ if left:q.mark('未来',235,424,161,True,0,7);q.mark('提前来',204,1040,172,False,1,13)
+ else:q.mark('我',248,286,159,True,0,7);q.mark('提前去未来',188,944,161,False,1,8)
+ q.track(204,1337,322,-1 if left else 1)
+ put(q,'未来提前来' if left else '我提前去未来',a,b,.158,.881,1,-1 if left else 1,drift=.008)
+polarity(True,80.826,84.674);polarity(False,86.712,90.025)
+q=Plate();q.mark('15',361,536,173,True,1,0,1.28,1.17);q.mark('年人生',153,1026,220,False,1,gap=19)
+q.track(231,1324,331,1)
+put(q,'划去 15 年人生',99.502,101.613,.5,1.004,1,1,hold=.53,end=.335)
+def hinged(s,a,b,y,d,col=1):
+ q=Plate();q.mark(s,243,768,173,False,0,35)
+ q.dial(385 if d<0 else 1150,172,69,64*d)
+ q.track(430,1105,326,d)
+ put(q,s,a,b,y,.945,col,d)
+hinged('得到',111.688,114.664,.723,1);hinged('放弃',115.126,117.841,.723,-1)
+echo('想跳过的','日子',131.306,134.158,.233,.874,1)
+echo('想重过的','一天',138.145,142.345,.713,.839,-1)
+for k,(s0,s1) in enumerate([('离高考','还有'),('做同桌','只剩')]):
+ q=Plate()
+ q.mark(s0,183,343,181,False,1,5)
+ q.mark(s1,123,747,196,False,1,3)
+ q.mark('100',259,1125,170,True,4,0)
+ q.mark('天',142,1406,195,True,0)
+ q.track(102,1458,315,1 if not k else -1)
+ put(q,s0+s1+'100天',179.254 if k else 176.461,182.791 if k else 179.238,.18, .914,1,-1 if k else 1,hold=.326,end=.24,drift=.008)
+q=Plate()
+for j,c in enumerate(['5','10','15']):
+ x=201+j*472
+ q.mark(c,243,x,161,j==2,1,2)
+ q.mark('年',128,x+192,201,j==2,1,2)
+ if j<2:q.star(x+300,177,14)
+q.track(169,1428,317,1)
+put(q,'5 年、10 年、15 年',195.121,197.874,.176,.953,1,1,hold=1.533,end=.349,drift=.012)
+echo('文明的','一瞬',198.894,201.719,.186,.819,1)
+q=Plate();q.mark('35',272,298,164,False,1,1);q.mark('岁',149,533,211,False,1);q.track(686,881,169,1)
+q.mark('50',272,1092,164,True,1,1);q.mark('岁',149,1338,211,True,1)
+put(q,'35 岁到 50 岁',202.169,205.678,.15,.831,1,1,hold=1.13)
+q=Plate();q.mark('全部人生',233,768,167,False,0,14);q.track(289,1246,328)
+put(q,'全部人生',205.704,207.753,.157,.871,1,1,hold=.308,end=.337)
+for i,(h,a,b) in enumerate([('AI 成熟',214.854,216.259),('行业明朗',216.312,217.777),('方向确定',217.872,219.501),('财富积累',219.604,221.621)]):
+ q=Plate()
+ if not i:q.mark('AI',283,536,172,True,1,15);q.mark('成熟',214,945,177,False,0,13)
+ else:q.mark(h[:2],227,523,171,True,0,16);q.mark(h[2:],222,1022,173,False,1,16)
+ q.track(307,1237,321)
+ put(q,h,a,b,.164,.855,1,1,hold=.246,end=.191,drift=.004)
+q=Plate()
+q.mark('不会',259,768,192,False,0,36)
+put(q,'不会',238.927,240.249,.497,.837,1,-1,hold=.217,end=.356,drift=.011)
+q=Plate()
+q.mark('一步',204,481,194,False,1,13);q.mark('一步',248,1029,157,True,0,13)
+q.rule(244,321,765,321);q.rule(765,321,765,297);q.rule(765,297,1257,297)
+put(q,'一步一步',253.433,255.874,.714,.874,1,1,hold=.766,end=.481)
+q=Plate();q.mark('等待',229,771,169,True,0,28);q.dial(395,169,77,-34);q.dial(1148,169,77,34);q.track(346,1184,321)
+put(q,'等待',266.578,268.983,.186,.827,1,-1)
+q=Plate();q.mark('一天',199,489,196,False,1,21);q.mark('一天',231,1046,178,True,1,16);q.track(296,1287,339)
+put(q,'一天一天',275.357,276.964,.224,.839,1,1,hold=.441)
+q=Plate();q.mark('15',308,583,163,True,4,4);q.mark('年后',211,1003,164,False,0,gap=8);q.track(376,1221,321,1)
+put(q,'15 年后',276.969,278.718,.224,.874,1,1,hold=.36)
+agi(278.736,281.143,.223,.805)
+# NEXT
+while len(sheets)%4:sheets.append(np.zeros_like(sheets[0]))
+np.vstack(sheets).tofile('art/inlays.bin')
+with open('plan/镜头文字.tsv','w') as fp:
+ c=csv.writer(fp,delimiter='\t');c.writerow('序号 入 读清 读毕 出 横 纵 跨幅 色 向 纵移 字'.split());c.writerows(events)
+with open('src/inscriptions.hpp','w') as fp:
+ fp.write('#pragma once\nstruct Accent {float id,a,b,c,d,x,y,w,g,dir,drift;};\nstatic constexpr Accent phrases[]={\n')
+ for line in events:fp.write(' {'+','.join(map(str,line[:-1]))+'}, // '+line[-1]+'\n')
+ fp.write('};\nconstexpr int phraseLayers='+str(len(sheets)//4)+';\n')

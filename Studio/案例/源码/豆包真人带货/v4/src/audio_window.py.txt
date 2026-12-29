@@ -1,0 +1,38 @@
+from pathlib import Path
+import ctypes as ct, numpy as np, soundfile as sf, subprocess as sp,json
+from collections import Counter,defaultdict
+import sys,os,concurrent.futures,itertools,time
+os.chdir(Path(__file__).resolve().parents[1])
+D=Path('review/codec')
+def adts(stream):
+ frames=[];i=0
+ while i<len(stream):
+  assert stream[i]==255
+  sz=((stream[i+3]&3)<<11)|(stream[i+4]<<3)|(stream[i+5]>>5)
+  assert sz>=7 and i+sz<=len(stream)
+  frames.append(stream[i:i+sz]);i+=sz
+ return frames
+plan=json.loads(Path('edit/合版.json').read_text())
+bands=[(z['start'],z['end']) for z in plan['audio']]
+base=adts((D/'base.aac').read_bytes());edited=adts((D/'edited.aac').read_bytes())
+assert len(base)==len(edited)==13830
+lib=ct.CDLL('edit/audio_window.dylib')
+probe=lib.lookahead
+probe.restype=ct.c_uint32
+probe.argtypes=[ct.c_char_p,ct.c_int,ct.c_char_p,ct.c_int]
+# Natural stereo music from a retained section as repeated listening signal.
+ref=b''.join(base[11982:11985])
+def key(s):
+ if not isinstance(s,bytes):s=b''.join(s)
+ v=probe(s,len(s),ref,len(ref))
+ if not v:raise ValueError('ADTS')
+ return v
+zero=key(b'')
+if __name__=='__main__':
+ print('neutral',zero)
+ for a,b in bands:
+  print(a,b,key(base[a:b]),key(edited[a:b]))
+  for source in [base,edited]:
+   f=[(a+i,key(q)) for i,q in enumerate(source[a:b])]
+   print([(i-a,h)for i,h in f if h!=zero][:18],len([i for i,h in f if h!=zero]))
+ print('samples',[(i,key(base[i])) for i in range(11980,11990)])

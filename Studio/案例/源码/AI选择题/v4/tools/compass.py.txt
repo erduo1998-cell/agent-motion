@@ -1,0 +1,19 @@
+import numpy as np,soundfile as sf,sys
+from pathlib import Path
+def sample(pic=None):
+    import subprocess
+    if pic:
+        a=subprocess.check_output(['ffmpeg','-v','error','-ss','216','-t','6','-i',pic,'-map','0:a','-ac','2','-ar','48000','-f','f32le','-'])
+        return np.frombuffer(a,'<f4').reshape(-1,2).mean(axis=1,dtype='float64')
+    base=(216*60-10728)*800
+    return sf.read('build/performance/05/listen.wav',start=base,frames=6*48000)[0].mean(axis=1)
+def measure(y):
+    n=1728;hop=120;frames=np.lib.stride_tricks.sliding_window_view(y,n)[::hop]
+    mag=abs(np.fft.rfft(frames*np.hanning(n)))[:,3:355]
+    z=np.maximum(np.diff(mag,axis=0),0).sum(axis=1)
+    t=216+(np.arange(len(z))*hop+n/2+hop/2)/48000
+    for f in [13010,13057,13104,13151,13199,13246]:
+        idx=np.where(abs(t-f/60)<.128)[0];pk=idx[np.argmax(z[idx])];l=pk
+        while l>idx[0] and z[l]>=z[pk]*.5:l-=1
+        print(f,round((t[l+1]-f/60)*1000,2),round((t[pk]-f/60)*1000,2),round(z[pk],2))
+if __name__=='__main__':measure(sample(*sys.argv[1:]))

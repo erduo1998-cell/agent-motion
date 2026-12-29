@@ -1,0 +1,222 @@
+#pragma once
+// The cutter is shown working under the same light in the same room. No software UI.
+namespace Craft {
+inline void perf(M m,float length,float h,float run=0,float z=.009){
+ int n=ceilf(.5*length/.044f);
+ for(int d:{-1,1})for(int k=-n;k<=n;k++){
+  float x=.044*(k+frac(run/.044f));
+  if(abs(x)>.5*length-.016)continue;
+  block(m,v(x,d*(.5*h-.025),z),v(.022,.019,.0035),darkCream,.0029);
+ }
+}
+inline void strip(M m,float length=2.513f,float h=.414f,float run=0){
+ block(m,O,v(length,h,.014),tape,.004);
+ perf(m,length,h,run);
+ for(int side:{-1,1})block(m,v(0,side*(.5*h-.045),.008),v(length,.003,.002),brass);
+}
+void wave(M m,float width,float h,Mat c,int seed=1,bool flat=false){
+ int steps=roundf(width/.0095);float unit=width/steps;
+ for(int i=0;i<steps;i++){
+  float x=unit*(i+.5)-width*.5, u=(i+.5f)/steps;
+  float q=.189+.435*sq(sin((u+seed)*7.22))+.336*sq(cos((u-.31*seed)*8.7));
+  float amp=flat?.032f:q*(.35+.65*rnd(i+seed*136))*sqrtf(sin(PI*u));
+  block(m,v(x,0,0),v(.64*unit,max(.003f,amp*h),.0034),c,.000619);
+ }
+}
+// Two sharpened, polished blades held on opposite sides of a brass hinge.
+void shears(M m,float angle){
+ for(float side:{-1.f,1.f}){
+   M h=m*Rz(angle*side)*T(0,0,side*.011);
+   V a=v(.011*side,.036,0),b=v(-.019*side,-.456,0);
+   V edgeTip=mix(a,b,.878f);
+   beam(h,a,edgeTip,.043,.013,chrome,.003);
+   beam(h,edgeTip,b,.026,.013,chrome,.002);
+   beam(h,mix(a,b,.832),b,.018,.012,bright,.0018);
+   beam(h,v(.005*side,.004,.0065),v(-.032*side,-.414,.0065),.008,.002,Mat(0xe4f2ff,.2,.49,METAL,.23));
+   beam(h,O,v(-.054*side,.146,0),.046,.025,steel,.006);
+   M bow=h*T(-.068*side,.188,0)*Rz(side*.195)*S(.72,1,1);
+   rim(bow,O,.083,.022,side>0?sunRed:Mat(0xa0251e,.34,.24,ENAMEL));
+   rim(bow,Z*.011,.09,.006,bright);
+ }
+ coin(m,Z*.024,.049,.046,rimGold);
+ coin(m,Z*.049,.041,.008,bright);
+ stud(m,Z*.054,.031,.264+angle);
+}
+void harbourTile(M m,float w=.358,float h=.235,int mood=1){
+ // A small lithographed lighthouse, cut from the same two colours as the beacon in the film.
+ float z=1.0;
+ M a=m*S(w,h,w);
+ block(a,O,v(1,1,.009),paint(mood==0?0xe6ae64:mood==1?0x699ab0:0x426781,.12),.004);
+ auto band=[&](float x,float y,float d,float sx,float sy,Mat c,float r=.001f){
+   block(a,v(x,y,d),v(sx,sy,.0026),c,r);
+ };
+ auto disc=[&](float x,float y,float d,float r,Mat c){
+   ell(a,v(x,y,d),v(r,r*w/h,.00262),c,smallID);
+ };
+ disc(mood==1?.028:-.182,.215,.007,.116,paint(mood==0?0xffdc92:0xffdfae,.41));
+ for(int j=-2;j<=2;j++){
+    ell(a,v(j*.21,-.054,.009),v(.073+.055*rnd(j+3),.15+.084*rnd(38+j*7),.003),paint(0x285269,.12),softID);
+ }
+ band(0,-.29,.012,1,.421,paint(0x147987,.065));
+ for(int j=0;j<6;j++)band(.076*sinf(j*8+.1*mood),-.13-.059*j,.015,.157+.148*rnd(38+j*911),.014,paint(0x76bcc0,.18));
+ if(mood==1){
+   band(.223,-.034,.018,.112,.512,warmWhite);
+   for(int j=0;j<3;j++)band(.223,-.209+.147*j,.021,.114,.073,sunRed);
+   band(.223,.20,.024,.163,.038,night);
+   band(.223,.279,.023,.083,.106,on);
+   band(.223,.351,.024,.143,.043,sunRed);
+ }else{
+   float x=.222;
+   band(x,-.123,.019,.205,.049,Air::maroon);
+   band(x,.067,.02,.009,.4,cream);
+   for(int j=0;j<11;j++)band(x-.077+.006*j,-.054+.029*j,.023,.131-.012*j,.032,warmWhite);
+ }
+}
+void contact(M m,float travel,float f){
+ // The red insert is free when the blades meet. Its two neighbours close the length it occupied.
+ strip(m,2.534,.426,travel);
+ const float open=1-e(2299,2324,f),join=.129*open;
+ const float rear=-.678;
+ for(int i=-1;i<=2;i++){
+   float x=rear+(i+.5)*.478+(i<0?-join:join);
+   if(i==0){
+     M h=m*T(x,0,.012);
+     harbourTile(h*T(0,.046,.0),.463,.217,0);
+     block(h,v(0,-.11,0),v(.462,.087,.005),aoBlack);
+     wave(h*T(0,-.105,.005),.426,.068,jadeLight);
+    }else if(i==1){
+     M h=m*T(x,.046,.012);
+     harbourTile(h,.463,.217,2);
+     wave(m*T(x,-.059,.016),.424,.021,jadeLight);
+    }else{
+     M h=m*T(x,0,.012);
+     block(h,O,v(.461,.309,.005),paint(0x235566));
+     wave(h*T(0,-.022,.005),.428,.224,Mat(0xa2dfd1,.43,.1,ENAMEL,.22),i+4);
+    }
+ }
+ float q=step(2298,2323,f);
+ if(q<1){
+  M red=m*T(rear-.33*q,-.031-1.2*q*q,.022+.19*sin(PI*q))*Rx(.45*q)*Rz(-.056-.351*q);
+  block(red,O,v(.246,.262,.009),Mat(0xbc3021,.48,.16,LEATHER,.061),.004);
+  label(red,L::CR_MISTAKE,v(0,.014,.006),.189,warmWhite);
+  for(float s:{-1.f,1.f})block(red,v(0,s*.098,.007),v(.223,.006,.002),warmWhite);
+ }
+ float cut=1-e(2220,2267,f)+e(2303,2336,f);
+ if(cut<.995){
+   M p=m*T(rear+.157,.235+.75*cut,.053+.176*cut)*Rz(.174*cut);
+   shears(p,.163-.134*e(2285,2298,f)+.154*e(2300,2310,f));
+ }
+ const float intro=1-e(2307,2332,f),print=1-e(2370,2454,f);
+ M title=m*T(rear+.239+join+intro*.68,-.11+.047*intro,.029+.124*intro)*Rz(-.16*intro);
+ if(intro<1){
+   block(title,O,v(.461,.087,.004),paint(0x162330));
+   label(title,L::CR_SUB,Z*.0036,.254,warmWhite.hot(.47));
+ }
+ // The next slide is taken out of a small sleeve and inserted on the last word.
+ float mx=rear+.718+join;
+ M slide=m*T(mx+.332*print,.016+.56*print,.027+.132*print+.044*sinf(PI*print))*Rz(.279*print);
+ if(f>2333){
+   block(slide,O,v(.461,.291,.014),warmWhite,.006);
+   harbourTile(slide*T(0,0,.009),.438,.263,1);
+ }
+ if(f>2160){
+   float p=e(2333,2365,f)*(1-e(2406,2432,f));
+   coin(m,v(rear+.239,-.266,.033),.021,.007,on,1);
+   
+   
+   
+   
+   coin(m,v(mx,-.266,.033),.021,.007,f<2454?oldBrass:on,1);
+ }
+}
+inline Actor atDesk(float f,int mood){
+ Pose p;p.observer=true;p.sit=1;p.time=f/60;
+ float rag=e(2007,2032,f)*(1-e(2113,2163,f)),doubt=e(3749,3827,f)*(1-e(3974,4031,f));
+ float press=e(2126,2187,f)*(1-e(2209,2248,f));
+ p.yaw=-.321*e(1915,1956,f)+.585*e(2010,2053,f)-.283*e(2088,2141,f);
+ p.lean=.109-.257*rag-.245*press;
+ p.nod=.263-.358*rag-.237*press;
+ p.roll=-.258*rag+.114*e(2061,2091,f)*(1-e(2127,2160,f));
+ p.uneasy=.68*rag+.118;
+ p.smile=.194-.806*rag;
+ p.gaze=-.79+.76*e(1998,2013,f)+.79*e(2048,2055,f)-.83*e(2070,2080,f);
+ p.eyeY=-.51+.75*rag-.11*press;
+ p.open=flick(f,2044)*flick(f,2111);
+ p.closeRig=true;
+ p.lean=.079-.122*rag-.146*press;
+ p.turn=.175*press;p.upper=.279;p.lower=.276;
+ M at=earLoc*T(.018*press,.008*press,.049*press);
+ for(int j=0;j<2;j++){
+  float sd=j?1.f:-1.f;
+  V wr=v(.368*sd,1.032+.007*sin(f*.112+j*PI),.357);
+  float shrug=e(2014+9*j,2044+9*j,f)*(1-e(2095+10*j,2146+10*j,f));
+  wr+=v(.042f*sd,.062,.02)*shrug;
+  p.curl[j]=.34+.251*shrug;
+  p.elbowY[j]=.94f+.029*shrug;
+  p.reachDir[j]=v(-sd*.29,-.17+.12*shrug,1);
+  p.twist[j]=sd*(.45+.1*j+.20*shrug);
+  if(!j){
+   float drop=e(2181,2197,f)-e(2207,2223,f);
+   V pad=pin+v(-.037,.0795+.0204-.019*down(f)+.072*(1-drop),-.018);
+   V dest=pad+v(-.101,.066,-.079);
+   wr=mix(wr,dest-pt(at),press);
+   p.elbowY[j]+=.082*press;
+   if(f>=2135 && f<2249){
+     shapeBegin(0);
+     p.carry[j]=2;
+     V origin=pt(at,wr);
+     M glove=T(origin)*Ry(.437)*Rx(.304);
+     Mat skin=toySkin();
+     ell(glove,v(0,.0,.028),v(.068,.044,.068),skin,faceID);
+     ell(glove,v(0,0,-.012),v(.05,.041,.044),skin);
+     V begin=pt(glove,v(.037,.005,.062));
+     V tip=mix(pt(glove,v(.041,-.054,.121)),pad,press);
+     V halfway=mix(begin,tip,.643f)+Y*.018+Z*.011;
+     Tailor::digit(2,Id,begin,mix(begin,tip,.33f)+Y*.005+Z*.016,halfway,tip,.01935,skin);
+     for(int n=0;n<2;n++){
+      V knuckle=v(-.039*n,.002,.078-.009*n);
+      Tailor::digit(3+n,glove,knuckle,knuckle+v(-.001,-.003,.024),knuckle+v(-.004,-.031,.033),knuckle+v(-.004,-.044,.014),.0204,skin);
+     }
+     Tailor::digit(5,glove,v(.046,-.008,.006),v(.062,-.012,.011),v(.074,-.016,.025),v(.076,-.032,.044),.022,skin);
+     witness("AI_FINGERTIP",T(tip),.038);shapeEnd();
+   }
+  }
+  p.set(j,wr);
+ }
+ return castMember(at,p);
+
+}
+void rush(float f){
+ ground(f);
+ Actor actor=atDesk(f,0);
+ float rotate=-.4*(1-e(1956,2010,f));
+ contact(gate,rotate,f);
+ if(f<2135){
+   V eye=tracking(f,{{1916,v(-.734,1.223,1.022)},{1953,v(-.865,1.493,1.043)},{2010,v(-.562,1.718,1.646)},{2073,v(.056,1.551,1.994)},{2143,v(.447,1.333,1.478)}});
+   V aim=tracking(f,{{1916,v(-.967,.959,.498)},{1953,v(-.879,.96,.528)},{2002,v(-.272,1.019,.34)},{2054,v(.0,1.202,.05)},{2146,v(.11,1.163,-.04)}});
+   camera(eye,aim,38.26+.787*sinf(f*.044),.014,0,.029-.058*e(1963,2072,f));
+   focus(mix(v(-.957,.984,.496),actor.eye,e(1982,2043,f)));
+   float face=e(1973,2038,f);
+   V start=v(-.946,.968,.494);
+   C.keyAt=mix(start,C.keyAt,face);
+   C.keyP=mix(v(-.294,1.615,-.184),C.keyP,face);
+   C.angle=26-5*face;C.beam=.082+.073*face;
+   C.key=mix(rgb(0xffcf86)*2.68,C.key,face);
+   C.bulb(0,mix(v(-1.148,1.028,.795),v(-.476,1.69,-.256),face),0xffb451,.962+3.13*face,.433);
+   float follow=hop(f-1957,54);
+   C.bulb(1,v(.384-.701*follow,1.22,.493),0xffcf96,1.034+.448*follow,.825);
+ }else if(f<2226){
+   float u=drift(2135,2226,f);
+   camera(v(.486-.235*u,1.411+.221*u,1.206-.242*u),v(-.04,.982,.45),35.9,.012,0,-.033+.056*u);
+   key(v(.873,2.053,-.304),pin,0xffc76a,4.3,21,1.371,1.57);C.place=.746;C.beam=.044;C.bulb(0,v(-.322,1.17,.705),0xffe3b5,.503,.433);
+   focus(pin+Y*.071);
+ }else{
+   V aim=tracking(f,{{2226,v(-.64,.955,.908)},{2268,v(-.682,.936,.929)},{2299,v(-.603,.946,.953)},{2337,v(-.351,.945,1.012)},{2371,v(-.217,.943,1.009)},{2438,v(-.122,.935,.944)},{2474,v(-.123,.931,.95)},{2510,v(-.079,.929,1.023)}});
+   V delta=tracking(f,{{2226,v(-.26,.981,.577)},{2282,v(-.067,.973,.341)},{2333,v(.027,.921,.421)},{2377,v(.051,.935,.363)},{2426,v(.033,1.257,.305)},{2504,v(-.057,1.258,.458)}});
+   camera(aim+delta,aim,38.27,.009,0,.06-.11*e(2243,2488,f));
+   focus(aim+Y*.019);
+   key(aim+v(-.35,1.26,-.59),aim,0xffddab,2.36,24,1.171,1.65);C.place=.961;C.cone=.68;C.bulb(1,aim+v(.43,.29,.16),0x72c7ff,.447,.661);C.glow=.102;
+   C.rim=rgb(0xf9bc6b)*.94;C.beam=.023;
+ }
+}
+}

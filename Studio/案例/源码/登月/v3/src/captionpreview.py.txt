@@ -1,0 +1,28 @@
+from common import *
+import cv2
+from PIL import Image,ImageDraw,ImageFont
+import argparse
+parser=argparse.ArgumentParser();parser.add_argument('--name',default='sub');parser.add_argument('--file',default='preview/lockedproxy.mp4');parser.add_argument('--real',action='store_true');parser.add_argument('--width',default=464,type=int);parser.add_argument('--cols',type=int,default=3);parser.add_argument('--base',type=float,default=0);parser.add_argument('times',type=float,nargs='+')
+q=parser.parse_args()
+c=cv2.VideoCapture(q.file)
+idx=read('captions/贴片表.json')
+w=q.width;h=w*3//4;cols=q.cols
+start=int(h*q.base)
+height=h-start+23
+page=Image.new('RGB',((w+2)*cols,height*math.ceil(len(q.times)/cols)),'#1A1C22')
+d=ImageDraw.Draw(page)
+for n,sec in enumerate(q.times):
+ f=min(7102,round(sec*30))
+ c.set(1,f);ok,image=c.read()
+ assert ok,(f,sec)
+ img=Image.fromarray(cv2.cvtColor(image,cv2.COLOR_BGR2RGB)).resize((w,h),Image.Resampling.LANCZOS).convert('RGBA')
+ a,b,path,rect,number=next(z for z in idx if z[0]<=f<z[1])
+ if path and not q.real:
+  tile=Image.open(path)
+  x,y,u,v=(round(t*w/3840)for t in rect)
+  tile=tile.resize((u-x,v-y),Image.Resampling.LANCZOS)
+  img.alpha_composite(tile,(x,y))
+ x=n%cols*(w+2);y=n//cols*height
+ page.paste(img.crop((0,start,w,h)),(x,y))
+ d.text((x+3,y+height-20),f'{f/30:07.3f} / {f:04d}    #{number}',fill='#E3E4EE',font_size=15)
+page.save('preview/'+q.name+'.jpg',quality=96,subsampling=0)

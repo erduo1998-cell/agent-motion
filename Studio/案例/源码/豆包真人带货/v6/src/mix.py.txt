@@ -1,0 +1,98 @@
+"""Episode V6. Re-edit only the local source recording and saved foley. Keep all following stems unchanged."""
+from try_score import *
+import shutil
+v5=Path('../v5/mix');v4=Path('../v4/mix')
+tracks=[v.name for v in sorted(v5.glob('0*.wav'))]
+L=s(10)
+def readseg(p,a,b):
+ z,sr=sf.read(p,start=s(a),stop=s(b),dtype='float32')
+ assert len(z)==s(b)-s(a) and sr==S and z.ndim==2
+ return z
+def dbv(x):return round(float(lvl(rms(x.flatten()))),3)
+def cap(z,ceiling):
+ # Offline stereo-linked gain envelope, keyed to the actual peak of the edit, checked at 4x.
+ u=signal.resample_poly(z,4,1,axis=0,window=('kaiser',8.6))
+ top=np.max(np.abs(u).reshape(len(z),8),axis=1)
+ x=np.maximum(lvl(top)-ceiling,0)
+ x=ndimage.maximum_filter1d(x,size=s(.024)+1)
+ w=signal.windows.gaussian(s(.020)+1,s(.0036))
+ x=signal.fftconvolve(x,w/w.sum(),mode='same').astype('f')
+ return np.minimum(db(-x),1).astype('f')
+def mix(opt='a',style=1):
+ edl=[]
+ x=option(opt).astype('f')
+ x=clean(x,30)
+ x=eq(eq(x,315,.83,-.65),2950,.78,-.55)
+ # Differentiate the two halves. Respect the original rests, hold the effect tail under the title.
+ x*=db(-14.7-dbv(x))
+ x*=curves(x,[(0,.4),(.42,0),(2.76,0),(3.52,.1),(3.94,-.52),(4.24,-1.1),(4.71,-.42),(4.98,.47),(5.65,.24),(7.32,.1),(8.46,-.14),(8.71,-.67),(9.02,.18),(9.30,-.46),(9.70,-1.2)])[:,None]
+ x=fade(x,.0035,0)
+ y=np.zeros_like(x);z=np.zeros_like(x)
+ def clip(track,src,a,b,pin,t,gain,label,hi=0,lo=0,fi=.01,fo=.019,pan=0):
+  w=readseg(src,a,b)
+  if hi:w=clean(w,hi,lo)
+  fade(w,fi,fo)
+  w*=db(gain)*np.array([min(1,1-pan),min(1,1+pan)],'f')
+  j=s(t)-(s(pin)-s(a));assert 0<=j<=len(x)-len(w),(label,j,len(w))
+  [y,z][track][j:j+len(w)]+=w
+  edl.append(dict(cue=label,bus=['拟音','环境'][track],file=str(src),source=[a,b],reference=pin,time=t,frame=round(t*48),gain_db=gain,from_sample=j,end_sample=j+len(w),level=dbv(w),fade=[fi,fo],highpass=hi,lowpass=lo,pan=pan))
+ F=v4/tracks[3];A=v4/tracks[4]
+ clip(1,A,6.081,7.124,6.081,0,-2.8,'红裙街道底声',130,9800,.035,.146)
+ # The claps and natural steps in roll 02 already carry the lift at .75. A single matching heel closes that step.
+ clip(0,F,8.931,9.15,9,1.036,-3.3,'白靴压向地面',65,10900,pan=-.08)
+ clip(0,F,7.931,8.15,8,2.019,-7.7,'红鞋迈出下一步',85,11500,pan=-.21)
+ clip(0,F,14.905,15.247,15,3.015,3.3,'食指扣住衣领',320,11500,pan=-.09)
+ clip(1,'media/ambient/00.wav',12.285,12.80,12.61,4.343,7.7 if style==1 else 10.75,'抬眼的轻呼吸',300,10700,.116,.051)
+ clip(0,F,18.069,18.91,18.313,5.956,4.5,'丝巾和风衣同一次甩动',112,7800,.102,.114)
+ clip(0,F,22.183,22.482,22.222,7.017,-2.1,'桥下银鞋',83,10400)
+ clip(1,A,22.703,24.174,22.979167,7.543,7.1,'从身后掠过的车流',105,10400,.024,.074)
+ clip(0,F,24.113,24.455,24.208333,8.584,1.9,'指尖碰镜腿',490,12600,pan=-.14)
+ # Preserve the old title transition stem incl. its original release, with no extra shutter.
+ y[s(9.59):]=readseg(v5/tracks[3],9.59,10)
+ # Cross into the actual V5 score's pickup beat before the first spoken word.
+ a,b=(9.596,9.823) if style==1 else (9.705,9.883)
+ k,l=s(a),s(b)
+ guide=readseg(v5/tracks[2],0,10)
+ u=np.linspace(0,1,l-k,dtype='f')[:,None]
+ u=(u*u*(3-2*u))*np.pi*.5
+ x[k:l]=x[k:l]*np.cos(u)+guide[k:l]*np.sin(u)
+ x[l:]=guide[l:]
+ g=cap(x+y+z,-1.92)
+ assert g[l:].min()>.9999
+ for w in (x,y,z):w[:l]*=g[:l,None]
+ q=x+y+z
+ full=readseg(v5/'总混.wav',0,13.32)
+ full[:l]=q[:l]
+ assert abs(q[l:]-full[l:L]).max()<4e-7
+ report=dict(variant=opt,style=style,source='media/ambient/02.wav',music_fragments=([[0,4.903,1.078,5.981],[4.48,10,8.558,14.078]] if opt=='a' else []),transition=[a,b],first_unmodified_sample=l,foley=edl,limiter_floor=float(lvl(g.min())),rms_dbfs=dbv(full[:L]),peak_dbfs=float(lvl(abs(full[:L]).max())),notes='全程只使用本期片源及本期原有音轨。立体声联动限峰。本期旁白、观众反应和其他声轨全长保留。')
+ return full,{tracks[2]:x,tracks[3]:y,tracks[4]:z},report
+def export(style=1):
+ full,buses,log=mix('a',style)
+ buses['总混.wav']=full[:L]
+ l=log['first_unmodified_sample']
+ for fn in tracks+['总混.wav']:
+  dest=Path('mix')/fn;src=v5/fn
+  if fn not in buses:
+   assert not readseg(src,0,10).any()
+   if not dest.exists():subprocess.run(['cp','-c',src,dest],check=True)
+   assert sha(dest)==sha(src)
+  else:
+   mat=load(src);assert len(mat)==s(279)
+   mat[:l]=buses[fn][:l]
+   dump(dest,mat,'PCM_24')
+   assert np.array_equal(mat[l:],load(dest)[l:])
+ q=sum(load(Path('mix')/fn) for fn in tracks)
+ total=load('mix/总混.wav')
+ err=float(np.max(abs(q-total)))
+ assert err<1.e-6,err
+ diff=np.where((total!=load(v5/'总混.wav')).any(axis=1))[0]
+ assert diff[-1]<l
+ log.update(max_stems_sum_error=err,last_changed_pcm_sample=int(diff[-1]),rest_unchanged=True)
+ save('edit/开场混音.json',log)
+ print('wrote stems',err,log['last_changed_pcm_sample'])
+if __name__=='__main__':
+ if len(sys.argv)>1:export(int(sys.argv[1]));sys.exit()
+ for k,j in [('a',1),('a',2),('e',1)]:
+  z,_,logs=mix(k,j)
+  dump('review/audio/finish-%s%d.wav'%(k,j),z,'PCM_24')
+  print(k,j,{s:logs[s] for s in ('transition','limiter_floor','rms_dbfs','peak_dbfs')})

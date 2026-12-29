@@ -1,0 +1,19 @@
+exec(open('base/过程/refine.py').read().split('modify("engine.h"')[0])
+modify("finale.h",('f<15954','f<15955'))
+modify("final_fear.h",('v(.631,2.881,-.067)','v(.525,2.778,-.82)'),('v(.0,3.612-.435*k,5.25)','v(.0,3.256-.115*k,5.25)'),('if(i==1&&j==0)t=15868','if(i==1&&j==0)t=15872'),('''    float u=e(15868,15887,f);
+    M ticket=T(g.at+v(.07+.078*u,.417-.397*u,.402+.383*u))*Rx(-1.49-.139*u+sin(u*PI)*.683)*Rz(-.094-.822*u);
+    scoreTicket(ticket,.401);''','''    float u=step(15868,15891,f),slide=1.f-sq(1-u);
+    float drop=e5(15876,15891,f);
+    V c=v(.07+.078*slide,.378+.059*sinf(PI*u)-.372*drop,.316+.461*slide);
+    M ticket=T(g.at+c)*Rx(-PI*.5f+sin(drop*PI)*.523)*Rz(-.094-.822*slide);
+    float dt=seatTime-g.riseAt();
+    float a=-1.273f*e(-.27,.006,dt)-.118f*expf(-8*max(dt,0.f))*sinf(max(0.f,dt)*35.f);
+    inspectPart("fall.pan",T(g.at)*T(0,.311,-.135)*Rx(a)*T(0,-.009,.249),v(.427,.067,.271));
+    inspectPart("fall.floor",T(g.at)*Rx(-PI*.5),O,3);
+    scoreTicket(ticket,.401);
+    inspectPart(nullptr);'''),('1.303-.375*k,1.343+.164*k','1.358-.306*k,1.421+.171*k'),('.41+.127*k,.133-.097*k','.355+.136*k,.222-.147*k'),('float s=207.4f+(f-hit)/31.f;','float s=207.4f+(f-hit)/31.f;'),('15920,15954','15920,15955'))
+modify('final_fly.h',('inline void audience(float f){','inline Actor audience(float f){'),('witness("RAPT",lead.head,.53);','witness("RAPT",lead.head,.53);return lead;'),(' audience(f);',' Actor host=audience(f);'),(' inspectPart("exit.panel",',''' inspectPart("exit.face",host.head,O,5);
+ inspectPart("exit.glasses",host.head,O,6);
+ inspectPart("exit.ear",host.head,O,7);
+ for(int j=0;j<2;j++)inspectPart(j?"exit.right":"exit.left",host.hand[j]*T(0,-.012,.056),v(.106,.087,.114));
+ inspectPart("exit.panel",'''))

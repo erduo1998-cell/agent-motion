@@ -1,0 +1,15 @@
+from PIL import Image,ImageDraw
+import numpy as np,subprocess as sp,sys
+sys.path.insert(0,'src')
+from assemble import *
+def sheet(st,odir='风险'):
+ p=Image.new('RGB',(1260,161*((len(st)+1)//2)),'#273028')
+ d=ImageDraw.Draw(p)
+ for i,t in enumerate(st):
+  time=round(t*60)/60
+  cmd=['ffmpeg','-v','error','-ss',str(time),'-threads','4','-i',str(LIGHT),'-vf','crop=1260:280:90:800,scale=630:140:flags=area','-frames:v','1','-an','-f','rawvideo','-pix_fmt','rgb24','-']
+  im=Image.frombytes('RGB',(630,140),sp.check_output(cmd))
+  x=i%2*630;y=i//2*161;p.paste(im,(x,y))
+  d.text((x+13,y+141),str(round(time,3))+'  '+str(round(time*60)),fill='#FFDB71',font_size=13)
+ p.save('review/'+odir+'.jpg',quality=96)
+if __name__=='__main__':sheet([.4,2.35,18.25,28.03,40.70,54.08,120.61,134.12,183.2,204.34,220.91,230.03,234.48,234.65,246.89,252.28,293.43,302.82,312.78,313.06])

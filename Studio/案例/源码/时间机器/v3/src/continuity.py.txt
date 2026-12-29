@@ -1,0 +1,109 @@
+"""Local pass on every decoded image and its time stamp. End-exclusive, zero-based.
+The old 6-frame classroom excursion is a permanent positive control.
+No faces are identified. Results are review cues, not proof all shapes are disjoint.
+"""
+import sys, csv, json, subprocess as sp, importlib.util
+from pathlib import Path
+import numpy as np
+import cv2
+from base import ndimage
+N=19039
+def pathAudit(path,key):
+ data=np.loadtxt(path,delimiter=',',skiprows=1)
+ assert np.isfinite(data).all() and len(np.unique(data[:,0]))==N
+ line=(data[:,4]==data[:,5])
+ segments=[];moves=[]
+ lensout=Path('qa')/(key+'镜头转接.tsv')
+ with lensout.open('w') as fo:
+  print('帧','时间','景号','依据','上帧焦距参照距离','本帧焦距参照距离','视线方向变化角度','相机位移与焦距参照距离比',sep='\t',file=fo)
+  for shot in np.unique(data[:,3]).astype(int):
+   rows=data[data[:,3]==shot]
+   n=rows[:,0].astype(int)
+   eye=rows[:,7:10];aim=rows[:,10:13];lens=rows[:,13];dist=rows[:,14]
+   forward=aim-eye;forward/=np.linalg.norm(forward,axis=1,keepdims=True)
+   angle=np.rad2deg(np.arccos((forward[1:]*forward[:-1]).sum(1).clip(-1,1)))
+   rel=np.linalg.norm(np.diff(eye,axis=0),axis=1)/np.maximum(np.minimum(dist[:-1],dist[1:]),.02)
+   k=(np.diff(n)==1)
+   scale=np.abs(np.diff(lens))
+   # Use explicit outliers within a set only. Sequence edits are reported separately.
+   amp=np.maximum.reduce((angle/6,rel/.125,scale/4.5))
+   hard=np.flatnonzero(k & (amp>1) & (amp>3.5*ndimage.median_filter(amp,size=9,mode='nearest')))
+   for a in hard:
+    f=int(n[a+1]);moves.append([f,round(f/60,3),int(shot)])
+    print(f,round(f/60,3),shot,'同场景内切换视点',*[round(v,4) for v in (dist[a],dist[a+1],angle[a],rel[a])],sep='\t',file=fo)
+  starts=np.flatnonzero(np.r_[True,np.any(np.diff(data[:,4:6],axis=0)!=0,axis=1)])
+  for start,stop in zip(starts,list(starts[1:])+[len(data)]):
+   if not line[start]:continue
+   f0,f1,shot=map(int,[data[start,0],data[stop-1,0]+1,data[start,3]])
+   segments.append((f0,f1,shot))
+   print(f0,round(f0/60,3),shot,'场景开始',sep='\t',file=fo)
+ # At a dissolve the outgoing state still exists on screen, even if
+ # the editor has no further single-camera frames of it.
+ active={}
+ for fr,_,_,shot in data[:,:4].astype(int):active.setdefault(fr,set()).add(shot)
+ returns=[]
+ for start,end,k in segments:
+  if end-start<=12 and (active.get(start-1,set())&active.get(end,set()))-{k}:returns.append((start,end,k))
+ paint=[q for q in segments if q[2]==45]
+ plate=[q for q in segments if q[2] in (5,8)]
+ points=[q for q in segments if 11492<=q[0]<11627]
+ r=dict(solo_ranges=segments,short_returns=returns,within_set_changes=sorted(moves),bay=paint,studio=plate,end_class=points)
+ Path('qa',key+'轨迹.json').write_text(json.dumps(r,ensure_ascii=False,indent=1))
+ print(key,'中途回切',returns,'同场内明显换机位',len(moves),sorted(moves),flush=True)
+def decoded(path,key):
+ spec=importlib.util.spec_from_file_location('scan','../../../工具/闪帧.py')
+ mod=importlib.util.module_from_spec(spec);spec.loader.exec_module(mod)
+ mod.MAX_SPAN=12
+ img,t=mod.decode(path)
+ assert len(t)==N
+ jitter=float(abs(t-np.arange(N)/60).max())
+ assert jitter<.0006,jitter
+ original=mod.inspect(img,t)
+ # Local scan protects small regions. The bottom 13% is skipped in this
+ # second pass to separate normal dialogue changes from actual image cuts.
+ w,h=160,120
+ pipe=sp.Popen(['ffmpeg','-v','error','-nostdin','-xerror','-i',path,'-map','0:v','-an','-vf',f'scale={w}:{h}:flags=area,format=gray','-fps_mode','passthrough','-f','rawvideo','-'],stdout=sp.PIPE)
+ a=np.frombuffer(pipe.stdout.read(),np.uint8).reshape(-1,h,w)[:,:104]
+ assert pipe.wait()==0 and len(a)==N
+ avg=[];pct=[];same=[]
+ for f0 in range(0,len(a)-1,240):
+  part=a[f0:f0+241].astype(np.int16)
+  d=abs(part[1:]-part[:-1])
+  avg.extend(d.mean(axis=(1,2)))
+  pct.extend((d>=21).mean(axis=(1,2)))
+  same.extend((d.max(axis=(1,2))==0).tolist())
+ avg=np.r_[0.,avg];pct=np.r_[0.,pct]
+ base=ndimage.median_filter(avg,size=13,mode='nearest')
+ rel=(avg+.15)/(base+.15)
+ edges=(rel>1.93)&(avg>.159)&(pct>.0023)
+ cases=[]
+ for i in np.flatnonzero(edges):
+  if i<2:continue
+  for j in range(i+1,min(N-1,i+13)):
+   if not edges[j]:continue
+   # Test the same pixels at both edges. Compare the images immediately
+   # outside the suspect run. Small steady camera motion is tolerated.
+   left,right,beg,end=[a[f].astype('int16') for f in [i-1,j,i,j-1]]
+   drift=abs(right-left)
+   jump=np.minimum(abs(beg-left),abs(end-right))
+   support=(jump>=21)&(drift+6<jump*.56)&((beg-left)*(end-right).astype('int32')>0)
+   if support.mean()<.0016:continue
+   inside=a[i:j][:,support].astype('int16');ref=left[support]
+   power=abs(inside-ref).mean(axis=1)
+   shoulder=max(abs(a[i-2][support]-ref).mean(),abs(a[j+1][support]-right[support]).mean())
+   if power.min()<max(11,.37*power.max()) or shoulder>.31*power.mean():continue
+   cases.append(dict(start=int(i),end=int(j),n=int(j-i),sec=round(i/60,4),area_pct=round(100*support.mean(),3),change=round(float(power.mean()),3),outside=round(float(drift[support].mean()),3)))
+ window=[(int(f),round(f/60,4),round(float(avg[f]),4),round(float(pct[f]*100),4)) for f in range(11568,11627)]
+ sudden=[(int(f),round(f/60,4),round(float(avg[f]),3),round(float(rel[f]),2)) for f in np.flatnonzero((rel>3.87)&(avg>.951))]
+ black=np.flatnonzero(a.mean(axis=(1,2))<5).tolist()
+ repeated=(np.flatnonzero(same)+1).tolist()
+ report=dict(file=str(path),n=N,span=[1,12],max_abs_pts_error_seconds=jitter,global_candidates=original,local_candidates=cases,sudden_changes=sudden,frames_around_193s=window,near_black=black,identical_lowres_gray=repeated)
+ Path('qa',key+'影像.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+ np.savez_compressed('qa/'+key+'帧差.npz',avg=avg,pct=pct,ratio=rel,t=t)
+ print(key,'global',[(r['start'],r['end']) for r in original],'local',[(r['start'],r['end']) for r in cases],'3:13',window[32],window[38],'pts',jitter,'near_black',black[:21],'spikes',len(sudden),'same',len(repeated),flush=True)
+ return report
+if __name__=='__main__':
+ if sys.argv[1]=='trace':
+  pathAudit('../v2/qa/三维轨迹.csv','二版')
+  pathAudit('qa/三维轨迹.csv','三版')
+ else:decoded(sys.argv[1],sys.argv[2])

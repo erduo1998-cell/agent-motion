@@ -1,0 +1,35 @@
+"""One line changes. Restore source-frame captions for the GPU and release-frame captions for delivery."""
+from cc4k import *
+from fractions import Fraction
+from copy import deepcopy
+def substitute(layout,before,after):
+ for key in ('narration_ranges','blank_ranges'):
+  layout[key]=[[after if a==before else a,after if b==before else b] for a,b in layout[key]]
+ return layout
+def build_labels():
+ v6=load('../v6/edit/字幕.json')
+ c=deepcopy(v6)
+ assert c[18]['zh']=='点击左侧的 AI 创作'
+ speech=load('edit/音频更改.json')
+ through=1+int(np.ceil(speech['last_voice_sample']/1000))
+ assert through==2323 and 2253<through<2337
+ c[18].update(zh='点击左侧的“创作”',en='and click Create in the left sidebar.',end=through)
+ old=load('../v5/edit/cues.json')
+ old[20]=dict(c[18],start=c[18]['start']+768,end=through+768)
+ layout=substitute(load('../v5/edit/layout.json'),3102,through+768)
+ save('edit/cues.json',old)
+ save('edit/layout.json',layout)
+ out=[dict(u,start=u['start']-768,end=u['end']-768)for u in old[2:]]
+ assert out==c
+ save('edit/字幕.json',c)
+ live=substitute(load('../v5/edit/V5-成片时轴.json'),2334,through)
+ save('edit/成片时轴.json',live)
+ assert ra.read_input(Path('edit/字幕.json'),live,13392)[0]==out
+ d=Path('delivery/字幕');d.mkdir(exist_ok=True,parents=True)
+ for lng,name in [('both','中英'),('zh','中文'),('en','英文')]:
+  ra.write_srt(d/('豆包工作-v7-'+name+'.srt'),out,lng,Fraction(48))
+ build()
+ a=load('../v5/'+str(catalog))['states'];b=load(catalog)['states']
+ assert [x for x in a if x.get('id') and x['id']!=21]==[x for x in b if x.get('id') and x['id']!=21]
+ print('revised',out[18]);print(next(x for x in b if x.get('id')==21))
+if __name__=='__main__':build_labels()

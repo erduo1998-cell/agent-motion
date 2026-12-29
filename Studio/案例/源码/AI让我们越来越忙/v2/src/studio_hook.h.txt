@@ -1,0 +1,104 @@
+#pragma once
+// The title is the hinged file label. The final 忙 is bent out of the same strip as the film reel.
+void mang(M m,float q){
+ Mat body=chalk.hot(.72),lip=orange;
+ auto stroke=[&](float x1,float y1,float x2,float y2,float width,int teeth=0){
+  V a=v(x1,y1,.006),b=v(x2,y2,.006);
+  beam(m,a,b,width,.076,lip,.012);beam(m,a+Z*.021,b+Z*.021,width*.966,.055,body,.009);
+  if(teeth)for(int j=0;j<teeth;j++){
+   V mid=mix(a,b,(j+.5f)/teeth)+Z*.05;
+   rect(m,mid.x,mid.y,mid.z,.023,.027,redmark,.004,.001);
+  }
+ };
+ stroke(-.451,.233,-.502,-.064,.064);
+ stroke(-.318,.456,-.318,-.449,.132);
+ stroke(-.242,.222,-.16,.056,.065);
+ M head=m*T(.121,.302,.011)*Rz(.421-.12*q);
+ block(head,Y*.085,v(.134,.185,.075),body,.011);
+ stroke(-.127,.2,.487,.2,.117);
+ stroke(-.021,.18,-.021,-.394,.132);
+ stroke(-.076,-.344,.481,-.344,.118,8);
+ disk(m,v(.171,-.06,.002),.163,.038,oldBrass);
+ disk(m,v(.171,-.06,.028),.142,.026,night);
+ for(int i=0;i<12;i++)rect(m*T(.171,-.06,.044)*Rz(tau*i/12),0,.111,0,.012,.021,toast);
+ M dial=m*T(.171,-.06,.053);
+ rod(dial,O,vec(Rz(1.05-1.61*q),Y*.073),.013,toast);
+ rod(dial,O,vec(Rz(-tau*q),Y*.106),.009,orange);pin(dial,Z*.012,.023);
+}
+void mast(M m,float s){
+ float u=e5(2.462,2.746,s),b=e5(2.5,3.129,s);
+ if(u<=0)return;
+ M base=m*T(0,-1.268*(1-u)+.045*settle(s,2.746),0);
+ block(base,O,v(1.118,1.006,.036),vino,.016);
+ rect(base,0,0,.02,1.063,.966,oldBrass,.009,.004);
+ rect(base,0,0,.028,1.043,.949,navy,.013,.006);
+ rect(base,0,.278,.039,.993,.309,orange,.011,.005);
+ txt(base,AI,-.272,.278,.049,.301,chalk);
+ txt(base,ST_STRONG,.169,.278,.049,.464,chalk);
+ txt(base,ST_MORE,-.249,-.167,.041,.437,chalk.hot(.74));
+ mang(base*T(.232,-.161,.052)*S(.459),b);
+ for(int i:{-1,1})for(int j:{-1,1})pin(base,v(i*.521,.478*j,.039),.016);
+ for(int i:{-1,1})cyl(m*T(.376*i,-.482,0)*Rz(PI*.5),O,.045,.124,brass);
+ witness("AI_BUSY_TITLE",base,1.1);
+}
+#include "fingering.h"
+void hook(float s){
+ float done=e(.709,.852,s),turn=e5(1.018,1.462,s),shock=e(1.535,1.872,s),peak=e(2.024,2.741,s);
+ float jolt=0;
+ for(float hit:{1.8f,2.2f,2.6f})jolt+=settle(s,hit,10,34);
+ float jit=.013*jolt;
+ litRoom(s);windowLight(s);C.clock=-.624;C.beam=.052;C.rim*=1.18;C.vignette=.502;C.ambient*=.748;
+ desk(Id);chair(Id,-.198-.181*shock);
+ M k=T(-.016,.801,.501);keys(k,s);
+ button(T(-.094,.912,.845)*Ry(.101)*Rx(-.212),done);
+ cup(T(-.546,.801,.778)*Ry(.08),s,jolt);
+ plant(T(-1.064,.782,.443)*S(.934),s,.25);
+ M rig=T(-1.029,.782,.819)*Ry(.441);
+ reel(rig*T(-.124,.337,0)*S(.313),-s*3.518,oldBrass,true);
+ reel(rig*T(.21,.337,0)*S(.307),-s*2.518,brass,true);
+ block(rig,Y*.113,v(.571,.201,.231),night,.031);rect(rig,0,.116,.118,.194,.089,orange,.006);
+ txt(rig,ST_REC,0,.115,.123,.162,chalk);
+ for(int j=0;j<4;j++)book(T(-.929,.787+.108*j,.512)*Ry(.049*j-.16),colour(j),jobs[j]);
+ for(int j=0;j<3;j++){
+  float at=1.80+.40*j,u=in(at-.365,at,s);
+  if(u<=0)continue;
+  M h=T(.874+.46*(1-u)+.032*sin(j*8),.786+j*.327+2.582*(1-u)+.061*abs(settle(s,at,9)),.618-.034*j)*Rz((u-1)*.196+.019*jolt)*Ry(.06-.074*j);
+  for(int r=0;r<3;r++)book(h*T(0,.109*r,0)*Ry(.092*cos(10*j+r*4))*S(1.421,1,1.274),colour(r+3*j),jobs[(3*j+r)%8]);
+ }
+ mast(T(.929,1.292,1.306)*Ry(-.068)*S(.895),s);
+ Pose p;p.observer=true;p.time=s;p.sit=1;p.yaw=.066+.56*turn+.042*shock-.216*peak;
+ p.nod=.362+.056*(1-shock)-.229*done-.19*turn-.217*shock+.239*peak-.038*jolt;
+ p.roll=-.041+.119*turn-.181*shock+.162*peak;
+ p.lean=.115-.134*(1-shock)+.021*sin(s*28.f)*(1-done)-.288*shock+.027*jolt;p.smile=.19+.756*done-.684*turn-.897*shock;
+ p.gaze=-.43+1.494*e(.982,1.278,s);p.eyeY=-.94+1.762*e(1.314,1.665,s)-.989*peak;
+ p.uneasy=.119+.746*shock;p.open=1+.235*turn-.776*tap(s,1.816,.069,.111)-.849*tap(s,2.251,.071,.08)-.969*tap(s,2.642,.059,.124);
+ p.closeRig=true;p.upper=.259;p.lower=.245;
+ for(int j=0;j<2;j++){
+  float delay=j?.075f:0.f;
+  float react=e5(1.43+delay,1.98+delay,s);
+  float floatUp=(.42f+.58f*j)*tap(s,1.83+delay,.164,.483);
+  typingHand(p,j,hitKey(s,j),turn,react,.436*jolt+floatUp);
+ }
+ Actor a=castMember(Id,p);
+ C.bulb(0,v(-.183,1.168,.779),0x99fff0,1.146+.493*done,.584);
+ if(s<1.1){
+  float q=e5(.272,.723,s),a=drift(0,1.12,s);
+  V to=mix(v(.083-.115*a,.911,.48),v(-.083,.938,.814),q);
+  V eye=mix(v(.445-.315*a,1.346,.969),v(.198-.299*a,1.161,1.592-.11*a),q);
+  camera(eye,to,35.8,.020,0,-.063+.089*q);
+  C.bulb(1,v(.273,1.307,.911),0xffc67c,1.219,.506);
+  C.lower=.7; C.beam=.041;
+ }else if(s<1.67){
+  float u=drift(1.1,1.67,s);
+  V aim=a.eye+v(.003,.041,0);camera(aim+v(.277+.419*u,.073+.033*u,1.041+.317*u),aim,32,.029,0,-.031*u);
+  C.bulb(1,v(.694,1.676,.358),0xffb557,2.115,.637);
+ }else{
+  float u=e5(1.558,2.397,s),w=drift(2.422,3.887,s),f=e(2.351,2.747,s);
+  V eye=v(.692-.539*u-.163*w,1.525+.183*u+1.57*jit,2.459+1.693*u-.057*w);
+  V aim=v(.327+.232*u+.002*w,1.193+.023*peak+jit,.315+.173*u);
+  camera(eye,aim,31+.61*u,.013,0,.037-.042*u+.008*jolt);
+  C.bulb(1,v(.547,1.538,1.544),0xffce83,1.531-.581*f,.803);
+  C.bulb(0,v(-.216,1.19,.862),0x86d7ff,1.963,.694);
+  C.lower=.68;
+ }
+}

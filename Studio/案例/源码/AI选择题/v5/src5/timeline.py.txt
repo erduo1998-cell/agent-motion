@@ -1,0 +1,89 @@
+"""第五版保留已渲染的镜头和相对引用。只建立工程文件，不再输出整片。"""
+from pathlib import Path
+import sys,os,json,bpy
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from cut import *
+path=P/'AI选择题-v5-剪辑.blend'
+old=src('镜头表.json')['parts']
+tracks=sorted(f for f in Path('mix').glob('0?-*.wav'))
+assert len(tracks)==9
+pieces=[];subs=[]
+for a,b,l,r,title in sections():
+    if title:
+        pieces.append((l,r,f'render/F{l:05d}.mp4',0,title,True))
+    else:
+        for row in old:
+            x=max(a,row['first']);y=min(b,row['end'])
+            if x<y:
+                pieces.append((l+x-a,l+y-a,'../v4/'+row['file'],x-row['first'],row['name'],False))
+        subs.append((l,r,'../v4/captions/Alpha/中英字幕 Alpha.mov',a,'中英旁白',False))
+assert all(x[1]==y[0] for x,y in zip(pieces,pieces[1:])) and sum(x[1]-x[0] for x in pieces)==N
+save('edit/镜头表.json',dict(fps=F,frames=N,parts=[dict(first=l,end=r,file=f,source_in=off,name=n,baked=b) for l,r,f,off,n,b in pieces]))
+def points():
+    # 以本期已登记的动画落点为标记，先保留每章首个动作。
+    pts=[(round(float(k)),s) for k,s in [row.split('\t',1) for row in Path('plan/声画动作.tsv').read_text().splitlines()[1:]]]
+    pts+=[(5057,'留原语气'),(5325,'直入回复'),(5601,'对，但我不知道'),(5798,'当时的原话'),(6745,'救命啊'),(6956,'你想要什么样'),(11304,'空框起光')]
+    return pts
+def build():
+    s=bpy.context.scene;s.name='AI 选择题 · 耳朵　|　V5'
+    s.frame_start=1;s.frame_end=N;s.frame_step=1;s.sync_mode='AUDIO_SYNC'
+    r=s.render;r.resolution_x=3840;r.resolution_y=2880;r.resolution_percentage=100;r.fps=60;r.fps_base=1
+    r.use_sequencer=True;r.use_compositing=False;r.filepath='//build/剪辑复看-'
+    s.view_settings.view_transform='Standard';s.view_settings.look='None';s.view_settings.exposure=0;s.view_settings.gamma=1;s.sequencer_colorspace_settings.name='sRGB'
+    try:r.image_settings.media_type='VIDEO'
+    except:pass
+    r.image_settings.file_format='FFMPEG'
+    ff=r.ffmpeg;ff.format='MPEG4';ff.codec='H264';ff.constant_rate_factor='PERC_LOSSLESS';ff.audio_codec='AAC'
+    ff.audio_bitrate=320;ff.audio_mixrate=48000;ff.audio_channels='STEREO'
+    se=s.sequence_editor_create()
+    for ch,rows in [(10,pieces),(11,subs)]:
+        for idx,(a,b,fn,off,n,baked) in enumerate(rows):
+            st=se.strips.new_movie(f"{idx+1:02}　{n}",str(P/fn),ch,a+1-off)
+            st.left_handle=a+1;st.right_handle=b+1
+            assert (st.left_handle,st.right_handle)==(a+1,b+1),(st.name,st.left_handle,st.right_handle)
+            st.blend_type='ALPHA_OVER' if ch==11 else 'REPLACE'
+            if ch==11 and hasattr(st,'alpha_mode'):st.alpha_mode='STRAIGHT'
+            st.color_tag='COLOR_03' if ch==11 else 'COLOR_02' if baked else 'COLOR_05'
+            st.select=False;st.mute=False;st.filepath='//'+fn
+            if ch==10:s.timeline_markers.new(st.name,frame=a+1)
+    for ch,fn in enumerate(tracks,1):
+        st=se.strips.new_sound(fn.stem,str(P/fn),ch,1);st.volume=1.
+        st.mute=ch!=9;st.select=False;st.color_tag='COLOR_%02d'%[5,4,7,2,3,6,9,8,1][ch-1]
+        if hasattr(st,'show_waveform'):st.show_waveform=True
+        if st.right_handle!=N+1:st.right_handle=N+1
+        st.sound.filepath='//'+str(fn)
+    for i,n in enumerate([t.stem[3:] for t in tracks]+['画面 · 橙色为本轮合成','沿用段双语旁白'],1):
+        if i<len(se.channels):se.channels[i].name=n
+    for f,t in points():s.timeline_markers.new(t,frame=f+1)
+    note=bpy.data.texts.new('第五版 · 返修入口')
+    note.write('''V5　3840 × 2880　60 fps　05:18
+这里是剪辑工程，交付目录只保留一条 4K 中英字幕成片。第 1 帧对应 0 秒。
+第 9 轨是总混。调整声音时关闭第 9 轨，再开启第 1 至 8 轨。默认只播放总混。
+第 10 轨橙色段为 V5 重新合成的五段，字幕已随画面合入。修改它们时请用 src5/card.py 和 src5/expose.py 重新生成该段。
+其余底片复用 ../v4/render 下的分镜画面，第 11 轨用 ../v4/captions 下的透明字幕，均按新时码取段。无须第四版导出成片。
+剪点与脚本入口在同目录的说明文件。这个项目不含完整原始微信录屏。''')
+    s.frame_set(1)
+    tmp=P/'build'/'v5-ready.blend'
+    bpy.ops.wm.save_as_mainfile(filepath=str(tmp),compress=True,relative_remap=False)
+    os.replace(tmp,path)
+def verify():
+    bpy.ops.wm.open_mainfile(filepath=str(path),load_ui=False,use_scripts=False)
+    s=bpy.context.scene
+    assert (s.frame_end,s.frame_start,s.render.fps,s.render.resolution_x,s.render.resolution_y)==(N,1,F,3840,2880)
+    se=s.sequence_editor
+    for ch,rows in [(10,pieces),(11,subs)]:
+        strips=sorted([o for o in se.strips if o.channel==ch],key=lambda p:p.left_handle)
+        assert len(strips)==len(rows)
+        for st,(a,b,fn,off,n,baked) in zip(strips,rows):
+            assert st.left_handle==a+1 and st.right_handle==b+1 and not st.mute
+            assert Path(bpy.path.abspath(st.filepath)).resolve()==(P/fn).resolve() and (P/fn).is_file()
+            assert st.elements[0].orig_width==3840 and st.elements[0].orig_height==2880
+            if hasattr(st,'frame_offset_start'):assert st.frame_offset_start==off
+    sounds=sorted([o for o in se.strips if o.type=='SOUND'],key=lambda x:x.channel)
+    assert len(sounds)==9
+    for idx,(o,fn) in enumerate(zip(sounds,tracks)):
+        assert o.left_handle==1 and o.right_handle==19081 and o.mute==(idx!=8) and Path(bpy.path.abspath(o.sound.filepath)).is_file()
+    report=dict(version=bpy.app.version_string,reopened=True,edits=len(pieces),subsections=len(subs),audio=len(sounds),n=N,markers=len(s.timeline_markers))
+    save('review/工程检查.json',report);print(report)
+if '--verify' not in sys.argv:build()
+verify()

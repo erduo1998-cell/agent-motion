@@ -1,0 +1,115 @@
+#include "boat.hpp"
+float stepAt=.3;
+void bootsAt(float t){
+ // Heel strikes first. Toe pivots on the paving stone before takeoff.
+ float v0=1.-clamp01((t+.012)/.312),go=ease(.52,.903,t);
+ float u=clamp01((t-.52)/.383);
+ float x=-.061-.485*v0*v0-.117*v0+.7*go+.091*u;
+ float h=.173*max(.0,1.-pow(1.-v0,2.21))+.171*sin(PI*u)+u*.035;
+ float tilt=.153*ease(.022,.261,t)*(1-ease(.287,.349,t))-.391*ease(.478,.643,t)*(1-ease(.675,.893,t));
+ V a=v(x,h-.0044,-.021),b=v(-.595+1.304*ease(.14,.683,t),.167*sin(PI*clamp01((t-.14)/.543)),-.194);
+ cam.control.y=a.x;cam.control.z=h;
+ V hip=v(-.587+1.706*t,.568+.019*cos(10.2*t),-.103);
+ Mat blue(0x1b3349,6);
+ if(t<1.18){
+  legs(hip+ez*.065,a,tilt,blue,true);
+  legs(hip-ez*.065,b,-.34*ease(.056,.193,t)*(1-ease(.251,.439,t))+.193*ease(.526,.601,t)*(1-ease(.63,.681,t)),blue,true);
+  coat(hip,.667,Mat(0xff9519,21),true,t*1.342,false);
+ }
+ if(t<1.95){
+  Scope parent(v(-1.287,0,-.748));
+  Walk A(1.757,1.40,0,t,.12);
+  V root=v(A.center(),.949+A.rise(),0);
+  for(int j:{-1,1})legs(root+ez*(j*.093),A.foot(j,.104,0),A.angle(j),deep,false,true);
+  coat(root,1.013,deep,false,A.phase,true);
+  umbrella(root+v(.276,.269,-.092),1.212,0,.164,.061,Mat(0xe12716,11),true);
+ }
+}
+void splash(float t){
+ Seed r(917822);
+ for(int i=0;i<229;i++){
+  float s=rnd(.0,.061),phase=rnd(.0,TAU);
+  float speed=rnd(.231,1.116),up=rnd(.218,1.421),u=t-stepAt-s;
+  V pt=v(-.037,0,-.021)+v(.11*cosf(phase),0,.056*sinf(phase));
+  V impulse=v(speed*cosf(phase)+.166,up,speed*sinf(phase));
+  float r=rnd(.0009,.003)*(.66+up*.434);
+  float sat=rnd(.29,1.437);
+  if(u<0)continue;
+  V p=pt+impulse*u-4.905f*u*u*ey;
+  if(p.y<.0001)continue;
+  ell(p,v(r,r*(1.11f+abs(up-9.81f*u)),r),Mat(0xcbe9e7,25,sat),8,6);
+ }
+ if(t<stepAt+.001||t>stepAt+.245)return;
+ for(int j=0;j<2;j++){
+  float u=(t-stepAt)/.245;
+  auto pos=[&](float angle,float f){
+   float h=.027*(1.2+.283*cos(17*angle)+.68*sin(21*angle)+.274*cos(38*angle))*sin(PI*powf(u,.54));
+   return v(-.026+(.126+.17*u+.024*f)*cos(angle),h*f*f,-.024+(.062+.186*u+.027*f)*sin(angle));
+  };
+  for(int i=0;i<180;i++){
+   float a=i*TAU/180.f,b=(i+1)*TAU/180.f;
+   float m=sin(23*a)+cos(29*b);
+   if(m<u*1.331-.605||i%7==1)continue;
+   float k=j*.5,l=k+.5;
+   quad(pos(a,k),pos(b,k),pos(b,l),pos(a,l),Mat(0x76b8d1,25,.16+max(.0f,.325f*m)));
+  }
+ }
+}
+void leaf(V p,float size,float yaw,Mat col){
+ Scope branch(p,yaw,0,0,size);
+ for(int i=0;i<16;i++){
+  float a=i*1.62/16.-.81,b=(i+1)*1.62/16.-.81;
+  auto tip=[&](float a){float r=.037f+.004f*cosf(a*17.f);return v(cosf(a)*r,.004*cosf(a*3.96)+.004,sinf(a)*r);};
+  tri(z0,tip(a),tip(b),col.scale(1+.13*sin(i*2.393)));
+ }
+ stick(z0,-ex*.013,.0007,bamboo,6);
+}
+void afterRain(){
+ Seed d(88421);
+ // Streets and window reflections beyond the macro plane.
+ slab(0,3.45,-6.64,40,7,1,Mat(0x07131c,6));
+ for(int j=-8;j<=8;j++){
+  float x=j*.79,z=rnd(-5.02,-3.756);
+  if(abs(x)<1.34)continue;
+  Mat tint((j<0?palette({0x05a1d1,0x0e8792,0x105668}):palette({0xec571e,0xc99c58,0xf64f19})),5);
+  slab(x,1.75,z,.713,3.29,.104,tint.scale(rnd(.36,1.79)));
+  for(int i=0;i<6;i++){
+   float u=x+rnd(-.26,.26);
+   ball(v(u,rnd(.36,2.876),z+.231),rnd(.021,.088),tint.scale(rnd(2.4,11.)),9);
+  }
+ }
+ for(int j=0;j<110;j++){
+  float x=rnd(-3.7,3.71),z=rnd(-6.01,-2.06),y=rnd(.026,1.491),r=rnd(.012,.051);
+  if(abs(x)<.794 && y>.239)continue;
+  Mat light(palette({0xffb14a,0xffb14f,0xffc879,0x13c7cc,0x6dd1eb,0xff7c2e,0xffede2},rnd(2.481,13.31)),5);
+  ball(v(x,y,z),r,light,9);
+ }
+ for(int j=0;j<23;j++){
+  float x=rnd(-3.16,3.13),z=rnd(-3.93,-2.5);
+  if(abs(x)<.87)continue;
+  Mat tint((j%2?palette({0x184d69,0x00818c,0x15718e}):palette({0xe57318,0xb66d21,0xf0a657})),5);
+  slab(x,.989,z,.025,1.12,.051,tint.scale(rnd(.211,1.374)));
+ }
+ // Lamps seen in the rain.
+ for(int j:{-1,1}){
+  V a=v(j*1.18,0,-2.89);
+  stick(a,a+ey*2.048,.051,wireblack);
+  stick(a+ey*.123,a+ey*1.608,.068,ash);
+  ball(a+ey*2.145,.153,Mat(0xffad4c,5,5.4),12);
+ }
+}
+void night(){
+ float t=localTime;
+ float move=.195f*ease(.079,2.31,t)+.078f*ease(1.06,10.68,t);
+ V eye=v(-.013+move,.23-.063*ease(.6,3.81,t),.781-.035*ease(1,8,t));
+ V look=v(.026+move,.064+.067*ease(.581,3.29,t),0);
+ float focus=.846-.168*ease(.538,1.882,t)+.0069*cos(1.87*t)-.037*ease(2,7.87,t);
+ watch(eye,look,.542f,v(-.644,.68,-.71),1.749,focus,.022,.016,.986,-.018+.012*ease(0,2.36,t));
+ cam.post=q(.366,.146,.033,.762);sunbox(v(0,0,0),2.38);
+ afterRain();
+ bootsAt(t);splash(t);paperboat(t);
+ leaf(v(-.156+.0197*t,.003,.122),1.159,-.36+.121*sin(t*1.471),Mat(0xd59633,1));
+ leaf(v(-.061+.037*t,.003,.284),1.426,.56+.176*sin(t*1.182),Mat(0xd58334,1));
+ leaf(v(.479+.029*t,.002,.236),.933,.413+.27*sin(t*1.46),Mat(0xb73d1f,1));
+}
+

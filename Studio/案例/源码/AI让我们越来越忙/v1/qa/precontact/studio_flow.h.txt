@@ -1,0 +1,109 @@
+#pragma once
+void mailConveyor(float s,float travel){
+ float run=travel*2.465f;
+ M belt=T(-1.715,.774,.619);
+ block(belt,-Y*.062,v(4.326,.104,.552),ink,.026);
+ for(int j=0;j<30;j++){
+  M h=belt*T((j-14.5)*.137+fmod(run,.137f),0,0);
+  block(h,O,v(.131,.04,.467),river,.006);
+  for(int k:{-1,1})block(h,v(0,.021,.198*k),v(.047,.003,.031),cream);
+ }
+ for(int j:{-1,1}){
+  block(belt,v(0,-.015,.264*j),v(4.388,.048,.043),brass,.016);
+  for(int k=0;k<4;k++){
+   M leg=belt*T(k*1.076-1.619,-.422,.197*j);
+   block(leg,O,v(.079,.785,.075),tile,.016);
+   block(leg,-Y*.33,v(.209,.038,.137),brass,.019);
+  }
+ }
+ for(int j=0;j<3;j++){
+  M motor=belt*T(-1.902+j*1.602,-.195,.286);
+  cog(motor,.206,-8.887*run,brass,15);cog(motor*T(.294,0,.004),.121,14.354*run,oldBrass,11);
+ }
+}
+void pressure(float s){
+ float travel=e5(230.304,232.239,s),take=e5(232.174,232.551,s);
+ float turn=e5(232.464,233.149,s),alert=e5(233.411,234.331,s);
+ float pain=e5(235.336,236.316,s),impact=settle(s,236.294,9.1,27);
+ float off=e5(233.348,234.349,s);
+ float withdraw=e5(234.306,235.759,s);
+ mailConveyor(s,travel-.833*withdraw);
+ // An animation made at a different desk physically travels to our desk.
+ M worker=T(-2.683,0,-.025);
+ Pose p;p.time=s;p.sit=1;p.friendship=1;p.yaw=.203+.423*travel;
+ p.lean=.065-.043*travel;p.gaze=1;p.smile=.927;p.nod=.204;
+ p.set(0,v(-.332,.931,.404));
+ p.set(1,v(.31+.21*tap(s,230.653,.432,.796),.956+.282*tap(s,230.861,.422,.853),.421-.226*travel));
+ castMember(worker,p);chair(worker);
+ reel(worker*T(-.749,1.241,-.122)*Ry(.351)*S(.624),-s*3.29,bright);
+ M head=T(.0,0,.0);
+ chair(head,-.162-.067*turn+.17*pain);
+ float x=-2.676+2.404*travel-2.052*withdraw;
+ float z=.642-.044*turn+.061*off;
+ M card=T(x,.952+.119*turn-.107*off,z)*Rx(-.951+.813*turn-.914*off)*Ry(.083-.297*turn+.18*off)*Rz(.041-.127*turn);
+ block(card,O,v(.568,.408,.048),brass,.013);rect(card,0,0,.018,.544,.389,tile,.031,.014);
+ filmScreen(card,v(0,.003,.035),.476,.35,(int)(34+22*sin(s*2.441)),.587);
+ for(int i:{-1,1})for(int j:{-1,1})pin(card,v(.263*i,.181*j,.038),.009);
+ witness("DELIVERY_FILM",card,.568);
+ M chute=T(.973,.791,.604);
+ block(chute,v(.031,-.122,0),v(.867,.211,.729),wood(0x692923),.041);
+ block(chute,-Y*.011,v(.859,.052,.746),spruce,.026);
+ for(int i:{-1,1}){
+  block(chute,v(.356*i,-.431,.227),v(.092,.707,.096),oldBrass,.011);
+  M crane=chute*T(.378*i,0,-.377);
+  block(crane,Y*1.077,v(.056,2.152,.091),spruce,.008);
+  block(crane,v(0,1.123,.047),v(.014,2.033,.017),brass);
+ }
+ float spin=e(233.973,236.317,s);
+ M source=chute*T(.0,1.867,.021);
+ block(source,O,v(.953,.394,.819),wood(0x6f2822),.052);
+ rect(source,0,0,.413,.887,.339,brass,.034,.014);
+ rect(source,0,0,.436,.837,.304,vino,.022,.009);
+ txt(source,ST_IN,0,0,.451,.552,lamp(0xffe39a,.311+alert*.737));
+ for(int i:{-1,1}){
+  cog(source*T(.454*i,.087,.08)*Ry(i*1.574),.25,spin*14*i,brass,21);
+  disk(source,v(.354*i,0,.461),.044,.018,lamp(0xff3722,.12+alert*1.282*(1+.447*sin(s*15))));
+ }
+ for(int j=0;j<12;j++){
+  float hit=234.804+j*.127;float q=in(hit-.301,hit,s);
+  if(q<.0001)continue;
+  float y=.017+j*.117;
+  M b=chute*T(.006*sin(j*4),mix(1.591f,y,q)+.044*abs(settle(s,hit)),.006)*Ry(.134*sin(j*32.77)*q)*S(1.097,1.066,1.16);
+  book(b,colour(j),j%8==6?ST_TONE:jobs[j%8]);
+ }
+ // One final load lands in his arms. Both wrists follow the underside of the stack exactly.
+ float receiving=e5(234.06,235.784,s);
+ float y=1.063-.093*in(236.121,236.293,s)-.049*impact;
+ M load=T(.039+.127*(1-in(235.895,236.29,s)),y+2.091*(1-in(235.871,236.29,s)),.661)*Ry(-.088)*S(.955,.632,.831);
+ if(s>=235.87)witness("TOP_LOAD",load,.662);
+ if(s>=235.87)for(int j=0;j<3;j++)book(load*T(.022*sin(7*j),.108*j,0)*Ry(.066*j),colour(j+3),jobs[(j+4)%8]);
+ Pose q;q.observer=true;q.sit=1;q.time=s;
+ q.yaw=-.682+.297*travel+.187*turn+.898*alert-.551*pain;
+ q.roll=-.056+.191*turn-.131*alert-.119*pain;
+ q.nod=.086+.158*travel-.128*turn-.471*alert+.548*pain+.112*impact-.181*e(236.46,237.28,s);
+ q.lean=.043+.074*travel-.133*turn-.174*alert+.151*pain+.039*impact;
+ q.sway=.103-.068*turn+.031*alert+.032*pain;
+ q.smile=.278+.598*travel-.452*alert-1.112*pain;q.eyeY=-.747+.472*turn+.873*alert-1.162*pain;
+ q.gaze=-.853+.511*turn+1.29*alert-.99*pain;q.uneasy=.131+.819*alert;
+ q.open=1-.935*tap(s,231.872,.073,.134)-.947*tap(s,236.327,.112,.282);
+ q.forearmRoom=.97;
+ V left=v(-.317,.898,.278);
+ left=mix(left,pt(card,v(-.309,-.037,-.038))-Z*.059,take*(1-off));
+ V right=mix(v(.263,.914,.33),pt(card,v(.307,-.048,-.046))-Z*.064,take*(1-off));
+ q.set(0,mix(left,v(-.143,y-.053,.539),receiving),v(-.663,-.438,0));
+ q.set(1,mix(right,v(.24,y-.053,.556),receiving),v(.89,-.54,.06));
+ Actor a=castMember(head,q);
+ // The same light that made the incoming print delightful now turns into a red alarm.
+ float shift=e5(229.918,232.597,s);
+ V aim=rail(s,{{229.44,v(-2.713,1.162,.247)},{230.273,v(-2.629,1.179,.248)},{231.594,v(-.706,1.023,.404)},{232.621,v(-.122,1.127,.281)},{233.419,v(-.063,1.185,.183)},{234.652,v(.459,1.764,.392)},{235.977,v(.324,1.541,.258)},{236.314,v(.184,1.311,.317)},{237.694,v(.014,1.253,.241)}});
+ V eye=rail(s,{{229.44,v(-3.34,2.031,2.642)},{230.173,v(-2.884,1.756,2.381)},{231.329,v(-.702,2.716,2.588)},{232.379,v(.574,1.566,2.605)},{233.253,v(.169,1.681,2.298)},{234.67,v(-.614,2.497,4.671)},{235.83,v(-.342,1.85,4.23)},{236.422,v(-.424,1.434,3.201)},{237.771,v(-.346,1.952,2.083)}});
+ camera(eye,aim+Y*(-.025*impact),35,.018-.009*alert,0,-.063+.052*shift+.022*impact);
+ stage(aim,1.018);
+ key(v(aim.x-.916,3.937,-1.166),aim,0xffc170,5.537,23.08,3.422,1.392);C.cone=.562;
+ C.beam=.137;C.rimDir=v(-.63,.5,-1);C.rim=mix(rgb(0xffbc68),rgb(0xf36844),alert)*4.212;
+ C.ambient=rgb(0x84bbef)*.166;C.lower=.751;C.glow=.119;
+ C.bulb(0,v(aim.x-.332,1.381,.857),0xb2e0ff,1.258,.801);
+ C.bulb(1,v(aim.x+.701,1.668,.998),0xff9a4d,1.177+1.169*alert,.943);
+ C.lc[1]=mix(rgb(0xffac54),rgb(0xff4526),alert)*(1.187+1.274*alert);
+ C.dust=.564;C.vignette=.452;
+}

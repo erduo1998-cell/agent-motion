@@ -1,0 +1,128 @@
+"""雪线。一块有体积的脸，两颗独立的角膜，成对的上、下眼睑，口轮、口腔和胡须。单位取原片定格的投影视野。"""
+from objects import *
+from basetime import shift
+SNAP=shift(256.05)+.32
+PHOTO='cat/原片锚点.png';MUZZLE='cat/口鼻UV.png'
+def gauss(x):return np.exp(-x*x)
+def curve01(x):
+ x=np.clip(x,0,1);return x*x*(3-2*x)
+def eyelid(x):
+ # 记录原片第 144 帧的两条眼裂，左右并非严格镜像。
+ keys=[(0,168,168),(486,153,153),(507,154,154),(512,147,179),(520,144,217),(530,143,237),(546,142,260),(560,142,274),(580,143,286),(600,146,293),(630,152,300),(650,156,302),(680,169,300),(700,179,296),(720,189,290),(740,203,287),(760,223,285),(770,238,284),(776,254,283),(783,274,283),(787,284,284),(816,282,282),(970,260,260),(1148,287,287),(1165,292,292),(1170,255,293),(1183,229,291),(1193,217,290),(1210,203,290),(1230,189,295),(1245,180,298),(1270,170,302),(1300,154,303),(1325,148,302),(1350,142,295),(1370,140,286),(1390,140,274),(1400,140,265),(1410,141,255),(1420,140,241),(1430,144,220),(1437,144,198),(1442,149,170),(1445,153,153),(1500,137,137),(1920,152,152)]
+ xs,a,b=zip(*keys);upper=np.interp(x,xs,a);low=np.interp(x,xs,b)
+ shut=upper+.674*(low-upper)-gauss((np.abs(x-974)-320)/134)*10*curve01((low-upper)*.04)
+ return upper,low,shut
+def orbDepth(x,y):
+ dx=np.minimum(abs(x-648),abs(x-1300))
+ z=(dx/213)**2+((y-210)/192)**2
+ return -31+218*np.sqrt(np.clip(1-z,.006,1))
+def volume(x,y):
+ ax=np.abs(x-974)
+ # 后脑、眉弓、鼻梁、双须垫、鼻尖与鼻翼、眼眶、下颌
+ z=-68.-.00049*(x-975)**2-.00029*(y-225)**2
+ z+=88*gauss((ax-414)/289)*gauss((y-110)/154)
+ z+=169*gauss(ax/233)*gauss((y-428)/382)
+ z+=238*gauss((ax-185)/242)*gauss((y-618)/217)
+ z+=175*gauss(ax/167)*gauss((y-543)/124)
+ z+=67*gauss(ax/104)*gauss((y-552)/83)
+ z-=34*gauss((ax-71)/22)*gauss((y-550)/33)
+ z+=100*gauss((y-776)/135)*gauss(ax/288)
+ z+=147*gauss((ax-506)/249)*gauss((y-458)/265)
+ s=orbDepth(x,y)
+ w=(np.minimum(abs(x-648),abs(x-1300))/185)**2+((y-218)/132)**2
+ q=curve01((2.62-w)/1.60)
+ z=z*(1-q)+(s+18.5+10*np.clip(w-.45,0,1))*q
+ rr=(np.minimum(abs(x-648),abs(x-1300))/213)**2+((y-210)/192)**2
+ z=np.maximum(z,s+23.6-680*curve01((rr-.985)/.66))
+ return z
+@lru_cache(5)
+def facepart(j):
+ # 三块曲面沿眼裂和唇缘分界。顶点的 st.z 是闭眼行程；st.w 为离睑缘的距离。
+ u,v=plane(564,[142,160,61][j]);x=-145+2210*u
+ top,bot,close=eyelid(x)
+ lip=695+66*(1-gauss((x-975)/129))+18*gauss((np.abs(x-975)-96)/74)
+ if j==0:
+  y=top-655*(1-v)**1.27;dist=top-y;blink=(close-top)*gauss(dist/127)
+ elif j==1:
+  y=bot+v*(lip-bot);dist=y-bot;blink=(close-bot)*gauss(dist/83)
+ else:y=lip+337*v;dist=y-bot;blink=0*x
+ z=volume(x,y)
+ p=xyz(x,y,z)
+ return grid(p,four(x,y,blink,dist))
+@lru_cache(2)
+def iris(side):
+ u,v=plane(100,75);x=(648 if side<0 else 1300)+(u-.5)*332;y=211+(v-.5)*273
+ z=orbDepth(x,y)-9.
+ return grid(xyz(x,y,z),four(x,y,0,0))
+@lru_cache(1)
+def oral():
+ u,v=plane(84,16);x=975+(u-.5)*485;ax=abs(x-975);lip=695+66*(1-gauss((x-975)/129))+18*gauss((ax-96)/74)
+ y=lip+(v-.4)*157
+ return grid(xyz(x,y,volume(x,y)-107-33*np.sin(v*pi)),four(x,y,u,v))
+@lru_cache(1)
+def vibrissae():
+ lines=[];rng=np.random.default_rng(2546)
+ for side in (-1,1):
+  for i in range(13):
+   q=i/12;x=974+side*rng.uniform(226,349);y=523+113*q+rng.uniform(-32,23)
+   z=volume(x,y)
+   ex=x+side*rng.uniform(465,865)
+   pt=curve3([(x,y,z-4),(x+side*161,y-57+22*q,z+118),(x+side*430,y-196+245*q,z+156),(ex,y-181+393*q+rng.uniform(-107,114),z-8)],42)
+   t=np.linspace(0.,1.,42);r=.54+.71*(1-t)**1.83
+   v,ids=pipe(pt,r,5);v[:,10]=i+.42;v[:,11]=side;lines.append((v,ids))
+ return combine(lines)
+def mood(p,t,s=0):
+ u=p.t-SNAP
+ # 两次逐渐变小的抖鼻动作，头向后仰，在主喷嚏前眼睛几乎合拢；鼻尖贯穿水线。
+ riseout=sm(t,246.67,249.41)
+ lift=sm(t,252.56,253.93)
+ wait=sm(u,-2.3,-1.06)
+ inhale=sm(u,-1.04,-.155)
+ strain=swell(u,-2.55,-1.21,-.1,.34)
+ strike=bump(u,.057,.105)
+ recovery=bump(u,.249,.125)
+ focus=sm(u,.243,1.697)
+ tickle=.3*bump(u,-1.65,.155)+.65*bump(u,-1.127,.114)+.95*bump(u,-.714,.118)
+ shut=.22*swell(u,-2.45,-1.698,-1.65,-1.105)+.47*swell(u,-1.406,-1.04,-.74,-.57)+.88*swell(u,-.968,-.389,-.299,-.216)+swell(u,-.27,-.061,.222,.65)
+ shut+=.82*swell(u,1.51,1.649,1.686,1.937)+.986*swell(u,3.90,4.04,4.072,4.336)
+ s2=shut+.083*tickle-.056*bump(u,.52,.093)
+ twitch=sin(15.41*u)*strain
+ pitch=2.7*riseout+2.95*wait+10.51*inhale-16.6*sm(u,-.142,.083)-10.65*strike+3.4*recovery-3.2*focus
+ yaw=1.42*sin(u*2)*riseout+2.2*tickle-2.31*strike-5.92*sm(u,.61,2.69)+5.31*sm(u,3.1,5.8)
+ roll=-1.75*tickle+1.93*inhale-3.53*sm(u,-.09,.09)+5.63*focus-1.37*recovery
+ sniff=tickle*.66+.33*strain+strike*.65
+ jaw=.105*strain+.184*inhale+.814*bump(u,.01,.139)-.289*sm(u,.18,.43)
+ gaze=inter(u,-2.54,0,-1.85,-4,-.82,2,-.12,0,.392,3,.5,13,1.1,20,1.405,21,2.1,23,3.05,15,3.35,4,4.2,-9,5.84,0)
+ down=inter(u,-3,0,-1.071,-6,-.48,-8,.36,2,.56,26,.957,28,1.25,23,1.69,25,2.68,28,3.39,24,4.67,22)
+ # 头部和前景各自有距离。冲击后先回弹，再追鱼。
+ sc=1.106+.097*riseout-.199*lift-.049*wait-.07*inhale+.151*sm(u,-.143,.087)+.036*strike-.083*sm(u,.162,.93)+.068*focus+.032*sm(u,2.54,5.7)
+ cy=529+33*riseout-54*lift-42*wait-51*inhale+157*sm(u,-.123,.083)+32*strike-44*recovery-62*sm(u,.087,.51)+8*sniff+3.27*twitch+3*sin(2.51*u)
+ cx=800+2*riseout+6*twitch+19*strike-11*recovery+16*sin(2.1*u)*lift-12*sm(u,.46,1.81)
+ return dict(u=u,l=lift,sc=sc,cy=cy,cx=cx,rx=pitch,ry=yaw,rz=roll,lids=(sat(shut),sat(s2)),sniff=sniff,jaw=sat(jaw),gx=gaze,gy=down,sw=riseout,hit=strike,focus=focus)
+def catmesh(p,m,flash=0):
+ sc=m['sc'];w=world(p,f=sc*3300,ao=.012,extra=(m['u'],flash,m['hit'],m['focus']),images=(PHOTO,MUZZLE))
+ ctl=(*m['lids'],m['sniff'],m['jaw'])
+ prop=(m['gx'],m['gy'],m['l'],m['sw'])
+ with w.group(m['cx'],m['cy'],0,s=sc):
+  with w.group(14,-179,5,rx=m['rx'],ry=m['ry'],rz=m['rz'],anchor=(14,-179,5)):
+   for side in (-1,1):
+    w.shape(('iris',side),lambda:iris(side),14,p=ctl,b=prop)
+   for i in range(3):w.shape(('skin',i),lambda:facepart(i),11+i,p=ctl,b=prop)
+   if m['jaw']>.005:w.shape('mouth',oral,15,p=ctl,b=prop)
+   w.shape('sensors',vibrissae,16,p=ctl,b=prop,a=.52,ghost=True)
+ return w.end('cat')
+
+def nose(m):
+ x,y=977.,563.
+ z=float(volume(np.array(x),np.array(y)))
+ dx=x-974;dy=y-534
+ tw=m['sniff'];e=math.exp
+ nw=tw*e(-(dx/218.)**2-(dy/152.)**2)
+ y-=30*nw+9.*tw*e(-(dx/314.)**2-((dy+39.)/128.)**2)
+ x+=dx*.064*nw;z+=18.*nw
+ q=np.array([(x-960)*(1-z/3300),(y-402)*(1-z/3300),z,1])
+ M=mat(14,-179,5,m['rx'],m['ry'],m['rz'])@mat(-14,179,-5)
+ q=M@q
+ pt=q[:2]*m['sc']/(1-q[2]/3300.)+np.array([m['cx'],m['cy']])
+ return tuple(pt)
+

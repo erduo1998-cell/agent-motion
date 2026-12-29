@@ -1,0 +1,33 @@
+"""Sample the changed transition frames in the encoded segments before assembling."""
+from common import *
+from timebase import N,CUTS,CUTINDEX
+from PIL import Image
+import cv2
+frames=[4254,4255,5371,5372,5506,5592,5748,5749,5832,6265,6491]
+def check_timing(only=None):
+ table=read('captions/贴片表.json')
+ states=read('captions/Alpha/画面状态与测宽.json')['states'];verification=[]
+ for shot in sorted(set(int(np.searchsorted(CUTINDEX,n,side='right')-1) for n in frames)):
+  if only is not None and shot not in only:continue
+  file=Path(f'render/labelled/{shot:02d}_{CUTS[shot][0]}.mp4')
+  start,stop=CUTINDEX[shot:shot+2]
+  for fr in frames:
+   if not start<=fr<stop:continue
+   i=next(k for k,(a,b,*rest)in enumerate(table)if a<=fr<b)
+   a,b,p,(x,y,x1,y1),n=table[i]
+   assert states[i][3]=='white' and states[i][0]<=fr<states[i][1]
+   tile=np.asarray(Image.open(p))
+   core=np.zeros((288,3840),np.uint8)
+   core[y-2592:y1-2592,x:x1]=np.where(tile[:,:,1]>216,tile[:,:,3],0)
+   projection=cv2.resize(core,(960,72),interpolation=cv2.INTER_AREA)>174
+   ys=np.flatnonzero(projection.any(axis=1));gap=ys[np.diff(ys).argmax()]+1
+   raw=subprocess.check_output(['ffmpeg','-v','error','-xerror','-nostdin','-threads','3','-ss',f'{(fr-start)/30:.9f}','-i',str(file),'-frames:v','1','-vf','crop=3840:288:0:2592,scale=960:72:flags=area,format=gray','-threads','1','-f','rawvideo','-'])
+   img=np.frombuffer(raw,np.uint8).reshape(72,960)
+   one=float(img[:gap][projection[:gap]].mean());two=float(img[gap:][projection[gap:]].mean())
+   assert one>175 and two>175,(file,fr,one,two)
+   verification.append(dict(shot=shot,frame=fr,cue=n,white=True,zh_mean_y=round(one,2),en_mean_y=round(two,2)))
+ if only is None:
+  assert len(verification)==len(frames)
+  save('review/转场核对.json',verification)
+ return verification
+if __name__=='__main__':print(check_timing())

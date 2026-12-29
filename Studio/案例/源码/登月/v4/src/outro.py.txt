@@ -1,0 +1,125 @@
+"""Offer follows the locked dialogue. This is typography, with no mock activity page."""
+from pen import *
+from objects_ import *
+from returning import device
+from custom import word
+from timebase import T
+def binding(p,x,y):
+ p.box(x+5,y+6,34,86,'#061630',18,.33,soft=7)
+ p.circle(x,y+41,39,'#1D315C',to='#142850',rim=2)
+ p.circle(x,y+41,27,'#071220',rim=2)
+ p.box(x,y,22,97,'#FCFDFF',11,to='#BBC9DE',ang=17,rim=5)
+ p.box(x-6,y-2,4,76,'#FFFFFF',2,.68)
+def dayCard(p,x,y,w,t,*,a=1,ry=0,rx=0,rz=0,month=False):
+ d=w/530
+ check=sm(t,184.91,185.42)*(1-sm(t,187.17,187.71))
+ flip=sin(sm(t,184.82,185.51)*pi)-sin(sm(t,187.13,187.79)*pi)
+ if month:check=0;flip=0
+ c1,c2=('#5B637C','#1A2441') if month else ('#5194FF','#1543D9')
+ with p.group(x,y,ry=ry,rx=rx,rz=rz,a=a,s=d):
+  p.shade(0,0,530,537,66,.90,lift=1.09)
+  p.box(0,8,529,527,'#B5C3D8',62,to='#9DADC4',rim=5)
+  for i in range(8):
+   p.box(0,4-i*2,526,516,'#D7DFEE' if i%2==0 else '#F6F8FD',59,rim=4,z=i)
+  p.box(0,-12,526,524,c1,54,to=c2,ang=52,rim=4,z=9)
+  p.box(0,31,526,433,'#EFF5FF',53,to='#FFFFFF',ang=82,rim=3,z=12)
+  p.box(0,-154,526,60,'#EFF5FF',z=12)
+  for xx in (-139,139):binding(p,xx,-266)
+  p.box(0,-180,513,4,'#BAC6D4',2,.51,z=13)
+  with p.group(0,-168,14,rx=-26*abs(flip),ry=29*flip,rz=4*flip):
+   p.box(0,206,491,390,'#FBFCFF',34,to='#F7FAFF',ang=53,rim=4,bend=(0,flip*.40,0,0))
+   if check>.56:
+    energy=sm(t,185.23,185.82)
+    p.circle(0,192,245,'#E0EDFF',sm(check,.56,.98),to='#DCEBFF',ang=45)
+    p.circle(0,192,212,'#629DFF',sm(check,.56,.98),to='#2451EC',ang=51,rim=6)
+    mark(p,0,192,127,'#FFFFFF',sm(check,.56,.98),energy)
+   if check<1:
+    with p.group(0,194,rx=76*flip,a=1-sm(check,.12,.55)):
+     if month:
+      word(p,'1',-78,-8,116,'#424F6E',to='#0C172D',ang=63)
+      word(p,'个月',83,66,152,'#353D54')
+     else:
+      word(p,'30',-46,-8,281,'#4B9AFF',to='#113DD2',ang=68)
+      word(p,'天',151,47,78,'#2049CA')
+def copyblock(p,x,y,wds,t,a,old=False):
+ with p.group(x,y,a=a):
+  word(p,wds[0],0,-163,248,'#1F57EE',align='l')
+  word(p,wds[1],-4,1,650 if old else 508,INK,align='l')
+  p.txt(wds[2],0,156,88,INK,'pm',res=226,align='l',track=-.02)
+def offer(p,t):
+ enter=ease(t,181.08,181.92)
+ layout=ease(t,182.10,182.96)
+ flip=sm(t,184.82,185.48)
+ match=ease(t,187.13,188.19)
+ last=ease(t,188.10,188.98)
+ away=ease(t,190.31,191.03)
+ if t<181.90:device(p,t)
+ else:p.back('#EBF4FF','#D6E5F7','#7CAAF8','#FBCECA',.48,.36,phase=.53*t,grain=.026)
+ if enter:p.back('#FCFDFF','#E9F1FF','#ABC9FF','#FFD1B3',.61,.61,phase=t*.42,grain=.012,a=enter)
+ if enter<.0001:return
+ # Build from the real installed app icon, then leave the treatment as editorial type.
+ yy=597-377*layout+756*(1-enter)-1210*away
+ with p.group(800,yy,s=1-.48*layout,a=enter*(1-away),ry=22*(1-enter),rx=-17*(1-enter),rz=-7*(1-enter)):
+  image=p.load('art/doubao.png')
+  p.img(image,-422,1,288)
+  word(p,'豆包电脑版',136,0,735,INK)
+ q=pop(t,182.19,183.08,.34)
+ if q>0:
+  with p.group(800,606+798*(1-q)-1220*away,a=q*(1-away),rx=16*(1-q)-11*away,ry=-4*away,rz=2*away):
+   dayCard(p,-365-26*match,12-21*match,509-84*match,t,ry=10-12*match,rx=3*(1-match),rz=-5+5*match)
+   if t<187.99:
+    aa=sm(t,182.32,182.81)*(1-sm(t,184.86,185.12))
+    ab=sm(t,185.12,185.43)*(1-sm(t,187.16,187.69))
+    if aa:copyblock(p,-22,0,('新用户','免费领取','30 天体验套餐'),t,aa)
+    if ab:copyblock(p,-22,84*(1-ab),('老用户','签到、做任务','也能获得额度'),t,ab,True)
+   if match:
+    p.txt('签到所得额度',-391,339,68,INK,'pm',sm(match,.39,.96),res=176,track=-.01)
+    if last:
+     with p.group(391+795*(1-last),41*(1-last),ry=-29*(1-last),rz=5.9*(1-last),a=last):
+      dayCard(p,0,-9,425,t,month=True)
+      p.txt('会员月额度',0,339,68,INK,'pm',res=176,track=-.01)
+    g=pop(t,188.63,189.26,.84)
+    if g>0:
+     with p.group(-5,-20,s=g,a=g):
+      for side in (1,-1):
+       p.line(-69,side*110,72,0,42,'#193D8E',.15,soft=12)
+       p.line(-69,side*105,72,-5,37,'#5596FF',to='#1C4BDB',ang=0,rim=5)
+def finishScene(p,t):
+ tail=max(0.,p.now-T['voice_out'])
+ # Match the initial empty field exactly, then grow a tangible illustration from its top edge.
+ arrive=ease(t,190.445,191.125)
+ u=pop(t,191.34,192.01,.7)
+ v=pop(t,191.88,192.57,.76)
+ lift=ease(t,192.46,193.78)
+ halo=sm(t,192.29,193.16)
+ if t<191.06:offer(p,t)
+ else:p.back('#FCFDFF','#E9F1FF','#ABC9FF','#FFD1B3',.61,.61,phase=t*.42,grain=.012)
+ if not arrive:return
+ p.back('#FBFBFE','#ECF3FC','#B4D5FF','#FFD8C8',.44,.39,phase=(t+tail)*.7-.8,wash=.047,a=arrive)
+ y=607+312*lift+861*(1-arrive)
+ if lift:
+  with p.group(800,581-187*lift,rx=-10*(1-lift),ry=-13*(1-lift),rz=2.1*(1-lift),a=lift):
+   # Fine orbital rings return from the spacecraft art direction.
+   with p.group(-5,110,rz=-11+5*lift+2*sm(t+tail,193.74,196.54),ry=-3,rx=60):
+    p.arc(0,0,1260,2.6,'#6695F2',-.04,.67*lift,.63)
+    p.arc(0,0,1396,2.2,'#578BEE',.41,.59*lift,.41,ticks=149,weight=.24)
+   p.img(p.art('lunarRidge'),0,223,1727,575,mode=13,params=(.95,1.92,.94,0),c='#5B7397',a=.7,feather=(.2,.23))
+   k=sm(t,192.69,194.03)
+   with p.group(-410-60*k,92-139*k,rz=-16+12*k,a=k):
+    p.circle(0,0,325,'#D3E1F3',to='#FFFFFF',ang=30,rim=3.)
+    p.img(p.art('openingMoon'),0,0,317,317,159,crop=(59,145,1137,1137),c='#BADEFF',a=.84)
+   # Frames are held long enough to settle the viewer's eye on the pair of files.
+   q=pop(t,192.51,193.46,.5)
+   z=ease(t,193.42,194.63)
+   if q:cutout(p,'slsRocket',-82,347,596*q,tilt=-63*(1-q),swivel=-18*(1-q)-4,roll=-2*(1-q),lift=68*z+38*sm(t+tail,194.28,196.44))
+   q=pop(t,192.95,193.78,.33)
+   if q:cutout(p,'artemisCrew4',359,330,223*q,tilt=-72*(1-q),swivel=-9+7*q,roll=-.8,a=q)
+ with p.group(800,y,rx=19*(1-arrive),ry=15*(1-arrive),rz=7*(1-arrive),s=1-.08*lift,a=arrive):
+  entryBox(p,0,0,1394,248,lit=.3+.55*halo,phase=.38*(t+tail),fan=1,action=halo>.37)
+  if u<.98:p.box(-470,0,7,96,BLUE,4,(1-sat(u))*(.59+.4*cos(t*15)))
+  for j,f in enumerate([u,v]):
+   if f<=0:continue
+   with p.group(-440+j*500,226*(1-f),rx=-30*(1-f),ry=11*(1-f),rz=-6*(1-f),a=f,s=.94+.06*f):
+    fileIcon(p,j,0,0,133,shade=.51)
+    word(p,('口播音频','SRT 字幕')[j],93,-4,277 if not j else 319,'#1C2539',align='l')
+def end(p,t):finishScene(p,t)

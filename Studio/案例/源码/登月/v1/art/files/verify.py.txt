@@ -1,0 +1,42 @@
+"""Check only the rendered file objects. The movie's mix and timing are verified separately."""
+import json, hashlib, sys
+from pathlib import Path
+import cv2
+import numpy as np
+root=Path(__file__).absolute().parent
+names=sys.argv[1:] or ['WAV','SRT','WAV-angle','SRT-angle']
+report={}
+for name in names:
+ path=root/(name+'.png')
+ asset=cv2.imread(str(path),cv2.IMREAD_UNCHANGED)
+ assert asset.shape==(1800,1440,4), (name,asset.shape)
+ assert asset.dtype==np.uint16, (name,asset.dtype)
+ alpha=asset[:,:,3]
+ mask=(alpha>=32768).astype(np.uint8)
+ n,labels,stats,cent=cv2.connectedComponentsWithStats(mask)
+ assert n==2, (name,'Isolated pixels',n)
+ x,y,w,h=map(int,stats[1,:4])
+ margins=[x,y,asset.shape[1]-x-w,asset.shape[0]-y-h]
+ assert w>=1200 and .745<w/h<.815 and min(margins)>35
+ assert max(abs(margins[0]-margins[2]),abs(margins[1]-margins[3]))<26, (name,margins)
+ assert alpha[0,:].max()==alpha[:,0].max()==alpha[-1].max()==alpha[:,-1].max()==0
+ # For straight alpha, light paper edges remain brighter than alpha.
+ edge=(alpha>6554)&(alpha<19660)
+ edgeN=int(np.sum(edge)); assert edgeN>100
+ edge_lum=asset[edge,:3].astype(float).mean(axis=1)/65535
+ assert np.median(edge_lum)>.44, (name,'Premultiplied matte suspected')
+ # Color observations, excluding the neutral paper and graphite word mark.
+ b,g,r=asset[:,:,:3].transpose((2,0,1)).astype(np.int32)
+ colored=(((b-r>31000)&(b>45000)) if name.startswith('WAV') else ((r-b>31000)&(r>45000)))&(alpha>60000)
+ assert np.sum(colored)>75000, (name,'Color inlay test',int(np.sum(colored)))
+ design_file=root/(name+'.blend'); assert design_file.stat().st_size>60000
+ report[name]=dict(file=path.name,mode='RGBA 16 bpc, straight alpha',canvas=[1440,1800],
+                   bbox_half_alpha_xywh=[x,y,w,h],clearance_ltrb=margins,
+                   foreground_components=n-1,edge_pixels=edgeN,
+                   median_unassociated_edge_rgb=round(float(np.median(edge_lum)),5),
+                   colored_pixels=int(np.sum(colored)),
+                   sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                   blender=design_file.name,blendsha=hashlib.sha256(design_file.read_bytes()).hexdigest())
+print(json.dumps(report,ensure_ascii=False,indent=2))
+if len(names)==4:
+ (root/'files.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n')

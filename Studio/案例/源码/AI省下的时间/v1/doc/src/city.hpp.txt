@@ -1,0 +1,341 @@
+// The hill, its clock and the first ferry. 07:14, early autumn.
+Mat chalk(0xe8d7ae,6),umber(0x493029,6),forest(0x18403e,1),gilt(0xe9ad51,12),wireblack(0x212128),tin(0x4c635e,2);
+Mat glow(0xffb55c,5,5.2),ash(0x263334),brick(0xab4e2c,6),copper(0x378680,2),glass(0x152733,3);
+void archTop(float w,float h,float z,Mat m){
+ int N=24;for(int i=0;i<N;i++){
+  float a=PI*i/N,b=PI*(i+1)/N;
+  V p=v(w*.5*cosf(a),h*sinf(a),z),q=v(w*.5*cosf(b),h*sinf(b),z);
+  tri(v(0,0,z),p,q,m);
+ }
+}
+void arc(float w,float h,float z,float r,Mat m,int N=22){
+ V p=v(w*.5,0,z);
+ for(int i=1;i<=N;i++){
+  float a=PI*i/N;
+  V b=v(w*.5*cosf(a),h*sinf(a),z);
+  stick(p,b,r,m);p=b;
+ }
+}
+void mark(V p,float w,float h,Mat m,float x,float y,float W,float H){
+ V a=ex*w*.5,b=ey*h*.5;
+ auto add=[&](V P,float u,float t){put(P,ez,m,(x+u*W)/4096.f,(y+t*H)/4096.f);};
+ add(p-a-b,0,1);add(p+a-b,1,1);add(p+a+b,1,0);add(p-a-b,0,1);add(p+a+b,1,0);add(p-a+b,0,0);
+}
+void minaret(){
+ // Roman numerals, stepped running mouldings, spring-green copper dome.
+ Mat store(0xcd8b58,6),mould(0xf2ce97,6),stone(0xe2b575,6),verd(0x388b78,1);
+ slab(0,11,0,8.2,27,8.2,store);
+ slab(0,2,0,9.4,8,9.4,stone);
+ for(int i=0;i<4;i++){
+  Scope side(z0,i*PI/2);
+  for(int s:{-1,1}){
+   slab(s*3.74,14,4.10,.67,21,.38,stone);
+   for(int y=6;y<25;y++)slab(s*3.74,y,4.24,.79,.28,.23,mould);
+  }
+  for(int k=0;k<3;k++){
+   float x=(k-1)*1.86f;
+   Scope window(v(x,11,4.135));
+   slab(0,0,0,1.24,7,.1,ash);
+   Scope T(ey*3.5);
+   archTop(1.24,.62,.08,ash);
+   arc(1.37,.70,.16,.114,mould);
+   for(int s:{-1,1})slab(s*.68,-3.52,.16,.19,7.1,.18,mould);
+   for(int s=0;s<9;s++)slab(0,-.42-s*.76,.11,1.15,.09,.08,umber);
+  }
+  {Scope face(v(0,20.22,4.17));
+   stick(-ez*.09,ez*.19,3.25,umber,64);stick(ez*.156,ez*.244,3.02,gilt,64);
+   stick(ez*.241,ez*.282,2.85,Mat(0xeeb675,5,1.45),64);
+   stick(ez*.27,ez*.293,2.31,umber,64);stick(ez*.28,ez*.321,2.24,Mat(0xffce7a,5,1.18),64);
+   for(int a=0;a<60;a++){
+    Scope turned(z0,0,a*PI/30);
+    slab(0,a%5==0?2.565:2.725,.344,a%5==0?.168:.044,a%5==0?.374:.149,.029,wireblack);
+   }
+   {Scope o(z0,0,-(shot==0?7.233f:5.5f)*PI/6);slab(0,.707,.38,.177,1.68,.065,wireblack);}
+   {Scope o(z0,0,-(shot==0?14.f:30.f)*PI/30);slab(0,.832,.414,.106,2.53,.061,wireblack);}
+   stick(ez*.39,ez*.51,.224,wireblack,24);
+  }
+ }
+ for(float y:{5.1f,6.f,15.62f,24.2f}){
+  slab(0,y,0,8.65,.38,8.65,mould);slab(0,y+.32,0,9,.26,9,mould);
+ }
+ slab(0,25.18,0,9.5,.5,9.5,verd);slab(0,25.57,0,9.8,.23,9.8,mould);
+ // Open bell chamber, railings and finials
+ for(int k=0;k<4;k++){
+  Scope face(z0,k*PI/2);
+  for(float x:{-3.57f,-1.92f,0.f,1.92f,3.57f}){
+   slab(x,28.84,3.57,.41,6.3,.41,stone);
+   slab(x,31.78,3.57,.69,.22,.69,mould);slab(x,26.01,3.57,.71,.52,.74,stone);
+  }
+  slab(0,31.66,3.58,7.7,.22,.32,stone);
+  slab(0,27.26,4.25,8.51,.09,.12,wireblack);
+  for(int i=-8;i<=8;i++)slab(.51*i,26.5,4.26,.051,1.48,.05,wireblack);
+  stick(v(4.33,25.62,4.33),v(4.33,27.63,4.33),.187,stone);ball(v(4.33,27.94,4.33),.3,gilt);
+ }
+ cyl(ey*28.21f,ey*30.87f,1.64,.98,Mat(0x754a22,12),20);
+ stick(ey*28.06f,ey*28.42f,1.79,gilt,22);ball(ey*27.82f,.31,ash);
+ slab(0,32.11,0,8.32,.29,8.32,mould);
+ slab(0,32.44,0,8.77,.43,8.77,verd);
+ cyl(ey*32.6,ey*33.16,4.43,4.06,verd,24);
+ for(int j=0;j<11;j++){
+  auto roof=[&](int j){float p=float(j)/11;return 4.1*pow(max(.0f,cosf(p*1.5f)),.72);};
+  cyl(ey*(33.16f+.478f*j),ey*(33.16f+.478f*(j+1)),roof(j),roof(j+1),verd,40,0);
+  for(int i=0;i<16;i++){
+   V a=ry(ex,i*PI/8.f);
+   stick(a*float(roof(j))+ey*(33.16f+.478f*j),a*float(roof(j+1))+ey*(33.16f+.478f*(j+1)),.058,copper,5);
+  }
+ }
+ cyl(ey*38.22,ey*39.36,1.04,.54,copper);
+ ball(ey*39.64,.48,gilt);
+ stick(ey*39.52,ey*43.1,.068,ash);
+ ball(ey*43.16,.137,gilt);
+ stick(v(-.98,42,0),v(1.1,42,0),.046,gilt);
+ tri(v(-1.6,42,.016),v(-.61,42.42,.016),v(-.61,41.58,.016),gilt);
+}
+void aerial(V root,float h,Mat m){
+ Scope o(root);stick(z0,ey*h,.027,m,5);
+ for(int i=0;i<2;i++){
+  float y=h-.55*i;
+  stick(v(-.92,y,0),v(.92,y,0),.02,m,5);
+  for(int j=-3;j<=3;j++)stick(v(j*.27,y,-.31),v(j*.27,y,.31),.018,m,4);
+ }
+}
+void houseroof(float w,float d,float peak,Mat tiles,bool details){
+ float x=w*.5+.37,z=d*.5+.38;
+ V a=v(-x,0,z),b=v(x,0,z),c=v(x,0,-z),e=v(-x,0,-z);
+ V f=v(-x+peak*.64f,peak,0),g=v(x-peak*.64f,peak,0);
+ auto add=[&](V A,V B,V C,V D){
+  V n=norm(cross(B-A,D-A));
+  auto S=[&](V a){put(a,n,tiles,a.x*3.9,a.y*6.7);};
+  S(A);S(B);S(C);S(A);S(C);S(D);
+ };
+ add(a,b,g,f);add(c,e,f,g);
+ tri(a,f,e,tiles.scale(.826));tri(c,g,b,tiles.scale(.952));
+ if(details){
+  for(auto pair:{std::pair{a,f},{f,e},{g,c},{g,b},{f,g}})stick(pair.first,pair.second,.107,tiles,6);
+  stick(a,b,.101,wireblack,6);stick(a,e,.089,umber,5);
+ }
+ slab(0,-.188,0,w+.61,.381,d+.53,Mat(0x92725b,6));
+ slab(0,-.465,0,w+.21,.17,d+.16,Mat(0x543e2c,6));
+}
+void balcony(float width,int detail){
+ slab(0,-.856,.362,width+.28,.202,.91,chalk);
+ slab(0,.22,.792,width+.157,.074,.06,wireblack);
+ if(detail==2){
+  for(int i=0;i<=int(width/.295);i++)slab(i*.295f-.498f*width,-.304,.796,.044,1.04,.043,wireblack);
+  for(int i:{-1,1})slab((width/2)*i,.22,.4,.058,.062,.8,wireblack);
+ }
+}
+Mat stoneColor();
+#include "detail.hpp"
+void windowdetail(float span,float dw,Mat shutters,int detail,bool balconyDoor,bool litup){
+ float h=balconyDoor?2.37:1.83,w=dw;
+ if(balconyDoor)h=2.18;
+ if(detail)slab(0,0,.029,w+.37,h+.29,.16,chalk);
+ slab(0,0,.111,w+.057,h+.121,.084,ash);
+ Mat pane=litup?Mat(choose({0xffaf58,0xffc576,0xf07336}),5,rnd(.83,2.62)):Mat(lit(0x23363c)*rnd(.47,1),3);
+ sq(ez*.165f,ex*w*.456,ey*h*.46f,pane);
+ if(detail==0)return;
+ slab(0,0,.18,.075,h,.053,umber);slab(0,h*.113,.19,w,.072,.053,umber);slab(0,-.5*h-.107,.124,w+.54,.15,.43,Mat(0xe2c59a,6));
+ if(detail==2&&!balconyDoor&&sin(pose.off.x*21+pose.off.y*1.3+pose.off.z)>.48)planter(w,true);
+ if(span>w*1.84){
+  for(int i:{-1,1}){
+   slab(i*(w*.74+.097),0,.086,w*.428,h+.092,.127,shutters);
+   if(detail==2)sq(v(i*(w*.74+.097),0,.16),ex*w*.17,ey*h*.453,Mat(shutters.rgb,8),1,13);
+  }
+ }
+}
+void sideHouse(float w,float d,int fl,int cols,Mat wall,int detail,Mat shutter){
+ slab(0,fl*1.62f-.47,0,w,fl*3.24+1.0,d,wall);
+ Mat trim(0xd3b692,6);
+ for(int k=0;k<4;k++){
+  if(k==2 || (k==3&&detail==0))continue;
+  Scope side(z0,k*PI/2);
+  float y0=1.678f,B=k%2?d:w,D=k%2?w:d;
+  Scope front(ez*(D*.5));
+  int c=k%2?max(2,int(d/3.15)):cols;
+  float width=B/c;
+  if(detail>0){slab(-B*.5+.195,fl*1.61,.042,.385,fl*3.2,.11,trim);slab(B*.5-.208,fl*1.61,.042,.406,fl*3.2,.11,trim);}
+  for(int j=0;j<fl;j++){
+   float y=y0+j*3.24;
+   bool rails=detail&&k==0&&j>0&&rnd()<.39;
+   if(j>0&&detail)slab(0,y-1.56,.053,B,.132,.208,trim);
+   for(int i=0;i<c;i++){
+    float x=(i+.5)*width-B*.5;
+    Scope row(v(x,y-(rails?.286:0),0));
+    windowdetail(width,1.08,shutter,detail,rails,rnd()<(shot==1?.521:.092));
+    if(rails&&i==0)balcony(1.67,detail);
+    if(detail==2&&rnd()<.089){slab(.969,-.563,.147,.774,.77,.598,Mat(0xb8a992,6));slab(.969,-.563,.452,.595,.53,.01,Mat(0x586368,8));}
+   }
+  }
+  if(detail>0)stick(v(B*.5f-.18f,-.19,.208),v(B*.5f-.18f,fl*3.23,.208),.078,Mat(0x5d4943,2),6);
+ }
+}
+Mat stoneColor(){return Mat(0xc4a489,6);}
+Mat trimColor(){return Mat(0x654c44,1);}
+void house(float w,float d,int fl,int detail=1,bool signal=false){
+ Mat wall(palette({0xefb598,0xeac898,0xd09665,0xc4795e,0xe7bd83,0xda9369,0x9fb4a5,0xdee6ce,0xaeb9bd},rnd(.72,1.063)),6);
+ Mat shutter(palette({0x344948,0x5a322b,0x6d5649,0x1d594f,0x3e6069}),1);
+ Mat tile(palette({0xbc471e,0x833027,0x733b2c,0xa44329,0xd0633d,0x845139,0x556b6e,0xbb4127},rnd(.59,1.06)),7);
+ sideHouse(w,d,fl,max(2,int(w/3.15)),wall,detail,shutter);
+ Scope roof(ey*(fl*3.24f));float peak=rnd(1.22f,2.88f);
+ if(rnd()<.133){
+  slab(0,-.2,0,w+.6,.42,d+.6,stoneColor());
+  slab(0,.44,0,w,.79,d,wall);slab(0,.89,0,w+.16,.122,d+.16,trimColor());
+  slab(.55,1.61,0,w*.34,1.88,d*.38,wall);
+  slab(.55,2.62,0,w*.37,.21,d*.392,trimColor());
+  if(detail>0){stick(v(-1,1,-.899),v(-1,3.566,-.899),.916,Mat(0x6a7168,2),16);}
+ }else houseroof(w,d,peak,tile,detail);
+ for(int j=0;j<(detail?2:1);j++){
+  float x=(j?.31f:-.32f)*w,z=rnd(-.147,.203)*d;
+  float h=peak+rnd(.7,2.2);
+  slab(x,h*.48,z,.81,h,1.04,brick);slab(x,h-.22,z,1.06,.18,1.32,chalk);
+  slab(x,h+.094,z,.92,.31,1.14,umber);
+  if(detail>0)for(int s:{-1,1})stick(v(x,h+.17,z+s*.294),v(x,h+.68,z+s*.294),.17,brick,8);
+ }
+ if(signal||rnd()<.21)aerial(v(w*.17,peak,0),rnd(2,3.75),wireblack);
+}
+void terrain(){
+ // Four ridgelines with deterministic multifrequency displacement. Sun emerges in the saddle.
+ for(int j=0;j<4;j++){
+  float d=315+j*267;
+  V last;
+  for(int i=-720;i<=720;i++){
+   float x=i/331.f,y=.081+.019*j+.032*sin(11*x+j*6)+.021*cos(x*16.+j*4.4);
+   y+=.026*cos(x*4.6-j*1.27)+.008*sin(x*57+j+.7)+.004*cos(x*117.4-j*3)+rnd(-.004,.004);
+   y-=.063*exp(-pow((x-.13)/.13,2));
+   if(shot==0)y-=.079;else y-=.04;
+   V p=v(x*d+3,y*d+(shot?12:51),-d);
+   Mat m(mix(lit(0x3d5666),lit(0xe37d40),float(j)*.22f),18);
+   if(i>-720)quad(v(last.x,-40,last.z),v(p.x,-40,p.z),p,last,m);last=p;
+  }
+ }
+}
+
+void mooring(){
+ Scope port(v(5,0,-66),-.32f);
+ box(v(0,.25,0),v(45,3,12),Mat(0x786566,6));
+ box(v(0,1.9,0),v(45.2,.36,12.3),chalk);
+ for(int j=0;j<16;j++){float x=j*2.82f-21.0f;stick(v(x,-.39,6.35),v(x,2.61,6.35),.33,ash);stick(v(x,2.46,6.35),v(x,2.66,6.35),.35,chalk);}
+ {Scope l(v(15,2.08,0));
+  cyl(z0,ey*10,1.83,1.35,chalk,24);
+  for(float h:{3.21f,6.f})cyl(ey*h,ey*(h+1.12f),1.94-.05*h,1.94-.05*(h+1.12),Mat(0xaf3524,1),24);
+  stick(ey*9.86,ey*10.46,2.1,umber,24);
+  stick(ey*10.46,ey*12.33,1.25,glow);
+  for(int i=0;i<8;i++){V a=ry(ex*1.28,i*PI/4);stick(a+ey*10.32,a+ey*12.45,.079,ash);}
+  cyl(ey*12.42,ey*13.83,1.87,.21,Mat(0xaf3524,1));
+  stick(ey*13.57,ey*15.658,.064,wireblack);
+ }
+}
+void sailing(V p,float size){
+ Scope h(p,cosf(p.x*.331)*.82f,.043*sin(localTime*1.26f+p.z),0,size);
+ V a=v(-3,.99,0),b=v(3,.99,0),c=v(-2.1,-.24,0),d=v(2.11,-.24,0);
+ quad(c,d,b,a,Mat(0x412729));
+ quad(ey*.1,v(2.55,.39,0),v(2.93,.872,0),ey*.88,Mat(0x945340));
+ stick(v(-2,.3,0),v(-2,6,0),.077,wireblack,5);
+ stick(v(.17,.3,.02),v(.17,8.45,.02),.07,wireblack,5);
+ tri(v(.25,1.26,0),v(3.27,1.31,.29),v(.25,8.25,0),chalk);
+ tri(v(-2,1.24,0),v(.09,1.19,.029),v(.09,7.45,0),Mat(0xdab47a,6));
+}
+void pine(V root,float h,int leaves=8){
+ Scope p(root);stick(-ey*.18,ey*(h*.79),h*.052,umber);
+ for(int i=0;i<leaves;i++){
+  float a=i*2.39f;V v0=ry(ex*(rnd(.08f,.174f)*h),a)+ey*(h*rnd(.54f,.96f));
+  Mat m(palette({0x123e34,0x234c32,0x454b23,0x496438,0x647429,0x515d46}),10);
+  ell(v0,v(.212,.278,.206)*h*rnd(.64,1.15),m,7,5);if(pose.off.z>-51) cluster(v0,h*.243,m);
+ }
+}
+void village(){
+ for(int x=-16;x<=0;x++){
+  for(int y=-10;y<=4;y++){
+   float u=x*12.2f+8.f,v0=y*12.04f-48.35;
+   float coast=(u-8.f)-8.12f*sinf(.074*v0)+max(0.f,v0+37)*.19;
+   if(coast>=0 || (fabsf(u+22)<11.4f && fabsf(v0+42)<11.3f))continue;
+   if(shot==0&&(u<(v0-83)*.563f-9||v0>41))continue;
+   if(shot==1&&(v0>-42|| (u>-27&&v0>-55)))continue;
+   float ht=(shot?.28f:2.3f)+(shot?.141f:.31f)*(-coast)+(shot?.017f:.127f)*max(-10.f,v0+96);
+   int level=shot||v0<-78||u<-75?0:v0<-10?1:2;
+   Scope h(v(u,ht,v0),rnd(-.08,.07));
+   float w=rnd(8.93,11.55),d=rnd(7.24,11.1);
+   slab(0,-ht*.55-.42,0,12.8,ht*1.12f+1.17f,12.15,Mat(0x735746,6));
+   if(ht>4&&v0>-118){Scope q(v(0,.12,6.19));underwalk(12.62,2);}
+   if(ht>5&&v0>-111){Scope q(v(6.45,.12,0),PI/2);underwalk(12.17,2);}
+   if(v0>-92&&u>-42)edgeLamp(v(-4.9,.5,5.51),3.67);
+   if(rnd()>.088)house(w,d,2+pick(shot?4:3),level);
+   else pine(z0,rnd(5.24,11.5));
+   if(level>0&&rnd()<.81)pine(v(5.2,0,5.61),rnd(4.f,7.2),6);
+  }
+ }
+}
+void seabird(V root,float power,float phase,float size,float bank){
+ float t=localTime;
+ Scope o(root,mix(-.055,.21,.5+.5*cos(phase+t)),.056*cos(phase+t*4.6f),bank,size);
+ Mat pied(0xfcf0d9,9),ink(0x161923,9),shadowFeather(0xc5b798,9);
+ ell(z0,v(.25,.069,.068),pied,14,8);
+ ell(v(.19,.027,0),v(.103,.074,.074),pied,14,8);
+ cyl(v(.238,.01,0),v(.451,-.018,0),.045,.004,Mat(0xe99549,1),7);
+ for(int side:{-1,1}){
+  ball(v(.228,.047,side*.071),.018,ink,7);
+  tri(v(-.139,0,0),v(-.443,.052,side*.143),v(-.391,.039,0),shadowFeather);
+  float b=power*sin(phase+t*11.284f);
+  V rootx=v(.025,.056,.027*side);
+  float angle=.38+b*.57;
+  float fold=-.213+power*.92*sin(phase+t*11.284f-.73);
+  V shoulder=rootx+v(.033,.51*sin(angle),.51*cos(angle)*side);
+  V end=shoulder+v(-.202,.432*sin(fold),.432*cos(fold)*side);
+  V tip=end+v(-.242,.062*sin(fold-.3f),.21*cos(fold)*side);
+  V k=shoulder+v(-.246,-.087,-.016*side);
+  quad(rootx,shoulder,k,rootx-v(.18,.025,0),pied);
+  quad(shoulder,end,end-v(.166,.028,.031*side),k,shadowFeather);
+  tri(mix(shoulder,end,.63f),tip,end-v(.171,.028,.031*side),ink);
+  for(int i=0;i<7;i++){
+   float r=i*.135f;
+   V a=mix(shoulder,end,r),b=mix(shoulder,end,r+.16f);
+   tri(a,b,a+v(-.22-.046*r,-.084+.037*r,.121*side),r>.61?ink:shadowFeather);
+  }
+ }
+}
+void foreground(){
+ {Scope a(v(-15.65,33.7,48.5),-.249);
+  slab(0,-12,0,8.45,24,9.62,Mat(0x895952,6));house(8.45,9.62,2,2,true);}
+ {Scope a(v(18.59,28.66,42.24),.27); slab(0,-14,0,14,28,12.71,Mat(0x854a29,6));house(14,12.71,4,2);}
+ {Scope tree(v(15.47,44,68));
+  stick(v(0,0,0),v(-.769,9,0),.28,umber,10);
+  for(int i=0;i<8;i++){
+   float A=5.f+i*.76f;V r=v(-.58,A,0),end=v(-rnd(2.6,5.79),A+rnd(.36,1.45),rnd(-2.6,2));
+   stick(r,end,.043,umber,6);
+   for(int j=0;j<120;j++){
+    V p=mix(r,end,rnd(.34,1.16))+v(rnd(-.61,.619),rnd(-.48,.74),rnd(-.61,.63));
+    V a=ry(v(.085,rnd(-.32,.21),0),rnd(-PI,PI)),b=rz(v(0,0,.08),rnd(.01,PI));
+    Mat m(palette({0x122720,0x0b2a25,0x485c31,0xbf7125,0x7d7631}),10);
+    quad(p-a,p+b,p+a,p-b,m);
+   }
+  }
+ }
+ for(int j=0;j<3;j++)wire(v(-23,47.3-j*.762,49),v(34,33.72-j*.618,44),6.2-.32*j,.042,wireblack,30);
+}
+void dawn(){
+ float t=localTime;
+ V eye=v((t-1)*2.55,49.16+t*.6,85.12-2.72*t);
+ watch(eye,v(.4+1.25*t,29.66,-92),.432,v(.127,.084,-1),2.075,64,.093,.00262,.835,-.0042);
+ cam.post=q(.21,.14,.036,.84);
+ sunbox(v(-14,23,-11),77);
+ terrain();
+ sq(v(0,-.028,-288),ex*1400,ez*924,Mat(0xffffff,19));
+ village();
+ {Scope S(v(-22.17,15.53,-42.11),-.452);slab(0,-9.25,0,14.21,19,13.78,stoneColor());minaret();}
+ mooring();
+ distantBank();
+ for(int j=0;j<14;j++){float vel=rnd(.33,1.12);sailing(v(rnd(4,127)+t*vel,0,-49-j*11),rnd(.35,1.01));}
+ foreground();
+ for(int j=0;j<18;j++){
+  float lon=rnd(-47,46),alt=rnd(47.5,57),zs=rnd(-69,5);
+  seabird(v(lon+t*9.f,alt-3.f*cosf(lon*.11f),zs),rnd(.17,.646),rnd(0,6.2),rnd(.50,.95),rnd(-.41,.41));
+ }
+ for(int j=0;j<6;j++){
+  float a=j*1.93f;
+  V p=v(-13.8-1.784*j+t*14.63,46.65+4.65*sin(a+.71)+2.56*t-.18*t*t,39.48+6.42*cos(a)-t*1.2);
+  seabird(p,.72f+.21*sin(a),a,1.36+cos(a)*.21,.13*sin(a+t));
+ }
+ seabird(v(-16.f+t*16.91f,49.019+t*1.88,60.-t*2.15),.83,.42,1.67,.591*sin(1.18*t));
+}
+

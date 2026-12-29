@@ -1,0 +1,77 @@
+from match_audio import *
+from collections import defaultdict
+from pathlib import Path
+import re
+def modified_regions():
+ # Generate only short alternate encodings of the replacement stems. Adjacent
+ # untouched program audio always comes directly from the original AAC.
+ src,sr=sf.read('mix/总混.wav',dtype='float32')
+ assert sr==48000
+ pads=9;prefix=0;points=[];sequence=[]
+ for a,b in bands:
+  x=src[(a-pads)*1024:(b+pads)*1024]
+  points.append((prefix+pads,prefix+len(x)//1024-pads))
+  sequence.append(x);prefix+=len(x)//1024
+ z=np.vstack(sequence).astype('f')
+ return z.tobytes(),points
+pcm,points=modified_regions()
+def alt(rate):
+ f=D/f'win-{rate}.aac'
+ if f.is_file():return
+ cmd=['ffmpeg','-v','error','-nostdin','-n','-f','f32le','-ac','2','-ar','48000','-i','pipe:0','-c:a','aac','-b:a',str(abs(rate)*1000)]
+ if rate<0:cmd.extend(['-aac_pns','0'])
+ sp.run(cmd+['-f','adts',f],input=pcm,check=True)
+def prep(rates):
+ with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+  list(ex.map(alt,rates))
+def options(k,rates):
+ a,b=bands[k];l,h=points[k]
+ packets=edited[a:b];init=measure(packets)
+ assert not min(init)<0
+ states=defaultdict(dict)
+ for rate in sorted(rates,key=lambda v:(v<0,abs(340-v))):
+  alternate=adts((D/f'win-{rate}.aac').read_bytes())[l:h]
+  assert len(alternate)==len(packets)
+  for i in range(3,len(packets)-3):
+   f=alternate[i]
+   if f==packets[i]:continue
+   n=measurement(f)
+   if n<0 or n==init[i]:continue
+   d=n-init[i]
+   states[i].setdefault(d,(rate,f))
+ return init,states
+def find_path(k,rates):
+ a,b=bands[k];z=edited[a:b]
+ init,states=options(k,rates)
+ want=targets[k]-sum(init)
+ best={0:(0,[])}
+ for i,data in sorted(states.items()):
+  keep=dict(best)
+  for d,(rate,f) in data.items():
+   cost0=1+.001*abs(abs(rate)-340)+.003*max(0,320-abs(rate))+.05*(rate<0)
+   for val,(old,path) in best.items():
+    current=old+cost0
+    if abs(val+d)>abs(want)+128:continue
+    if val+d in keep and keep[val+d][0]<=current:continue
+    keep[val+d]=(current,path+[(i,rate,d)])
+  best=keep
+ if want not in best:
+  print('needs options',k,'need',want,'range',min(best),max(best),flush=True);return
+ sol=best[want][1]
+ for i,r,d in sol:z[i]=states[i][d][1]
+ assert key(z)==key(base[a:b])
+ print(k,want,sol,flush=True)
+ return z
+def go(rates):
+ prep(rates)
+ out=base.copy()
+ ok=True
+ for k,(a,b) in enumerate(bands):
+  z=find_path(k,rates)
+  if z is None:ok=False;continue
+  out[a:b]=z
+ if ok:
+  (D/'locked.aac').write_bytes(b''.join(out))
+  (D/'pieces.aac').write_bytes(b''.join(out[a:b][i] for a,b in bands for i in range(b-a)))
+  print('all seven locked',flush=True)
+if __name__=='__main__':go([300,305,310,312,314,316,318,319,320,321,322,324,328,332,336,340,344,348,352,356,360,364,368,374,380,-340])

@@ -1,0 +1,16 @@
+from conform4k import *
+spec=load(PD/'返修选段.json');f=spec['file']
+seq=np.load(PD/'画面亮度.npy',mmap_mode='r')
+target=np.vstack([seq[k['master_frame']:k['master_end']]for k in spec['segments']])
+def get(f,flt,n=36):
+ return np.frombuffer(sp.check_output(['ffmpeg','-nostdin','-v','error','-xerror','-i',f,'-vf',flt+',format=gray','-an','-frames:v',str(n),'-fps_mode','passthrough','-f','rawvideo','-']),np.uint8).reshape(-1,120,160).astype('float32')
+def stats(t,q):
+ d=t-q
+ print('mean',np.round((t.mean(),q.mean(),d.mean(),abs(d).mean()),2),'worst',round(float(abs(d).mean((1,2)).max()),3),'range',np.round(np.percentile(d,[5,50,95]),2))
+q=get(f,'scale=160:120:flags=area');t=target[:len(q)]
+print('ref',t.shape)
+for flt in ['scale=160:120:flags=area','scale=1440:1080:flags=lanczos+accurate_rnd,format=yuv420p,scale=160:120:flags=area','scale=1440:1080:flags=area,format=yuv420p,scale=160:120:flags=area','scale=160:120:flags=lanczos']:
+ print(flt)
+ z=get(MASTER,flt)
+ stats(z,t);stats(z,q)
+print('shift at 32', [round(float(abs(q[32]-t[z]).mean()),3)for z in range(28,36)])

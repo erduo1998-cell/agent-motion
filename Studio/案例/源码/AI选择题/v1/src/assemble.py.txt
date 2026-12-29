@@ -1,0 +1,79 @@
+"""封装同版底片与总混。只有字幕开关不同。"""
+from timing import *
+import hashlib,subprocess as sp,sys,shutil
+TAG='AI选择题-v1-4K60'
+OUT=Path('delivery')
+CLEAN=OUT/(TAG+'-无字幕.mp4')
+SUB=OUT/(TAG+'-中英字幕.mp4')
+LIGHT=OUT/'AI选择题-v1-轻量审看.mp4'
+ALPHA=Path('captions/Alpha/中英字幕 Alpha.mov')
+def sha(f):
+ with open(f,'rb') as h:return hashlib.file_digest(h,'sha256').hexdigest()
+def probe(path,entries=None,extra=None):
+ return json.loads(sp.check_output(['ffprobe','-v','error']+(extra or [])+(['-show_entries',entries] if entries else ['-show_streams','-show_format'])+['-of','json',str(path)]))
+def frames(f,n):
+ j=probe(f,'packet=pts,dts,duration,flags',['-select_streams','v:0'])['packets']
+ assert len(j)==n
+ assert {int(o['duration']) for o in j}=={1000}
+ assert sorted(int(o['pts']) for o in j)==list(range(0,n*1000,1000))
+ assert [int(o['dts']) for o in j]==list(range(-2000,(n-2)*1000,1000))
+ assert 'K' in j[0]['flags']
+def muxcheck(f):
+ v,a=probe(f)['streams']
+ assert (v['codec_name'],v['width'],v['height'],v['pix_fmt'],v['time_base'],int(v['nb_frames']))==('h264',3840,2880,'yuv420p','1/60000',N)
+ assert v['avg_frame_rate']==v['r_frame_rate']=='60/1' and v['duration_ts']==D*60000
+ assert v['sample_aspect_ratio']=='1:1' and v['display_aspect_ratio']=='4:3'
+ assert v['color_space']==v['color_primaries']==v['color_transfer']=='bt709'
+ assert int(a['sample_rate'])==48000 and a['channels']==2 and a['codec_name']=='aac'
+ assert int(a['duration_ts'])==D*S and a['start_pts']==v['start_pts']==0
+ frames(f,N)
+ print(str(f),N,'frames',D*S,'samples',f.stat().st_size)
+def master():
+ j=json.load(open('edit/镜头表.json'))
+ lines=['ffconcat version 1.0']
+ for part in j['parts']:
+  f=Path(part['file']);v,=probe(f)['streams']
+  n=part['frames']
+  assert (v['width'],v['height'],v['pix_fmt'],v['time_base'],int(v['nb_frames']))==(3840,2880,'yuv420p','1/60000',n)
+  assert v['avg_frame_rate']==v['r_frame_rate']=='60/1' and v['start_pts']==0
+  frames(f,n)
+  part.update(sha256=sha(f))
+  lines.extend([f'file {f.name}',f'duration {n/F:.10f}'])
+ write('edit/底片装配.json',j)
+ Path('render/base.ffconcat').write_text('\n'.join(lines)+'\n')
+ bsf='h264_metadata=sample_aspect_ratio=1/1:video_full_range_flag=0:colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1,setts=pts=round(PTS/1000)*1000:dts=round(DTS/1000)*1000:duration=1000'
+ dst='build/base.mp4'
+ cmd=['ffmpeg','-nostdin','-v','error','-y','-f','concat','-safe','0','-i','render/base.ffconcat','-i','build/stereo.m4a','-map','0:v:0','-map','1:a:0','-map_metadata','-1','-map_chapters','-1','-c:v','copy','-bsf:v',bsf,'-c:a','copy',*meta(),dst]
+ write('review/命令-母片.json',cmd)
+ sp.run(cmd,check=True)
+ muxcheck(Path(dst))
+ os.replace(dst,CLEAN)
+ write('review/母片-ffprobe.json',probe(CLEAN))
+def meta(timescale='60000'):
+ return ['-metadata','title=AI 选择题 · 耳朵','-metadata:s:a:0','language=zho','-metadata:s:a:0','handler_name=耳朵 · 完整混音','-metadata:s:v:0','handler_name=AI 选择题','-color_primaries:v','bt709','-color_trc:v','bt709','-colorspace:v','bt709','-color_range:v','tv','-video_track_timescale',timescale,'-movie_timescale','240000','-movflags','+faststart+write_colr']
+def captioned():
+ # 读取独立 Alpha 视频。整幅原样解码，只对字幕所在的下部实际合成，不重算相机或任何随机图形。
+ a,=probe(ALPHA)['streams']
+ assert (a['width'],a['height'],a['avg_frame_rate'],int(a['nb_frames']))==(3840,2880,'60/1',N)
+ assert a['pix_fmt'].startswith('yuva') and a['start_pts']==0
+ for k in ('中英','中文','英文'):shutil.copyfile(ALPHA.with_name(k+'.srt'),OUT/'字幕'/(TAG+'-'+k+'.srt'))
+ temp='build/subbed.mp4'
+ vf='[1:v]crop=3840:384:0:2496,format=yuva420p[a];[0:v][a]overlay=0:2496:alpha=straight:format=yuv420:eval=init:shortest=1,setsar=1[v]'
+ cmd=['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-threads','4','-i',str(CLEAN),'-threads','5','-i',str(ALPHA),'-filter_complex_threads','4','-filter_complex',vf,'-map','[v]','-map','0:a:0','-map_metadata','-1','-map_chapters','-1','-c:v','libx264','-pix_fmt','yuv420p','-preset','veryfast','-crf','12','-g','120','-keyint_min','15','-threads','10','-x264-params','aq-mode=3:aq-strength=0.80:deblock=-1,-1','-fps_mode','passthrough','-c:a','copy',*meta(),'-progress','review/subs.progress',temp]
+ write('review/命令-有字.json',cmd)
+ sp.run(cmd,check=True)
+ muxcheck(Path(temp))
+ os.replace(temp,SUB)
+ write('review/有字-ffprobe.json',probe(SUB))
+def preview():
+ dst='build/light.mp4'
+ cmd=['ffmpeg','-v','error','-nostdin','-y','-threads','5','-i',str(SUB),'-map','0:v','-map','0:a','-map_metadata','-1','-vf','scale=1440:1080:flags=lanczos,setsar=1','-c:v','libx264','-crf','17.5','-threads','8','-preset','veryfast','-g','120','-c:a','copy',*meta(),'-progress','review/light.progress',dst]
+ sp.run(cmd,check=True)
+ v,a=probe(dst)['streams']
+ assert (v['width'],v['height'],int(v['nb_frames']))==(1440,1080,N)
+ assert v['avg_frame_rate']=='60/1' and a['duration_ts']==S*D
+ os.replace(dst,LIGHT)
+ print(str(LIGHT),LIGHT.stat().st_size)
+if __name__=='__main__':
+ for k in sys.argv[1:] or ['master','captioned','preview']:
+  {'master':master,'captioned':captioned,'preview':preview}[k]()

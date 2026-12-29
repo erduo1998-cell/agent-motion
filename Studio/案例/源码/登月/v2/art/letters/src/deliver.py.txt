@@ -1,0 +1,47 @@
+from ink import *
+from hero import title,titlemarks
+import hashlib,os
+def measured(im):
+ a=im.getchannel('A');bbox=a.getbbox()
+ return [bbox[0],bbox[1],bbox[2]-bbox[0],bbox[3]-bbox[1]]
+def output(mark,kind,unit=1,do_photo=True):
+ w=round(mark.width*unit);h=round(mark.height*unit)
+ fn='lower-'+mark.name if kind=='glyphs' and mark.name in ('a','p') else mark.name
+ base='composite/'+kind+'/'+fn+'.png';sp='svg/'+kind+'/'+fn+'.svg'
+ content=vector([(mark,0,0,1,NAVY)],mark.width,mark.height,NAVY)
+ f=DIR/sp; f.write_text(content)
+ stage=[(mark,0,0,unit,'#FFFFFF')]
+ im=render(stage,w,h,alpha=True,supersample=2)
+ bbox=measured(im);assert min(bbox[:2])>0 and bbox[0]+bbox[2]<w and bbox[1]+bbox[3]<h,(mark.name,w,h,bbox)
+ png=DIR/base;tmp=png.with_suffix('.partial.png');im.save(tmp,compress_level=6);tmp.replace(png)
+ desc={'name':mark.name,'box':[w,h],'ink_xywh':bbox,'image':base,'paths':sp}
+ if do_photo and kind=='words':
+  p='preview/'+mark.name+'.jpg';g='archive/'+mark.name+'.png'
+  jpg(DIR/p,[fit(mark,160,160,1480,1480,NAVY)],1800,1800,DIR/g)
+  desc['white_jpg']=p;desc['white_png']=g
+ return desc
+def wordsheet(marks,glyphs,title='all'):
+ doc={'design_height':1000,'units':'px','origin':'upper-left','colour':'RGBA, straight white RGB, opacity in alpha, sRGB','glyphs':{},'words':{}}
+ for val in glyphs:
+  m=layout(val);doc['glyphs'][val]=output(m,'glyphs')
+ for mark in marks:
+  d=output(mark,'words');d['letters']=[]
+  for glyph,x,y,s in mark.layers:
+   gg=doc['glyphs'][glyph.name]
+   ix,iy,iw,ih=gg['ink_xywh']
+   d['letters'].append({'glyph':glyph.name,'image':gg['image'],'paths':gg['paths'],'origin':[x,y],'scale':s,'cell_xywh':[x,y,s*glyph.width,1000*s],'ink_xywh':[x+ix*s,y+iy*s,iw*s,ih*s]})
+  doc['words'][mark.name]=d
+ path=DIR/(title+'.json')
+ path.write_text(json.dumps(doc,ensure_ascii=False,indent=2)+'\n')
+ return doc
+def getheroes():
+ title();ai,ko,mo=titlemarks()
+ return [ai,ko,mo,hstack('口播动画',[ko,mo],[51]),hstack('AI口播动画',[ai,ko,mo],[137,51])]
+def hero_proof(m):
+ ai,ko,mo,zh,allm=m
+ jpg(DIR/'preview/主标组合.jpg',[fit(allm,92,38,1616,345,NAVY),fit(ai,308,434,236,196,BLUE),fit(ko,610,434,387,196,NAVY),fit(mo,1084,434,394,196,BLUE),fit(allm,730,719,340,85,NAVY)],1800,886,DIR/'archive/主标组合.png')
+if __name__=='__main__':
+ m=getheroes()
+ hero_proof(m)
+ doc=wordsheet(m,GLYPHS,'headline')
+ print(list(doc['words']))

@@ -1,0 +1,43 @@
+"""Targeted measurements on final files only, read windows <= 12s."""
+import json
+from pathlib import Path
+import numpy as np, soundfile as sf
+from render import BASE,T,SR,SPF,sha
+def read(path,a,b):
+    assert b-a<=12*SR
+    with sf.SoundFile(BASE/path) as f:
+        f.seek(int(a));return f.read(int(b-a),dtype='float64',always_2d=True)
+def rms(x): return float(20*np.log10(max(float(np.sqrt(np.mean(x*x))),1e-9)))
+def d(x): return round(rms(x),3)
+def db_window(path,a,b):
+    return d(read(path,round(a*SR),round(b*SR)))
+result={'sha256':sha(BASE/'master.wav')}
+assert result['sha256']==json.loads((BASE/'master.json').read_text())['output_sha256']
+gaps=[]
+for s in T['segments']:
+    if s['kind']!='gap':continue
+    a=s['start']*SPF;b=s['end']*SPF
+    x=read('stems/voice.wav',a,b)
+    gaps.append([s['id'],b-a,int(np.count_nonzero(x))])
+result['voice_gaps']=dict(count=len(gaps),duration_samples=sum(y[1] for y in gaps),nonzero_samples=sum(y[2] for y in gaps))
+assert len(gaps)==39 and not result['voice_gaps']['nonzero_samples']
+result['weak_spots']=[]
+for i in (98,264,395):
+    c=next(z for z in T['cues'] if z['id']==i)
+    a=c['start']*SPF;b=c['end']*SPF
+    x,y,z,w=[read('stems/'+k+'.wav',a,b) for k in ['voice','music','fx','air']]
+    result['weak_spots'].append(dict(id=i,frame_range=[c['start'],c['end']],voice_dbfs=d(x),music_dbfs=d(y),stereo_power_delta_db=round(rms(x)-rms(y),3),mono_delta_db=round(rms(x)-rms(y.mean(axis=1)),3),fx_air_nonzero_samples=int(np.count_nonzero(z+w))))
+a=round(499.7*SR);b=round(503.35*SR)
+s={}
+for name in ['voice','music']:
+    x=read('preview_stems/'+name+'.wav',a,b)
+    y=read('stems/'+name+'.wav',a,b)
+    i=np.where(np.any(y!=x,axis=1))[0]
+    start=round(501.320*SR)-a; stop=round(501.469*SR)-a
+    s[name]=dict(changed_nonzero_samples=int(len(i)),changed_range_seconds=[(a+int(i[0]))/SR,(a+int(i[-1])+1)/SR] if len(i) else None,plateau_rms_dbfs=[d(z[start:stop]) for z in (x,y)],attenuation_db=round(rms(y[start:stop])-rms(x[start:stop]),3))
+    if name=='music':assert not len(i)
+    else:assert min(i)+a>=round(501.308*SR) and max(i)+a<round(501.485*SR) and abs(s[name]['attenuation_db']+15.5)<.01
+result['cue_266_vs_rough_499p7_to_503p35']=s
+result['ends']={'first_sample':read('master.wav',0,1)[0].tolist(),'last_sample':read('master.wav',T['total_frames']*SPF-1,T['total_frames']*SPF)[0].tolist(),'last_100ms_rms_dbfs':db_window('master.wav',840.5,840.6)}
+print(json.dumps(result,ensure_ascii=False,indent=2))
+(BASE/'master_details.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')

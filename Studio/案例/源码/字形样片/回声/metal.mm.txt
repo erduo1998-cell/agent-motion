@@ -1,0 +1,37 @@
+#import <Metal/Metal.h>
+#import <Foundation/Foundation.h>
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
+int main(int argc, char** argv) {
+ @autoreleasepool {
+  id<MTLDevice> device=MTLCreateSystemDefaultDevice();
+  if(!device){fprintf(stderr,"Metal device unavailable\n");return 1;}
+  fprintf(stderr,"%s\n",device.name.UTF8String);
+  if(argc<5)return 0;
+  int w=atoi(argv[1]),h=atoi(argv[2]),fps=atoi(argv[3]);
+  NSError* error=nil;
+  NSString *src=[NSString stringWithContentsOfFile:@"echo.metal" encoding:NSUTF8StringEncoding error:&error];
+  id<MTLLibrary> lib=[device newLibraryWithSource:src options:nil error:&error];
+  if(!lib){fprintf(stderr,"%s\n",error.localizedDescription.UTF8String);return 2;}
+  id<MTLComputePipelineState> pipe=[device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"image"] error:&error];
+  if(!pipe){fprintf(stderr,"%s\n",error.localizedDescription.UTF8String);return 3;}
+  id<MTLCommandQueue> q=[device newCommandQueue];
+  id<MTLBuffer> buf=[device newBufferWithLength:w*h*4 options:MTLResourceStorageModeShared];
+  NSData *data=[NSData dataWithContentsOfFile:@"pulse.bin"];
+  id<MTLBuffer> wave=[device newBufferWithBytes:data.bytes length:data.length options:MTLResourceStorageModeShared];
+  int n=atoi(argv[4]);
+  for(int i=0;i<(argc>5?argc-5:n);i++) @autoreleasepool{
+   float ts=argc>5?atof(argv[i+5]):(i+0.5f)/fps;
+   float args[4]={(float)w,(float)h,ts,(float)fps};
+   id<MTLCommandBuffer> command=[q commandBuffer];
+   id<MTLComputeCommandEncoder> enc=[command computeCommandEncoder];
+   [enc setComputePipelineState:pipe];
+   [enc setBuffer:buf offset:0 atIndex:0]; [enc setBytes:args length:16 atIndex:1];[enc setBuffer:wave offset:0 atIndex:2];
+   [enc dispatchThreads:MTLSizeMake(w,h,1) threadsPerThreadgroup:MTLSizeMake(16,16,1)];
+   [enc endEncoding];[command commit];[command waitUntilCompleted];
+   if(command.error){fprintf(stderr,"%s\n",command.error.localizedDescription.UTF8String);return 4;}
+   if(fwrite(buf.contents,1,w*h*4,stdout)!=w*h*4)return 5;
+  }
+ }
+}

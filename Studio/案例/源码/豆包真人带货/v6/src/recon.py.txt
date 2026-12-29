@@ -1,0 +1,31 @@
+from pathlib import Path
+import concurrent.futures as fut,subprocess as sp
+import numpy as np,cv2 as cv
+cv.setNumThreads(1)
+A=Path('../v5/art')
+R=Path('review/raw')
+def roll(i):return A/('rolls/%02d.mp4'%i if i<6 else 'hero.mp4')
+def board(i,ids,width=112,columns=10,out=None,kind='raw'):
+ z=np.load(R/f'{i}.npy',mmap_mode='r')
+ h=round(width*16/9)
+ q=np.zeros(((len(ids)+columns-1)//columns*(h+17),columns*(width+1),3),np.uint8)+12
+ for j,k in enumerate(ids):
+  x=j%columns*(width+1);y=(j//columns)*(h+17)
+  q[y:y+h,x:x+width]=cv.resize(z[k],(width,h),interpolation=cv.INTER_AREA)
+  cv.putText(q,str(i)+'/'+str(k),(x+4,y+h+13),cv.FONT_HERSHEY_SIMPLEX,.395,(227,238,246),1,cv.LINE_AA)
+ cv.imwrite(str(out or R/f'board{i}.jpg'),q,[cv.IMWRITE_JPEG_QUALITY,93])
+def run(i):
+ f=roll(i)
+ r=R/f'{i}.npy'
+ if not r.exists():
+  b=sp.check_output(['ffmpeg','-nostdin','-v','error','-threads','4','-i',f,'-vf','scale=324:576:flags=area,format=bgr24','-an','-fps_mode','passthrough','-f','rawvideo','-'])
+  z=np.frombuffer(b,np.uint8).reshape((-1,576,324,3));np.save(r,z)
+ else:z=np.load(r,mmap_mode='r')
+ t=np.stack([cv.resize(x,(56,100),interpolation=cv.INTER_AREA) for x in z])
+ diff=abs(np.diff(t.astype('f'),axis=0)).mean((1,2,3))
+ peaks=[(int(x)+1,round(float(diff[x]))) for x in np.argsort(diff)[-12:] if diff[x]>18]
+ print(i,sorted(peaks),flush=True)
+ board(i,list(range(2,360,12)))
+if __name__=='__main__':
+ with fut.ThreadPoolExecutor(3) as pool:list(pool.map(run,range(7)))
+

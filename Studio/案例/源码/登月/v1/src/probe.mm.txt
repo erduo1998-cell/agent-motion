@@ -1,0 +1,9 @@
+#import <Metal/Metal.h>
+#import <Foundation/Foundation.h>
+int main(){
+ @autoreleasepool{
+ id<MTLDevice> device = MTLCreateSystemDefaultDevice(); NSLog(@"MTL device %@ %@ %llu",device.name,MTLCopyAllDevices(),device.recommendedMaxWorkingSetSize);
+ NSError* err=nil; id<MTLLibrary> lib = [device newLibraryWithSource:@"#include <metal_stdlib>\nusing namespace metal;\nkernel void test(uint i [[thread_position_in_grid]]) {}" options:nil error:&err];
+ NSLog(@"lib %@ err %@",lib,err);
+ }
+}

@@ -1,0 +1,157 @@
+"""中间一镜中的两份文件，使用真实 SRT 和原配音。"""
+from pen import *
+from objects_ import *
+def srtread():
+ entries=[]
+ for block in (FILM.parent/'input/narration.srt').read_text().strip().split('\n\n'):
+  n,time,body=block.split('\n',2)
+  entries.append((int(n),time,body))
+ return entries
+SRT=srtread()
+def files(p,t):
+ # Two white documents move from a fanned pack to separate places on the desk.
+ p.back('#FBFCFF','#E9F1FE','#B0CCFF','#FFCFBC',.44,.45,phase=t*.369,wash=.045)
+ peel=ease(t,69.48,71.11)
+ intro=pop(t,68.61,69.64,.72)
+ left=swell(t,71.15,71.86,73.15,73.98)
+ right=swell(t,73.27,74.12,74.36,75.44)
+ lift=ease(t,74.15,75.54)
+ push=ease(t,78.76,79.93)
+ fold=ease(t,80.92,82.48)
+ # Place every label directly next to the real sample it names.
+ if t<74.74:
+  v=swell(t,69.36,70.05,70.83,71.42)
+  p.txt('只要两份文件',800,930+55*(1-v),79,INK,'pm',v,res=202)
+ if t<82.55:
+  for i in (1,0) if t<73.5 else (0,1):
+   sig=i*2-1
+   e=pop(t,68.61+.105*i,69.54+.105*i,.68)
+   lag=left if i==0 else right
+   emphasis=1-.09*(right if i==0 else left)+.125*lag
+   cx=800+sig*(97+228*peel-21*lift)-132*lift
+   cy=506+590*(1-e)+sig*21*(1-peel)-42*lag-274*lift
+   hz=(13*sin(2.35*t+sig*1.05))*(1-lift)
+   ww=343*emphasis-211*lift
+   ry=-sig*(14*(1-peel)+4*sin(t*2.8)*(1-lift))
+   rz=sig*(13.-10*peel)*(1-lift)+2.6*cos(t*2.04+sig)*(1-lift)
+   fileIcon(p,i,cx-(260 if i==0 else -260)*fold,cy+hz-590*push+245*fold,ww*e,a=e*(1-fold),rx=17*(1-e),ry=ry,rz=rz,shade=.88)
+   on=sm(t,(73.45 if i else 71.25),(73.96 if i else 71.75))
+   if on:
+    xx=cx+215*lift;yy=cy+312*(1-lift)-590*push+67*sin(lift*pi)
+    p.txt(['口播音频','SRT 字幕'][i],xx,yy+34*(1-on),74,tint(INK,[BLUE,'#EE553D'][i],lag),'pm',on*(1-fold)*(1-swell(lift,.25,.42,.86,.975)),s=1-.24*lift,res=220,track=-.012)
+  plus(p,800,536-308*lift-590*push,48,4,'#7685A1',swell(t,70.48,71.21,74.29,75.01))
+  # SRT editorial caption. Tie time and phrase to the very same line.
+  if push>0:
+   p.txt('SRT',524,212+87*(1-push),91,RED,'em',push*(1-fold),res=225)
+   for dy in (-9,9):p.box(667,212+dy+87*(1-push),41,4,'#79869D',2,push*(1-fold))
+   p.txt('时间码',801,212+87*(1-push),68,INK,'pm',push*(1-fold),res=176)
+   plus(p,965,212+87*(1-push),36,4,'#79869D',push*(1-fold))
+   p.txt('台词',1095,212+87*(1-push),68,INK,'pm',push*(1-fold),res=176)
+  # Graphic equivalent of a time-coded line. Waveform comes from voice.wav.
+  chart=sm(t,74.44,75.47)
+  if chart:
+   splay=ease(t,76.26,78.81)
+   datum=SRT[10]
+   xx,yy=800,744-42*push+840*(1-chart)+100*fold
+   with p.group(xx,yy,rx=19*(1-chart)+12*fold,ry=9*(1-chart)-12*fold,rz=-1.8*(1-chart),s=.92+.08*chart+.06*push-.38*fold,a=chart*(1-fold)):
+    p.shade(0,0,1276,638,61,.97,lift=.85)
+    p.box(0,0,1276,638,'#FFFFFF',61,to='#FDFEFF',rim=4)
+    p.txt('00:22.240',-523,-212,36,'#687990','mono',align='l',res=120)
+    p.txt('00:24.400',523,-212,36,'#687990','mono',align='r',res=120)
+    for j in range(33):
+     b=20 if j%4==0 else 10
+     p.box(-520+32.5*j,-169+b*.5,2,b,'#C8D1DF',1)
+    bars(p,0,-42,1042,117,106,22.24,24.4,progress=.015+.985*splay,c=hue,off='#BCD3F8')
+    # The two clocks and this sentence are values from the shipped source SRT.
+    br=sm(t,75.06,75.69)
+    p.box(0,148,1047,157,'#FFF2ED',22,br,to='#FFF6F1',ang=3)
+    p.box(-519,148,9,126,'#FF7746',4,br)
+    p.txt(datum[2],0,147,69,'#252638','pm',br,res=172)
+    xpos=mix(-520,520,splay)
+    p.box(xpos,46,3.1,384,BLUE,2,br*(1-push),to='#FF6B49')
+    p.circle(xpos,-153,19,BLUE,br*(1-push))
+    p.glow(xpos,52,90,450,'#6CA2F2',.1*br*(1-push))
+    p.txt('SRT',-519,268,30,'#ED6039','eb',br,align='l',res=124)
+    p.txt('11  /  19',521,268,30,'#738298','mono',br,align='r',res=124)
+ if t>81.11:
+  night=ease(t,81.11,82.28)
+  # Feed into the recorded example. Start with only the sound file.
+  p.dark(phase=t*.34,a=night,la=.28,ra=.24)
+  a1=pop(t,81.58,82.51,.63)
+  a2=pop(t,83.27,84.15,.50)
+  a3=pop(t,85.44,86.35,.60)
+  out=ease(t,87.73,88.33)
+  drift=sm(t,82.48,85.44)
+  prog=sm(t,83.29,84.2)
+  retreat=sm(t,85.27,86.23)
+  xx=800+244*prog+32*retreat
+  yy=583-179*prog-140*retreat-425*out
+  amp=1.86-.28*prog-.24*retreat
+  if a1>0:
+   with p.group(xx,yy+432*(1-a1),ry=18*(1-a1),rx=9*(1-a1),rz=4*(1-a1),s=amp*max(.05,a1),a=a1*(1-out)):
+    p.edge(0,0,402,110,23,9,.47,t*.61,.25,8,0,soft=18)
+    p.img(p.ui('audio_file'),0,0,400,108,30,crop=(20,22,400,108))
+  if a2>0:
+   with p.group(800,682-206*retreat+364*(1-a2)-425*out,rx=-13*(1-a2),ry=-8*(1-a2),s=1.75-.15*retreat,a=a2*(1-out)):
+    p.edge(0,0,746,95,22,9,.57,t*.27,.17,8,.2,soft=18)
+    p.img(p.ui('srt_request'),0,0,744,92,22,crop=(22,22,744,92))
+    p.box(-119,2,339,42,BLUE,9,.185*swell(t,84.19,84.87,85.48,86.18),soft=9)
+  if a3>0:
+   with p.group(800,856+241*(1-a3)+250*out,rx=-15*(1-a3),ry=5*(1-a3),s=1.33+.015*sin(t*2.),a=a3*(1-out)):
+    p.img(p.ui('srt_success'),0,-5,942,mode=9)
+    p.edge(-49,58,804,147,26,4,.45*sm(t,86.26,86.81),t*.42,.13,6,.1,soft=7)
+  if out:p.dark(phase=3.,a=out)
+def limit(p,t):
+ u=pop(t,88.1,89.02,.24);z=rise(t,88.235,89.98,2.12)
+ off=ease(t,90.38,91.27)
+ with p.group(800,485-997*off+246*(1-u),ry=29*(1-u),rx=12*(1-u)+24*off,rz=-5*(1-u),s=.80+.20*u-.21*off,a=sm(u,0,.85)*(1-off)):
+  p.glow(0,0,1030,1025,'#174FAA',.215)
+  p.circle(0,0,688,'#182C4C',.42,to='#0B1129',rim=4,stroke=3)
+  p.arc(0,0,608,36,'#84A0DB',0,1,.49,ticks=60,weight=.066)
+  p.arc(0,0,618,56,'#A2BEFF',0,1,.82,ticks=12,weight=.018)
+  p.arc(0,0,658,12,'#5ADEFF',0,z,.87,to='#3B70F8',ang=40)
+  p.arc(0,0,658,15,'#3179FF',0,z,.33,soft=16)
+  x,y=323*sin(z*tau),-323*cos(z*tau)
+  p.glow(x,y,144,144,'#5699FF',.65)
+  p.circle(x,y,28,'#ECFEFF',rim=4)
+  p.txt('1',-149,-27,222,'#F9FBFF','em',res=546)
+  p.txt('分钟',46,-9,106,'#F7FAFF','pm',res=271)
+  p.txt('以 内',1,136,52,'#91B9FF','pm',res=143,track=.05)
+ q=sm(t,88.37,89.13)
+ with p.group(800,1022+112*(1-q)-950*off,a=q*(1-off)):
+  p.img(p.ui('requirements'),0,-15,1094,190,mode=9,crop=(0,72,910,158))
+def request(p,t):
+ p.dark(phase=3.+(t-88.225)*.49,la=.26,ra=.18)
+ if t<91.27:limit(p,t)
+ if t<90.46:return
+ # Original cropped input area. The real second attachment appears on local frame 30.
+ v=ease(t,90.51,91.53);move=ease(t,91.75,92.77);talk=ease(t,93.52,94.65)
+ end=ease(t,95.97,96.77)
+ if t<96.77:
+  dt=min(44,max(0,(t-91.36)*30))
+  cent=311+160*move; mag=2.08-.45*move-.12*talk
+  py=456+1032*(1-v)-184*talk-690*end
+  with p.group(839-33*move,py,rx=-16*(1-v)+4*move+9*end,ry=15-15*move,rz=-5.6*(1-v)-2*(1-move),s=mag,a=v*(1-end),anchor=(cent,102)):
+   # Wider native crop retains the lower edge, without exposing the model in the opposite corner.
+   p.img(p.frames('attach',dt,45),725,187,1450,mode=9)
+   p.glow(663,101,486,214,'#4285FF',.21*bump(t,92.48,.2))
+  if talk>0:
+   # Use the actual dictation strip with its instruction intact.
+   p.box(800,600,1600,1200,0.,a=.22*talk*(1-end))
+   y=896+510*(1-talk)+299*end
+   with p.group(800,y,a=talk*(1-end)):
+    tx=p.frames('dictate',(t-93.77)*41,96) if t<96.02 else p.ui('recognizing')
+    p.img(tx,0,0,2360,mode=9)
+ if t>96.01:sentMessage(p,t)
+def sentMessage(p,t):
+ q=pop(t,96.03,96.93,.36)
+ on=ease(t,96.01,96.79)
+ exit=ease(t,100.43,102.10)
+ pos=inter(t,96.00,1092,96.91,587,100.09,573,102.18,210,fn=ease)
+ with p.group(800,pos,ry=12*(1-q),rx=-9*(1-q),rz=-3*(1-q),s=1+.09*q-.268*exit,a=on):
+  p.edge(5,47,1205,153,27,12,.4,t*.33,.32,8,-.21,soft=15)
+  p.img(p.proc('sent'),0,0,1326,mode=9)
+  # Emphasis follows the actual words, not a simulated cursor.
+  lift=swell(t,96.92,97.23,99.60,100.18)
+  p.box(406,20,262,43,'#4285FF',12,.18*lift,soft=8)
+  p.box(-256,76,540,43,'#4285FF',12,.17*lift*sm(t,97.32,98.01),soft=8)

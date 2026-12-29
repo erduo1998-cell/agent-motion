@@ -1,0 +1,425 @@
+"""Build the editable bilingual track for AI 让我们越来越忙.
+From the v1 directory, run /opt/homebrew/bin/python3 src/subtitles.py --render
+or append --verify to audit the alpha stream and the packet-preserving preview.
+Pass --ink captions/ink.json to load a JSON list of dark-type intervals [first,end).
+The checked source phrase sheet uses seconds on the 1.18x master. Never scale it twice.
+"""
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
+from hashlib import sha256
+import sys,json,csv,re,os,importlib.util,subprocess as sp, argparse,math
+import numpy as np, soundfile as sf
+from PIL import Image,ImageFilter
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(Path('../../../工具/字幕').resolve()))
+import render_alpha as engine
+from 原版 import typography_final as typeA
+
+def dump(path,x):
+    path.write_text(json.dumps(x,ensure_ascii=False,indent=1)+'\n')
+def load(path):
+    return path.read_text() if path.suffix!='.json' else json.loads(path.read_text())
+def compact(s):
+    return re.sub('[^a-zA-Z0-9一-龥]', '', s)
+map_path=Path('edit/时间映射.json')
+timeline=load(map_path)
+FPS=timeline['fps']
+SR=timeline['sr']
+N=timeline['frames']
+F=SR//FPS
+assert (FPS,SR)==(60,48000) and F*N==timeline['total_samples']
+root=Path('captions')
+plan=Path('plan')
+mov=root/'轨道'
+qa=Path('review/words')
+for folder in [root,mov,qa]:
+    folder.mkdir(exist_ok=True,parents=True)
+voice=Path('mix/01-旁白.wav')
+source=next(Path('source').glob('03-*.wav'))
+parts=timeline['parts']
+revision=sha256(map_path.read_bytes()).hexdigest()
+master=mov/'中英字幕 Alpha.mov'
+cache=root/'合字缓存.mov'
+size=3840,2880
+
+def extract():
+    records=[]
+    with sf.SoundFile(source) as src,sf.SoundFile(voice) as master_vo:
+        assert src.samplerate==master_vo.samplerate==SR
+        assert src.channels==master_vo.channels==1 and master_vo.frames==N*F
+        end_tail=0
+        for index,part in enumerate(parts):
+            s,z,a,b=[part[key] for key in ('src_start','src_end','dst_start','dst_end')]
+            assert 0<z-s==b-a<=SR*30
+            n=b-a
+            src.seek(s); master_vo.seek(a)
+            u,v=[x.read(n,dtype='float32') for x in (src,master_vo)]
+            # Envelope at 5 ms. The spots checked against speech are edges of the
+            # edited stem. Ignore noise-floor ramps, allow short releases.
+            k=240
+            r=np.sqrt((v[:n//k*k].reshape(-1,k)**2).mean(axis=1))
+            active=np.flatnonzero(r>.009)
+            first=a+int(active[0])*k
+            last=a+(int(active[-1])+1)*k
+            fa=max(end_tail,math.ceil(a/F),first//F-1)
+            fb=min(b//F,math.ceil(last/F)+(11 if index==len(parts)-1 else 6))
+            assert fa<fb and 0<=fa<=first/F<last/F<=fb and end_tail<=fa
+            # The two deliberate 2-second beats clear the screen on the release
+            # and light up again right on the next syllable. The removed micro-
+            # gap before 大概率会 is a single exchange; don't flash 3 blank frames.
+            start_sec=round(s/SR,3)
+            if start_sec in {58.545,216.760}:fb=math.ceil(last/F)
+            if start_sec in {63.540,223.410}:
+                fa=end_tail+2*FPS
+                assert abs(fa-first/F)<1 and 0<fa<fb
+            if index and a==parts[index-1]['dst_end'] and fa-end_tail<5:
+                records[-1]['narration'][1]=fa
+            if start_sec in {124.485,177.795}:fb=min(b//F,fb+4)
+            end_tail=fb
+            # Verify the mapping on active samples, independently of text segmentation.
+            check=np.s_[first-a:last-a]
+            p1,p2=[x[check] for x in (u,v)]
+            den=np.sqrt(float(np.dot(p1,p1))*float(np.dot(p2,p2)))
+            correlation=float((p1 @ p2)/den)
+            assert correlation>.999,(part,correlation)
+            records.append(dict(id=index+1,narration=[fa,fb],speech_samples=[first,last],
+                                source_voice_s=[round((f-a+s)/SR,4) for f in (first,last)],
+                                mono_similarity=round(correlation,7)))
+    return records
+
+def cues_from_voice(records,ink):
+    actual=load(Path('source/实读文字.txt'))
+    anchors=load(plan/'词音-短语.txt').splitlines()
+    bilingual=load(plan/'词音-双语.txt').splitlines()
+    assert len(anchors)==len(bilingual)
+    rows=[]
+    cues=[]
+    for line,caption in zip(anchors,bilingual):
+        zh,en=caption.split('|')
+        assert compact(re.sub('[0-9.]+','',line))==compact(zh),line
+        assert not re.search('[^a-zA-Z0-9一-龥 ]',zh),zh
+        for sec,phrase in re.findall(r'([0-9.]+) ([^0-9]+)',line):
+            when=round(float(sec)*SR)
+            idx=next(i for i,p in enumerate(parts) if p['src_start']<=when<p['src_end'])
+            event=when+parts[idx]['dst_start']-parts[idx]['src_start']
+            if sec==line.split(' ')[0]:
+                cues.append(dict(src=float(sec),group=idx,start=round(event/F),zh=zh,en=en))
+            rows.append([len(cues),sec,f'{event/SR:.4f}',round(event/F),phrase.strip(),compact(zh)])
+    assert compact(actual)==compact(''.join(c['zh']for c in cues))
+    with (plan/'词音.tsv').open('w') as out:
+        print('字幕组','源秒','成片秒','成片帧','实声短语','该组全文',sep='\t',file=out)
+        for row in rows:print(*row,sep='\t',file=out)
+    timings=[]
+    for idx,c in enumerate(cues):
+        k=c['group'];begin,end=records[k]['narration']
+        first=not idx or cues[idx-1]['group']!=k
+        if first:
+            # The first line follows actual voice, short internal cuts follow the phoneme.
+            assert abs(c['start']-begin)<=4,(c,begin)
+            c['start']=begin
+        else:
+            assert c['start']>cues[idx-1]['start'] and c['start']<end
+            cues[idx-1]['end']=c['start']
+        c['end']=end
+    output=[]
+    for i,c in enumerate(cues):
+        a,b=c['start'],c['end']
+        zh,en=c['zh'],c['en']
+        assert b-a>24,(a,b,c)
+        output.append(dict(start=a,end=b,zh=zh,en=en))
+        timings.append([i+1,c['group']+1,c['src'],a,b,round(a/FPS,4),round(b/FPS,4),round((b-a)/FPS,3),len(zh),round(len(en)*FPS/(b-a),1),zh,en])
+    assert len(rows)>len(output)
+    with (plan/'词音-字幕对位.tsv').open('w') as f:
+        print('组','旁白片段','源秒','首帧','尾界','成片起','成片止','秒数','中字数','英文每秒字符','中','英',sep='\t',file=f)
+        for t in timings:print(*t,sep='\t',file=f)
+    lead=0
+    blanks=[]
+    spoken=[r['narration'] for r in records]
+    for begin,end in spoken+[[N,N]]:
+        if begin>lead:blanks.append([lead,begin])
+        lead=end
+    layout=dict(narration_ranges=spoken,blank_ranges=blanks,ink_ranges=ink,scale_percent=85,english_baseline=2110)
+    dump(root/'layout.json',layout);dump(root/'cues.json',output)
+    details=dict(source=str(source),timeline=revision,map=str(map_path),stem=str(voice),fps=FPS,frames=N,
+                 cues=len(cues),paragraphs=len(parts),anchors=len(rows),chinese_characters=len(compact(actual)),
+                 mapped_samples=sum(p['dst_end']-p['dst_start'] for p in parts),
+                 narration_frames=sum(b-a for a,b in spoken),blank_frames=sum(b-a for a,b in blanks),
+                 minimum_duration_in_frames=min(c['end']-c['start'] for c in cues),
+                 avg_en_cps=round(sum(len(c['en']) for c in cues)*FPS/sum(c['end']-c['start'] for c in cues),1),
+                 max_en_cps=max(r[-3] for r in timings))
+    assert sum(c['end']-c['start'] for c in cues)==details['narration_frames']
+    assert details['narration_frames']+details['blank_frames']==N
+    dump(qa/'旁白校验.json',dict(summary=details,intervals=records))
+    print(details,flush=True)
+    return layout,output
+
+def load_face():
+    spec=importlib.util.spec_from_file_location('busytype',engine.LETTERING)
+    face=importlib.util.module_from_spec(spec);spec.loader.exec_module(face)
+    # Reuse the precise A settings in 时间机器 v4 and allow no per-line rescaling.
+    for k,sz in [('zh',174),('en',124),('mixed',186)]:
+        face.FONTS[k]=(*face.FONTS[k][:2],sz)
+    typeA.TRACKING={'zh':12.,'en':6.5}
+    typeA.MAX_WIDTH=4990
+    return typeA.make_typesetter(face)[1]
+
+def raster(layout,draw=False):
+    cues,ink=engine.read_input(root/'cues.json',layout,N)
+    states=engine.timeline(cues,ink,N)
+    measure=load_face()
+    scale=layout['scale_percent']/100
+    baseline=layout['english_baseline']
+    baseEn=baseline*4/3
+    baseZh=(baseline+(typeA.BASELINES['zh']-typeA.BASELINES['en'])*scale)*4/3
+    mult=(2/3)*scale
+    cueIndex={c['start']:i for i,c in enumerate(cues,1)}
+    work=qa/'4K'
+    work.mkdir(exist_ok=True)
+    def paint(item):
+        i,(a,b,c,style,off)=item
+        z=Image.new('RGBA',size) if draw else None
+        info=None
+        if c:
+            assert off==0
+            top,bottom,_=measure(c['zh'],c['en'])
+            lines=[]
+            for row,y in zip([top,bottom],[baseZh,baseEn]):
+                d,mask,_=row
+                w,h=round(mask.width*mult),round(mask.height*mult)
+                assert w<size[0]*.88,(i,w,c)
+                x0,y0=round((size[0]-w)/2),round(y+mult*d)
+                if draw:
+                    opacity=mask.resize((w,h),Image.Resampling.LANCZOS)
+                    if style=='white':
+                        sh=Image.new('L',(w+36,h+36))
+                        sh.paste(opacity,(18,23));sh=sh.filter(ImageFilter.GaussianBlur(3.4))
+                        layer=Image.new('RGBA',sh.size)
+                        layer.putalpha(sh.point(lambda g:round(.30*g)))
+                        z.alpha_composite(layer,(x0-18,y0-18))
+                    solid=Image.new('RGBA',(w,h),(*typeA.COLORS[style],0))
+                    solid.putalpha(opacity)
+                    z.alpha_composite(solid,(x0,y0))
+                lines.append((x0,y0,x0+w,y0+h))
+            assert lines[0][1]>2560 and lines[0][3]<=lines[1][1]+5 and lines[-1][3]<2870,(a,lines,c)
+            info=[cueIndex[c['start']],round(top[2]*scale/2),round(bottom[2]*scale/2),lines]
+        if draw:
+            z.save(work/f'{i:05d}.png',compress_level=1)
+        return info
+    widths=[]
+    with ThreadPoolExecutor(4) as pool:
+        for i,info in enumerate(pool.map(paint,enumerate(states))):
+            if info:widths.append(info)
+            if i%40==0:print('state',i,'of',len(states),flush=True)
+    assert len(set(w[0] for w in widths))==len(cues)
+    for lang,fn in [('both','中英'),('zh','中文'),('en','英文')]:
+        engine.write_srt(mov/(fn+'.srt'),cues,lang,Fraction(FPS))
+    report=dict(source=str(map_path),hash=revision,fps='60',frames=N,scale_percent=round(100*scale),english_baseline=baseline,px=size,design_widths=widths,states=states)
+    dump(mov/'画面状态与测宽.json',report)
+    return states,work
+
+def encode(states,work):
+    pack=work/'distinct.mov'
+    counts=work/'durations.txt'
+    counts.write_text(''.join(f'{b-a}\n' for a,b,*_ in states))
+    engine.ffmpeg('-y','-framerate',60,'-i',work/'%05d.png','-frames:v',len(states),'-an','-c:v','prores_ks','-profile:v',4,'-pix_fmt','yuva444p10le','-alpha_bits',8,'-qscale:v',6,'-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-threads',7,pack)
+    prefix=Path('/opt/homebrew/opt/ffmpeg')
+    exe=qa/'repeat_packets'
+    sp.run(['cc',engine.HERE/'repeat_packets.c','-I'+str(prefix/'include'),'-L'+str(prefix/'lib'),'-Wl,-rpath,'+str(prefix/'lib'),'-lavformat','-lavcodec','-lavutil','-o',exe],check=True)
+    sp.run([exe,pack,counts,master,str(N)],check=True)
+    def tree(keys):
+        if len(keys)==1:return f'eq(n,{keys[0]})'
+        h=len(keys)//2
+        return f'({tree(keys[:h])}+{tree(keys[h:])})'
+    keys=[a[0] for a in states]
+    expr="noise=drop='not("+tree(keys)+")'"
+    sp.run(['ffmpeg','-nostdin','-v','error','-i',master,'-map','0:v','-c','copy','-bsf:v',expr,'-video_track_timescale','15360','-n',cache],check=True)
+
+def verify():
+    report=load(mov/'画面状态与测宽.json')
+    states=report['states']
+    assert report['hash']==revision
+    def meta(path):
+        return [list(map(int,e.split(','))) for e in sp.check_output(['ffprobe','-v','error','-select_streams','v','-show_entries','packet=pts,size,pos','-of','csv=p=0',path],text=True).splitlines()]
+    info,=engine.streams(master)
+    assert engine.picture_format(info)==(size,Fraction(FPS),N) and not int(info['start_pts']) and info['pix_fmt'].startswith('yuva') and info['codec_tag_string']=='ap4h'
+    compressed=meta(cache)
+    keys=[s[0] for s in states]
+    assert [j[0] for j in compressed]==[i*256 for i in keys]
+    pack=meta(master)
+    assert len(pack)==N
+    hashes={}
+    with master.open('rb') as f:
+        for i,(pts,n,pos) in enumerate(pack):
+            assert pts==i*256
+            f.seek(pos)
+            v=f.read(n)
+            assert len(v)==n
+            if i in keys:
+                last=v
+                hashes[i]=sha256(v).hexdigest()
+            assert v==last,i
+    with cache.open('rb') as f:
+        for pts,n,pos in compressed:
+            f.seek(pos)
+            assert hashes[pts//256]==sha256(f.read(n)).hexdigest()
+    alpha=sp.Popen(['ffmpeg','-v','error','-xerror','-threads','4','-i',cache,'-vf','alphaextract,scale=960:720:flags=area,format=gray','-fps_mode','passthrough','-pix_fmt','gray','-f','rawvideo','-'],stdout=sp.PIPE)
+    for i,(a,b,c,*_) in enumerate(states):
+        k=np.frombuffer(alpha.stdout.read(960*720),np.uint8).reshape((720,960))
+        y,x=np.nonzero(k>=20)
+        if c:assert len(y)>100 and y.min()>=640 and y.max()<720 and x.min()>20 and x.max()<940
+        else:assert not len(y),i
+    assert not alpha.stdout.read(1) and alpha.wait()==0
+    print('Checked',len(pack),'packets and',len(compressed),'decoded states.',flush=True)
+    dump(qa/'字幕轨校验.json',dict(full=str(master),compressed=str(cache),packets=len(pack),decoded_states=len(compressed),format=info['codec_tag_string'],pixels=size,hashes=hashes))
+
+def check_subtitles(path_clean,path_text=None):
+    # Keep the lower 1/9 of both movie tracks. At 4K this is a direct 3840x320
+    # crop, sampled to 960x80. The same routine accepts a 4:3 timeline preview.
+    from contextlib import ExitStack
+    def inspect(path):
+        streams=engine.streams(path)
+        video,=[s for s in streams if s['codec_type']=='video']
+        dims,fps,total=engine.picture_format(video)
+        w,h=dims
+        assert w*3==h*4 and fps==FPS and total==N and int(video['start_pts'])==0,(path,dims,fps,total)
+        atracks=[s for s in streams if s['codec_type']=='audio']
+        assert len(atracks)<=1
+        audio_sha=None
+        if atracks:
+            a=atracks[0]
+            assert int(a['start_pts'])==0
+            audio_sha=sp.check_output(['ffmpeg','-v','error','-nostdin','-i',path,'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-'],text=True).strip()
+        return dict(path=str(path),pixels=dims,frames=total,fps=int(fps),audio=audio_sha)
+    def slices(reader,count):
+        buf=reader.stdout.read(960*80*count)
+        if len(buf)!=count*960*80:raise EOFError(f'{reader.args} short read, {len(buf)} bytes')
+        return np.frombuffer(buf,dtype=np.uint8).reshape(count,80,960)
+    def open_decoder(stack,path,alpha=False):
+        vf=('alphaextract,' if alpha else '')+'crop=iw:ih/9:0:ih-oh:exact=1,scale=960:80:flags=area,format=gray'
+        proc=stack.enter_context(sp.Popen(['ffmpeg','-v','error','-nostdin','-xerror','-threads','4' if alpha else '6','-filter_threads','2','-i',path,
+                                          '-an','-vf',vf,'-fps_mode','passthrough','-pix_fmt','gray','-f','rawvideo','-'],stdout=sp.PIPE))
+        def stop():
+            if proc.poll() is None:proc.terminate()
+        stack.callback(stop)
+        return proc
+    named=bool(path_text)
+    report=load(mov/'画面状态与测宽.json')
+    assert report['hash']==revision and report['frames']==N
+    states=report['states']
+    files=[inspect(path_clean)]
+    if named:
+        files.append(inspect(path_text))
+        assert files[0]['pixels']==files[1]['pixels']
+    audio_match=None
+    if named and all(v['audio'] for v in files):
+        audio_match=files[0]['audio']==files[1]['audio']
+    # Validate the exact alpha exposure schedule, including the last transparent state.
+    hist=load(qa/'字幕轨校验.json')
+    pts=[int(i) for i in sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','packet=pts','-of','csv=p=0',cache],text=True).splitlines()]
+    assert pts==[s[0]*256 for s in states] and hist['decoded_states']==len(states)
+    assert states[-1][1]==N and states[0][0]==0 and states[-1][2] is None
+    notes=[];per=[];fails=[]
+    if audio_match is False:fails.append(dict(reason='audio_payload_differs'))
+    def runs(mask,start,reason):
+        edges=np.flatnonzero(np.diff(np.r_[0,mask,0])).reshape(-1,2)
+        return [dict(start=start+int(a0),end=start+int(b0),reason=reason) for a0,b0 in edges]
+    with ExitStack() as stack:
+        alpha=open_decoder(stack,cache,True)
+        clean=open_decoder(stack,path_clean)
+        burn=open_decoder(stack,path_text) if named else None
+        prev=0
+        for no,(a,b,c,style,*_) in enumerate(states):
+            if no%24==0:print('verifying',a,'/',N,flush=True)
+            assert a==prev and b>a
+            prev=b
+            k=slices(alpha,1)[0]
+            inside=k>=28
+            if c:assert np.count_nonzero(inside)>100
+            else:assert not np.any(inside)
+            row={'start':a,'end':b,'zh':c['zh'] if c else None}
+            if not named and not c:
+                for n in range(a,b,48):slices(clean,min(48,b-n))
+                per.append(row)
+                continue
+            ink=style=='ink'
+            core=k>=165
+            y=np.nonzero(core)[0]
+            if c:assert np.any(y<48) and np.any(y>=48)
+            bgmean=[];bgshare=[];contrast=[];precision=[];recall=[];excess=[]
+            for n in range(a,b,40):
+                count=min(40,b-n)
+                base=slices(clean,count)
+                if named:
+                    actual=slices(burn,count)
+                    d=(base.astype(np.int16)-actual) if ink else (actual.astype(np.int16)-base)
+                    changed=np.abs(d)>=46
+                if not c:
+                    excess.extend(np.count_nonzero(changed,axis=(1,2)))
+                    continue
+                behind=base[:,core]
+                # Per-line contrast, high light behind white or low light behind ink.
+                h=behind<116 if ink else behind>166
+                bgmean.extend(behind.mean(axis=1))
+                bgshare.extend(np.maximum(h[:,y<48].mean(axis=1),h[:,y>=48].mean(axis=1)))
+                if not named:continue
+                d_ink=d[:,core]
+                hold=np.count_nonzero(changed,axis=(1,2))
+                n_inside=np.count_nonzero(changed[:,inside],axis=1)
+                precision.extend(n_inside/np.maximum(hold,1))
+                contrast.extend(np.minimum(d_ink[:,y<48].mean(axis=1),d_ink[:,y>=48].mean(axis=1)))
+                visible=~h
+                recall.extend(np.count_nonzero((d_ink>=40)&visible,axis=1)/np.maximum(1,np.count_nonzero(visible,axis=1)))
+            if c:
+                row.update(style=style,worst_luma=round(float((min if ink else max)(bgmean)),2),
+                           worst_line_low_contrast=round(float(max(bgshare)),4))
+                notes.extend(runs(np.asarray(bgshare)>.22,a,'low_subject_contrast'))
+                if named:
+                    row.update(weakest_line_delta=round(float(min(contrast)),2),min_precision=round(float(min(precision)),4),
+                               min_recall=round(float(min(recall)),4))
+                    fails.extend(runs(np.asarray(contrast)<28,a,'no_or_weak_caption'))
+                    fails.extend(runs(np.asarray(precision)<.72,a,'shape_mismatch'))
+                    fails.extend(runs(np.asarray(recall)<.82,a,'incomplete_caption'))
+            else:
+                row.update(blank_max_pixels=int(max(excess)))
+                fails.extend(runs(np.asarray(excess)>55,a,'inspect_blank_change'))
+            per.append(row)
+        for dec in (clean,burn,alpha):
+            if dec is not None:assert not dec.stdout.read(1) and dec.wait()==0
+    words=[r for r in per if r['zh']]
+    gaps=[r for r in per if not r['zh']]
+    assets=dict(frames=N,states=len(states),subtitle_frames=sum(r['end']-r['start'] for r in words),blank_frames=sum(r['end']-r['start'] for r in gaps),
+                audio_same=audio_match,max_low_contrast=max(r['worst_line_low_contrast'] for r in words))
+    if named:assets.update(worst_blank=max(r['blank_max_pixels'] for r in gaps),
+                           min_line_mean_delta=min(r['weakest_line_delta'] for r in words),
+                           min_precision=min(r['min_precision'] for r in words),min_recall=min(r['min_recall'] for r in words))
+    dest=qa/('双版下沿.json' if named else '底片下沿.json')
+    dump(dest,dict(files=files,summary=assets,issues=fails,inspect=notes,states=per))
+    print(dest,assets,'flags',len(fails),'brightness',len(notes),flush=True)
+    if notes:print('Readability, local inspection',notes[:8])
+    if fails:
+        print('Inspect differences',fails[:10])
+        raise SystemExit(2)
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--ink',type=Path)
+    parser.add_argument('--render',action='store_true')
+    parser.add_argument('--verify',action='store_true')
+    group=parser.add_mutually_exclusive_group()
+    group.add_argument('--pair',nargs=2,type=Path,metavar=('SUBTITLED','CLEAN'),help='Check both exports against the independent caption alpha and compare their audio payloads.')
+    group.add_argument('--plate',type=Path,help='Check the lower edge of a clean timeline against both rows of text.')
+    args=parser.parse_args()
+    if args.pair or args.plate:
+        if args.pair:check_subtitles(args.pair[1],args.pair[0])
+        else:check_subtitles(args.plate)
+        raise SystemExit(0)
+    if args.render or not args.verify:
+        if master.exists() or cache.exists():
+            raise SystemExit('This version has a rendered track. Use --verify or work in a separate version.')
+        layout,cues=cues_from_voice(extract(),load(args.ink) if args.ink else [])
+        states,work=raster(layout,args.render)
+        if args.render:
+            encode(states,work)
+    if args.verify:
+        verify()

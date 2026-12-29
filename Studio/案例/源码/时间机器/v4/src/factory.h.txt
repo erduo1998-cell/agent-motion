@@ -1,0 +1,200 @@
+void mandarin(M m,int variant=0,bool detail=true){
+ Mat peel(variant%6==1?0xedab26:variant%4==2?0xf16e15:0xf6800c,.68,.01,STONE,.01,4.59);
+ ell(m,O,v(.081,.072,.079),peel,detail?smallID:oliveID);
+ if(detail){
+  M stem=m*Ry(.23+1.87*variant)*Rx(.34);
+  rod(stem,Y*.063,Y*.087,.0065,oak,pinID);
+  emit(leafID,stem*T(0,.082,0)*S(.019,.088,.082),Mat(0x497135,.69,0,LEAF));
+ }
+}
+void tray(M m){
+ block(m,v(0,.017,0),v(.672,.039,.485),cream,.018);
+ for(int j:{-1,1}){
+  block(m,v(.328*j,.065,0),v(.021,.101,.478),cream,.008);
+  block(m,v(0,.065,.231*j),v(.648,.101,.02),cream,.009);
+  block(m,v(0,.084,.243*j),v(.634,.014,.01),teal);
+ }
+ block(m,v(0,.057,.248),v(.181,.069,.014),night,.003);
+ label(m,L::FACTORY,v(0,.057,.257),.123,vanilla);
+ for(int j=0;j<6;j++)for(int k=0;k<2;k++){
+  M b=m*T((j-2.5)*.099,.052,.217*(2*k-1));block(b,O,v(.072,.012,.053),oldBrass,.006);
+ }
+}
+void conveyor(M m,float scroll){
+ block(m,v(0,-.126,0),v(8.3,.198,.673),night,.029);
+ block(m,v(0,-.117,0),v(8.31,.026,.69),brass,.006);
+ for(int i=0;i<76;i++){
+  M a=m*T(-4.096+(.881/8)*(i+frac(scroll*4/.881)*2),0,0);
+  block(a,v(0,-.031,0),v(.106,.051,.649),Mat(i%2?0x394650:0x33444a,.48,.21,LEATHER),.007);
+ }
+ for(int k:{-1,1})for(int j=-4;j<=4;j++){
+  block(m,v(.904*j,-.488,.272*k),v(.087,.961,.087),night,.005);
+  block(m,v(.904*j,-.081,.345*k),v(.074,.024,.009),lamp(0x86dbe3,1.32),.005);
+ }
+}
+void packer(M m,float clock){
+ // One complete pick, transport, place and return in two seconds. The trays move only after release.
+ int n=floorf(clock);float p=frac(clock),slide=e(.773,.991,p);
+ conveyor(m,slide*.881);
+ for(int i=-4;i<4;i++){
+  M b=m*T(.881*(i+slide),0,0);
+  for(int j=0;j<3;j++)for(int z=0;z<2;z++) if(i<0||j!=1||z!=1)
+   mandarin(b*T((j-1)*.192,.073,.188*(z-.5))*Ry(j+4*z),n-i+j+z);
+ }
+ // Second conveyor behind it appears to the camera as a distinct lane.
+ M lane=m*T(0,0,-.947);
+ conveyor(lane,slide*.881);
+ for(int i=-4;i<5;i++){
+  M b=lane*T(.881*(i+slide),0,0);
+  tray(b);
+  for(int j=0;j<3;j++)for(int z=0;z<2;z++)if(!(i<=0&&j==1&&z==1))mandarin(b*T((j-1)*.192,.113,.188*(z-.5))*Ry(j+4*z),n-i+j+z);
+ }
+ float phase=e5(.187,.658,p);
+ V pick=v(.0,.073,.094),place=v(.0,.113,-.853);
+ V cargo=mix(pick,place,phase)+Y*(.378*pulse(.14,.71,.19,p));
+ float spread=1-pulse(.046,.748,.054,p);
+ float ret=e5(.772,1.022,p);
+ // Account for the remaining travel into the next period
+ if(p<.09)ret=e5(-.228,.022,p);
+ V tool=p>.714||p<.09?mix(place,pick,ret)+Y*(.41*pulse(.732,1.049,.082,p>.714?p:p+1.f)):cargo;
+ V wrist=tool+v(0,.185,0);
+ M unit=m*T(wrist);
+ cyl(unit,Y*.029,.096,.076,teal);cyl(unit,Y*.071,.067,.067,chrome);ring(unit,O,.084,.008,brass);
+ for(int side:{-1,1}){
+  M arm=unit*T(.055*side,0,0)*Rz(side*(.219+.161*spread));
+  block(arm,v(0,-.095,0),v(.018,.211,.046),chrome,.008);block(arm,v(-.004*side,-.189,0),v(.023,.045,.05),night,.008);
+ }
+ V base=v(.693,.196,-1.49);
+ V top=wrist+Y*.106;V elbow=joint(base,top,v(0,.96,.22),.987,.889);
+ for(auto q:{base,elbow,top}){
+  M j=m*T(q)*Rz(PI*.5);
+  cyl(j,O,.149,.221,teal);cyl(j,O,.122,.247,brass);
+  cyl(j,O,.104,.256,night);cyl(j,O,.051,.262,lamp(0x71eafe,.66));
+ }
+ for(int i=0;i<2;i++){
+  M root=m*pointY(i?elbow:base,i?top:elbow,X);
+  float d=i?length(top-elbow):length(elbow-base);
+  block(root,O,v(.251,d-.176,.171),cream,.051);
+  block(root,O,v(.213,d-.359,.182),ivory,.035);
+  for(int j=0;j<6;j++)block(root,v(.052,(j-2.5)*.039,.093),v(.066,.018,.011),i?night:teal,.003);
+  block(root,v(-.068,0,.096),v(.009,d-.414,.014),lamp(0xffa03f,.81));
+ }
+ cyl(m,v(.693,-.42,-1.49),.193,1.251,teal);cyl(m,v(.693,.079,-1.49),.227,.093,brass);
+ pipe3(m,base+.127*X,elbow+X*.35+Y*.81,top+X*.1,.023,carbon,14);
+ if(p>.717)cargo.x+=.881*slide;
+ mandarin(m*T(cargo)*Ry(5),n+2);
+}
+void assembly(float s){
+ float u=drift(58.21,65.4,s),f=e(62.03,65.16,s);
+ stage(v(0,.491,-.23),1.73,.643);C.density=.045;C.dust=.11;C.lower=.53;C.beam=.057;C.texture=.065;
+ C.ambient=rgb(0x83b9df)*.343;C.rim=rgb(0x54d8fa)*1.131;
+ key(v(-1.34,3.71,1.09),v(0,.66,-.64),0xffdfb7,2.41,51,3.348,2.3);
+ C.bulb(0,v(.267,.883,.632),0xffc26a,.376,.936);C.bulb(1,v(-1.634,.443,-.734),0x62edff,.83,1.62);
+ M m=Id;
+ floorBoards(T(0,-.949,0),0x20323e);
+ float cycle=(s-58.683)/2.017;
+ packer(m,cycle);
+ // Along the exit lane a light gate checks every filled tray. It becomes
+ // visible in the last pull as the second and third trays clear the gripper.
+ M gate=T(1.757,0,-.947);
+ for(int side:{-1,1}){
+  block(gate,v(0,.178,.371*side),v(.212,.623,.043),teal,.017);
+  block(gate,v(0,.174,.395*side),v(.09,.544,.015),oldBrass,.006);
+  block(gate,v(0,.226,.403*side),v(.023,.296,.009),lamp(0x96f5ff,.798));
+ }
+ block(gate,v(0,.466,0),v(.219,.092,.816),cream,.021);
+ block(gate,v(0,.406,0),v(.074,.028,.738),lamp(0x8fe6ff,1.51));
+ float scan=pulse(.798,.984,.062,frac(cycle));
+ for(int i=0;i<3;i++){
+  float on=e(.013+.051*i,.064+.051*i,frac(cycle))*(1-e(.519,.751,frac(cycle)));
+  block(gate,v(-.068+.069*i,.472,.411),v(.043,.023,.009),lamp(0xb8ffe2,.118+on*1.98),.002);
+ }
+ C.bulb(0,v(1.751,.355,-.946),0x8ffbff,.312+2.16*scan,.471);
+ M arch=T(-2.11,0,.012);
+ for(int j:{-1,1})block(arch,v(0,.126,j*.342),v(.216,.452,.029),teal,.006);
+ block(arch,v(0,.328,0),v(.226,.034,.716),teal,.007);
+ for(int i=0;i<3;i++)block(arch,v(-.066+.057*i,.348,.019),v(.032,.008,.619),lamp(0xffbd62,.133+.818*(1-scan)));
+ curtains(T(0,-.76,0),3.47,12);
+ M plate=T(.023,1.253,-2.864);
+ block(plate,O,v(1.42,.356,.053),teal,.028);label(plate,L::ROBOT,v(0,0,.03),1.09,lamp(0x9cdef0,.74));
+ for(int j=-7;j<=7;j++){
+  block(Id,v(j*.551,1.669,-3.22),v(.009,5.136,.012),lamp(0x59c7ea,1.32));
+  block(Id,v(j*.551,2.438,-1.33),v(.126,.056,3.239),lamp(0xf9eadc,.92));
+ }
+ V from=bez(v(-1.229,1.275,1.587),v(-1.63,1.937,2.83),v(.785,2.461,2.11),u)+v(-.172,-1.954,-.981)*f;
+ V aim=mix(v(.126,.541,-.459),v(.47,.121,-.036),f);
+ camera(from,aim,35+6*e(59.18,61.37,s)-13*f,.012+.013*f);
+}
+void miniature(M m,float s,float lit){
+ cyl(m,Y*.06,.971,.108,teal,cylID);cyl(m,Y*.124,.963,.042,oak,cylID);
+ ring(m,Y*.112,.97,.011,brass);cyl(m,Y*.148,.958,.016,Mat(0x2d594b,.51,0,LEAF));
+ for(int j=0;j<7;j++){
+  float a=j*2.36;
+  float r=j==0?.03:.478;
+  float rise=(s>=81.1&&s<95.9)?bounce(83.056+j*.119,83.59+j*.119,s):1;
+  if(rise>.004)cityTower(m*T(r*sinf(a),.156,r*cosf(a))*S(1,rise,1),17+j,.701+.91*rnd(41+j),.185,lit,false);
+ }
+ for(int j=0;j<12;j++){
+  M g=m*Ry(j*tau/12)*T(0,.11,.753);
+  if(j<2||j>9)continue;
+  sapling(g*S(.111+.081*rnd(j+138)),s,j,0,1);
+ }
+ ring(m,Y*.28,.912,.026,ivory);
+ for(int i=0;i<4;i++){
+  M a=m*Ry(.742*s-.219*i)*T(0,.33,.913);
+  ell(a,O,v(.096,.022,.021),Mat(0xefdeb9,.46,.21,ENAMEL,.12),softID);
+  block(a,v(0,0,.021),v(.137,.012,.008),night,.0021);
+ }
+}
+void compare(float s){
+ float q=drift(81.2,95.67,s);
+ float city=e5(85.448,86.802,s)*(1-e5(87.81,88.948,s)),person=e5(90.454,91.957,s);
+ float g=bounce(82.538,83.271,s);
+ float sideX=-1.975+2.422*person;
+ float cityX=1.944-2.422*city;
+ float together=city+person;
+ stage(v(-.014,.803,0),1.757,.772);
+ key(v(-1.115,5.871,2.669),v(-.034,.764,.039),0xffdfb5,2.185,31,4.166,2.32);
+ C.beam=.106;C.rimDir=v(.91,.36,-.614);C.ambient*=1.438;C.place=.94;C.rim=rgb(0x57c4ed)*1.634;
+ C.bulb(0,v(sideX-.047,1.893,.519),0xffad65,1.37,.963);C.bulb(1,v(cityX+.116,1.72,.684),0x65ccff,1.79,1.138);
+ floorBoards(Id,0x181922,31);
+ for(int i=0;i<=60;i++){
+  float x=-1.975+3.919*i/60;
+  float val=e(82.1+i*.031,82.6+i*.031,s);
+  if(!i||i==60)continue;
+  for(int j:{-1,1})block(Id,v(x,.003,j*.092),v(.013,.006,(i%4?.063:.165)*val),lamp(i%4?0x548396:0xf7a444,.047+val*.521));
+ }
+ for(int j:{-1,1})block(Id,v(-.014,.003,j*.216),v(3.893*g,.004,.011),brass);
+ M cityM=T(cityX,0,0)*Ry(.078*s+.74*city)*S(.91*g);
+ if(g>.004)miniature(cityM,s,1.11);
+ M b=T(sideX,0,0);
+ cyl(b,Y*.023,.546,.046,teal,cylID);
+ ring(b,Y*.04,.532,.010,lamp(0xffae53,1.02));
+ Pose p;p.observer=true;p.time=s;p.smile=.226+.362*city-.32*person;p.yaw=.334+.281*e(83.57,85.33,s)-1.109*e(92.41,94.34,s);
+ p.nod=.016-.147*city+.11*e(93.32,95.72,s);p.uneasy=.09+.61*e(92.78,95.04,s);
+ p.lean=.017+.099*sin(PI*person);p.gaze=.523-1.37*person;
+ castMember(b*T(0,.046,0)*Ry(.716),p);
+ float labelOff=e(81.951,82.342,s)*(1-e(93.06,94.53,s));
+ if(labelOff>.007){
+  label(b,L::NOW,v(0,2.219,-.014),.576*labelOff,lamp(0xffbd6d,.701));
+  if(g>.013)label(T(cityX,2.219,-.014),L::FUTURE,O,1.089*labelOff*g*e(82.808,83.273,s),lamp(0x84ddff,.686));
+ }
+ // Fifteen junctions on the rail. The highlights first travel towards the
+ // observer. At the second proposition they run in the opposite direction.
+ float left=1-e(85.082,86.832,s),right=e(90.167,91.994,s);
+ for(int j=0;j<15;j++){
+  float p=j/14.f,xx=-1.363+2.419*p;
+  float beam=expf(-sq((p-left)*4.771))*pulse(85.072,87.149,.272,s)+expf(-sq((p-right)*4.771))*pulse(90.119,92.287,.272,s);
+  float appear=e(82.412+.075*j,82.827+.075*j,s);
+  M tie=T(xx,.012,0);
+  block(tie,O,v(.133,.018,.296),Mat(0x18353c,.38,.12),.006);
+  block(tie,Y*.017,v(.134,.012,.228),Mat(mix(rgb(0x86dfff),rgb(0xffc378),e(89,89.731,s)),.479,.138,ENAMEL,.087*appear+3.733*beam));
+  for(int sign:{-1,1})cyl(tie,v(0,.011,.116*sign),.015,.009,brass);
+ }
+ float track=-.996*city+1.023*person;
+ float wide=e5(81.558,83.507,s),push=e5(93.146,95.499,s);
+ V aim=rail(s,{{81.155,v(-2.017,1.468,.071)},{82.486,v(-1.098,1.108,.015)},{83.663,v(-.012,1.082,-.023)},{85.593,v(-.031,1.12,0)},{86.939,v(-1.189,1.091,0)},{87.771,v(-1.154,1.127,0)},{89.223,v(.061,1.082,0)},{90.332,v(.031,1.093,.023)},{92.118,v(1.254,1.104,0)},{93.224,v(1.108,1.09,.079)},{95.787,v(.516,1.434,.126)}});
+ V eye=rail(s,{{81.124,v(-1.273,1.404,1.461)},{82.621,v(-1.931,2.256,5.969)},{83.811,v(-1.107,2.129,7.134)},{85.448,v(1.072,1.35,6.648)},{87.008,v(.121,1.393,4.162)},{87.934,v(-.999,1.765,4.227)},{89.366,v(-1.347,2.917,6.939)},{90.575,v(-.697,2.17,6.841)},{92.02,v(.114,1.321,4.546)},{93.362,v(1.219,1.572,4.213)},{95.827,v(1.201,1.511,2.008)}});
+ camera(eye,aim,37.221+1.544*wide-3.973*push,.006+.017*push,0,-.022*(1-wide)+.016*city-.021*person*(1-push));
+ focus(mix(aim,v(sideX,1.442,.068),push));
+}

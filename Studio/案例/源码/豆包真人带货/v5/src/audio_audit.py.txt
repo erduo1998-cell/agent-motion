@@ -1,0 +1,31 @@
+from common import *
+from pathlib import Path
+ref=Path('../v4/delivery/豆包工作·活人感服装带货教程-v4-4K-中英字幕.mp4')
+base=np.frombuffer(subprocess.check_output(['ffmpeg','-nostdin','-xerror','-v','error','-i',ref,'-vn','-f','f32le','-ac','2','-ar','48000','-']),dtype=np.float32).reshape(-1,2)[:s(295)]
+wm=load('review/4K/成片音轨.wav');raw=load('mix/总混.wav')
+assert wm.shape==raw.shape==(s(279),2)
+def floor(v):return round(float(lvl(rms(v.flatten()))),2)
+z={}
+for a,b in [(7.55,45.106),(48.80,278.999),(51.0625,279),(258,279)]:
+ x=base[s(a+16):s(b+16)]
+ y=wm[s(a):s(b)]
+ d=x-y
+ z[f'{a}–{b}']=dict(rms_dBFS=floor(y),decoded_delta_dB=floor(d),correlation=float(np.corrcoef(x.ravel(),y.ravel())[0,1]))
+ assert z[f'{a}–{b}']['correlation']>.999
+print('unchanged program',z)
+man=load('review/manual.wav',True)
+shift=s(6)-699
+old=base[shift:].mean(1)
+a=s(288);e=min(len(old),len(man))-s(.015)
+print('manual end',round(len(man)/48000,3),round(len(old)/48000,3),np.corrcoef(old[a:e],man[a:e])[0,1])
+cut={}
+for t in [0,.75,2.25,3,4,4.5,5,6,6.75,7.465,9.875,10,43.0625,45.12,45.225,47.438,48.622,48.75,51.0625,278.8]:
+ i=s(t);a=max(0,i-s(.055));e=min(len(wm),i+s(.055))
+ y=wm[a:e];x=raw[a:e]
+ c=signal.correlate(y[:,0],x[:,0],method='fft',mode='full')
+ drift=int(c.argmax()+1-len(y)) if (x*x).mean()>1e-7 else None
+ cut[str(t)]=dict(peak=float(np.abs(y).max()),lag_samples=drift,codec_residual_dBFS=floor(x-y))
+ assert drift in [None,0],(t,drift)
+print('sample drift zero in all active cuts')
+save('review/4K/音频接点.json',dict(retained_vs_original_decoded=z,edits=cut,manual_end_corr=float(np.corrcoef(old[s(288):s(288.96)],man[s(288):s(288.96)])[0,1])))
+

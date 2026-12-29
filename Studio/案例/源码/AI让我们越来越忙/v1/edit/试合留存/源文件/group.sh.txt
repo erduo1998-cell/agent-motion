@@ -1,0 +1,6 @@
+#!/bin/zsh
+set -euo pipefail
+cd "${0:a:h:h}"
+clang++ -std=c++20 -O2 -Isrc src/group.cpp -o build/group
+PALMS=1 build/group 2>qa/poses/pairs.tsv | tee qa/poses/"$1".log
+head -7 qa/poses/pairs.tsv

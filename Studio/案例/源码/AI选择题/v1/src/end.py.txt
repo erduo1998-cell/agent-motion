@@ -1,0 +1,243 @@
+"""从自己造出的 C 望出去，回到第一秒的小鱼。"""
+from design import *
+from options import slide
+from first import ask as original_ask, lens
+from twist import third as stopC,windowC
+def record(p,t):
+ # 一张在转的黑胶。把节奏也作为一种可以试听的选择
+ shadow(p,0,0,554,554,56)
+ p.box(0,0,554,554,'#BB6927',56,rim=8,to='#8F361C',ang=69)
+ p.box(0,0,542,537,GOLD,49,.88,stroke=2)
+ p.circle(-16,8,473,'#321806',.68,soft=11)
+ with p.group(-16,0,rz=t*148):
+  p.circle(0,0,468,'#111C18',1,rim=6)
+  for i in range(27):
+   p.circle(0,0,168+10.7*i,MINT,.27+.13*sin(i*2.78),stroke=2.61)
+   p.arc(0,0,165+10.7*i,3,MILK,i*.0019,.115,.21)
+  p.circle(0,0,164,'#E3AD43',1,to='#FFC96D',rim=3)
+  p.arc(0,0,141,4,DARK,.03,.76,.86)
+  fish(p,-4,-31,66,-5,.89,1,1,.75)
+  p.circle(0,0,19,DARK)
+ p.circle(209,-206,72,'#313930',1,rim=6)
+ p.line(209,-206,166,24,16,'#A0A591')
+ p.line(166,24,121,68,16,MILK)
+ p.box(127,68,42,74,CHAR,8,rz=47,rim=5)
+ p.circle(-218,228,48,CHAR,1,rim=3);pin(p,-218,226,17)
+def artbook(p,t):
+ with p.group(0,0,rz=-5):
+  shadow(p,0,0,574,465,14)
+  p.box(0,0,574,465,'#D5B97E',17,rim=2)
+  p.box(5,-9,569,455,'#F1E1BB',20)
+  still(p,2,0,-15,511,363,6,1,1.02)
+  for i in range(9):
+   p.box(-210+52.5*i,-236,18,58,DARK,8)
+   p.box(-213+52.5*i,-240,4,48,MINT,1,.53)
+  with p.group(234,-3,rz=14*sin(t*2.22)+18):
+   p.box(0,0,31,392,'#763521',12,1,rim=4)
+   p.box(0,147,34,104,CHAR,9)
+   for i in range(3):p.box(0,119+i*19,36,4,GOLD,2)
+   for i in range(30):
+    p.box(-i*.45,196+2.51*i,39-i*.92,5,DARK,2)
+def shuttle(p,t,j):
+ if j==0:windowC(p,0,-9,771,455,p.t)
+ elif j==1:record(p,p.t)
+ elif j==2:artbook(p,p.t)
+ elif j==3:
+  with p.group(0,0,rz=2.1*sin(t)):
+   frame(p,1,0,0,695,475)
+   with p.group(0,0,z=78,a=.86):cropkit(p,'',0,0,734,518,1,GOLD)
+   with p.group(0,0,z=126):
+    p.arc(0,0,146,4,MILK,-.3,.81,.92)
+    pin(p,69*sin(p.t*2.),-69*cos(p.t*2.),19)
+ elif j==4:
+  frame(p,0,0,0,651,433)
+def new(p,t):
+ room(p)
+ decay=ease(t,279.84,281.16)
+ if decay<1:
+  with p.group(800,600,s=1-.17*decay,rz=1.25*decay,anchor=(800,600)):stopC(p,279.75)
+ room(p,0,sm(decay,.15,.65))
+ stage=ease(t,285.025,286.21)
+ if 0<decay and stage<1:
+  # 摄影、声音、画面。在连续转动的选择轮上依次试一下。
+  cur=inter(t,280.1,0,281.43,0,282.36,1,282.74,1,283.64,2,283.92,2,284.87,3,fn=ease)
+  with p.group(800,567-665*stage,s=.74+.26*decay,ry=-10*(1-decay),rx=-2+23*stage,a=sm(decay,.43,.88)*(1-stage)):
+   with p.group(0,19,rx=73.8):
+    for d in [1861,1969]:
+     p.circle(0,0,d,MINT,.43,stroke=3.8)
+    p.arc(0,0,1914,37,MINT,-cur*.172,1,.68,ticks=163,weight=.1)
+   for j in sorted(range(5),key=lambda j:abs(j-cur),reverse=True):
+    d=j-cur
+    if abs(d)>2.51:continue
+    pos=d*.87;c=cos(pos)
+    a=1-sm(abs(d),1.64,2.51)
+    with p.group(1078*sin(pos),-113+95*c,z=-349+416*c,ry=-48*sin(pos),rz=-3*d,s=.8+.356*c,a=a):
+     shuttle(p,t,j)
+     if abs(d)>.17:
+      p.box(0,6,805,536,DARK,111,.45*sm(abs(d),.17,1.41),soft=51)
+   for j in range(4):
+    s=sm(abs(cur-j),.04,.94)
+    p.box(77*(j-1.5),391,56-s*37,16,tint(GOLD,MINT,s),8,1-.49*s)
+    if s<.97:pin(p,77*(j-1.5),391,27-14*s,1-s)
+ if stage:
+  u=sm(t,286.31,287.967);look=ease(t,287.989,289.94)
+  coast=ease(t,290.64,292.61)
+  exit=ease(t,292.87,294.451)
+  with p.group(800,543+819*(1-stage),s=.64+.36*stage,a=stage*(1-exit)):
+   # 相机快门的孔径，在没看到之前只看得见一个问号，之后展开一整卷可能。
+   lens(p,0,0,605-306*coast,p.t*.43)
+   for j in range(5):
+    angle=(j-1.1)*tau/5+.58*coast+.13*(t-287.99)
+    q=sm(t,287.86+j*.192,288.864+j*.192)
+    if q<.002:continue
+    x=535*cos(angle)*q;y=325*sin(angle)*q
+    startx=207*cos(angle);starty=205*sin(angle)
+    drawpath(p,[(startx*.55,starty*.59),(startx*1.1,starty*.85),(x*.74,y*.81),(x,y)],q,3,MINT,.7*q)
+    a=1-sm(coast,.28,.99)
+    with p.group(x,y,ry=-19*cos(angle),rz=5*sin(angle),a=q*a,s=.47+.53*pop(q)):
+     frame(p,j,0,0,339,226,14,1,5)
+    if coast>0:
+     size=418+117*cos(angle*2.1)
+     ex=size*cos(angle);ey=312*sin(angle)
+     with p.group(ex,ey,rz=math.degrees(angle),a=sm(coast,.06,.75)):
+      p.box(0,0,154,6,GOLD,3)
+      for side in (-1,1):p.line(77,0,31,38*side,7,GOLD)
+   if look<1:
+    p.circle(0,0,289-67*u,DARK,.88*(1-look))
+    tx(p,'?',0,-11,172-67*u,MILK,'pbk',1-look,rz=7*sin(p.t*2.21))
+   if look:
+    with p.group(0,0,a=look):
+     p.circle(0,0,207-112*coast,DARK)
+     caret(p,0,0,122-coast*39,GOLD,1,1,7+12*sin(t*3.12),1,sin(t*6.3),bump(t,291.62,.067))
+   p.arc(0,0,725-407*coast,6,GOLD,.28*p.t,.43*u,.836,ticks=64,weight=.45)
+ if t>292.87:
+  r=ease(t,292.87,294.451)
+  with p.group(800,568+852*(1-r),rx=-16*(1-r),a=sm(r,.02,.61),s=.52+.48*r):
+   frame(p,4,0,0,1083,721,37,1,6,1.011)
+def ask(p,t):
+ if t<294.451:new(p,t);return
+ room(p)
+ op=ease(t,295.27,297.53);k=sm(t,296.64,298.438)
+ if t<298.44:
+  with p.group(800,568-84*op,rz=3*sin(pi*op),s=1-.34*op,a=1):
+   frame(p,4,0,0,1083,721,37,1,6,1.011)
+   if op:
+    p.box(0,0,1083,721,DARK,35,.58*sm(op,0,.41))
+    lockup(p,'不对',0,0,217,sm(op,0,.47),MILK,tracking=1.24)
+ if op>.67:room(p,0,sm(op,.67,1))
+ if t<302.4:
+  end=ease(t,301.72,302.418)
+  with p.group(800,552-169*(1-k)+13*end,s=.61+.39*k,a=k,rx=-26*(1-k)):
+   v=sm(t,299.39,300.51)
+   inputbar(p,0,0,1152,176,focus=.93,phase=.213*t)
+   words='怎么跟 AI 许愿？'
+   i=int(sm(t,298.35,301.39)*(len(words)+.95)*(1-sm(t,301.77,302.36)))
+   text=words[:i]
+   if i:tx(p,text,-411,-2,79,MILK,'pm',align='l')
+   caret(p,-397+tw(text,79),0,94,GOLD,1,.69,9*sin(t*4.82),1,1,bump(p.t,shift(302.35)+.04,.08))
+   if v>0:
+    for j in range(4):
+     f=sm(t,299.63+.29*j,300.32+.29*j)*(1-end)
+     with p.group(291+67*j,-186-84*sin(.88*j),a=f,rz=63*t+82*j):
+      for n in range(4):
+       with p.group(rz=90*n):
+        p.box(0,23,5.6,42,GOLD,3,f)
+      pin(p,0,0,22,f)
+  return
+ # 与开场同一问法、同一输入框。此刻的光标已准备行动。
+ original_ask(p,t-302.40,out=True)
+def answer(p,t):
+ s=ease(t,306.34,307.69)
+ if s<1:original_ask(p,t-302.40,out=True)
+ room(p,0,s)
+ show=sm(t,308.44,309.60);empty=ease(t,309.83,310.706)
+ if s:
+  with p.group(800,712-164*s-131*empty,s=1.065-.065*s+.021*show,rx=-12*sin(s*pi),a=s):
+   shell(p,0,0,1172,177+109*s,71,0,.9,1,t*.24)
+   dt=inter(t,306.34,-407,307.67,-30,308.54,-30,309.22,-389)
+   pos=inter(t,306.34,0,307.33,-34,307.66,12,307.96,-6,308.38,0)
+   n=int(sm(t,308.637,309.684)*5.956)
+   if n:
+    with p.group(a=1-empty):tx(p,'我也不知道'[:n],-368,0,128,MILK,'sbk',align='l',track=.039)
+   if t>=308.637:dt=mix(dt,-365+134*n+32,sm(t,308.65,308.92))
+   caret(p,dt,pos,89+61*s,GOLD,1-empty,1-show,18*sin(t*5.0)*(1-show),1,cos(t*4.225),bump(t,308.275,.079))
+   if empty:
+    lockup(p,'先看看',0,-4,184,sm(t,309.924,310.843),MILK,GOLD,1.32)
+  if empty:
+   for j in [0,1,2,3,4]:
+    v=sm(t,310.11+.17*j,311.092+.17*j);d=j-2
+    if v>0:
+     with p.group(800+269*d*v,819+14*d*d-79*(1-v),s=.56+.44*v,rz=d*(1.8+3.9*v),ry=d*(31-16*v),a=v):
+      frame(p,j,0,0,322,221,12,1,6)
+      pin(p,0,-101,12)
+
+def begin(p,t):
+ easein=ease(t,313.41,314.86)
+ room(p)
+ if easein<1:
+  with p.group(800,600-733*easein,rx=17*easein,a=1,anchor=(800,600)):
+   answer(p,313.35)
+ room(p,0,sm(easein,.21,.89))
+ if not easein:return
+ # 时间轴现在是逻辑先后的组成部分。只有思考完成，右边的按钮才在原处亮起。
+ q=ease(t,315.33,316.94);r=sm(t,317.014,317.97)
+ rev=ease(t,318.76,320.591)
+ flip=sm(t,319.43,320.64)
+ send=sm(t,323.546,324.23);out=ease(t,324.105,325.82)
+ if out<1:
+  with p.group(800,559+744*(1-easein),s=.67+.33*easein+.15*out,a=easein*(1-out),ry=7*sin(easein*pi)):
+   p.box(0,0,1081,6,MINT,3,.4)
+   px=mix(-473,420,q)
+   px=mix(px,-473,rev)
+   p.box((px-473)*.5,0,max(1,px+473),6,GOLD,3)
+   for j in range(21):
+    x=(j-10)*53
+    p.box(x,32,2.35,26 if j%5==0 else 13,GOLD if x<px else MINT,1,.64)
+   # 两个动作的位置滑动，金色的 AI 拖到一开始就可以用
+   xx=443-916*rev;xt=-473+799*rev
+   # 在轨道相交时错开纵深，避开彼此
+   a=1-sm(rev,.12,.61)
+   if a:
+    with p.group(-330-176*rev,-256-126*rev,a=a,rz=-6*rev):
+     for i,c in enumerate('想清楚'):
+      j=sm(t,314.62+.14*i,315.296+.14*i)
+      tx(p,c,(i-1)*153,52*(1-j),136,MILK,'sbk',j,rx=-57*(1-j))
+     drawpath(p,[(-145,119),(-190,179),(-162,187),(-143,227)],sm(t,314.714,315.49),4,MINT)
+   y=-213-176*sin(rev*pi)
+   with p.group(xx,y,s=.8+.2*r,a=.394+.606*max(r,rev),rz=-14*sin(rev*pi)):
+    p.box(0,12,282,176,'#001410',78,.36,soft=15)
+    p.box(0,0,283,170,tint('#3E6253',GOLD,max(r,rev)),85,rim=4)
+    tx(p,'AI',0,-5,103,DARK if r>.41 else MILK,'eb')
+    p.line(0,87,0,-y-23,4,GOLD,.82)
+   if flip:
+    with p.group(202,-227-72*(1-flip),a=flip,rx=-28*(1-flip)):
+     for i,c in enumerate('还没想清楚'):
+      v=sm(t,320.35+i*.136,321.04+i*.136)
+      tx(p,c,(i-2)*126,-1,111,GOLD if i<2 else MILK,'sbk',v)
+     drawpath(p,[(-298,82),(-108,94),(141,79),(282,84)],sm(t,321.46,322.27),4.5,GOLD)
+   # 头尾刻度与可移动的游标共用一条线
+   for i in [-1,1]:p.circle(530*i,0,17,MINT)
+   pin(p,px,0,48+19*bump(t,317.037,.087))
+   if rev:
+    with p.group(0,212,s=.78+.22*rev,a=rev):
+     inputbar(p,0,0,1223,179,plus=False,press=bump(t,324.08,.105),focus=1,phase=.241*t)
+     photo(p,-475,0,133)
+     caret(p,-326+254*send,0,103,GOLD,1,.94-.94*send,10*cos(p.t*4.63),1,1,bump(t,322.472,.06))
+     if send:
+      for i in range(3):
+       k=sm(t,323.573+.084*i,324.06+.084*i)
+       tx(p,'先看看'[i],-340+i*88,26*(1-k),70,MILK,'pb',k)
+    pointer(p,366+162*send,337-124*send,.94,-7*sin(send*pi),bump(t,324.091,.09),sm(t,322.962,323.63))
+    ping(p,531,214,lin(t,324.09,324.52))
+ if out>0:
+  # 末尾从这里绕回到开场。最后一秒不再另起口号。
+  t1=sm(p.t,shift(324.035),346.944)
+  w=226+1589*out;h=126+1094*out
+  x=1328-528*out;y=761-161*out
+  with p.group(x,y,rz=-7.2*sin(pi*out),ry=-21*sin(pi*out),a=sm(out,0,.29)):
+   shadow(p,0,0,w,h,46*(1-out))
+   final_zoom=1.+1.46*sm(t1,.36,1.)
+   still(p,4,0,0,w,h,48*(1-out),1,zoom=final_zoom,pan=(.546+.34*sm(t1,.36,1.),.46-.23*sm(t1,.36,1.)),lod=-.34)
+   if out<.99:filament(p,0,0,w,h,45*(1-out),.27*t,1-out)
+   if out>.65:dust(p,12,.85*sm(out,.65,1),58,0,0,1670,1135,8,-14,GOLD)
+

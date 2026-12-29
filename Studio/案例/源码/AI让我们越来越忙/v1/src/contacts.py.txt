@@ -1,0 +1,101 @@
+"""Screened contacts. Geometry is evaluated in the receiving object's local frame.
+Distances are model units, positive outside. A centre-point test is not a guarantee
+for all pose meshes. Check flagged extremes on the moving picture before changing a pose."""
+from collections import defaultdict
+import numpy as np, sys, csv
+from pathlib import Path
+D=defaultdict(dict); P=defaultdict(dict); F={}
+label=sys.argv[1] if len(sys.argv)>1 else 'first'
+path=Path('qa/poses')/label
+with path.with_suffix('.world.tsv').open() as fp:
+ next(fp)
+ for line in fp:
+  r=line.split('\t'); i=int(r[0]); prop=r[2]
+  m=np.eye(4);m[:3,:]=np.array(r[9:],float).reshape(4,3).T
+  D[prop][i]=m;P[prop][i]=np.array(r[3:9],float)
+def mat(k,f):return np.stack([D[k][i] for i in f])
+def pt(m,v=(0,0,0)):
+ return (LOCAL_CONTACT([*v,1]))[...,:3]
+def points(m,a):
+ return ((LOCAL_CONTACT_stack([a,np.ones(len(a))]).T)[...,:3,:]).transpose(0,2,1)
+def loc(k,a,f):return np.linalg.inv(mat(k,f))@mat(a,f)
+def box(x,hw):
+ q=np.abs(x)-np.asarray(hw,float)
+ return np.linalg.norm(np.maximum(q,0),axis=-1)+np.minimum(np.max(q,axis=-1),0)
+def report(k,f,r,warn=-.002):
+ f=np.asarray(f);r=np.asarray(r)
+ if not len(r):return
+ i=np.argmin(r);j=np.argmax(r)
+ print('%-22s %5d | min %+8.5f @%5d   max %+8.5f @%5d | %s'%(k,len(f),r[i],f[i],r[j],f[j],np.count_nonzero(r<warn) if warn!=None else '-'))
+ F[k]={int(t):v for t,v in zip(f,r)}
+def sel(k,b=0,e=15839):return np.array([i for i in D[k] if b<=i<=e],int)
+def rt(k,f,y):return report(k,f,y,None)
+def norm(a):return np.linalg.norm(a,axis=-1)
+def contact(k,f,ref,palm,half,cent=(0,0,0),fist=False):
+ m=loc(ref,palm,f)
+ shapes=[((0,0,.034),(.076,.065,.077 if fist else .088)),((.057,.026,.032),(.033,.035,.05))]
+ if not fist:shapes+= [((i*.034,-.012,.089-.006*abs(i)),(.029,.04,.039)) for i in [-1,0,1]]
+ theta,phi=np.meshgrid(np.arange(0,2*np.pi,.16),np.linspace(-np.pi*.5,np.pi*.5,13))
+ sphere=np.stack([np.cos(phi)*np.cos(theta),np.sin(phi),np.cos(phi)*np.sin(theta)],axis=-1).reshape(-1,3)
+ cloud=np.vstack([sphere*size+pos for pos,size in shapes])
+ out=[]
+ for block in np.array_split(m,max(1,len(f)//60)):
+  out.extend(box(points(block,cloud)-cent,half).min(axis=-1))
+ report(k,f,out)
+def head(k,f,obj,half,ctr=(0,0,0),h='HEAD'):
+ theta,phi=np.meshgrid(np.arange(0,2*np.pi,.11),np.linspace(-np.pi*.5,np.pi*.5,22))
+ sphere=np.stack([np.cos(phi)*np.cos(theta),np.sin(phi),np.cos(phi)*np.sin(theta)],axis=-1).reshape(-1,3)
+ cloud=(np.sign(sphere)*np.abs(sphere)**.85)*(.39,.353,.34)
+ M=loc(obj,h,f);vals=[]
+ for block in np.array_split(M,max(1,len(f)//60)):
+  vals.extend(box(points(block,cloud)-ctr,half).min(axis=-1))
+ report(k,f,vals)
+if __name__=='__main__':
+ print('Landmarks    count      minimum clearance         maximum   | frames < -0.002')
+ for j in 'LR':
+  f=sel('FINGER_'+j,0,41)
+  a=pt(loc('KEY_'+j,'FINGER_'+j,f))
+  report('keydown '+j,f,a[:,1]-.024)
+  rt('key dx '+j,f,a[:,0]); rt('key dz '+j,f,a[:,2])
+ f=sel('MOUSE_BODY')
+ for key,r in [('MOUSE_INDEX',.021),('MOUSE_MIDDLE',.0201),('MOUSE_SIDE',.018)]:
+  pos=pt(loc('MOUSE_BODY',key,f));x,y,z=pos.T
+  back=.027+.058*np.maximum(0.,1-np.abs(x/.087)**2.6-np.abs(z/.147)**2.6)**.542-.012*z/.147
+  report(key,f,y-back-r*.94)
+ f=sel('RISING_EAR')
+ for j in 'LR':
+  a=pt(mat('SHOE_'+j,f),(0,-.141,.047)); b=[pt(mat('FLOOR'+k,f)) for k in '123']
+  heights=np.maximum.reduce([np.where(np.abs(a[:,0]-c[:,0])<.85,c[:,1],-9) for c in b])
+  report('sole '+j,f,a[:,1]-heights)
+  rest=np.abs(a[:,1]-heights)<.00005
+  slip=np.linalg.norm(np.diff(a[:,[0,2]],axis=0),axis=1)
+  ii=np.where(rest[:-1]&rest[1:])[0];rt('sole slip '+j,f[ii],slip[ii])
+ for k,offset,r in [('SHOE',(0,-.06,.047),.122),('KNEE',(0,0,0),.113)]:
+  a,b=[pt(mat(k+'_'+j,f),offset) for j in 'LR']
+  report(k+' centres',f,norm(b-a)-2*r)
+ f=sel('EMP_HEAD',7160,7419)
+ if label=='first': contact('grab file',f,'OFFICE_FILE','EMP_R',(.254,.184,.026),(0,-.01,.006))
+ head('file / cheek',f,'OFFICE_FILE',(.254,.184,.026),(0,-.01,.006),'EMP_HEAD')
+ contact('left / desktop',f,'EMP_DESK','EMP_L',(1.01,.045,.475),(0,-.045,0))
+ f=sel('OFFICE_TICKET',7990,8384)
+ head('ticket / cheek',f,'OFFICE_TICKET',(.242,.155,.006),h='READ_HEAD')
+ f=sel('DELIVERY_FILM')
+ head('conveyor / face',f,'DELIVERY_FILM',(.284,.204,.034))
+ for j in 'LR':
+  if label=='first': contact('conveyor '+j,f,'DELIVERY_FILM','PALM_'+j,(.284,.204,.034))
+ corners=np.array([[x*.284,y*.204,z*.024] for x in [-1,1] for y in [-1,1] for z in [-1,1]])
+ report('conveyor underside',f,points(mat('DELIVERY_FILM',f),corners)[:,:,1].min(axis=-1)-.794)
+ f=sel('TOP_LOAD')
+ head('files / face',f,'TOP_LOAD',(.343,.163,.243),(0,.163,0))
+ for j in 'LR':
+  if label=='first': contact('files / grip '+j,f,'TOP_LOAD','PALM_'+j,(.343,.163,.243),(0,.163,0))
+ f=sel('AI_SWITCH',10069,10139);a=pt(loc('AI_SWITCH','PALM_R',f),(0,0,.036))
+ if label=='first': report('switch / palm ctr',f,norm(a[:,1:])-.052-.065)
+ f=sel('EDIT_MONITOR')
+ head('monitor / face',f,'EDIT_MONITOR',(.745,.582,.18),(0,0,-.19))
+ for j in 'LR':contact('monitor '+j,f,'EDIT_MONITOR','PALM_'+j,(.745,.582,.18),(0,0,-.19))
+ f=sel('NIB');rt('pen centre',f,np.array([P['NIB'][i][1] for i in f]))
+ with path.with_suffix('.metrics.tsv').open('w') as out:
+  print('frame',*list(F),sep='\t',file=out)
+  for i in sorted(set().union(*[set(v.keys()) for v in F.values()])):
+   print(i,*[round(v[i],6) if i in v else '' for v in F.values()],sep='\t',file=out)

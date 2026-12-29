@@ -1,0 +1,92 @@
+"""Motion score for the four micro-actions. The ink moves, the face stays true."""
+from studio import *
+def trail(p,path,amount,alpha,color='#9de5ff',width=3.,lead=.0):
+ if alpha<.004 or amount<.001:return
+ span=44;u=amount*span
+ for j in range(span):
+  x0=max(0,(u-j-1)/span)
+  x1=min(1,(u-j)/span)
+  if x1<=0:return
+  gain=1-j/span
+  p.line(*path(x0),*path(x1),width*(.163+gain*.815),color,alpha*(.155+.84*gain))
+  if j==0 and lead:
+   p.glow(*path(x1),68,68,'#73baff',alpha*.51*lead)
+   p.circle(*path(x1),6.2,W,alpha*lead)
+def speed(p,x,y,t,a,slow):
+ if not a:return
+ with p.group(x,y,a=a,s=.856+.144*a):
+  # Optical wedge and a moving three-stroke time index. No false speed ratio.
+  if slow:
+   p.box(0,0,231,89,'#102952',43,to='#193760',ang=20)
+   p.box(0,0,231,89,'#3a6bb6',43,.91,stroke=1.88)
+   for j in range(3):
+    b=.5+.5*cos((t-235.69)*3.71-.86*j)
+    p.box(-81+j*14,0,7.5,34+8*b,'#95dbff',3.75,.4+.6*b,rz=17)
+  else:
+   p.box(0,0,220,89,'#ffffff',44,to='#dfedff')
+   with p.group(-68,0,s=1+.099*bump(t,243.92,.119)):
+    for h in range(31):p.box(-13+h,0,2,(31-h)*1.27,SAPPHIRE,.92)
+  p.txt('慢放' if slow else '原速',28,0,53,W if slow else '#132c53',cut='speed')
+def verb(p,y,j,label,at,nxt,t):
+ onset=sm(t,at-.108,at+.379)
+ reset=sm(t,nxt-.031,nxt+.436)
+ active=onset*(1-reset)
+ fs=mix(57,85,active)
+ tint0=tint('#a2badc','#badbff',onset)
+ center=-154;lo=.38+.575*onset
+ # The stem moves once per verb, with the light tracing the motion of the hand. 
+ p.arc(-216,y,27,3.4,'#637ca6',a=.9)
+ if onset:
+  p.circle(-216,y,26,SAPPHIRE,onset)
+  p.arc(-216,y,42,3.2,'#91dbff',a=active)
+  tick(p,-216,y,23,reset)
+ if j<3:
+  p.line(-216,y+24,-216,y+113,2.5,'#254274')
+  z=sm(t,nxt-.221,nxt+.118)
+  p.line(-216,y+24,-216,y+24+89*z,2.9,'#4f9bf7',z)
+ with p.group(center-6*active,y):
+  for index,ch in enumerate(label):
+   when=at-.021+.049*index
+   take=accent(t,when,when+.566)
+   impulse=bump(t,when+.232,.173)
+   x=fs*(.462+index*.949);yy=0;rot=0;xx=0
+   if j==0:
+    yy=(12-7*index)*impulse;rot=(index-1.5)*1.99*impulse;xx=18*impulse
+   if j==1:
+    yy=impulse*[16,-4][index]
+    if index:xx=active*(31*(1-sm(t,238.54,239.573))+6)*take
+   if j==2:
+    yy=-17*impulse;rot=7.0*impulse;xx=-21*impulse
+   if j==3:
+    yy=14*active*(1-take)-17*impulse
+    if index:yy-=5*active
+   color=tint(tint0,W,active)
+   with p.group(x+xx,yy,rz=rot,s=1+.058*impulse):
+    p.txt(ch,0,0,fs,color,'pm',lo,cut='wind',accent='#76c7ff')
+  if active>.08:
+   with p.group(s=fs/85):
+    if j==0:
+     f=lambda x:(393-405*x,51+8*sin(x*6.28)+12*x-43*x**5)
+     trail(p,f,sm(t,235.967,236.826),.88*active*(1-sm(t,236.76,237.416)),width=3.3)
+    elif j==1:
+     f=lambda x:(149+131*x,10-16*x-18*x**3)
+     trail(p,f,accent(t,238.222,238.927),.93*active*(1-sm(t,238.969,239.664)),width=3.6,lead=.84)
+    elif j==2:
+     f=lambda x:(219+131*math.sin(x*math.pi*.77),21+43*math.sin(3.4*x)-82*x**3)
+     trail(p,f,sm(t,240.138,241.059),.95*active*(1-sm(t,241.018,241.552)),width=3,lead=.86)
+    else:
+     f=lambda x:(174+112*x,19-47*math.sin(x*1.47)-9*x)
+     trail(p,f,sm(t,241.692,242.28),.93*active*(1-sm(t,242.523,242.987)),width=3.7,lead=1)
+def motion_column(p,t,n,play):
+ q=accent(t,235.39,236.12)
+ with p.group(1195+573*play,519,a=q*(1-play)):
+  speed(p,-119,-341,t,q,True)
+  # Words are attached to motion in the source: wind, reach, hand past ear, gaze.
+  markers=[235.705,238.147,239.991,241.617,244.03]
+  for j,label in enumerate(('风吹乱头发','伸手','撩到耳后','抬眼')):
+   verb(p,-175+j*137,j,label,markers[j],markers[j+1],t)
+  p.box(-4,369,448,6,'#33456c',3)
+  progress=.033+.967*lin(n,267,360)
+  p.box(-228+224*progress,369,448*progress,7,'#8dcaff',4)
+  dot(p,-228+448*progress,369,27)
+

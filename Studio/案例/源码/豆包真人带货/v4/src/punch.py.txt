@@ -1,0 +1,109 @@
+"""Local phrase conform in the spoken stem. Program time base remains exactly 48 kHz.
+Followed by src/cc_revise.py for printed copy and frame mapping.
+"""
+from audioscope import *
+def glue(*chunks,xf=.009):
+ left=chunks[0]
+ for y in chunks[1:]:
+  n=min(len(y)//2,len(left)//2,s(xf))
+  if n<1:left=np.r_[left,y];continue
+  a=.5-.5*np.cos(np.linspace(0,np.pi,n,dtype='float32'))
+  left=np.r_[left[:-n],left[-n:]*(1-a)+y[:n]*a,y[n:]]
+ return left
+def tempo(x,rate):
+ if abs(rate-1)<.0002:return x
+ assert rate>=.91 and rate<=1.175
+ return np.frombuffer(subprocess.check_output(['ffmpeg','-v','error','-f','f32le','-ac','1','-ar','48000','-i','-','-af',f'atempo={rate:.7f}','-f','f32le','-'],input=x.astype('f').tobytes()),np.float32).copy()
+def m(a,b):
+ return clip('M',a,b)
+def level(x,ceiling=-3.54):
+ hi=db(ceiling);lo=hi*.81
+ y=x.copy();ix=abs(y)>lo
+ y[ix]=np.sign(y[ix])*(lo+(hi-lo)*np.tanh((abs(y[ix])-lo)/(hi-lo)))
+ return y
+def color(v,a,b,g=0,bright=1,compress=0):
+ # Local takes are softer than the processed host. Retain the original inflections.
+ x=clean(clip(v,a,b),58,0,2)
+ for f,q,dbs in [(240,.79,-.4),(465,.87,.75),(1820,.75,1.0),(2820,.86,3.4),(6550,.88,4.8),(9800,.94,.65)]:x=eq(x,f,q,dbs*bright)
+ if compress:
+  amp=lvl(np.sqrt(np.maximum(1e-11,ndimage.uniform_filter1d(x*x,s(.047)))))
+  gain=np.clip((-17.5-g-amp)*compress,-2.0,2.6)
+  x*=db(ndimage.uniform_filter1d(gain,s(.054)))
+ return level(x*db(g))
+def conform(variant=1):
+ edits=[]
+ def put(k,start,stop,raw,origin):
+  x=fade(raw.copy(),.005,.009)
+  beg=s(start);end=s(stop);dur=end-beg
+  assert len(x)<=dur,(k,len(x)/S,start+len(x)/S,stop)
+  assert max(abs(m(start,start+.003)).max(),abs(m(stop-.003,stop)).max())<.032,(k,'loud splice')
+  edits.append((k,beg,end,np.pad(x,(0,dur-len(x))),origin))
+  print(k,round(start,4),round(start+len(x)/S,4),stop,'rms',round(float(lvl(rms(x))),2),'peak',round(float(lvl(max(abs(x)))),2))
+ # The take at 26s says the four characters clearly in a connected contour.
+ if variant==1:
+  work=glue(m(64.815,65.108),m(26.621,27.195),m(65.304,66.965),xf=.013)
+  put(22,64.64,67.033,tempo(work,1.059),'本期原声 26.62 秒')
+ else:
+  work=glue(m(64.815,65.327),m(26.888,27.19),m(65.31,66.966),xf=.015)
+  put(22,64.64,67.033,tempo(work,1.033),'本期原声 26.89 秒')
+ # Soft descending "发给", then the new full proper name.
+ if variant==1:
+  tail=color('A42',3.647,4.342,2.0,1.18,.22)
+  z=glue(m(75.269,75.715),tail,xf=.013)
+  origin='本地合成 A42'
+ else:
+  z=glue(m(75.269,76.012),color('A42',3.896,4.338,2.12,1.28,.23),xf=.013)
+  origin='原声接本地合成 A42'
+ put(27,75.269,76.56,z,origin)
+ # Keep the rise into “生图”, with the lead-in and full last word.
+ w=m(40.083,40.463) if variant==1 else m(26.887,27.197)
+ z=glue(m(87.819,89.746),w,m(89.728,91.133),xf=.012)
+ put(33,87.742,91.247,tempo(z,1.065 if variant==1 else 1.041),'本期原声 '+('40.08' if variant==1 else '26.89')+' 秒')
+ # “刚才 / 拆解” do not occur in the original microphone take.
+ if variant==1:
+  z=color('A11',.034,3.03,1.38,1,.29);origin='本地合成 A11'
+ else:
+  z=color('A21',.079,3.164,1.,1,.26);origin='本地合成 A21'
+ put(65,154.436,157.459,tempo(z,1.024 if variant==1 else 1.04),origin)
+ # Preserve the 段落 jump and copy-button click. Re-use part of the pause after the second instruction.
+ if variant==1:
+  z=glue(m(164.422,164.925),color('B23',3.663,4.376,2.71,1.22,.25),xf=.012);origin='本地合成 B23'
+ else:
+  z=glue(m(164.422,165.218),color('B23',3.915,4.36,2.65,1.25,.22),xf=.016);origin='原声接本地合成 B23'
+ put(68,164.422,168.756,np.r_[z,np.zeros(s(.032),'f'),m(165.357,168.287)],origin)
+ # Roll the two adjacent phrases, without resampling them, into the existing pause.
+ if variant==1:
+  z=glue(m(198.342,199.693),color('B33',1.404,2.122,2.15,1.16,.25),xf=.015);origin='本地合成 B33'
+ else:
+  z=glue(m(198.342,199.885),color('B33',1.656,2.11,2.4,1.28,.28),xf=.016);origin='原声接本地合成 B33'
+ z=tempo(z,1.055)
+ put(85,198.342,203.035,np.r_[z,m(199.954,202.61)],origin)
+ # Return to the original voice before “根据”.
+ work=m(26.89,27.192) if variant==1 else m(40.084,40.469)
+ z=glue(m(217.393,218.062),work,m(218.042,219.339),xf=.014)
+ put(94,217.29,219.395,tempo(z,1.082 if variant==1 else 1.122),'本期原声 '+('26.89' if variant==1 else '40.08')+' 秒')
+ return edits
+def export(edits,name=''):
+ xs=pick('M').copy()
+ orig=pick('M')
+ takes=[]
+ for k,start,end,v,note in edits:
+  assert start>0 and end<=s(220)
+  xs[start:end]=v
+  l,n=np.flatnonzero(orig[start:end]!=v)[[0,-1]]
+  takes.append(dict(cue=k,zone=[int(start),int(end)],first=int(start+l),through=int(start+n),material=note))
+ if name:
+  dump('voice/'+name+'.wav',xs,'PCM_24')
+  return
+ assert len(xs)==s(295)
+ v4=load('../v3/mix/总混.wav')
+ v4+=(xs-orig)[:,None]
+ assert np.abs(v4).max()<.92
+ dump('mix/01-旁白.wav',np.column_stack([xs,xs]),'PCM_24')
+ dump('mix/总混.wav',v4,'PCM_24')
+ save('edit/旁白替换.json',takes)
+if __name__=='__main__':
+ os.umask(0o077)
+ for i in [1,2]:
+  print('version',i)
+  export(conform(i),'temp'+str(i))

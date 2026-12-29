@@ -1,0 +1,39 @@
+from director.stage import *
+from subs.overlay import apply,at_frame
+from shots.obstacles.scene import render
+import time
+dest=ROOT/'reviews'/'obstacles'
+events=json.loads((ROOT/'shots/obstacles/events.json').read_text())
+extra=[3966,3969,3972,3975,3978,3980,4110,4113,4116,4119,4122,4123,4431,4446,4456,4461,4470,4475,4529,4530,4678,4679,4683,4689,4781,4786,4791,4796,5211,5212,5217,5222,5286,5287,5408,5409,5501,5508,5516,5517,5751,5755,5765,5766,5767,5770,5783,5794,5804,5907,5909,5910,5911,5945,5999,6041,6042,6050,6054,6061,6064,6065,6234,6235,6337,6342,6348,6351,6602,6611,6616,6622,6628,6632,6635,6638,6674,6675,6757,6758,6763,6769,6770,6815,6824,6830,6840,6850,6888,6889,6894,6900,6901,7016,7028,7029,7180,7181,7186,7190,7191,7248,7262,7282,7302,7303,7339,7345,7356]
+extras=set(extra+[q['f'] for q in events]+[q['end'] for q in events]+[(q['f']+q['end'])//2 for q in events])
+for q in json.loads((ROOT/'subs/cues.json').read_text()): 
+ if 3966<=q['start']<7357:extras.add((q['start']+q['end'])//2)
+k=Kit();p=Plates(k);cv2.setNumThreads(1)
+def saveplate(a,idx):
+ w=332; h=249
+ out=Image.new('RGB',(w*4,(h+18)*((len(a)+3)//4)))
+ d=ImageDraw.Draw(out)
+ for i,(f,im) in enumerate(a):
+  x=(i%4)*w;y=(i//4)*(h+18)
+  out.paste(im,(x,y));d.text((x+5,y+h+1),str(f),fill='white',font_size=14)
+ out.save(dest/f'preview-{idx:02d}.jpg',quality=94)
+l=[]; old=None; index=0; info=[]; start=time.time(); v=None; issues=[]
+for f in range(3966,7357):
+ need=(f<4123 or 4679<=f<4796 or 5212<=f<5517 or 6235<=f<6351 or 6675<=f<6770 or 7029<=f<7191)
+ live=p(f) if need else None
+ im=render(k,f,live)
+ assert im.mode=='RGB' and im.size==(960,720)
+ thumb=cv2.resize(np.asarray(im),(240,180),interpolation=cv2.INTER_AREA)
+ gray=cv2.cvtColor(thumb,cv2.COLOR_RGB2GRAY)
+ diff=cv2.absdiff(gray,old).mean() if old is not None else -1
+ info.append((f,round(float(diff),3),round(float(gray.mean()),1),round(float(gray.std()),2)))
+ old=gray
+ if at_frame(f) and not need and source(f)==None:issues.append((f,at_frame(f)))
+ if f%15==0 or f in extras:
+  im=apply(lower(im,.8),f)
+  l.append((f,im.resize((332,249),Image.Resampling.LANCZOS)))
+  if len(l)==24 or f==7356:
+   saveplate(l,index);print(index,l[0][0],l[-1][0],round(time.time()-start,1),flush=True);l=[];index+=1
+p.close()
+(dest/'scan.json').write_text(json.dumps(info))
+print('largest differences',sorted(info,key=lambda x:-x[1])[:25],'gap cues',len(issues),flush=True)

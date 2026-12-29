@@ -1,0 +1,95 @@
+from custom import word
+"""中间一镜中的两份文件，使用真实 SRT 和原配音。"""
+from pen import *
+from objects_ import *
+def srtread():
+ entries=[]
+ for block in (FILM.parent/'input/narration.srt').read_text().strip().split('\n\n'):
+  n,time,body=block.split('\n',2)
+  entries.append((int(n),time,body))
+ return entries
+SRT=srtread()
+def files(p,t):
+ # Two white documents move from a fanned pack to separate places on the desk.
+ p.back('#FBFCFF','#E9F1FE','#B0CCFF','#FFCFBC',.44,.45,phase=t*.369,wash=.045)
+ peel=ease(t,69.48,71.11)
+ intro=pop(t,68.61,69.64,.72)
+ left=swell(t,71.15,71.86,73.15,73.98)
+ right=swell(t,73.27,74.12,74.36,75.44)
+ lift=ease(t,74.15,75.54)
+ push=ease(t,78.76,79.93)
+ fold=ease(t,80.92,82.48)
+ # Place every label directly next to the real sample it names.
+ if t<74.74:
+  v=swell(t,69.36,70.05,70.83,71.42)
+  word(p,'只要两份文件',800,930+55*(1-v),595,INK,v)
+ if t<82.55:
+  for i in (1,0) if t<73.5 else (0,1):
+   sig=i*2-1
+   e=pop(t,68.61+.105*i,69.54+.105*i,.68)
+   lag=left if i==0 else right
+   emphasis=1-.09*(right if i==0 else left)+.125*lag
+   cx=800+sig*(97+228*peel-21*lift)-132*lift
+   cy=506+590*(1-e)+sig*21*(1-peel)-42*lag-274*lift
+   hz=(13*sin(2.35*t+sig*1.05))*(1-lift)
+   ww=343*emphasis-211*lift
+   ry=-sig*(14*(1-peel)+4*sin(t*2.8)*(1-lift))
+   rz=sig*(13.-10*peel)*(1-lift)+2.6*cos(t*2.04+sig)*(1-lift)
+   fileIcon(p,i,cx-(260 if i==0 else -260)*fold,cy+hz-590*push+245*fold,ww*e,a=e*(1-fold),rx=17*(1-e),ry=ry,rz=rz,shade=.88)
+   on=sm(t,(73.45 if i else 71.25),(73.96 if i else 71.75))
+   if on:
+    xx=cx+(238+16*i)*lift;yy=cy+312*(1-lift)-590*push+67*sin(lift*pi)
+    word(p,['口播音频','SRT 字幕'][i],xx,yy+34*(1-on),(331+48*i)*(1-.24*lift),tint(INK,[BLUE,'#EE553D'][i],lag),on*(1-fold)*(1-swell(lift,.25,.42,.86,.975)))
+
+  plus(p,800,536-308*lift-590*push,48,4,'#7685A1',swell(t,70.48,71.21,74.29,75.01))
+  # SRT editorial caption. Tie time and phrase to the very same line.
+  if push>0:
+   word(p,'SRT',515,212+87*(1-push),189,RED,push*(1-fold))
+   for dy in (-9,9):p.box(667,212+dy+87*(1-push),41,4,'#79869D',2,push*(1-fold))
+   word(p,'时间码',810,212+87*(1-push),210,INK,push*(1-fold))
+   plus(p,965,212+87*(1-push),36,4,'#79869D',push*(1-fold))
+   word(p,'台词',1086,212+87*(1-push),141,INK,push*(1-fold))
+  # Graphic equivalent of a time-coded line. Waveform comes from voice.wav.
+  chart=sm(t,74.44,75.47)
+  if chart:
+   splay=ease(t,76.26,78.81)
+   datum=SRT[10]
+   xx,yy=800,744-42*push+840*(1-chart)+100*fold
+   with p.group(xx,yy,rx=19*(1-chart)+12*fold,ry=9*(1-chart)-12*fold,rz=-1.8*(1-chart),s=.92+.08*chart+.06*push-.38*fold,a=chart*(1-fold)):
+    p.shade(0,0,1276,638,61,.97,lift=.85)
+    p.box(0,0,1276,638,'#FFFFFF',61,to='#FDFEFF',rim=4)
+    p.txt('00:22.240',-523,-212,36,'#687990','mono',align='l',res=120)
+    p.txt('00:24.400',523,-212,36,'#687990','mono',align='r',res=120)
+    for j in range(33):
+     b=20 if j%4==0 else 10
+     p.box(-520+32.5*j,-169+b*.5,2,b,'#C8D1DF',1)
+    bars(p,0,-42,1042,117,106,22.24,24.4,progress=.015+.985*splay,c=hue,off='#BCD3F8')
+    # The two clocks and this sentence are values from the shipped source SRT.
+    br=sm(t,75.06,75.69)
+    p.box(0,148,1047,157,'#FFF2ED',22,br,to='#FFF6F1',ang=3)
+    p.box(-519,148,9,126,'#FF7746',4,br)
+    word(p,datum[2],0,147,853,'#172847',br)
+    xpos=mix(-520,520,splay)
+    p.box(xpos,46,3.1,384,BLUE,2,br*(1-push),to='#FF6B49')
+    p.circle(xpos,-153,19,BLUE,br*(1-push))
+    p.glow(xpos,52,90,450,'#6CA2F2',.1*br*(1-push))
+    p.txt('SRT',-519,268,30,'#ED6039','eb',br,align='l',res=124)
+    p.txt('11  /  19',521,268,30,'#738298','mono',br,align='r',res=124)
+ if t>81.05:
+  from desk import transcriptUI
+  transcriptUI(p,t)
+def limit(p,t):
+ u=pop(t,88.28,89.02,.24);z=rise(t,88.235,89.98,2.12)
+ off=ease(t,90.38,91.27)
+ with p.group(800,425-997*off+246*(1-u),ry=29*(1-u),rx=12*(1-u)+24*off,rz=-5*(1-u),s=.68+.18*u-.21*off,a=sm(u,0,.85)*(1-off)):
+  p.glow(0,0,1030,1025,'#174FAA',.215)
+  p.circle(0,0,694,'#182C4C',.927,to='#0B1129',rim=4)
+  p.arc(0,0,608,36,'#84A0DB',0,1,.49,ticks=60,weight=.066)
+  p.arc(0,0,618,56,'#A2BEFF',0,1,.82,ticks=12,weight=.018)
+  p.arc(0,0,658,12,'#5ADEFF',0,z,.87,to='#3B70F8',ang=40)
+  p.arc(0,0,658,15,'#3179FF',0,z,.33,soft=16)
+  x,y=323*sin(z*tau),-323*cos(z*tau)
+  p.glow(x,y,144,144,'#5699FF',.65)
+  p.circle(x,y,28,'#ECFEFF',rim=4)
+  word(p,'一分钟',0,-21,457,'#F7FAFF')
+  p.txt('以 内',1,136,52,'#91B9FF','pm',res=143,track=.05)

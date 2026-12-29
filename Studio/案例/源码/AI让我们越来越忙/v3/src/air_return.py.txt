@@ -1,0 +1,64 @@
+"""Mix insert. Preserve the approved music files, tempo, note starts and automation.
+Open a late room return at selected releases. No music is fed into the speech bus.
+Use one linear render for all eight music faders and their sum.
+"""
+import numpy as np
+from scipy import signal
+import functools
+R=48000
+def sec(t):return int(round(R*t))
+def up(t):
+ t=np.clip(t,0,1)
+ return t*t*(3.-2.*t)
+# (name, end of primary gesture, input handle, room RT60, return trim, clear at end).
+# The last two-second stare is left alone. The main swing and the silent locks
+# after the last line never pick up a new note in this stage.
+rings=[
+ ('片名',3.72,.74,1.38,-14.2,.87),('第一卷卡住',7.34,.60,1.39,-14.8,.845),
+ ('七小时',20.53,.77,1.91,-12.31,1.25),('标准变动',27.42,.75,1.53,-15.147,.947),
+ ('剪辑台接过',32.284,.624,1.75,-13.43,.99),
+ ('拿到八十分',45.58,.68,1.92,-11.65,1.12),('折角收起',56.65,.62,1.51,-13.921,.841),
+ ('合剪',60.53,.693,1.35,-15.46,.762),('海湾退到钟后',80.414,.86,2.37,-11.03,1.413),
+ ('场记收板',86.471,.58,1.94,-12.64,1.106),('资料夹接过',97.93,.76,1.85,-13.82,.922),
+ ('叠页',130.97,.638,1.85,-12.9,1.056),('第一位观众起身',146.75,.705,1.75,-14.53,1.023),
+ ('银幕回到人',161.21,.864,2.12,-12.33,1.33),
+ ('穹顶退回屏幕',184.252,.849,2.61,-11.47,1.467),
+ ('银幕遮住',199.55,.634,2.07,-12.64,1.227),('第一次扣分',208.31,.715,2.09,-12.46,1.041),
+ ('三个台阶',229.194,.844,2.36,-12.12,1.338),('压力',237.33,.825,2.09,-12.88,1.162),
+ ('指针转场',242.65,.761,1.75,-14.3,.906),('飞到半年后',255.43,.67,2.14,-12.89,1.259),
+ ('想象退回现实',265.813,.581,1.894,-12.23,.711)]
+@functools.lru_cache(None)
+def field(idx):
+ name,t,h,d,trim,n=rings[idx]
+ rng=np.random.default_rng(117981+idx)
+ size=sec(d);a=np.arange(size,dtype='float32')/R
+ pre=.040 if d<1.9 else .061
+ tail=np.zeros((size,2),dtype='f')
+ for ch in [0,1]:
+  v=rng.standard_normal(size).astype('f')
+  # independent lateral walls, broad low mids fade more slowly than the bright edge.
+  t0=np.maximum(0,a-pre)
+  w=v*np.exp(-6.92*t0/d)
+  w=signal.sosfilt(signal.butter(2,[126,7220],fs=R,btype='bandpass',output='sos'),w)
+  v=signal.sosfilt(signal.butter(2,[135,2380],fs=R,btype='bandpass',output='sos'),v)
+  w+=v*np.exp(-5.64*t0/d)*.53
+  w*=up((a-pre)/.087)*(1-up((a-d+.18)/.18))
+  power=np.abs(np.fft.rfft(w))**2
+  # Calibration for equal input levels across bowed and plucked instruments.
+  w/=np.sqrt(power[round(d*230):round(d*3700)].mean())
+  tail[:,ch]=w.astype('f')
+ return tail
+def aftertone(x):
+ out=x.copy()
+ for n,(name,b,span,decay,trim,tail) in enumerate(rings):
+  a=sec(b-span); e=sec(b+.089); last=sec(b+tail)
+  unit=x[a:e]
+  if np.max(np.abs(unit))<1e-10:continue
+  t=np.arange(len(unit),dtype='float32')/R
+  env=up(t/(span*.48))*(1-up((t-span+.093)/.182))
+  bleed=(.69*unit+.31*unit[:,::-1])*env[:,None]
+  ret=signal.oaconvolve(bleed,field(n),axes=0).astype('f')[:last-a]
+  t=np.arange(len(ret),dtype='float32')/R-span
+  env=up((t+.396)/.421)*(1-up((t-tail*.46)/(tail*.54)))
+  out[a:last]+=ret*(10**(trim/20.)*env)[:,None]
+ return out

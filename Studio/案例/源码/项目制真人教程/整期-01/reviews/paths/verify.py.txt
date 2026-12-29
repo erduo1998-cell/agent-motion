@@ -1,0 +1,40 @@
+from director.stage import lower,source
+from pathlib import Path
+from PIL import Image,ImageDraw
+from subs.overlay import apply,at_frame
+import cv2,numpy as np,json
+cv2.setNumThreads(1)
+r=Path('reviews/paths')
+fs=[(12791,13098,14),(13098,13445,16),(13445,13773,15),(13773,14038,12),(14038,14258,10),(14258,14378,6),(14378,14680,14),(14680,14991,15),(14991,15365,17),(15365,15520,7),(15520,16086,26),(16086,16206,6)]
+sheets=[list(range(a,b,stride))+[b-1] for a,b,stride in fs]
+sheets += [[12788,12789,12790,12791,12792,12793,13090,13094,13097,13098,13099,13100,13440,13443,13444,13445,13446,13449,13771,13772,13773,13774,13775,13776],[13850,13851,13852,13853,13854,13855,14105,14106,14107,14108,14109,14110,14375,14376,14377,14378,14379,14380,14677,14678,14679,14680,14681,14682],[15362,15363,15364,15365,15366,15367,15503,15505,15507,15508,15509,15511,15863,15865,15867,15868,15869,15871,16081,16083,16085,16086,16087,16090],[15868,15881,15888,15897,15911,15919,15925,15931,15936,15940,15949,15963,15973,15980,15986,15995,16004,16014,16028,16035,16040,16048,16064,16074],[14003,14016,14023,14029,14033,14039,14042,14054,14062,14070,14076,14080,14084,14088,14092,14096,14100,14104,14108,14111,14113,14116,14120,14123]]
+sheets+=[[e['f'] for e in json.loads(Path('shots/paths/events.json').read_text())]]
+w=303;h=round(w*.75);cols=5
+big={12897,12966,13045,13267,13444,13445,13590,13627,13860,13988,14042,14086,14108,14185,14287,14348,14618,14896,15095,15158,15318,15493,15520,15680,15854,15920,16049,16153,16205}
+frames={}
+v=cv2.VideoCapture('stage/native/build.mkv');v.set(cv2.CAP_PROP_POS_FRAMES,v.get(cv2.CAP_PROP_FRAME_COUNT)-3)
+for f in range(12788,12791):
+ ok,img=v.read();assert ok
+ frames[f]=apply(lower(Image.fromarray(img[:,:,::-1]),.8),f).resize((w,h),Image.Resampling.LANCZOS)
+v.release()
+v=cv2.VideoCapture('stage/native/paths.mkv');results=[];last=None; hold=None; allfs=set(sum(sheets,[]))
+for f in range(12791,16206):
+ ok,img=v.read();assert ok,(f,'missing')
+ if f in big or f in allfs:
+  pic=apply(lower(Image.fromarray(img[:,:,::-1]),.8),f)
+  if f in big:pic.save(r/f'{f}.png')
+  frames[f]=pic.resize((w,h),Image.Resampling.LANCZOS)
+ small=cv2.resize(img,(240,180),interpolation=cv2.INTER_AREA)
+ if f==15520:hold=img.copy()
+ results.append((f,float(small.mean()),float(small.std()),cv2.absdiff(small,last).mean() if last is not None else 0,cv2.absdiff(img,hold).mean() if 15520<=f<=15854 else -1))
+ last=small
+assert not v.read()[0];v.release()
+for i,rows in enumerate(sheets):
+ sheet=Image.new('RGB',(cols*w,((len(rows)+cols-1)//cols)*(h+16)));d=ImageDraw.Draw(sheet)
+ for j,f in enumerate(rows):
+  x,y=j%cols*w,j//cols*(h+16)
+  sheet.paste(frames[f],(x,y));d.text((x+4,y+h),str(f),fill='white')
+ sheet.save(r/f'proof-{i:02}.jpg',quality=94)
+np.savetxt(r/'data.tsv',results,fmt='%.4f',delimiter='\t',header='frame mean std mad hold_difference')
+print('count',len(results),'biggest changes',[(i[0],round(i[3],2)) for i in sorted(results,key=lambda z:-z[3])[:20]],'std_min',min(results,key=lambda z:z[2]),'hold_diff_max',max(i[4] for i in results))
+records=[at_frame(f) for f in range(12791,16206) if at_frame(f) and at_frame(f)['start']==f];print('subcount',len(records),'min y',min(row['bbox'][1] for row in records),'max y',max(row['bbox'][3] for row in records),'inside prompt',[row for row in records if 15508<=row['start']<15868]);print('all gaps',[(a,b,sum(at_frame(f) is not None for f in range(a,b))) for a,b in [(13008,13098),(14258,14378),(15273,15363),(15508,15868),(16086,16206)]])

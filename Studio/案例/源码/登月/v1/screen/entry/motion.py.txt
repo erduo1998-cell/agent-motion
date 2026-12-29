@@ -1,0 +1,37 @@
+"""Lossless real-frame sequences at 30 fps with PTS audit. No optical interpolation."""
+from extract import *
+from bisect import bisect_right
+import math
+clips=[
+ ('toggle',1,36.1,48,mode,'工作模式，光标进入、按下及切换后的停留'),
+ ('open',1,382.4,24,bottom,'自动按钮，原折叠菜单底端展开'),
+ ('menu',1,383.,119,menu,'第三方及限时优惠、向下滚动、MiniMax M4 实际悬停，出点位于点选反馈前'),
+ ('select',1,386.65,23,bottom,'右下角菜单落回 MiniMax M4 高'),
+ ('drop',1,326.8,45,attach,'输入框左上角，SRT 已在，音频加上，光标离开'),
+ ('dictate',1,336.8,96,(830,1520,1444,378),'实际语音输入，可接发送后的气泡，不含音轨'),
+ ('search',1,479.9,57,(614,1420,516,90),'正在搜索相关资料到搜索 1 个关键词，参考 6 篇资料'),
+ ('expand',2,7.23,26,(590,294,604,756),'已完成图片生成列表，展开首行，点开单张之前'),
+]
+def render(name,k,start,n,box,description):
+ x,y,w,h=box
+ filt=f'scale=in_color_matrix=bt709:out_range=full,format=rgb24,crop={w}:{h}:{x}:{y},showinfo'
+ cmd=['ffmpeg','-loglevel','info','-nostdin','-threads','3','-copyts','-ss',str(start-.4),'-t',str(n/30+.52),'-i',src[k-1]['path'],'-map','0:v:0','-an','-vf',filt,'-fps_mode','passthrough','-f','rawvideo','-']
+ r=subprocess.run(cmd,capture_output=True,check=True)
+ pts=[int(s) for s in re.findall(r'n:\s*\d+ pts:\s*(\d+) pts_time:',r.stderr.decode())]
+ frames=np.frombuffer(r.stdout,np.uint8).reshape(-1,h,w,3);assert len(pts)==len(frames)
+ out=Path('motion')/name;out.mkdir(exist_ok=True,parents=True)
+ indices=[bisect_right(pts,round(start*600)+i*20)-1 for i in range(n)];assert min(indices)>=0 and max(indices)<len(pts)
+ mapping=[];last=None
+ for i,j in enumerate(indices):
+  path=out/('%03d.png'%i)
+  im=frames[j,:,:,::-1].copy();tmp=path.with_suffix('.new.png')
+  if not path.exists() or not np.array_equal(im,cv2.imread(str(path))):
+   assert cv2.imwrite(str(tmp),im,[cv2.IMWRITE_PNG_COMPRESSION,3]);tmp.replace(path)
+  assert np.array_equal(im,cv2.imread(str(path)))
+  mapping.append(pts[j])
+ info=dict(clip=name,source=k,start=start,stop_exclusive=round(start+n/30,6),frames=n,crop_xywh=box,description=description,src_pts_600=mapping,template='motion/'+name+'/%03d.png')
+ print(name,start,info['stop_exclusive'],n,mapping[:1],mapping[-1:],flush=True)
+ return info
+if __name__=='__main__':
+ records=[render(*spec) for spec in clips]
+ Path('motion.json').write_text(json.dumps(dict(fps=30,first=0,mode='hold until next actual PTS, no interpolation, no audio',clips={a['clip']:a for a in records}),ensure_ascii=False,indent=2)+'\n')

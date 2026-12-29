@@ -1,0 +1,84 @@
+"""Six windows / the weight of a dot. Both interludes use the stage geometry."""
+from office import *
+from memory import dust
+from beat import clock as anim
+def six(p,s):
+ t=anim(s);frame=s*60.
+ q=sm(s,20.242,21.888)
+ p.lighting(center=(0,0,0),width=9.81,key=(-.675,.755,1.),rim=(.84,.53,-.21),keyC=(.734,.662,.575),rimC=(1.07,.826,.565),upper=(.193,.271,.332),lower=(.076,.029,.019),lamp=(-2.58+q*5.1,.274,.729,.772),lampC=(1.24,.744,.268),gain=.912,soft=(.204,.137),ao=1.58,vignette=1.333,haze=(.111,.158,.163,.008),bloom=.296,grain=.016,sat=1.134)
+ p.box(T(0,0,-.566),(25,15,.412),'14282c',.1,kind=11,rate=38.)
+ # The six leaves of a wooden shutter occupy the former time slots.
+ p.box(T(0,0,-.235),(8.148,3.772,.273),'563124',.11,kind=1)
+ p.box(T(0,0,-.09),(8.053,3.641,.095),'eeac56',.041,**BRASS)
+ p.box(T(0,0,-.042),(7.976,3.576,.046),'1b3438',.022,kind=11,rate=148)
+ for y in [-1,1]:
+  for j in range(31):
+   x=(j-15)*.24;h=.166 if j%5==0 else .071
+   p.box(T(x,y*(1.448+.5*h),-.009),(.021 if j%5==0 else .007,h,.009),'dc9145',.004,seg=1,flags=3,**BRASS)
+  for x in [-1,1]:screw(p,T(x*3.81,y*1.604,.009),.046)
+ # horizon shared across the six wells, sun at six hours of day, continuous gull passing through them
+ for j in range(6):
+  f=1227+j*14;u=sm(frame,f-10.1,f);after=hit(s,f/60,9.,27.)
+  k=T((j-2.5)*1.228,.031,.052)
+  p.box(k,(1.15,2.63,.141),'b57a3b',.064,**BRASS)
+  p.box(k@T(0,0,.074),(1.094,2.582,.066),'402520',.027,kind=1)
+  # separate cut-out horizons, mast, and the last red die in the bronze rack
+  c=['2f686f','658587','a98f76','b56640','9f4031','573647'][j]
+  p.box(k@T(0,0,.107),(1.022,2.503,.038),c,.016,kind=5,rate=129.,em=.132+.41*u)
+  h=[.696,.64,.487,.265,-.026,-.377][j]
+  m=k@T(0,h,.148)
+  p.disk(m@RX(90),.293,.056,'ffdfa1' if j<4 else 'f27e41',detail=80,kind=13,em=1.9+2.88*exp(-abs(s-f/60)*5.3))
+  p.ring(m@T(0,.0,.028),.341,.007,'ffcc84',nn=76,kk=6,flags=3,em=.69)
+  for e in range(3):
+   col=['24515a','19313d','122231'][e]
+   for u1 in range(3):
+    top=-.569+.14*cos(j*2.12+u1*.371)-e*.086+.049*sin(j*4+u1)
+    p.ell(k@T((u1-1)*.19,top-.194,.174+e*.024)@RZ(8*cos(j*1.89+e*.19)),(.297,.238,.017),col,e=.43,detail=23,flags=3)
+   p.box(k@T(0,-1.031,.191+e*.024),(1.019,.416,.019),col,.008,kind=5,rate=110.,flags=3)
+  for h1 in range(3):
+   w=.275-.049*h1
+   p.box(k@T((h1-1)*.096,-.579-.052*h1,.267),(w,.009,.009),'ffba60',.003,em=.73)
+  # each shutter rotates about a long horizontal spindle, first face is the dark recess
+  lift=-102.*u-3.8*after
+  panel=k@T(.0,1.246,.291)@RX(lift)@T(.0,-1.239,0)
+  p.box(panel,(1.041,2.491,.056),'143039',.027,kind=11,rate=122)
+  for j1 in range(7):
+   p.box(panel@T(0,1.084-j1*.362,.031),(.981,.013,.012),'101b24',.004,seg=1)
+  p.box(panel@T(0,0,.035),(.049,.576,.021),'c3874b',.01,**BRASS)
+  p.disk(k@T(0,1.276,.286)@RZ(90),.038,1.116,'ca8e4d',**BRASS)
+ dust(p,s,(.0,.21,.52),(3.85,1.31,1.293),n=96,f=1.55)
+ move=sm(s,20.298,21.551)
+ approach=sm(s,21.481,21.999)
+ pos=mix(vec([-3.855,.947,5.477]),vec([1.079,-.763,10.41]),move)
+ pos=mix(pos,vec([.594,.289,11.746]),approach)
+ aim=mix(vec([-2.305,.273,.286]),vec([.367,.143,.217]),move)
+ aim=mix(aim,vec([.0,-.014,.174]),approach)
+ p.camera(pos,aim,34.648,focus=vec([-.28+q*2.55,.143,.246]),dof=.0136-.009*move,roll=1.923-2.726*move)
+
+def echo(p,t):
+ # Four small metal full stops land in pairs of sockets. The fourth starts a whole new workday.
+ s=p.film_time
+ if s<145.576:return
+ q=sm(s,145.67,147.05)
+ for j,f in enumerate([8748,8772,8794,8814]):
+  at=f/60.
+  u=sm(s,at-.217,at)
+  if not u:continue
+  start=vec([-.697,-.114,.199]) if j%2==0 else vec([2.867,-.163,.15])
+  landing=vec([(j-1.5)*1.069,-1.289,.251])
+  end=hit(s,at,12,32)
+  c=mix(start,landing,u)+vec((0.,.382*sin(u*pi),.756*sin(u*pi)+.124*abs(end)))
+  a=T(*c)@RY(235.*(1.-u)+end*12.)@S(.37+u*.63)
+  p.disk(a@RX(90),.151,.058,'c58c45',detail=48,**BRASS)
+  p.ring(a@T(0,0,.027),.121,.022,'ffcd76',nn=48,metal=.38,em=.448)
+  p.disk(a@T(0,0,.036)@RX(90),.088,.012,'efc788',em=.292)
+  for h in [-1,1]:
+   bar=T(landing[0]+.214*h,landing[1],.114)
+   p.box(bar,(.319,.273,.15),'102029',.042,kind=11,rate=144)
+   if s>=at:p.box(bar@T(0,0,.073),(.256,.219,.061),'ffb265',.028,em=.676+.64*end)
+ u=sm(s,146.418,147.213)
+ if u>.0:
+  eye,axis,fov,focus,dof,roll=p.camera_log
+  p.camera(mix(eye,vec([1.219,-2.413,3.399]),u),mix(axis,vec([1.257,-1.072,.264]),u),fov,focus=mix(vec(focus),vec((1.438,-1.19,.223)),u),dof=.012,roll=roll+4*u)
+def draw(p,s):p.film_time=s;six(p,s)
+

@@ -1,0 +1,249 @@
+"""Motion type for the clothing film. All editorial lettering drawn in strokes.py.
+Each cut has its own contrast, skew, width, roundness, terminal and optical spacing.
+The exact multi-line text of pasted prompts is typeset separately as readable copy.
+"""
+from strokes import G, WEIGHT
+import math
+from functools import lru_cache
+from PIL import Image,ImageDraw,ImageChops
+from collections import namedtuple
+import json
+import numpy as np
+from pathlib import Path
+Cut=namedtuple('Cut','stem bar skew width height roundness spacing')
+CUT={
+    'lapel': Cut(12.01,4.37,.061,.93,1.012,.042,.037),
+    'leading': Cut(7.8,5.8,.00,.90,.93,.93,.048),
+    'wind': Cut(10.45,5.9,.154,.92,.953,.58,.01),
+    'camera': Cut(11.6,7.7,.0,.904,.946,.18,.028),
+    'run': Cut(11.35,8.3,.144,.956,.915,.21,.041),
+    'speed': Cut(10.65,7.15,.094,.887,.98,.14,.061),
+    'round': Cut(10.24,8.5,0,.933,.913,1,.028),
+    'reply': Cut(14.5,10.5,-.03,.962,.935,1,.002),
+    'stamp': Cut(10.87,9.63,0,.981,.904,.67,.021),
+    'index': Cut(13.66,8.62,.067,.92,.96,.06,.025),
+    'number': Cut(18.8,13.44,.084,.976,.944,.75,.009),
+    'process': Cut(10.9,8.04,.0,.975,.924,.43,.037),
+    'headline': Cut(12.1,7.45,.021,.934,.959,.21,.029),
+    'label': Cut(8.47,7.65,.0,.925,.895,.765,.039),
+    'register': Cut(13.15,9.0,.0,.90,.974,.28,.024),
+}
+LABELS={
+ 'lapel':['收购公司'],
+ 'leading':['像要去','像是要去','上班打卡'],
+ 'wind':['风吹乱头发','伸手','抬眼','捋到耳后','撩到耳后','撩头发'],
+ 'camera':['富士 X-T5','等效 28mm 广角','28 mm','28','mm','X-T5','富士','等效','广角','局部硬闪','局部','硬闪','广角，硬闪'],
+ 'run':['迎面走来','后退跟拍'],
+ 'speed':['慢放','原速'],
+ 'round':['就这？','做广告，得先学什么','？','谁会穿它？','摄影','布光','审美','在哪拍','拍谁','怎么拍','一张照片，拆成三个问题'],
+ 'reply':['都不用','评论区自取'],
+ 'process':['人物','环境','拍法','人物与场景','分镜','动作与运镜','复制','已复制','先核对分镜','再生成视频','签到','手机','电脑','利落短发','墨镜','黄昏 · 高架桥下'],
+ 'headline':['90 年代独立时装杂志的','服装带货视频','三组提示词','摄影参考图','拆开这张照片','替换人物设定','8 张分镜','这次生成','挑出想要的','留意这件西装','先修分镜','给动作一个理由','豆包电脑版','免费领','天','体验套餐','签到、做任务','也能获得额度','完整提示词和流程']
+}
+STYLES={q:k for k,v in LABELS.items() for q in v}
+def styleof(words,key):
+ if key=='eb':return 'number'
+ if words.isdigit():return 'index' if len(words)==2 else 'register'
+ return STYLES.get(words,'label')
+def fraction(ch):
+ if ch in '0123456789':return .633
+ return {' ': .291,'X':.753,'T':.686,'-':.426,'+':.611,'m':.865,'。':.505,'，':.506,'？':.652,'、':.493,'·':.37}.get(ch,1.)
+@lru_cache(maxsize=4096)
+def measure(words,sty,track=0):
+ cut=CUT[sty];pos=0.;centres=[]
+ for ch in words:
+  f=fraction(ch)
+  kern=(cut.spacing+track)*(.4 if ch==' ' else 1)
+  advance=(f*cut.width + kern)
+  centres.append((ch,pos+f*cut.width*.5))
+  pos+=advance
+ return pos-cut.spacing-track,centres
+@lru_cache(maxsize=8192)
+def flatten(stroke):
+ m,*nodes=stroke
+ path=[(m[1],m[2])]
+ while nodes:
+  a=nodes.pop(0)
+  if a[0] in ('q','c'):
+   c=[path[-1],(a[1],a[2])]
+   if a[0]=='c':
+    b=nodes.pop(0);c.append((b[1],b[2]))
+   last=nodes.pop(0);c.append((last[1],last[2]))
+   for f in (k/17 for k in range(1,18)):
+    q=c
+    while len(q)>1:q=[(x+f*(u-x),y+f*(v-y)) for (x,y),(u,v) in zip(q,q[1:])]
+    path.append(q[0])
+  else:path.append((a[1],a[2]))
+ return path
+def profile(k,ch,n,u,flag,v):
+ # Slight reverse taper at the turn, broad shoulder then a fine exit.
+ if k=='wind':
+  tail=('~' in flag or (ch,n) in [('耳',5),('抬',3),('手',3),('到',6),('发',1),('头',4),('撩',4),('撩',14)])
+  return (.82+.27*math.sin(math.pi*u)+.103*v)*(1-.889*u**2.3 if tail else 1)
+ if k=='lapel':
+  if '~' in flag:return (.882+.23*math.sin(math.pi*u)-.826*u**2.04) if n==0 else (.355+.894*math.sin(math.pi*(u**1.62)*.965))
+  return (.95+.24*u) if v>.38 else .88+.24*u
+ if k=='leading' and '~' in flag:return 1-.47*u**2
+ if '~' in flag and k in ('run','headline','process'):return 1-.29*u**2
+ return 1.
+def modify(k,ch,n,path):
+ if k=='camera' and ch=='闪' and n==3:path=[(54,28),(41,56),(51,56),(29,79)]
+ if k=='camera' and ch=='闪' and n==4:path=[(52,56),(72,77)]
+ if k=='wind':
+  def wave(x,y):
+   f=math.sin(x*.061+1.08*y*.017)
+   return (x+1.41*math.sin(.066*y),y-2.44*(x-50)/50+.65*f)
+  path=[wave(x,y) for (x,y) in path]
+ if k=='lapel':
+  path=[(x,y-1.75*(x-50)/50) for (x,y) in path]
+ if k=='number' and ch=='0':
+  path=[(50+37*math.cos(t*math.tau/96),50+39.75*math.sin(t*math.tau/96)) for t in range(97)]
+ return path
+def inkstroke(d,flags,src,k,ch,n,center,zoom):
+ cut=CUT[k];cx,cy=center
+ path=modify(k,ch,n,flatten(tuple(map(tuple,src))))
+ f=fraction(ch);width=cut.width*f
+ height=cut.height*(.952 if ch in 'XT-+1234567890' else 1.)
+ scale=zoom/100
+ def proj(x,y):return cx+(x-50+(50-y)*cut.skew)*scale*width,cy+(y-50)*scale*height
+ pts=[proj(x,y) for x,y in path]
+ w=WEIGHT[ch]*(1.117 if '+' in flags else 1)
+ if ch in 'm':w*=.814
+ if ch=='-':w*=1.285
+ if ch in '？·':w*=1.099
+ if '!' in flags:w*=.82
+ if '-' in flags:w*=.69
+ if k=='reply' and ch=='都':w*=.87
+ if k=='lapel' and ch=='购':w*=.809 if n!=5 else 1.
+ if k=='lapel' and ch=='收':w*=.89 if n in (2,3,5) else 1.
+ if k=='lapel' and ch=='公' and n==3:w*=1.59
+ if k=='lapel' and ch=='公' and n==2:w*=.963
+ if k=='lapel' and ch=='司':w*=1.033
+ if k=='camera' and ch in '28XT5':w*=1.15
+ if k=='camera' and ch in '富等':w*=.909
+ if k=='wind' and ch=='撩':w*=.938
+ if k=='headline' and ch in '套餐镜验':w*=.963
+ if k in ('round','reply','process') and ch in '摄审美学整银':w*=.925
+ def dot(x,y,r):d.ellipse((x-r,y-r,x+r,y+r),fill=255)
+ if len(pts)==1:
+  dot(*pts[0],scale*cut.stem*w*.746);return
+ if ch=='+' and k=='label':w*=1.067
+ def poly(*p):d.polygon(p,fill=255)
+ delta=[(u-x,v-y) for (x,y),(u,v) in zip(pts,pts[1:])]
+ weight=[math.hypot(x,y) for x,y in delta]
+ total=sum(weight) or 1
+ prev=None;front=None;length=0
+ closed=weight and math.dist(pts[0],pts[-1])<.0001 and len(pts)>2
+ for j,((dx,dy),dst) in enumerate(zip(delta,weight)):
+  if dst<.00001:continue
+  x,y=pts[j];u,v=pts[j+1]
+  tx,ty=dx/dst,dy/dst;mx,my=ty,-tx
+  vertical=abs(ty)
+  half=scale*.5*(cut.bar+(cut.stem-cut.bar)*vertical**1.72)*w
+  r1=max(.32,half*profile(k,ch,n,length/total,flags,vertical));length+=dst
+  r2=max(.32,half*profile(k,ch,n,length/total,flags,vertical))
+  def pair(x,y,r):return [(x+mx*r,y+my*r),(x-mx*r,y-my*r)]
+  a,b=pair(x,y,r1);c,e=pair(u,v,r2)
+  def join(x,y,prev,cur):
+   (aa,bb,rx,ry,pr)=prev;(cc,dd,ix,iy,rad)=cur
+   for one,two in [(aa,cc),(bb,dd)]:
+    cap=((one[0]-x+two[0]-x)*.5,(one[1]-y+two[1]-y)*.5)
+    f=2./max(1.,(1.+rx*ix+ry*iy))
+    f=1+(f-1)*(1.-.55*cut.roundness)
+    poly((x,y),one,(x+cap[0]*f,y+cap[1]*f),two)
+   dot(x,y,min(pr,rad)*.77)
+   if cut.roundness>.615:dot(x,y,min(pr,rad)*cut.roundness)
+  def endcap(x,y,r,sign):
+   fx,fy=tx*sign,ty*sign
+   if cut.roundness==1:dot(x,y,r);return
+   reach=r*(.902 if k!='lapel' else .8)
+   bend=cut.roundness
+   if k in ('camera','run','speed','index'):bend=.29
+   skew=.0
+   if k in ('wind','lapel','run'):skew=.296 if abs(fy)<.6 else -.166
+   def turn(advance,side):
+    t=advance*reach+side*skew*r*min(1,max(0,advance)*4)
+    return (x+mx*side*r+fx*t,y+my*side*r+fy*t)
+   shape=[turn(-.11,1),turn(1.-bend,1)]
+   for side,steps in [(1,[.25,.5,.75,1]),(-1,[1,.75,.5,.25,.0])]:
+    for q in steps:
+     if k in ('camera','run','speed','index') and q!=1 and q!=.0:continue
+     ang=q*math.pi/2
+     shape.append(turn(1.-bend+bend*math.sin(ang),side*(1-bend+bend*math.cos(ang))))
+   shape.append(turn(-.11,-1))
+   poly(*shape)
+   if k=='lapel' and tx>.97 and sign>0 and ch in '收司':
+    poly(turn(-2.,.68),turn(.34,2.39),turn(.99,-.73),turn(-.51,-.52))
+  poly(a,b,e,c)
+  if j>0 and weight[j-1]<zoom*.089 and dst<zoom*.089:dot(x,y,r1*.65)
+  if prev:join(x,y,prev,(a,b,tx,ty,r1))
+  else:
+   front=(a,b,tx,ty,r1)
+   if not closed:endcap(x,y,r1,-1)
+  prev=(c,e,tx,ty,r2)
+  if j==len(delta)-1:
+   if closed:join(u,v,prev,front)
+   else:endcap(u,v,r2,1)
+def drawings(words,sty,track,em):
+ total,centres=measure(words,sty,track)
+ pad=.216
+ mult=3 if em<200 else 2
+ z=em*mult
+ dims=(int(math.ceil((total+pad*2)*em)),int(math.ceil((1+pad*2)*em)))
+ layers=[Image.new('L',tuple(x*mult for x in dims))]
+ for ch,left in centres:
+  if ch==' ':continue
+  if ch not in G:raise ValueError((ch,words,sty))
+  for n,(flags,probe) in enumerate(G[ch]):
+   side=(('@' in flags and sty in ['wind','lapel']) or (sty=='camera' and ch in '-')
+       or (sty=='index' and ch=='0' and left<.38 and len(words)>1)
+       or (sty=='reply' and ch=='不')
+       or (sty=='run' and ch in '迎退' and n==0))
+   if side and len(layers)==1:layers.append(Image.new('L',layers[0].size))
+   inkstroke(ImageDraw.Draw(layers[int(side)]),flags,probe,sty,ch,n,(round(z*(left+pad)),round(z*(.5+pad))),z)
+ return [im.resize(dims,Image.Resampling.LANCZOS) for im in layers],total
+def makeproof(words_size,path,w=1300):
+ sheets=[];width=w-60;cap=44;rh=92
+ base=Image.new('RGB',(w,len(words_size)*rh*2+300),'#EFF4FD')
+ x=cap;y=cap
+ for s,k,size in words_size:
+  style=styleof(s,k)
+  imgs,total=drawings(s,style,0,size*2)
+  wid=imgs[0].width//2
+  if x+wid>width:x=cap;y+=rh
+  for i,img in enumerate(imgs):
+   mask=img.resize((wid,img.height//2),Image.Resampling.LANCZOS)
+   base.paste('#101829' if i==0 else '#3074FF',(x,y+(rh-mask.height)//2),mask)
+  x+=wid+22
+ base.crop((0,0,w,y+rh+cap)).save(path)
+def typeset(p,words,x,y,size,c,key,a,align,track,base,res,opts,cut=None,accent=None):
+ from pen import color,tint
+ sty=cut or styleof(words,key)
+ em=res or (174 if size<77 else (292 if size<126 else (440 if size<207 else 715)))
+ token=('letter',words,sty,em,track)
+ if token not in p.words:
+  images,w=drawings(words,sty,track,em)
+  stack=[]
+  for i,m in enumerate(images):
+   im=Image.merge('RGBA',(m,m,m,m))
+   stack.append(p.load((*token,i),(im.tobytes(),im.width,im.height),raw=True))
+  p.words[token]=stack,w
+ stack,w=p.words[token]
+ shift=(1 if align=='l' else -1 if align=='r' else 0)*w*size*.5
+ for i,obj in enumerate(stack):
+  ink=c
+  if i:
+   light=sum(color(c)[:3])>2.
+   if accent is not None:ink=accent
+   elif sty=='index':ink=tint(c,'#95b8ff' if light else '#769eff',.52)
+   elif sty=='reply':ink='#121e45' if not light else '#C6F6FF'
+   elif sty=='lapel':ink='#4d83ff'
+   elif sty=='camera':ink='#ff6954'
+   elif sty=='wind':ink='#8ecbff' if light else '#225aff'
+   else:ink=tint(c,'#78baff',.61)
+  p.img(obj,x+shift,y-(.39*size if base else 0),obj.w*size/em,obj.h*size/em,mask=True,c=ink,a=a,**opts)
+if __name__=='__main__':
+ a=json.load(open('plan/文字盘点.json'))
+ seq=[(i['text'],i['key'],62 if i['max_size']>=100 else 50) for i in a if i['key']!='pf']
+ makeproof(seq,'review/allwords.png',1384)
+ makeproof([(''.join(line),'pm',59) for line in [sorted(set(''.join(l for l,_,_ in seq)))[i:i+18] for i in range(0,len(set(''.join(l for l,_,_ in seq))),18)]],'review/clearglyphs.png',1200)

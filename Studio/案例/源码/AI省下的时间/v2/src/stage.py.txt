@@ -1,0 +1,234 @@
+"""Pocket stage | units are miniature metres. Camera looks down -Z. All angles in degrees."""
+import os,json,ctypes as C,time,sys
+from functools import lru_cache
+from pathlib import Path
+import numpy as np
+from math import *
+ROOT=Path(__file__).resolve().parents[1]
+os.chdir(ROOT)
+os.environ['PATH']='/opt/homebrew/bin:'+os.environ.get('PATH','/usr/bin:/bin')
+E={k:tuple(v[:-1]) for k,v in json.loads((ROOT/'plan/action_clock.json').read_text()).items()}
+f32=np.float32
+vec=lambda x:np.asarray(x,dtype=f32)
+def unit(v):
+ v=vec(v);return v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-10)
+def clamp(t,a=0.,b=1.):return min(b,max(a,t))
+def mix(a,b,x):return a+(b-a)*x
+def sm(t,a=0.,b=1.):
+ u=clamp((t-a)/(b-a));return u*u*(3.-2.*u)
+def gate(t,a,b,c,d):return sm(t,a,b)*(1.-sm(t,c,d))
+def ramp(t,a,b):return clamp((t-a)/(b-a))
+def spring(t,a,b,amp=.07):
+ u=ramp(t,a,b);return (1.-(1.-u)**3)+amp*sin(u*2*pi-pi)*sin(u*pi) if 0<u<1 else float(u)
+def overshoot(t,a,b,s=1.35):
+ x=ramp(t,a,b)-1;return x*x*((s+1)*x+s)+1
+def hit(t,a,dec=6,freq=14):
+ u=t-a;return sin(u*freq)*exp(-u*dec) if u>0. else 0.
+def key(t,*p):
+ for (a,x),(b,y) in zip(p,p[1:]):
+  if t<=b:
+   if isinstance(x,(tuple,list,np.ndarray)):x,y=vec(x),vec(y)
+   return mix(x,y,sm(t,a,b))
+ return p[-1][1]
+def bez(p0,p1,p2,p3,n):
+ t=np.linspace(0.,1.,n)[:,None];s=1-t
+ return s**3*vec(p0)+3*t*s*s*vec(p1)+3*t*t*s*vec(p2)+t**3*vec(p3)
+def bez2(a,b,c,n=16):
+ t=np.linspace(0,1,n)[:,None];return (1-t)**2*vec(a)+2*t*(1-t)*vec(b)+t*t*vec(c)
+def scurve(x,e):return np.sign(x)*np.abs(x)**e
+I=np.eye(4,dtype=f32)
+def T(x=0.,y=0.,z=0.):
+ a=I.copy();a[0,3]=x;a[1,3]=y;a[2,3]=z;return a
+def S(x=1.,y=None,z=None):
+ a=I.copy();a[0,0]=x;a[1,1]=x if y==None else y;a[2,2]=x if z==None else z;return a
+def RX(a):
+ a=radians(a);c,s=cos(a),sin(a);return vec([[1,0,0,0],[0,c,-s,0],[0,s,c,0],[0,0,0,1]])
+def RY(a):
+ a=radians(a);c,s=cos(a),sin(a);return vec([[c,0,s,0],[0,1,0,0],[-s,0,c,0],[0,0,0,1]])
+def RZ(a):
+ a=radians(a);c,s=cos(a),sin(a);return vec([[c,-s,0,0],[s,c,0,0],[0,0,1,0],[0,0,0,1]])
+def pose(p,rot=(0,0,0)):return T(*p)@RY(rot[1])@RX(rot[0])@RZ(rot[2])
+def point(m,p):return (m@vec([*p,1]))[:3]
+def aim(a,b):
+ a,b=vec(a),vec(b);y=unit(b-a);z=unit(np.cross((0,0,1) if abs(y[2])<.98 else (1,0,0),y));x=np.cross(y,z)
+ m=I.copy();m[:3,:3]=np.stack([x,y,z],1);m[:3,3]=(a+b)*.5;return m
+def track(eye,target,roll=0.):
+ z=unit(vec(eye)-vec(target));x=unit(np.cross([0.,1.,0.],z));y=np.cross(z,x)
+ m=I.copy();m[:3,:3]=np.stack([x,y,z]);m[:3,3]=-(m[:3,:3]@vec(eye))
+ return RZ(roll)@m if roll else m
+def persp(fov,w,h,near=.045,far=100.):
+ f=1/tan(radians(fov)*.5)
+ return vec([[f*h/w,0,0,0],[0,f,0,0],[0,0,far/(near-far),near*far/(near-far)],[0,0,-1,0]])
+def orth(pos,center,size):
+ m=track(pos,center);p=S(2/size,2/size,-1./60)
+ return p@m
+def dist(a,b):return float(np.linalg.norm(vec(a)-vec(b)))
+def data(a):return C.c_void_p(a.ctypes.data)
+@lru_cache(None)
+def color(hexstr):
+ if isinstance(hexstr,str):
+  a=hexstr.replace('#','')
+  return tuple((int(a[i:i+2],16)/255)**2.2 for i in (0,2,4))
+ return hexstr
+def mixc(a,b,k):return tuple(mix(vec(color(a)),vec(color(b)),k))
+@lru_cache(None)
+def topo(h,w):
+ c=np.arange(h*w,dtype=np.uint32).reshape((h,w))[:-1,:-1].reshape(-1,1)
+ return np.ascontiguousarray(c+np.array([0,1,w,w,1,w+1],np.uint32))
+def patch(p,n=None,uv=None):
+ p=vec(p);h,w=p.shape[:2]
+ if n is None:
+  y,x=np.gradient(p,axis=(0,1))
+  n=unit(np.cross(x,y))
+ if uv is None:uv=np.stack(np.meshgrid(np.linspace(0,1,w),np.linspace(0,1,h)),-1)
+ return np.ascontiguousarray(np.concatenate((p,n,uv),2),f32).reshape((-1,8)),topo(h,w)
+def multi(parts):
+ vv=[];ii=[];nv=0
+ for a,b in parts:
+  vv.append(a);ii.append(b+nv);nv+=len(a)
+ return np.concatenate(vv),np.concatenate(ii)
+def sphere(e=1.,e2=1.,l=32,k=20,taper=0.):
+ lon,lat=np.meshgrid(np.linspace(-pi,pi,l+1),np.linspace(-pi*.5,pi*.5,k+1))
+ cx=np.sin(lon);sz=np.cos(lon);cy=np.cos(lat);sy=np.sin(lat)
+ def f(d,t):
+  return np.stack([scurve(cx,t)*scurve(cy,d),scurve(sy,d),scurve(sz,t)*scurve(cy,d)],2)
+ p=f(e,e2);n=f(2-e,2-e2)
+ if taper:
+  p[:,:,[0,2]]*=1.+p[:,:,1:2]*taper;n[:,:,1]-=taper*(1-n[:,:,1]**2)
+ return patch(p,unit(n))
+def rounded(size,r,seg=4):
+ h=vec(size)*.5;r=max(.000001,min(r,float(min(h))*.9999))
+ parts=[]
+ for side in range(3):
+  a,b=(side+1)%3,(side+2)%3
+  def coords(j):
+   return np.r_[np.linspace(-h[j],-h[j]+r,seg+1),np.linspace(h[j]-r,h[j],seg+1)]
+  for s in [-1,1]:
+   u,v=np.meshgrid(coords(a),coords(b));p=np.zeros((*u.shape,3),f32)
+   p[:,:,a]=u;p[:,:,b]=v;p[:,:,side]=s*h[side];c=np.clip(p,-h+r,h-r)
+   n=unit(p-c);pp=c+r*n
+   uv=np.stack([.5+pp[:,:,a]/(2*h[a]),.5-pp[:,:,b]/(2*h[b])],-1)
+   parts.append(patch(pp,n,uv))
+ return multi(parts)
+def revolve(profile,seg=48):
+ # profile from (radius, y) bottom to top
+ profile=vec(profile)
+ u=np.linspace(-pi,pi,seg+1)[None,:]
+ x,z=np.sin(u),np.cos(u);r,y=profile[:,0:1],profile[:,1:2]
+ dr,dy=np.gradient(r,axis=0),np.gradient(y,axis=0)
+ p=np.stack([x*r,y+x*0,z*r],-1);n=unit(np.stack([x*dy,-dr+x*0,z*dy],-1))
+ return patch(p,n)
+def cylinder(bev=.08,seg=40,top=1.):
+ prof=[(.0001,-1),(.90-bev,-1)]
+ for a in np.linspace(-pi/2,0,6):prof.append((1.-bev+bev*cos(a),-1+bev+bev*sin(a)))
+ for a in np.linspace(0,pi/2,6):prof.append((top-bev+bev*cos(a),1.-bev+bev*sin(a)))
+ prof.extend([((.90-bev)*top,1),(.0001,1)])
+ return revolve(prof,seg)
+def cable(points,r,nn=12,ref=None,scale=1.):
+ points=vec(points);d=unit(np.gradient(points,axis=0))
+ if ref is None:
+  ref=I[np.argmin(np.max(np.abs(d),axis=0)),:3]
+ a=unit(np.cross(d,vec(ref)));b=np.cross(a,d)
+ u=np.linspace(0,2*pi,nn+1)[None,:,None]
+ norm=np.cos(u)*a[:,None,:]+np.sin(u)*b[:,None,:]*scale
+ rr=vec(r).reshape(-1,1,1)
+ p=points[:,None,:]+rr*norm
+ if rr.size>1:
+  slope=np.gradient(rr[:,0,0])/np.maximum(np.linalg.norm(np.gradient(points,axis=0),axis=1),.00001)
+  norm-=d[:,None,:]*slope[:,None,None]
+ return patch(p,unit(norm))
+def toroid(r,th,nn=48,kk=12):
+ p=np.linspace(-pi,pi,nn+1);return cable(np.array([np.sin(p)*r,np.cos(p)*r,p*0]).T,th,kk,(0,0,1))
+def board():
+ return patch([[[-.5,.5,0],[.5,.5,0]],[[-.5,-.5,0],[.5,-.5,0]]],np.tile(vec([0.,0.,1.]),(2,2,1)))
+ZERO=(0.,0.,0.,0.)
+UNIT=(0,0,1,1)
+class Stage:
+ def __init__(self,width,msaa=2,shadow=2048):
+  self.w=width;self.h=width*3//4;self.msaa=msaa;self.shadow=shadow
+  self.dll=lib=C.CDLL(str(ROOT/'src/engine.dylib'))
+  ok=lib.boot(self.w,self.h,shadow,msaa,(ROOT/'src/light.metal').read_bytes()+b'\n'+(ROOT/'src/contact.metal').read_bytes())
+  if ok!=1:raise RuntimeError('Metal device not running')
+  self.pixels=np.empty((self.h,self.w,4),np.uint8)
+  self.mi={};self.ti={};self.texture('blank',np.full((4,4,4),255,np.uint8))
+  self.g=np.zeros((36,4),f32);self.begin(0.)
+ def begin(self,t):
+  self.t=t;self.calls={};self.verts=0;self.person=False
+  self.g[32:]=[[0.,0.,0.,1.],[0.,0.,0.,.8],[0.,9.,0.,0.],[1,1,1,0.]]
+  self.camera_log=None
+  self.camera((0,3.1,12),(0,2.2,0),29)
+  self.lighting()
+ def camera(self,eye,target,fov=30,focus=None,dof=.035,roll=0.,jitter=(0.,0.)):
+  self.camera_log=(vec(eye),vec(target),fov,focus,dof,roll)
+  w,h=self.w,self.h
+  m=track(eye,target,roll);p=persp(fov,w,h);p[0,2]=2*jitter[0]/w;p[1,2]=2*jitter[1]/h
+  self.cam=m;self.P=p;self.vp=p@m;self.eye=vec(eye);self.target=vec(target)
+  self.g[0:4]=self.vp.T;self.g[4:8]=m.T;self.g[16]=[*eye,self.t]
+  if focus is None:focus=dist(eye,target)
+  if isinstance(focus,(list,tuple,np.ndarray)):focus=-point(m,focus)[2]
+  self.g[17]=[w,h,2./(h*p[1,1]),focus]
+  self.g[27,0]=dof
+ def lighting(self,center=(0,2.,0),width=13,key=(-.69,.88,1.),rim=(.78,.55,-.75),keyC=(1.33,.97,.70),rimC=(1.36,1.49,1.51),upper=(.49,.55,.66),lower=(.26,.139,.092),wash=(.039,.032,.03),lamp=(0,10,0,0),lamp2=(0,10,0,0),lampC=(1.,.53,.22),gain=.90,ev=(1,1,1),soft=(.20,.115),ao=1.,vignette=1.25,floor=.62,haze=(.5,.51,.48,.008),bloom=.12,grain=.018,sat=1.09,edge=1.):
+  self.g[8:12]=orth(vec(center)+unit(key)*30,center,width).T
+  self.g[12:16]=orth(vec(center)+unit(rim)*30,center,width).T
+  self.g[18]=[*unit(key),soft[0]/width];self.g[19]=[*unit(rim),soft[1]/width]
+  self.g[20:27]=[[*keyC,0],[*rimC,0],[*upper,edge],[*lower,ao],list(lamp),list(lamp2),[*ev,gain]]
+  self.g[27,1:]=bloom,grain,vignette
+  self.g[28:32]=[[*wash,0],[*lampC,0],list(haze),[width/self.shadow*.77,floor,sat,0]]
+ def mesh(self,name,func,*args,update=False,**kw):
+  idn=self.mi.get(name)
+  if idn==None or update:
+   if idn==None:idn=self.mi[name]=len(self.mi)
+   v,i=func(*args,**kw);v=np.ascontiguousarray(v,f32);i=np.ascontiguousarray(i,np.uint32)
+   assert v.shape[1]==8 and np.isfinite(v).all(),(name,v.shape)
+   self.dll.verts(idn,len(v),data(v),i.size,data(i))
+  return idn
+ def texture(self,key,img=None,update=False,mip=True):
+  k=self.ti.get(key)
+  if k==None or update:
+   if k==None:k=self.ti[key]=len(self.ti)
+   if callable(img):img=img()
+   if hasattr(img,'convert'):img=img.convert('RGBA')
+   img=np.ascontiguousarray(img,np.uint8)
+   h,w,c=img.shape;assert c==4
+   self.dll.pixels(k,w,h,data(img),int(mip))
+  return k
+ def item(self,m,mat,c,rough=.62,metal=0.,em=0.,kind=0,rate=1.,x=ZERO,tex=0,tile=UNIT,flags=0):
+  self.calls.setdefault((m,tex,flags),[]).append((mat,color(c),rough,metal,em,kind+(64 if self.person else 0),rate,tile,x))
+ def ell(self,mat,r,c,e=1.,e2=None,detail=32,taper=0.,**style):
+  e2=e if e2==None else e2
+  m=self.mesh(('ball',e,e2,detail,taper),sphere,e,e2,detail,int(detail*.63),taper)
+  self.item(m,mat@S(*r),c,**style)
+ def box(self,mat,size,c,b=.035,seg=4,**style):
+  k=('box',tuple(round(float(v),5) for v in size),b,seg)
+  m=self.mesh(k,rounded,size,b,seg)
+  self.item(m,mat,c,**style)
+ def disk(self,mat,r,h,c,b=.08,detail=40,top=1.,**style):
+  m=self.mesh(('cy',b,detail,top),cylinder,b,detail,top)
+  self.item(m,mat@S(r,h/2,r),c,**style)
+ def rod(self,a,b,r,c,par=I,**kw):self.disk(par@aim(a,b),r,dist(a,b),c,**kw)
+ def cord(self,mat,name,pts,r,c,nn=12,ref=None,scale=1.,dynamic=False,**kw):
+  m=self.mesh(('cord',name),cable,pts,r,nn,ref,scale,update=dynamic)
+  self.item(m,mat,c,**kw)
+ def ring(self,mat,r,th,c,nn=48,kk=12,**kw):
+  self.item(self.mesh(('ring',r,th,nn,kk),toroid,r,th,nn,kk),mat,c,**kw)
+ def panel(self,mat,w,h,tex,c='ffffff',kind=6,flags=3,**kw):
+  self.item(self.mesh('plane',board),mat@S(w,h,1.),c,tex=tex,kind=kind,flags=flags,**kw)
+ def project(self,point3):
+  p=self.vp@vec([*point3,1]);return vec([self.w*.5*(1.+p[0]/p[3]),self.h*.5*(1.-p[1]/p[3])])
+ def flush(self):
+  n=sum(map(len,self.calls.values()));buf=np.empty((n,32),f32)
+  chunks=[];k=0
+  for (mi,ti,fl),calls in self.calls.items():
+   chunks.append((mi,ti,k,len(calls),fl))
+   for m,c,rough,metal,em,kind,rate,tile,x in calls:
+    buf[k,:16].reshape(4,4)[:]=m.T;buf[k,16:19]=c;buf[k,19:24]=(rough,metal,em,kind,rate)
+    buf[k,24:28]=tile;buf[k,28:]=x;k+=1
+  if not np.isfinite(buf).all() or not np.isfinite(self.g).all():raise ValueError('non finite transforms')
+  batches=np.ascontiguousarray(chunks,np.int32)
+  if hasattr(self,'film_time'):
+   from cinematography import photometry
+   photometry(self,self.film_time)
+  self.dll.drawScene(data(self.g),len(chunks),data(batches),n,data(buf),data(self.pixels))
+  return self.pixels
+

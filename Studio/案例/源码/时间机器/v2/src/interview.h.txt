@@ -1,0 +1,259 @@
+// Printed portrait plates and two distinct pools of light. The question and the
+// answer are the narrator's paraphrase, not a recording or a lip-sync.
+float meter[19039]={};
+int bowlglass,insideGlass,tumbler,fruitID,tumblerLip;
+float voice(float at){return meter[std::min(19038,std::max(0,int(at*60)+216))];}
+void interviewMeshes(){
+ std::ifstream data("art/vo.bin",std::ios::binary);data.read((char*)meter,sizeof(meter));
+ bowlglass=lathe({V2{.009,0},V2{.013,.016},V2{.021,.027},V2{.047,.041},V2{.085,.078},V2{.090,.086},V2{.090,.09},V2{.088,.091},V2{.086,.086},V2{.083,.078},V2{.045,.043},V2{.019,.029},V2{.012,.018},V2{.007,0}},88);
+ insideGlass=lathe({V2{.002,.0},V2{.013,.017},V2{.022,.03},V2{.047,.044},V2{.082,.0775},V2{0,.0775}},90);
+}
+void volumeLED(M m,float u,float meters,int glow){
+ for(int i=0;i<17;i++){
+  float q=clamp((meters+.14f)*17.f-i);
+  float l=.009+.018f*q;
+  block(m,v((i-8)*.013,0,0),v(.009,l,.002),lamp(i>=14?0xff7044:glow,.031+u*q*2.4),.00068);
+ }
+}
+void microphone(M m,int side,float active,float s,int color){
+ Mat shell=side==1?Mat(0x27454f,.29,.54,METAL):Mat(0x763823,.33,.51,METAL);
+ Mat plate=side==1?chrome:brass;
+ Mat grill=Mat(side>0?0x526877:0x756355,.47,.37,MESH);
+ cyl(m,Y*.011,.115,.021,black,cylID);
+ cyl(m,Y*.026,.108,.011,plate,cylID);cyl(m,Y*.037,.094,.013,shell,cylID);
+ ring(m,Y*.041,.082,.003,lamp(color,active*.53+.03));
+ cyl(m,Y*.136,.018,.206,plate);
+ for(int j=0;j<6;j++)ring(m,Y*(.058+j*.008),.019,.004,black);
+ for(int j=0;j<3;j++)cyl(m,Y*(.18+j*.009),.021,.006,shell);
+ pipe4(m,v(-side*.043,.25,-.038),v(-side*.16,.023,-.065),v(.084,.01,-.22),v(.45*side,.008,-.36),.006,carbon,26);
+ M unit=m*T(0,.37,0);
+ for(int j:{-1,1}){
+  rod(unit,v(.107*j,.004,0),v(.107*j,-.125,0),.011,plate);
+  pipe3(unit,v(.107*j,-.125,0),v(.107*j,-.178,0),v(.051*j,-.178,0),.011,plate,7);
+  M axle=unit*T(.095*j,.0,0)*Rz(PI*.5);
+  cyl(axle,O,.023,.064,plate);ring(axle,Y*(-.022*j),.019,.003,shell);
+  cyl(axle,Y*(-.033*j),.016,.006,black);
+  screw(axle*(j>0?Rx(PI):Id),Y*.037,.5,2);
+ }
+ block(unit,v(0,-.178,0),v(.103,.022,.023),plate,.008);
+ M h=unit*Rx(-.075f-.064f*active)*Rz(-.018*side);
+ block(h,O,v(.174,.303,.15),shell,.056);
+ block(h,v(0,.002,.009),v(.165,.291,.148),plate,.052);
+ block(h,v(0,.018,.014),v(.159,.249,.148),grill,.051);
+ for(int j=0;j<9;j++){
+  M slice=h*T(0,.092-.0207*j,.0);
+  float w=.165-.00056*sq(j-4);
+  block(slice,v(0,0,.078),v(w,.008,.027),plate,.0038);
+  for(int a:{-1,1})block(slice,v(.079*a,0,.032),v(.015,.009,.091),plate,.004);
+ }
+ block(h,v(0,.012,.090),v(.023,.198,.008),shell,.004);
+ block(h,v(0,.012,.095),v(.012,.165,.0028),plate,.0012);
+ cyl(h*T(0,.005,.096)*Rx(PI*.5),O,.027,.005,shell,cylID);
+ ring(h*T(0,.005,.099)*Rx(PI*.5),O,.024,.0021,plate);
+ ell(h,v(0,.005,.101),v(.008,.008,.003),lamp(color,.10+active*3.0));
+ for(int j=0;j<6;j++)block(h,v((j-2.5)*.017,.15,0),v(.008,.004,.067),carbon,.002);
+ block(h,v(0,-.108,.083),v(.086,.028,.006),shell,.003);
+ label(h,L::AIR,v(0,-.108,.0867),.061,lamp(color,.12+.95*active));
+ for(float j:{-1.f,1.f})screw(h*T(j*.031,-.131,.061)*Rx(PI/2),O,j*.74,.72);
+ // The physical tags stay on the wide setups. Tight views leave the lower edge to dialogue.
+ bool wide=(s>=13.766f&&s<20.f)||(s>=33.737f&&s<36.55f);
+ if(!wide){
+  M ringbox=m*T(0,.022,.077);
+  block(ringbox,O,v(.345,.038,.122),shell,.015);
+  for(int j=0;j<24;j++){
+   float g=active*voice(s-.027*j);
+   block(ringbox,v((j-11.5)*.013,.021,.009),v(.008,.004,.056),lamp(color,.044+g*.47),.001);
+  }
+  return;
+ }
+ M tag=m*T(0,.083,.171)*Rx(-.28);
+ block(tag,v(0,-.071,-.006),v(.48,.027,.086),walnut,.008);
+ block(tag,O,v(.457,.144,.023),plate,.011);
+ block(tag,v(0,0,.008),v(.446,.135,.014),shell*.35,.006);
+ for(float j:{-1.f,1.f}){
+  block(tag,v(.198*j,0,.017),v(.004,.111,.003),lamp(color,1.38*active+.09));
+  screw(tag*T(j*.211,.042,.016)*Rx(PI*.5),O,2.46,.98);
+  screw(tag*T(j*.211,-.042,.016)*Rx(PI*.5),O,1.25,.98);
+ }
+ label(tag,side>0?L::GUESTE:L::HOSTE,v(0,.023,.0165),side>0?.331:.273,lamp(0xffedcc,.37+.578*active));
+ label(tag,side>0?L::GUEST:L::HOST,v(0,-.033,.0167),.116,lamp(color,.46+.61*active));
+ float meters=voice(s);
+ M level=m*T(0,.017,.343)*Rx(-1.13);
+ block(level,O,v(.269,.043,.015),carbon,.007);
+ volumeLED(level*T(0,0,.008),active,.025+meters*active*.91,color);
+}
+void curtains(M m,float depth,float width=7){
+ block(m,v(0,1.6,-depth),v(width,6,.08),Mat(0x111925,.93,0,BLIND));
+ for(int j=-14;j<=14;j++){
+  float x=j*.206;
+  block(m,v(x,1.5,-depth+.051),v(.137,5.8,.118),Mat(j%4==0?0x1c2936:0x152132,.79,0,FABRIC),.041);
+  if(j%4==0)block(m,v(x+.073,1.4,-depth+.137),v(.005,5,.005),oldBrass);
+ }
+}
+void interview(int k,float s){
+ bool ask=(k==5);
+ float q=drift(9.24,15.77,s),active=ask?e(9.6,10.74,s):1-e(28.96,29.57,s);
+ float answer=ask?.14:.12+.88*e(28.98,29.55,s);
+ float angle=ask?.16*q:-.115f;
+ if(ask){
+  float reveal=out(8.84,10.54,s),lean=e5(12.73,15.92,s);
+  V start=v(-.44,.413,.495),land=v(.016,.59,2.365);
+  V cam=mix(start,land,reveal)+v(-.54,-.078,-1.043)*lean;
+  camera(cam,mix(v(-.455,.335,.02),v(0,.254,.07),reveal)+v(-.476,-.018,0)*lean,31,.014+.026*(1-reveal));
+ }else{
+  float r=out(28.91,30.13,s),a=drift(29.01,35.47,s);
+  camera(v(.012+.68*a,.567+.07*a,2.38-.97*a),v(.028+.405*r,.254-.018*a,.095),31.8,.014+.027*a);
+ }
+ key(v(-1.37,2.61,1.43),v(-.36,.225,-.07),0xffcd93,1.57+1.15*active,30,1.89,2.6);
+ C.ambient=rgb(0x89abc7)*.201; C.lower=.56;C.exposure=1.012;C.glow=.112;C.density=.042;
+ C.rim=rgb(0x80bddf)*1.35;C.rimDir=v(.8,.68,-1);
+ C.dust=.32;C.beam=.044;
+ C.bulb(0,v(-.53,.72,.31),0xff9c4d,.54+2.51*active,.47);
+ C.bulb(1,v(.52,.75,.26),0x8edaff,.88+3.6*answer,.67);
+ curtains(Id,.94);
+ block(Id,v(0,-.1,.0),v(3.4,.2,1.47),wood(0x623724),.04);
+ block(Id,v(0,-.079,.0),v(3.44,.015,1.49),brass,.007);
+ for(int side:{-1,1}){
+  int cc=side==-1?0xffbd64:0x92e9ff;
+  M sideM=T(side*.441,0,-.024);
+  float lit=side<0?active:answer;
+  microphone(sideM*Ry(-side*.119),side,lit,s,cc);
+  for(int j=0;j<5;j++){
+   M led=sideM*T(side*(j*.124+.375),.2,-.61);
+   block(led,O,v(.023,1.71,.02),black,.007);
+   block(led,Z*.012,v(.009,1.61,.004),lamp(cc,.09+lit*.67),.002);
+  }
+  // Acoustic panels and the reflected VU trace
+  for(int j=0;j<28;j++){
+   float v0=.016+.151f*voice(s-.023*j)*lit*(.35+.64*sin(j*1.91+s*2.63)*sin(j*1.91+s*2.63));
+   block(Id,v(side*(.015+.018*j),.16,-.721),v(.007,v0,.006),lamp(cc,.12+.84*lit),.002);
+  }
+ }
+ if(s>=9.15f&&s<36.55f)return;
+ M show=T(0,.681,-.738);
+ block(show,O,v(1.14,.126,.039),Mat(0x152330,.36,.49),.013);
+ label(show,L::MICS,Z*.021,.87,lamp(0xffe2ae,.31));
+ for(float a:{-1.f,1.f})for(int j=0;j<3;j++)block(show,v(a*(.47+j*.017),0,.021),v(.008,(2-j%2)*.018,.006),brass.hot(.3));
+}
+void chair(M m,Mat c,bool swivel=false){
+ if(swivel){
+  for(int j=0;j<5;j++){
+   M a=m*Ry(j*tau/5+.15);
+   rod(a,v(0,.105,0),v(0,.077,.257),.017,steel);
+   ball(a,v(0,.042,.258),.042,black);
+  }
+  cyl(m,Y*.235,.034,.31,chrome);cyl(m,Y*.319,.058,.165,black);
+ }else{
+  for(int j:{-1,1})for(int k:{-1,1})rod(m,v(.196*j,.008,.191*k),v(.16*j,.453,.165*k),.019,walnut);
+  for(int j:{-1,1})rod(m,v(.178*j,.208,.17),v(.178*j,.208,-.17),.012,oldBrass);
+ }
+ block(m,v(0,.437,0),v(.462,.072,.443),swivel?c:oak,.031);
+ for(int j:{-1,1})rod(m,v(.162*j,.415,-.185),v(.167*j,.867,-.265),.018,swivel?steel:walnut);
+ M back=m*T(0,swivel?.796:.814,-.251)*Rx(-.156);
+ block(back,O,v(.477,swivel?.513:.231,.077),c,.032);
+ if(swivel){
+  for(int j=0;j<4;j++)block(back,v(0,.145-j*.096,.016),v(.455,.093,.055),c*.89,.022);
+ }
+}
+void bindBook(M m,Mat c,float w=.194f,float depth=.249f,float h=.034f,int title=-1){
+ block(m,v(0,h*.5,0),v(w-.007,h-.0026,depth-.004),paper,.0013);
+ block(m,v(0,.001,0),v(w,.0024,depth),c,.001);
+ block(m,v(0,h,0),v(w,.0023,depth),c,.001);
+ block(m,v(-.5*w+.002,h*.5,0),v(.005,h+.0019,depth),c,.0024);
+ if(title>=0)flat(m,title,v(.011,h+.0014,-.026),w*.63,floss.hot(.105));
+}
+Mat spine(int j){
+ int a[]={0x243644,0x90402b,0xf4dfb8,0x107068,0x4e7c83,0xba832f,0x8a5b43,0x203237};
+ return Mat(a[(j+128)%8],.78,0,PAPER);
+}
+void sheet(M m,int mask=0,Mat c=paper){
+ block(m,O,v(.212,.002,.288),c);
+ flat(m,L::LINES0+mask%4,Y*.00111,.18,Mat(0x323438,.79));
+}
+void meeting(float s){
+ float q=drift(15.21,23.97,s),down=e5(15.48,18.57,s),a=e(21.44,23.98,s);
+ camera(mix(v(0,1.8,2.22),v(.18,3.47,2.49),down)+v(.74,-1.93,-.96)*a,v(-.08+.21*q,.59+.32*a,.12-.14*q),42-9*a,.014,0,.023-.072*down);
+ stage(v(0,.68,0),1.23,.83);C.ambient*=1.43;C.vignette=.58;C.dust=.21;C.beam=.06;C.lower=.52;
+ C.rim=rgb(0x62b6db)*.73;C.bulb(0,v(-1.43,1.75,.0),0x9dcef1,1.65,1);
+ block(Id,v(0,-.05,0),v(13,.096,16),Mat(0x282029,.61,0,FLOOR));
+ block(Id,v(0,.715,0),v(2.46,.095,1.096),wood(0x68422a),.036);
+ block(Id,v(0,.709,0),v(2.47,.015,1.102),brass,.007);
+ for(int j:{-1,1})block(Id,v(.87*j,.36,0),v(.14,.72,.786),night,.024);
+ Mat chairCover(0x244045,.57,.17,LEATHER);
+ for(int j=0;j<8;j++){
+  int d=j%2?1:-1;
+  float x=((j/2)-1)*.669;
+  V to=j<6?v(x,0,d*.734):v(d*1.401,0,0);
+  V loc=j<6?v(x,.768,d*.341):v(d*.990,.768,.012);
+  float slide=1-bounce(15.66+j*.31,16.27+j*.31,s);
+  
+  float yaw=(j<6?(d>0?PI:0):-d*PI*.5);
+  M h=T(to+norm(to)*(.925*slide+.046*sinf(float(j))))*Ry(yaw+.61*slide*d+.041*d);
+  chair(h,chairCover,true);
+  M l=T(loc)*Ry(yaw+PI);
+  block(l,O,v(.42,.007,.33),night,.003);
+  cyl(l,v(.162,.06,-.111),.034,.11,chrome);
+  cyl(l,v(.162,.117,-.111),.033,.003,carbon);
+  float ts=18.0+.224*j;
+  if(s>ts-.29){
+   float fall=1-step(ts-.29,ts,s);
+   sheet(l*T(-.022,.005+fall*.41,0)*Rx(fall*.86)*Ry(.075*sin(j+s*.07)),3);
+  }
+ }
+ for(int i=0;i<14;i++){
+  float when=19.59+i*.228;
+  if(s<when-.32)continue;
+  float y=.766+i*.027+.517*(1-in(when-.32,when,s));
+  M b=T(.047*sinf(i),y,.021*cosf(i))*Ry((rnd(i*89+7)-.5)*.42)*Rz((i%2?1:-1)*.37*(1-e(when-.32,when,s)));
+  bindBook(b,spine(i%2?0:1),.39,.225,.026,L::WORK);
+ }
+}
+void lemon(M m){
+ cyl(m,O,.052,.012,Mat(0x89a527,.63));cyl(m,Y*.0062,.047,.002,Mat(0xe9dd86,.73));
+ cyl(m,Y*.0075,.043,.001,Mat(0xe4b93a,.38));
+ for(int j=0;j<9;j++)rod(m*Ry(j*tau/9),v(0,.008,.006),v(0,.008,.044),.0012,floss);
+ cyl(m,Y*.008,.005,.002,floss);
+}
+void cocktail(float s){
+ float u=drift(23.35,29.47,s);
+ camera(v(.29-.48*u,.27+.093*u,.768-.092*u),v(.0,.181,.02),32.5,.028,0,.035-.065*u);
+ key(v(-.55,.96,.29),v(0,.166,0),0xffdeb4,2.14,32,.61,2.3);
+ C.lower=.50;C.dust=.26;C.beam=.046;C.ambient=rgb(0x6ea8c8)*.37;C.rim=rgb(0xffa23c)*1.83;C.rimDir=v(.75,.57,-1);
+ C.bulb(0,v(-.12,.29,-.12),0xff7936,2.14,.28);C.bulb(1,v(.16,.075,.06),0x6fd6ff,.72,.18);
+ C.haze=rgb(0x643328);C.density=.16;
+ block(Id,v(0,-.022,0),v(4,.044,1.29),wood(0x653117),.012);
+ for(int j=0;j<19;j++){
+  float p=rnd(108+j),z=-.8-.86*rnd(812+j);
+  ball(Id,v((p-.5)*2.09,.15+.242*rnd(49+j),z),.013+.021*rnd(78+j),lamp(j%3?0xff982e:0x54dad4,1.12+3.5*rnd(j+17)));
+  if(j%3==0)rod(Id,v((p-.5)*2.09,.15,z),v((p-.5)*2.09,1.02,z),.006,oldBrass);
+ }
+ M m=T((1-bounce(23.66,25.28,s))*.57,0,0)*Ry(.079-.15*u);
+ cyl(m,Y*.004,.09,.009,Mat(0x16363e,.57,.2,LEATHER),cylID);
+ ring(m,Y*.009,.083,.0014,bright);
+ cyl(m,Y*.013,.066,.007,Mat(0xbbc1bc,.17,.77),cylID);
+ cyl(m,Y*.075,.008,.128,chrome);
+ ring(m,Y*.045,.009,.0024,brass);
+ M bowl=m*T(0,.124,0);
+ emit(bowlglass,bowl,Mat(0xe67a22,.18,.26,GLAZE,.085));
+ emit(insideGlass,bowl,Mat(0xffaf35,.23,.04,GLAZE,.25));
+ ring(bowl,Y*.089,.089,.0024,chrome,haloID);
+ ring(bowl,Y*.076,.083,.0011,lamp(0xffc055,.54),haloID);
+ for(int i=0;i<10;i++)ell(bowl,v(.026*sin(i*3.1),.042+frac(s*.46f+.28*i)*.037,.051*cos(i)),v(.002,.003,.002),floss);
+ for(int j=0;j<3;j++){
+  float arrival=26.05+.33*j;float a=max(arrival-s,0.f);
+  float xx=-.027+.024*j;
+  float h=.205+2.6*a*a+.023*abs(sinf(19*max(0.f,s-arrival)))*expf(-6.*max(0.f,s-arrival));
+  M ice=m*T(xx,h,.027*sin(3.96*j))*Ry(.45+j*2.3+.5*s)*Rx(.5+j*.39+a);
+  block(ice,O,v(.037,.034,.035),Mat(0xcde6e2,.22,.36,GLAZE,.094),.005);
+  block(ice,v(.001,.017,.0),v(.024,.001,.018),lamp(0xfff4db,.31),.0004);
+ }
+ if(s>24.76)lemon(m*T(.071,.218+.37*(1-bounce(24.88,25.65,s)),-.016)*Rz(-.3)*Rx(1.05));
+ rod(m,v(-.035,.178,-.028),v(-.111,.337,-.037),.0034,brass);
+ M umbrella=m*T(-.094,.307,-.033)*Rz(.38)*S(.07*max(.001f,bounce(25.39,26.03,s)));
+ cyl(umbrella,O,1,.423,Mat(0xca3932,.61,0,PAPER),coneID);
+ for(int i=0;i<9;i++)rod(umbrella*Ry(i*tau/9),Y*.215,v(0,-.208,1),.013,floss);
+ ball(umbrella,Y*.227,.068,brass);
+ for(int i=0;i<17;i++){
+  M b=m*Ry(rnd(i+44)*tau);ball(b,v(0,.001,.10+.046*rnd(i+92)),.001+.0025*rnd(i+11),chrome,tinyID);
+ }
+}

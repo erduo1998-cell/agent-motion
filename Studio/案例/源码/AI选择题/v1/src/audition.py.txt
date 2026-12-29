@@ -1,0 +1,269 @@
+"""试镜架。先空出一格，胶卷经过取景器时停下五次，底样排开。"""
+from design import *
+from first import lens,cube
+from options import slide,projection
+from reference import second
+from math import copysign
+def filecase(p,t,amount=1):
+ # 真三维折叠文件夹，附件是独立的中层
+ w=739;h=444
+ a=sm(t,191.,192.06);v=ease(t,193.66,194.78);off=ease(t,197.3,198.78)
+ flutter=sin(tau*v)*22
+ lid=29+34*sm(t,192.73,194.26)+9*sin(7*t)*swell(t,194.04,194.72,195.12,195.86)-56*off
+ with p.group(800+116*flutter/22,618+48*off-77*amount,ry=10+flutter*.49-23*a+12*v,rz=-6+6*a+5*v-24*off+flutter*.65,s=.68+.32*amount-.37*off,a=amount*(1-off)):
+  with p.group(y=334+24*off,rx=69):
+   p.box(0,32,715,164,'#211C0E',83,.25,soft=55)
+  p.box(0,0,w,h,'#174331',31,rim=4,to='#234A41',ang=19)
+  p.box(-207,-210,318,127,'#174331',21,rim=3)
+  cap(p,'参考图',-214,-230,38,MILK,1,'pb',.13)
+  p.box(0,4,w-30,h-24,'#0C201D',23)
+  if a>0 and v<1:
+   q=sm(t,191.01,192.27)
+   with p.group(-97+127*q+736*v,94-273*q-542*v+67*sin(t*3.3)*v,rz=9.8-13*q+29*v,z=72,rx=-7,ry=21*sin(pi*q),a=q*(1-sm(v,.58,1))):
+    shadow(p,0,0,538,354,15)
+    p.box(0,0,538,354,'#F8F0DD',16)
+    cover(p,SNOWPIC,0,-5,516,328,7)
+  with p.group(y=214,z=20,rx=-lid,anchor=(0,214)):
+   p.box(0,21,w+6,h-42,'#B46C21',34)
+   p.box(0,12,w+5,h-30,'#FFBF54',34,to='#F3A13C',ang=56,rim=6)
+   p.box(0,10,w-23,h-62,'#904115',21,.37,stroke=2)
+   for i in (-1,1):
+    p.circle(i*288,-116,16,'#844A21',.74)
+    p.circle(i*288,-119,14,'#FFD689',.95)
+   p.box(0,0,272,107,'#FAEACC',11)
+   p.box(0,0,260,98,CHAR,8,.67,stroke=2.7)
+   # 文件数为 1 时已见实景，抽走才留空。
+   tx(p,'01' if a>.26 and v<.58 else '00',0,-4,84,CHAR,'monob')
+  if v:
+   u=pop(t,194.35,195.11)
+   with p.group(-5,-107,rz=-9*sin(t*4.9),a=sm(u),s=.36+.64*u):
+    p.circle(0,-103,282,GOLD,.94,rim=6)
+    tx(p,'?',0,-111,216,CHAR,'pbk',res=530)
+    p.arc(0,-103,335,5,CIT,.1,sm(u)*.26,.57)
+def empty(p,t):
+ # 从问号长出五张未曝光的底片
+ u=ease(t,197.49,198.59)
+ s=ease(t,199.68,200.715)
+ d=sm(t,201.47,202.43)
+ room(p,1)
+ if t<198.78:filecase(p,t)
+ if u:
+  with p.group(800,556+156*u-175*s,anchor=(800,556),a=u):
+   v=1-s
+   for i in [0,4,1,3,2]:
+    n=i-2
+    q=pop(t,197.46+.08*i,198.54+.053*i)
+    xx=800+(196+62*s)*n*q;yy=438+13*n*n-244*s+238*d
+    r=7.3*n*v+21*n*(1-q)
+    with p.group(xx,yy,rz=r,s=.83+.17*q-.17*s,a=sm(q)*(1-d),ry=n*7*sm(q)):
+     shadow(p,0,0,268,331,16,.57)
+     p.box(0,0,272,338,MILK,17,to='#EAE1C5',ang=69,rim=3)
+     p.box(0,-27,241,236,DARK,6 if not s else 5)
+     tx(p,'%02d'%(i+1),0,124,42,CHAR,'monob')
+     if s<1:
+      p.line(-22,-27,22,-27,5,GOLD,1-s);p.line(0,-49,0,-5,5,GOLD,1-s)
+   if s<1:
+    with p.group(800,801,rx=16*(1-s),a=sm(u,0,.82)*(1-s)):
+     tx(p,'AI',-234,0,76,MOSS,'eb')
+     p.line(-139,0,-46,0,5,MOSS);p.line(-63,-17,-46,0,5,MOSS);p.line(-63,17,-46,0,5,MOSS)
+     lockup(p,'选择题',156,0,95,lin(t,198.18,199.06),CHAR,'#A04917')
+   if s:
+    y=713-169*d
+    photo(p,800,y,304+84*d,sm(s),-5*(1-d)+4.1*sin(pi*s))
+    cropkit(p,'',800,y,379+84*d,379+84*d,sm(t,200.05,200.86),MOSS,5.3)
+    for i in range(5):
+     if d<1:
+      end=800+(i-2)*268
+      drawpath(p,[(800,y-122),(800,y-218),(end,409),(end,364)],sm(t,200.08+.07*i,200.98+.07*i),3,MOSS,.62*(1-d))
+def nothing(p,t):
+ q=ease(t,188.72,190.41)
+ if q<1:second(p,188.62)
+ if q>0:
+  # 滑过画幅的相纸成为暖色的档案桌
+  with p.group(800,600+1211*(1-q),rx=-4.5*sin(q*pi),anchor=(800,600)):
+   room(p,1)
+ if t<191.6:
+  k=sm(t,188.78,189.51);z=ease(t,190.30,191.36)
+  with p.group(800-577*z,849-312*q+73*z,s=.74+.26*pop(k)-.4*z,a=k*(1-z)):
+   caret(p,0,0,236,GOLD,1,1,-9+11*sin(t*5.4),1,1,bump(t,189.65,.084))
+   tx(p,'?',149,-105,164,tint(MILK,CHAR,q),'pbk',k,rz=10)
+   for j in (-1,1):p.line(j*73,-117,j*105,-149,6,tint(MILK,MOSS,q),k)
+ if t<197.49:filecase(p,t,sm(t,190.23,191.21))
+ else:empty(p,t)
+def viewmark(p,x,y,w,h,k=1,c=MOSS):
+ cropkit(p,'',x,y,w,h,k,c,6)
+ for i in (-1,1):
+  p.line(x-w/2,y+i*h/6,x+w/2,y+i*h/6,1.65,c,.47*k)
+  p.line(x+i*w/6,y-h/2,x+i*w/6,y+h/2,1.65,c,.47*k)
+ p.circle(x,y,50,c,.8*k,stroke=2.8)
+def direction(p,t):
+ room(p,1)
+ u=ease(t,202.39,203.64);r=ease(t,204.43,205.87);question=sm(t,205.68,206.92)
+ project=ease(t,208.37,209.92)
+ demo=ease(t,210.87,212.48);out=ease(t,213.58,215.02)
+ # 摄影、运镜、建模退成轮廓，一张照片停在取景框里
+ x=800-537*u+539*r;y=525+29*u-10*r+6*question
+ if u<1:cropkit(p,'',800,525,463,463,1-u,MOSS,5)
+ if r<1 and u>0:
+  with p.group(800,517,s=.67+.33*u,a=u*(1-r),rz=-5*r):
+   p.line(-291,0,502,0,2.,MOSS,.28)
+   for j in range(3):
+    z=sm(t,202.71+j*.19,203.31+j*.19)
+    with p.group(-184+j*325-482*r,0+673*r,rz=17*r,s=.72+.28*z,a=z):
+     p.circle(0,0,275,'#132E27',1,rim=5)
+     if j==0:lens(p,0,0,223,p.t)
+     if j==1:
+      p.arc(0,0,186,3,MILK,t*.14,.89,.93)
+      p.arc(0,0,141,4,MINT,-t*.13,.53,.86)
+      pin(p,85*sin(t*3),-85*cos(t*3),24)
+     if j==2:cube(p,0,0,118,p.t)
+     p.box(0,4,285,285,'#0C251F',143,.55)
+     tx(p,'?',0,-3,116,MILK,'pbk')
+   cap(p,'摄影       运镜       渲染',141,231,62,CHAR,1,'pb',.14)
+ if project<1:
+  photo(p,x-1065*project,y,mix(388,224,u)+42*r,1-project,-4.8*u+3*r+13*project)
+ if r>0 and project<1:
+  viewmark(p,800,538,1014,624,r*(1-project))
+  for i in (-1,1):
+   with p.group(800+i*331,523+31*i*sin(t*3),a=question*(1-project)):
+    tx(p,'?',0,0,171 if i<0 else 134,CHAR,'pbk',rz=i*9)
+ if project>0:
+  # 电影研究的接触片。先依次看光、构图、运动，不冒充作品检索界面。
+  with p.group(800+782*(1-project),575+330*out,ry=-31*(1-project),rx=14*sin(project*pi)+31*out,rz=-3.4*project*(1-demo),s=.76+.24*project-.33*out,a=project*(1-out)):
+   shiftx=inter(t,209.43,-.73,210.92,0.,211.63,.23,212.43,.61,213.47,1.65)
+   for j in range(5):
+    d=j-1-shiftx
+    if abs(d)>2.48:continue
+    # 在底片上扫过试镜的局部，直到下一幕才让完整画面出现
+    with p.group(d*573,46*d*d,ry=-6*d,rz=2.1*d):
+     shadow(p,0,0,591,514,4,.67)
+     p.box(0,0,585,512,CHAR,2)
+     for k in range(-5,6):
+      for b in (-1,1):p.box(k*53,214*b,32,29,'#F7ECCD',4)
+     still(p,j,0,0,537,350,4,1,1.74,pan=(.14+.115*j,.36),lod=.94-.4*demo)
+     p.box(0,0,542,354,DARK,4,.56*min(1,abs(d)))
+   viewmark(p,0,0,547,372,sm(t,209.36,210.39),GOLD)
+   for j,n in enumerate(['光线','构图','运动']):
+    k=sm(t,210.37+j*.89,211.04+j*.89)
+    tabs(p,(j-1)*266,353,222,91,n,49,0,k)
+   if t>211.85:photo(p,0,-296,165,sm(t,211.92,212.72),6.4*sin(p.t*2.81))
+def boxcount(p,t,close=0):
+ # 一叠闸片，扇形展开计数到五
+ for i in [4,3,2,1,0]:
+  j=i-2;op=sm(t,214.23+i*.119,215.25+i*.119)
+  pos=pop(t,215.21+i*.126,216.53+i*.126)
+  if op<=0:continue
+  front=sm(t,217.036,218.43)
+  with p.group(800+j*242*pos*(1-front),548+27*j*j*pos+148*(1-op)-32*front,rz=(8.3*j*pos-6*(1-pos))*(1-front),ry=15*(1-op),s=.58+.42*op+.28*front,a=sm(op,0,.57)*(1-sm(front,0,.70)*(i!=0))):
+   shadow(p,0,0,340,498,28,.63)
+   p.box(0,0,340,498,MOSS,28,to=CHAR,ang=72,rim=5)
+   p.box(0,0,303,459,MILK,13,.64,stroke=2)
+   for k in range(-2,3):
+    for s in [-1,1]:p.box(51*k,201*s,34,22,MILK,4,.65)
+   if front<.999:tx(p,str(i+1),0,-12,243,GOLD if i==4 else MILK,'pbk',1-front,res=582)
+   if front:
+    for k in (-1,1):p.box(43*k,0,52,186,GOLD,11,front)
+
+
+def covers(p,t):
+ # 近景一张，远处是连续的胶卷。停留时先读图。
+ u=ease(t,218.44,219.69)
+ room(p,1-u)
+ if u<1:
+  with p.group(800,543+948*u,rx=44*u,anchor=(800,543),a=1-u):boxcount(p,t)
+ if u<=.0001:return
+ k=ease(t,224.52,225.65)
+ spread=ease(t,226.03,228.08)
+ pick=ease(t,229.427,230.63)
+ side=sm(t,228.67,229.19)*(1-pick)
+ pointer_x=inter(t,225.75,945,226.31,325,226.96,738,227.42,1208,228.14,1093,229.23,554)
+ pointer_y=inter(t,225.75,1200,226.31,327,226.96,452,227.42,404,228.14,726,229.23,841)
+ if k<1:
+  # 吸片机每次只走一格。运动发生于两个读图位置之间。
+  cursor=sum(ease(t,i,i+.382) for i in (220.13,221.21,222.29,223.45))
+  for j in range(5):
+   f=j-cursor
+   if abs(f)>1.4:continue
+   need=sin(f*pi)
+   x=800+f*1322+1096*(1-u)
+   with p.group(x,537+86*f*f,ry=-14*need,rz=1.85*f,s=(.95+.05*u)*(1-.16*k),a=u*(1-sm(k,.01,.45))):
+    shadow(p,0,0,1297,781,17)
+    p.box(0,0,1297,781,'#0A1512',17,rim=3)
+    still(p,j,0,-2,1120,749,9)
+    for b in (-1,1):
+     for i in range(-5,6):
+      p.box(b*605,64*i,39,43,MILK,5,.72)
+    p.box(-534,-341,72,49,'#0A1512',8,.84)
+    tx(p,'0'+str(j+1),-533,-341,30,MILK,'monob')
+  for j in range(5):
+   v=mix(1,0,sm(abs(j-cursor),.12,1.))
+   p.box(800+(j-2)*68,984,29+26*v,9,tint(MINT,GOLD,v),4,(.54+.46*v)*(1-k))
+ if k>.001:
+  # 同台时留出观看气口，并且让正在看的那张实图连续落到右下。
+  for j in (0,1,2,4,3):
+   x=[294,800,1306,539,1061][j];y=317 if j<3 else 756
+   pm=j-2
+   a=sm(k,.19,.51) if j!=4 else sm(k,0,.24)
+   q=mix(1,0,sm(hypot(x-pointer_x,y-pointer_y),92.,306.)) if t>=225.65 else 0
+   if j==3:q=max(q,side)
+   w=457+34*(j>2);h=w*.669
+   x=mix(800,x,k);y=mix(537,y,k)
+   if j==4:
+    w=mix(1120,w,k);h=mix(749,h,k)
+   if j==3:
+    x=mix(x,800,pick);y=mix(y,537,pick)
+    w=mix(w,1200,pick);h=mix(h,800,pick)
+   else:
+    y+=pick*(-646 if j<3 else 717)
+    a*=1-pick
+   with p.group(x,y-17*q*(1-pick),s=1+.044*q*(1-pick),rz=7*pm*(1-k)+(-2.65+j*1.12)*k*(1-spread)*(1-pick),ry=pm*22*(1-k),a=a):
+    shadow(p,0,0,w,h,16,.92)
+    p.box(0,0,w+13,h+13,tint('#E9DDC3',GOLD,q),23)
+    still(p,j,0,0,w,h,17,1,1+.033*q*(1-pick))
+    if q>.001:filament(p,0,0,w+12,h+12,22,.6*t,q)
+    if pick<1:
+     p.box(-w/2+43,-h/2+36,75,52,'#0A1512',9,.77*(1-pick))
+     tx(p,'0'+str(j+1),-w/2+43,-h/2+36,31,GOLD if q>.6 else MILK,'monob',1-pick)
+  pointer(p,pointer_x,pointer_y,.89,-8*sin(t*2.5),bump(t,229.386,.081),swell(t,225.85,226.29,229.53,229.89))
+  ping(p,554,841,lin(t,229.389,229.88))
+def options(p,t):
+ if t<215.07:direction(p,t)
+ elif t<218.44:room(p,1)
+ if t<218.44:boxcount(p,t)
+ else:covers(p,t)
+def third(p,t,needs=True):
+ if t<230.63:covers(p,t);return
+ # 在另四张的陪衬下选中雨幕里的第四张。奔跑的猫再接两条原片。
+ room(p)
+ lift=sm(t,230.67,231.63);turn=ease(t,232.87,234.86)
+ if turn<1:
+  w=1200;h=800
+  with p.group(800,537-119*turn,ry=-87*turn,rz=6*turn,s=1+.059*lift-.4*turn,a=1-sm(turn,.5,.82)):
+   shadow(p,0,0,w,h,16)
+   p.box(0,0,w+13,h+13,'#E9DDC3',23)
+   still(p,3,0,0,w,h,17,1,1+.065*lift)
+   filament(p,0,0,w+12,h+12,22,.21*t,lift)
+   if lift>.01:
+    with p.group(509,303,s=.35+.65*pop(lift),a=lift):icon(p,0,0,80,'check')
+ add=ease(t,237.95,239.41)
+ if turn>0:
+  for j in (0,1):
+   s=2*j-1
+   a=sm(t,233.49+j*.164,234.65+j*.164)
+   x=800+s*342*turn
+   active=swell(t,235.41+j*.99,235.957+j*.99,236.215+j*.99,236.82+j*.99)
+   tx1=avideo(p,min(5.95,(t-233.81)*.97)) if j==0 else bvideo(p,min(5.95,3.565+max(0,t-234.105)*.444))
+   xx=mix(x,327+478*j,add);yy=473-13*active+68*add
+   ww=588-175*add;hh=613-186*add
+   slide(p,tx1,xx,yy,ww,hh,41,a,active+.16,1,(.5,.36),s=.85+.15*a+.026*active,ry=s*(1-turn)*65-s*8.1*add,rz=4*s*(1-turn)-4.3*(1-j)*add)
+   token(p,'AB'[j],xx,913-61*add,126-21*add,a,a,active)
+ if add>0:
+  with p.group(1269+381*(1-add),534+53*(1-add),ry=-52*(1-add),rz=5.8*(1-add),a=add):
+   shell(p,0,0,433,447,52,0,.84,1,.52*p.t)
+   if needs:tx(p,'?',0,-13,271,GOLD,'pbk',rz=4*sin(p.t*4.66),res=441)
+   icon(p,0,319,53,'add',0,bump(p.t,shift(239.98)+.32,.093))
+ xx=inter(t,235.1,708,235.9,469,236.23,472,236.98,1122,237.34,1110,237.97,810,239.53,1271)
+ yy=inter(t,235.13,1183,235.95,912,236.18,917,236.56,751,236.98,900,237.76,900,238.665,790,239.65,841)
+ pointer(p,xx,yy,.86,-4.1*sin(t*5),bump(p.t,shift(239.98)+.32,.075),sm(t,235.16,235.69)*(1-sm(p.t,shift(239.98)+.324,shift(239.98)+.51)))
+ ping(p,1269,854,lin(p.t,shift(239.98)+.32,shift(239.98)+.77))
+

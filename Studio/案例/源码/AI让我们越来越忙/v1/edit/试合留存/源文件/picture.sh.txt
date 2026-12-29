@@ -1,0 +1,14 @@
+#!/bin/zsh
+set -euo pipefail
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+cd "${0:a:h:h}"
+mkdir -p edit qa build
+p='edit/AI让我们越来越忙·底片.mp4'
+[[ ! -e "$p" ]] || { print -u2 '保留已有底片'; exit 1; }
+/bin/zsh src/build.sh
+shasum -a 256 src/*.h src/*.metal src/film.mm art/*.bin art/*.bgra > qa/成片渲染输入.sha256
+build/film 3840 4 - range 0 15840 1 2>qa/渲染日志.txt | ffmpeg -n -hide_banner -nostdin -loglevel error -f rawvideo -pixel_format bgra -video_size 3840x2880 -framerate 60 -i pipe:0 -vf 'scale=in_range=full:out_range=tv:out_color_matrix=bt709:flags=lanczos,format=yuv420p' -c:v libx264 -profile:v high -level:v 6.0 -preset veryfast -crf 12 -threads 12 -g 120 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -an -video_track_timescale 60000 -movie_timescale 240000 -movflags +faststart 'edit/AI让我们越来越忙·底片.mp4'
+ffprobe -v error -select_streams v -show_entries stream=width,height,r_frame_rate,nb_frames,pix_fmt,duration,codec_tag_string -of json 'edit/AI让我们越来越忙·底片.mp4' > qa/底片.json
+tail -2 qa/渲染日志.txt
+cat qa/底片.json
+[[ "$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames,r_frame_rate -of csv=p=0 "$p")" = '3840,2880,60/1,15840' ]] || exit 2

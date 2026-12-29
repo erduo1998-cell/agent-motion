@@ -1,0 +1,12 @@
+#pragma once
+struct PhotoStock{
+ vector<unsigned char> pixels;
+ int sw=0,sh=0;
+ void read(){
+  NSString *file=@"art/screen.bgra";
+  NSData *d=[NSData dataWithContentsOfFile:file options:NSDataReadingMappedIfSafe error:nil];
+  if(!d){sw=sh=16;pixels.assign(16*16*4,164);return;}
+  assert(d.length==8192L*8192*4);sw=sh=8192;pixels.resize(d.length);
+  memcpy(pixels.data(),d.bytes,d.length);
+ }
+};

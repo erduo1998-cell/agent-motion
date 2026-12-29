@@ -1,0 +1,7 @@
+import numpy as np,subprocess as sp
+N=41
+v=np.linspace(0,1,N)
+a=np.mgrid[0:N,0:N,0:N][::-1].reshape(3,-1).T/(N-1)
+p=a**(32/2523); v=100*np.maximum((p-3424/4096)/(2413/128-2392/128*p),0)**(16384/2610)
+v=LOCAL_CONTACT([[1.6605,-.5876,-.0728],[-.1246,1.1329,-.0083],[-.0182,-.1006,1.1187]]).T
+np.savetxt('analysis/pq.cube',np.clip(v,0,1)**(1/2.26),header=f'LUT_3D_SIZE {N}',comments='',fmt='%.6f')

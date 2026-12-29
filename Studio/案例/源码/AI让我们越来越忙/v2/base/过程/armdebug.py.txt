@@ -1,0 +1,12 @@
+from pathlib import Path
+p=Path('src/probe.cpp')
+s=p.read_text().replace("float mn=999,mx=-999;","float mn=999,mx=-999; unsigned where=first;")
+s=s.replace('mn=min(mn,r);mx=max(mx,r);','if(r<mn){mn=r;where=i;}mx=max(mx,r);')
+a=s.index('  if(mn<-.001 && getenv(')
+b=s.index('  auto b=survey.',a)
+s=s[:a]+'''  if(mn<-.00025 && getenv("DETAIL_CONTACT")){
+   V loc=pt(d.model,vertexAt(where,d,dim));auto local=pt(g.inv,loc);
+   fprintf(stderr,"%d %s %d %d %.5f | %.4f %.4f %.4f | %.4f %.4f %.4f\\n",frameIndex,g.label,id,(where-first)/41,mn,loc.x,loc.y,loc.z,local.x,local.y,local.z);
+  }
+'''+s[b:]
+p.write_text(s)

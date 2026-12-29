@@ -1,0 +1,36 @@
+exec(open('base/过程/refine.py').read().split('modify("engine.h"')[0])
+modify('engine.h',('density=.042,beam=.08,sun=0','density=.042,beam=.08,shaft=0,sun=0'),('G.plane=V4{dist,sz,C.near,0}', 'G.plane=V4{dist,sz,C.near,C.shaft}'))
+modify('stage.metal',('  sum*=len/18./g.key.w;', '''  sum*=len/18./g.key.w;
+  // A flagged stage source. The narrow core and a soft reflected fringe
+  // share the key direction. Integrate only the air in front of the set.
+  if(g.plane.w>0.){
+   float3 aim=g.lightAt.xyz;
+   float3 side=normalize(cross(float3(0,1,0),aim)),up=cross(aim,side);
+   float3 centre=g.lightPos.xyz+aim*(.98*g.plane.x);
+   float3 axis=normalize(aim-.074*side+.038*up);
+   float t0=dot(centre-g.eye.xyz,g.forward.xyz);
+   float start=max(0.,t0-g.plane.x*.72);
+   float walk=max(0.,min(z,t0+g.plane.x*.62)-start);
+   float light=0.;
+   for(int j=0;j<32;j++){
+    float3 L=g.eye.xyz+rd*(start+walk*(float(j)+.5+.75*jitter)/32.)-g.lightPos.xyz;
+    float t=dot(L,axis);
+    float3 P=L-axis*t;
+    float w=.028*g.plane.x+.086*max(0.,t);
+    float a=dot(P,side)/w,b=dot(P,up)/w;
+    float r2=a*a+b*b;
+    float core=exp2(-r2*1.64);
+    float edge=exp2(-((a-.51)*(a-.51)+(b-.93)*(b-.93))*.92);
+    float blade=exp2(-((a+.286)*(a+.286)+(b+.91)*(b+.91))*11.);
+    light+=(core+.252*edge+.155*blade)*smoothstep(.16,.55,t/g.plane.x)*(1.-smoothstep(.89,1.49,t/g.plane.x));
+   }
+   sum+=g.plane.w*light*walk/(32.*g.plane.x);
+  }'''))
+modify('craft_pause.h',(' // Cross light,', ''' if(frameIndex>=4486){
+  key(loc+v(-.57,1.67,-.795)*wide,loc,0xffdaa3,3.02,23,1.41*wide,1.62);
+  C.ambient=rgb(0x6e9ccd)*.118f;C.beam=.03;C.place=.951;C.cone=.572;C.vignette=.631;C.lower=.788;
+ }else{
+ // Cross light,'''),(' C.bulb(0,loc+',' C.shaft=3.23;\n }\n C.bulb(0,loc+'),('C.cone=.692;C.beam=.254;','C.shaft=5.9;C.cone=.692;C.beam=.316;'),('C.cone=.697;C.ambient','C.shaft=4.71;C.cone=.697;C.ambient'))
+modify('craft_meter.h',('C.rim=rgb(0x80cfff)*1.572;C.beam=.046+.086*turn;','''C.place=mix(.058f,C.place,turn);C.vignette=mix(.14f,C.vignette,turn);
+  C.ambient=mix(rgb(0xa2c9ec)*.34,C.ambient,turn);C.shaft=3.23*(1-turn);
+  C.rim=rgb(0x80cfff)*1.572;C.beam=.246-.114*turn;'''))

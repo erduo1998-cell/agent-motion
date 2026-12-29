@@ -1,0 +1,28 @@
+from pathlib import Path as P
+import subprocess as sp, concurrent.futures as cf
+from PIL import Image,ImageDraw
+from io import BytesIO
+U=P('LOCAL_ROOT/Desktop/视频/豆包商务-真人带货视频')
+A=P('LOCAL_ROOT/Desktop/视频/豆包商务-真人带货视频/录音/处理成品/20261217-131208-0f36f14d-3ec854e90a02')/'02-播客版.wav'
+M=next((U/'素材').glob('*.mov'))
+V=sorted((U/'ai生成视频成品').glob('*.mp4'))
+def grab(t,m=M,w=416):
+ b=sp.check_output(['ffmpeg','-loglevel','error','-threads','3','-ss',str(t),'-i',str(m),'-frames:v','1','-an','-vf',f'scale={w}:-2:flags=fast_bilinear','-threads','1','-f','image2pipe','-vcodec','mjpeg','-q:v','2','-'])
+ return Image.open(BytesIO(b)).convert('RGB')
+def grid(ts,name='screen',w=400,cols=4,m=M):
+ h=int(w*1898/3024)+2
+ sheet=Image.new('RGB',(w*cols,(h+17)*((len(ts)-1)//cols+1)))
+ with cf.ThreadPoolExecutor(4) as pool:
+  for i,img in enumerate(pool.map(lambda t:grab(t,m,w),ts)):
+   x=i%cols*w;y=i//cols*(h+17)
+   sheet.paste(img,(x,y)); ImageDraw.Draw(sheet).text((x+3,y+h),str(ts[i]))
+ sheet.save(f'review/{name}.jpg',quality=90)
+if __name__=='__main__':
+ def row(k):
+  f=V[k]; print(k,f.name,flush=True)
+  sp.run(['ffmpeg','-loglevel','error','-threads','4','-i',str(f),'-vf','fps=1,scale=112:200:flags=fast_bilinear,tile=15x1','-frames:v','1','-q:v','2',f'review/vid{k}.jpg','-y'])
+ with cf.ThreadPoolExecutor(3) as p: list(p.map(row,range(7)))
+ sheet=Image.new('RGB',(1680,7*202))
+ for k in range(7):sheet.paste(Image.open(f'review/vid{k}.jpg'),(0,202*k))
+ sheet.save('review/vid.jpg',quality=93)
+ for k in range(3):grid([k*1500+i*63+3 for i in range(24)],f'screen{k}')

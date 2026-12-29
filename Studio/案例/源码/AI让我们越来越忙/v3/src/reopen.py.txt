@@ -1,0 +1,63 @@
+import bpy, json, os
+from pathlib import Path
+s=bpy.context.scene
+ed=s.sequence_editor
+p=Path(bpy.data.filepath).resolve().parent
+assert (s.render.resolution_x,s.render.resolution_y,s.render.fps,s.frame_start,s.frame_end)==(3840,2880,60,1,16200)
+items=sorted(ed.strips,key=lambda x:x.channel)
+assert len(items)==18
+listening=json.loads((p/'edit/可编辑分轨.json').read_text())['layers']
+expected=['edit/AI让我们越来越忙·底片.mp4','captions/轨道/中英字幕 Alpha.mov']+listening
+for no,strip in enumerate(items):
+ path=strip.filepath if no<2 else strip.sound.filepath
+ assert path.startswith('//') and Path(bpy.path.abspath(path)).resolve()==p/expected[no] and (p/expected[no]).is_file(),path
+ assert strip.frame_final_start==1 and strip.frame_final_end==16201 and not strip.mute
+ assert strip.channel==no+1
+ if no>1:assert strip.volume==1.0
+print('REOPEN',len(items),len(s.timeline_markers),'anchored local media, independent volume')
+assert len(s.timeline_markers)==len((p/'plan/镜头书签.tsv').read_text().splitlines())-1
+assert items[1].blend_type=='ALPHA_OVER'
+for settings in (s.render,s.render.image_settings):
+ for prop in settings.bl_rna.properties:
+  if prop.type=='ENUM' and ('media' in prop.identifier or 'format' in prop.identifier):
+   keys=prop.enum_items.keys()
+   print(prop.identifier,keys)
+   if 'IMAGE' in keys and 'VIDEO' in keys or 'IMAGE' in keys and 'MOVIE' in keys:setattr(settings,prop.identifier,'IMAGE')
+s.render.image_settings.file_format='PNG'
+s.render.image_settings.color_mode='RGB'
+s.render.use_file_extension=True
+
+s.render.resolution_percentage=100
+for f in [4318,4414,4486,4558,15336,16030]:
+ s.frame_set(f+1)
+ s.render.filepath=str(p/f'qa/VSE-{f}.png')
+ bpy.ops.render.render(write_still=True)
+ assert Path(s.render.filepath).stat().st_size>25000,f
+print('RENDERED CHECKS OK')
+
+items[1].mute=True
+s.render.filepath=str(p/'qa/VSE-16030-关字.png')
+bpy.ops.render.render(write_still=True)
+items[1].mute=False
+s.frame_set(1);bpy.context.view_layer.update()
+meta=dict(name=s.name,version=bpy.app.version_string,frames=s.frame_end-s.frame_start+1,fps=s.render.fps,markers=len(s.timeline_markers),tracks=expected,default_sound=[s.render.ffmpeg.audio_mixrate,s.render.ffmpeg.audio_channels,s.render.ffmpeg.audio_codec])
+(p/'qa/工程重开.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2))
+s.render.ffmpeg.audio_mixrate=48000
+s.render.ffmpeg.audio_channels='STEREO'
+output=p/'qa'/('工程声音-临时-'+str(os.getpid())+'.wav')
+assert not output.exists()
+print(bpy.ops.sound.mixdown(filepath=str(output),container='WAV',codec='PCM',format='F32',split_channels=False,accuracy=1024))
+# Blender runs the operator on a worker thread. Do not exit while the WAV is still being finalized.
+import time
+limit=time.monotonic()+120
+while time.monotonic()<limit:
+ if output.is_file() and output.stat().st_size>=16200*800*8:
+  with output.open("rb") as stream:
+   riff=stream.read(8)
+  if int.from_bytes(riff[4:8],"little")==output.stat().st_size-8:break
+ time.sleep(.02)
+else:raise RuntimeError('mixdown incomplete')
+print('size',output.stat().st_size)
+assert output.stat().st_size>=16200*800*8
+output.replace(p/'qa/工程声音.wav')
+print('actual stem test finished',flush=True)

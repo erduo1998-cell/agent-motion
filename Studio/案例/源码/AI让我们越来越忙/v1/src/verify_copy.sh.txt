@@ -1,0 +1,31 @@
+#!/bin/zsh
+# A compact, full-length 60fps playback copy generated only from the final, verified subtitle master.
+set -euo pipefail
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+cd "${0:a:h:h}"
+master='delivery/AI让我们越来越忙-v1-4K60-中英字幕.mp4'
+archive='edit/试合留存/AI让我们越来越忙-v1-4K60-中英字幕.mp4'
+out='preview/AI让我们越来越忙-v1-审片.mp4'
+pending='preview/审片合成中.mp4'
+[[ -s "$archive" && -s "$master" && "$out" -ef "edit/读页留存/${out:t}" && -s "$pending" ]]
+python3 - <<'PY'
+from pathlib import Path
+import json,subprocess as sp
+f='preview/审片合成中.mp4'
+s='delivery/AI让我们越来越忙-v1-4K60-中英字幕.mp4'
+def checksum(path):
+ return sp.check_output(['ffmpeg','-v','error','-i',path,'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-'],text=True).strip()
+v,a=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',f]))['streams']
+assert (v['width'],v['height'],v['r_frame_rate'],v['nb_frames'])==(1440,1080,'60/1','15840')
+assert v['color_space']==v['color_primaries']==v['color_transfer']=='bt709'
+assert float(a['duration'])==float(v['duration'])==264 and float(a['start_time'])==float(v['start_time'])==0
+assert checksum(s)==checksum(f)
+print('Same audio, frames, duration, colour and time origin.')
+PY
+python3 - <<'PY'
+from pathlib import Path
+p=Path('preview/AI让我们越来越忙-v1-审片.mp4')
+assert p.samefile(Path('edit/读页留存')/p.name)
+Path('preview/审片合成中.mp4').replace(p)
+PY
+ls -lh "$out"

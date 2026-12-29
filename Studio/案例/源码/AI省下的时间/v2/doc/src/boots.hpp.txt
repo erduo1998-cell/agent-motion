@@ -1,0 +1,116 @@
+// The child's yellow Wellingtons. A flexible shaft follows the tibia.
+// Upper and welt use sections from the heel through the vamp to the toe box.
+float hingeHeight(float t,bool child){
+ return max(.0f,sinf(t)*(t<0?(child?-.138f:-.18f):(child?.072f:.078f)));
+}
+void boots(V foot,float tilt,V calf){
+ Scope shoe(foot+ey*hingeHeight(tilt,true),0,tilt);
+ bool close=true;
+ int N=close?32:14;
+ struct Cut{float x,y,w;};
+ Cut line[]={{-.080,.045,.001},{-.0792,.053,.014},{-.076,.067,.027},
+ {-.068,.079,.041},{-.056,.085,.0485},{-.038,.092,.052},{-.022,.099,.054},{-.006,.108,.0544},{.017,.106,.0548},{.036,.091,.0545},{.045,.081,.0549},{.056,.075,.0553},
+ {.074,.071,.0561},{.093,.0702,.0566},{.108,.068,.0546},{.119,.065,.0508},
+ {.131,.058,.0431},{.138,.051,.0357},{.142,.046,.027},{.144,.041,.018},{.145,.037,.0002}};
+ int K=(int)(sizeof(line)/sizeof(line[0]));
+ auto section=[&](int i,float u,int layer){
+  Cut a=line[i];
+  float h=.0178+.0029*sin((a.x+.012)*40)+.008*ease(.08,.144,a.x);
+  float sx=cosf(u),sy=sinf(u);
+  if(layer<0)return v(a.x,h+.004+pow(max(.0f,sy),.93)*(a.y-h-.004),a.w*sx);
+  float dh[]={.0113,.007,.0049,.0039,.0027,.001,-.0006,-.009f,-.0122};
+  float wz[]={.996,1.033,1.03,1.035,1.069,1.073,1.047,1.045,.993};
+  return v(.03+(a.x-.03)*wz[layer],h+dh[layer],a.w*wz[layer]*sx);
+ };
+ auto upper=[&](int i,float a){
+  V p=section(i,a,-1),du=section(i,a+.017,-1)-section(i,a-.017,-1);
+  V dx=section(min(K-1,i+1),a,-1)-section(max(0,i-1),a,-1);
+  V normal=cross(du,dx);
+  put(p,len(normal)>.00000002?norm(normal):norm(v(0,sin(a),cos(a))),yellow);
+ };
+ Mat piping(0xf9d678,21),rubber(0x74361a,1);
+ for(int i=0;i<K-1;i++){
+  for(int j=0;j<N/2;j++){
+   float a=j*TAU/N,b=(j+1)*TAU/N;
+   upper(i,a);upper(i,b);upper(i+1,b);
+   upper(i,a);upper(i+1,b);upper(i+1,a);
+  }
+  for(int s=0;s<2;s++){
+   float a=s*PI;
+   for(int k=0;k<8;k++){
+    Mat m=k<2?saffron:k<5?piping:k==5?rubber:welt;
+    quad(section(i,a,k),section(i+1,a,k),section(i+1,a,k+1),section(i,a,k+1),m);
+   }
+  }
+  quad(section(i,.0,8),section(i+1,.0,8),section(i+1,PI,8),section(i,PI,8),welt);
+ }
+ for(int j=0;j<13;j++){
+  float x=-.061+j*.0151,z=.047-.015*ease(.111,.128,x);
+  float y=.0178+.0029*sin((x+.012)*40)+.007*ease(.076,.147,x);
+  slab(x,y-.0131,0,.008,.0074,2*z,welt);
+ }
+ // Shaft stretches a little at the ankle.
+ V stem=rz(calf,-tilt);
+ V ankle=v(-.017,.063,0);
+ V u=norm(cross(stem,ez)),w=norm(cross(u,stem));
+ auto center=[&](float y){return ankle+stem*y;};
+ auto at=[&](float y,float rad,float theta){return center(y)+(u*cosf(theta)+w*sinf(theta))*rad;};
+ Mat black(0x3d2621,6),lapel(0xffc750,21);
+ struct Ring{float y,r;Mat m;};
+ Ring rings[]={{-.028,.044,yellow},{-.011,.051,yellow},{.002,.0532,yellow},{.014,.0526,yellow},{.027,.0522,yellow},{.047,.0539,yellow},{.085,.0577,yellow},{.123,.0611,yellow},{.125,.062,lapel},{.126,.0632,black},{.1315,.0634,lapel},{.132,.0639,lapel},{.139,.0639,lapel},{.141,.0621,lapel},{.141,.0541,black}};
+ for(int i=1;i<int(sizeof(rings)/sizeof(*rings));i++){
+   const auto &A=rings[i-1],&B=rings[i];
+   if(abs(B.y-A.y)<.00001f){
+    for(int h=0;h<N;h++){
+     float a=h*TAU/N,b=(h+1)*TAU/N;
+     quad(at(A.y,A.r,a),at(B.y,B.r,a),at(B.y,B.r,b),at(A.y,A.r,b),A.m);
+    }
+   }else cyl(center(A.y),center(B.y),A.r,B.r,A.m,N,0);
+ }
+ // Brass grommets with rubber cores.
+ for(int s:{-1,1}){
+  V a=center(.093)+w*(s*.0588);
+  stick(a-w*(s*.009),a+w*(s*.0013),.0149,Mat(0x7d3826,1),N);
+  stick(a+w*(s*.0009),a+w*(s*.0018),.0126,Mat(0xf6bb54,12),N);
+  stick(a+w*(s*.0013),a+w*(s*.0023),.0094,Mat(0xf69f11,21),N);
+ }
+ if(close){
+  Seed wet(422);
+  for(int j=0;j<29;j++){
+   float y=rnd(.012,.124),h=rnd(.23,2.91),r=rnd(.00042,.00153);
+   if(abs(y-.093)<.018&&abs(h-1.56)<.29)continue;
+   V p=at(y,.0512+.08*y,h);
+   ell(p,v(.82*r,r*rnd(.99,1.899),.79*r),Mat(0xef963e,26),7,5);
+  }
+ }
+}
+void legs(V hip,V foot,float tilt,Mat pants,bool child=false,bool bright=false){
+ float r=child?.0571f:.095f;
+ if(!child){
+  Scope shoe(foot+ey*hingeHeight(tilt,false),0,tilt);
+  ell(v(.041,.053,0),v(.154,.067,.069),bright?suede:carbon,16,7);
+  ell(v(.053,.021,0),v(.159,.022,.076),matte,14,7);
+  cyl(v(-.018,.036,0),v(-.021,.187,0),.074,.064,bright?suede:carbon,14);
+ }
+ V ankle=foot+ey*(child?hingeHeight(tilt,true):0)+rz(v(-.017,child?.063:.124,0),tilt);
+ V knee;joint(hip,ankle,ex,child?.251:.438,child?.25:.423,knee);
+ V dir=norm(knee-ankle);
+ if(child){
+  V axis=rz(dir,-tilt);
+  float a=.617*tanh(atan2(axis.x,axis.y)/.617);
+  float reach=sqrtf(1.-axis.z*axis.z);
+  dir=rz(v(reach*sin(a),reach*cos(a),axis.z),tilt);
+  knee=ankle+dir*len(knee-ankle);
+  boots(foot,tilt,dir);
+  ankle+=.128*dir;
+ }
+ int N=child?28:14;
+ cyl(hip,knee,r*1.235,r*.948,pants,N);
+ ell(knee,v(.951,.952,.952)*r,pants,N,10);
+ cyl(knee,ankle,r*.938,r*(child?.986:.736),pants,N);
+ if(child){
+  cyl(ankle+dir*.0111,ankle+dir*.021,r*1.036,r*1.023,pants.scale(.65),N);
+  cyl(ankle+dir*.016,ankle+dir*.023,r*1.069,r*1.07,pants.scale(1.16),N);
+  cyl(ankle+dir*.023,ankle+dir*.043,r*1.066,r*.936,pants,N);
+ }else cyl(mix(knee,ankle,.54),mix(knee,ankle,.724),r*.862,r*.862,pants.scale(.83),N);
+}

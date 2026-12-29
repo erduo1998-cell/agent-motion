@@ -1,0 +1,39 @@
+"""Use one verified ProRes packet per identical subtitle run for fast framesync."""
+import subprocess as sp,json,os,hashlib,sys
+from pathlib import Path
+p=Path('captions/轨道/中英字幕 Alpha.mov')
+out=Path('edit/合字缓存.mov')
+q=json.load(open(p.with_name('画面状态与测宽.json')))
+def meta(src):
+ return [list(map(int,e.split(','))) for e in sp.check_output(['ffprobe','-v','error','-select_streams','v','-show_entries','packet=pts,size,pos','-of','csv=p=0',src],text=True).splitlines()]
+pack=meta(p)
+assert len(pack)==18715
+key=[a[0] for a in q['states']]
+cache={}
+last=b''
+with open(p,'rb') as file:
+ for i,(pts,size,pos) in enumerate(pack):
+  assert pts==i*256
+  file.seek(pos)
+  v=file.read(size)
+  assert len(v)==size
+  if i in key:
+   last=v
+   cache[i]=hashlib.sha256(v).hexdigest()
+  assert v==last,i
+print(len(pack),'frames',len(cache),'states')
+if not out.exists() or out.stat().st_size==0:
+ def tree(keys):
+  if len(keys)==1:return f'eq(n,{keys[0]})'
+  h=len(keys)//2
+  return f'({tree(keys[:h])}+{tree(keys[h:])})'
+ expr="noise=drop='not(" + tree(key) + ")'"
+ sp.run(['ffmpeg','-nostdin','-v','error','-i',p,'-map','0:v','-c','copy','-bsf:v',expr,'-video_track_timescale','15360','-y',out],check=True)
+compressed=meta(out)
+assert [j[0] for j in compressed]==[i*256 for i in key]
+with open(out,'rb') as file:
+ for pts,size,pos in compressed:
+  file.seek(pos)
+  assert cache[pts//256]==hashlib.sha256(file.read(size)).hexdigest()
+print('all pts and payloads verified')
+json.dump(cache,open('qa/字幕画面状态校验.json','w'),indent=1)

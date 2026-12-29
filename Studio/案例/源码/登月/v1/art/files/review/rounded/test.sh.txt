@@ -1,0 +1,4 @@
+#!/bin/zsh
+set -e
+cd "$(dirname "$0")"
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup -t 2 --python-exit-code 1 --python test.py -- --proof --samples 18 --res 1440 --pick WAV SRT

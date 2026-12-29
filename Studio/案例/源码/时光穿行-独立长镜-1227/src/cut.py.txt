@@ -1,0 +1,76 @@
+"""Timeline at 60 fps, sample time is always 48kHz. One stretch only."""
+import numpy as np,soundfile as sf,hashlib,csv,json,subprocess
+from pathlib import Path
+S=48000; F=60; B=S//F
+def put(f,o):Path(f).write_text(json.dumps(o,indent=1,ensure_ascii=False)+'\n')
+def H(f):return hashlib.sha256(Path(f).read_bytes()).hexdigest()
+WAV='source/02-播客版.wav'
+assert H(WAV)==json.load(open('source/交付.json'))['files']['02-播客版.wav']
+R=[(int(k),float(x),float(y),t) for k,x,y,d,t in list(csv.reader(open('source/段落切点.csv')))[1:]]
+if not Path('edit/tempo.wav').is_file():subprocess.run(['ffmpeg','-v','error','-i',WAV,'-af','atempo=1.18','-c:a','pcm_f32le','edit/tempo.wav'],check=True)
+V=sf.SoundFile('edit/tempo.wav')
+rawN=sf.info(WAV).frames
+ratio=rawN/len(V)
+assert abs(ratio-1.18)<.0001
+def tempo(n):return round(R[n-1][2]/1.18*S)
+# additional frames, not total gap. Cuts between the two words inside a paragraph
+# are made by sample position in the conformed voice, never by stretching.
+inter=[
+(0,19,'天幕开一条缝'),(1,124,'弹簧悬住，拨弦跃过第一道门'),
+(4,40,'杯沿碰光'),(7,84,'缺掉的台阶，向下翻进天空'),(9,94,'果园开花'),
+(10,40,'抽去低音'),(12,48,'双向钟摆复位'),(14,145,'指尖停住，让观众自己回答'),
+(16,58,'空白页第一次出声'),(20,82,'逆风飞回学校'),
+(142.02,63,'两人并肩再走两步'),(143.91,37,'蒸汽涌到镜头'),(22,128,'留下球桌和完整一轮来回'),
+(23,34,'粉笔等了一下'),(24,35,'两副碗筷'),(25,139,'第二个座位空出来'),
+(28,75,'让长音跨过十五年'),(32,91,'路上两个人走出夕阳'),(215.805,44,'摁还是不摁'),
+(33,62,'按钮不响，脚步接手'),(35,99,'人继续走，长弓往上接'),(36,57,'云层散开'),
+(38,56,'物质丰足的远景'),(39,69,'旧物归位'),
+(40,200,'今天，迟到的一声回球，光熄在窗口')]
+def where(n):
+ if n==0:return 0
+ if n==40:return len(V)
+ if isinstance(n,int):return tempo(n)
+ return round(n*S)
+def lowcut(c):
+ if c in (0,len(V)):return c
+ V.seek(c-2400);w=V.read(4800)
+ cost=np.convolve(np.square(w),np.ones(960)/960,'same')
+ cost[:500]=cost[-500:]=1
+ return int(c-2400+np.argmin(cost+(np.arange(4800)-2400)**2*1.e-15))
+extra={where(k):[v*B,l] for k,v,l in inter}
+entries={tempo(k) for k in range(1,40)}.union(extra)
+insertions=[(lowcut(p) if p in extra else p,*extra.get(p,[0,''])) for p in sorted(entries)]
+pos=0;last=0;clips=[];rests=[];lines=[];edl=[];voice=[]
+for c,s,why in insertions:
+ if c>last:
+  V.seek(last);src=V.read(c-last,dtype='float32')
+  assert len(src)<=S*30
+  voice.append(src)
+  clips.append(dict(ordinal=len(clips)+1,original_samples=[round(last*ratio),round(c*ratio)],tempo_samples=[last,c],movie_samples=[pos,pos+len(src)],rate=1.18,delay=pos-last))
+  pos+=len(src)
+ if s:
+  if c==len(V):s+=(-pos)%B
+  V.seek(max(0,c-480));x=V.read(960);peak=20*np.log10(max(1e-7,max(abs(x))))
+  if c not in (0,len(V)):assert peak<-47,(c,peak)
+  rests.append(dict(why=why,tempo=c,movie=[pos,pos+s],frames=s//B,peak_db=round(float(peak),1)))
+  pos+=s;voice.append(np.zeros(s,'f'))
+ last=c
+assert pos%B==0
+out=np.concatenate(voice)
+assert len(out)==pos and sum(len(x) for x in voice)==pos
+sf.write('mix/01-旁白.wav',out,S,subtype='FLOAT')
+def tau(c,start=True):return c+sum(s for p,s,_ in insertions if p<c or (p==c and start))
+def tau0(t,lt=False):
+ n=round(t*S/1.18)
+ near=min((p for p,s,_ in insertions),key=lambda p:abs(p-n))
+ return tau(near if abs(near-n)<2400 else n,not lt)
+for n,a,b,t in R:
+ i,j=tau0(a),tau0(b,True);lines.append([n,round(i/S,4),round(j/S,4),t])
+ edl.append([n,a,b,i,j,round(i/B),round(j/B),t])
+with open('edit/导演时间表.tsv','w') as f:
+ w=csv.writer(f,delimiter='\t');w.writerow(['段','源入','源出','成片采样入','成片采样出','首帧','出帧不含','实读']);w.writerows(edl)
+put('edit/time.json',dict(fps=F,fs=S,N=pos,frames=pos//B,source=H(WAV),voice=H('mix/01-旁白.wav'),speed=ratio,atempo='1.18',cuts=clips,holds=rests,lines=lines))
+if __name__=='__main__':
+ print('F',pos//B,'T',round(pos/S,4),'extra',round((pos-len(V))/S,4))
+ print(' '.join('%d=%.2f–%.2f'%(n,a,b) for n,a,b,t in lines))
+ print('\n'.join('%.3f–%.3f %s'%(r['movie'][0]/S,r['movie'][1]/S,r['why']) for r in rests))

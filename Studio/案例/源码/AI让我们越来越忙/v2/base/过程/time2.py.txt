@@ -1,0 +1,7 @@
+exec(open('base/过程/refine.py').read().split('modify("engine.h"')[0])
+modify('timebase.py',("(216.76,46,'换季，同一个十点')","(216.76,286,'飞出屏幕 / 换季，同一个十点')"),("(223.41,72,'第二次两秒，等他决定')","(223.41,192,'想象影院空场，回到同一个按钮')"))
+modify("subtitles.py",('From the v1 directory','From the v2 directory'),('The two deliberate 2-second beats','The two deliberate wordless sections'),('fa=end_tail+2*FPS','fa=end_tail+(2 if start_sec==63.54 else 4)*FPS'))
+modify("mix.py",("N=15840*800","N=16200*800"))
+modify("../score/src/orch.py",("N==15840*800","N==16200*800"))
+modify("../sound/src/stage.py",("FRAMES=15840","FRAMES=16200"))
+modify("colour.py",("=='15840'","=='16200'"),("==264","==270"))

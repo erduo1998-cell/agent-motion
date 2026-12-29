@@ -1,0 +1,11 @@
+"""Keep the attachment window and the cursor from a single recording."""
+import json,os,subprocess,concurrent.futures
+from pathlib import Path
+os.chdir(Path(__file__).resolve().parent.parent)
+pts=json.load(open('screen/entry/motion.json'))['clips']['drop']['src_pts_600']
+src=json.load(open('../交接-1216/素材索引.json'))['实操录屏'][0]['path']
+d=Path('screen/entry/motion/attach');d.mkdir(exist_ok=True,parents=True)
+def pull(pair):
+ i,s=pair
+ subprocess.run(['ffmpeg','-nostdin','-v','error','-threads','3','-y','-ss',str((s-.02)/600),'-i',src,'-map','0:v:0','-vf','crop=1450:394:568:1500,scale=in_color_matrix=bt709:out_range=full,format=rgb24','-frames:v','1','-compression_level','2','-threads','1',str(d/f'{i:03d}.png')],check=True)
+with concurrent.futures.ThreadPoolExecutor(4) as t:list(t.map(pull,enumerate(pts)))

@@ -1,0 +1,12 @@
+from pathlib import Path
+import json,os,numpy as np,subprocess
+root=Path(__file__).resolve().parent
+os.chdir(root)
+src=json.load(open('../../../交接-1216/素材索引.json'))['实操录屏'][:2]
+if __name__=='__main__':
+ cmd=['ffmpeg','-nostdin','-v','error','-ss','333','-t','22','-i',src[0]['path'],'-map','0:a:0','-ar','48000','-f','f32le','-']
+ samples=np.frombuffer(subprocess.check_output(cmd),np.float32).reshape(-1,2)
+ print(samples.shape,abs(samples).max(),np.count_nonzero(samples))
+ for n in range(22):
+  a=samples[n*48000:n*48000+48000]
+  print(333+n,'peak',np.round(20*np.log10(np.amax(abs(a),axis=0)+1e-12),2),'rms',np.round(20*np.log10(np.std(a,axis=0)+1e-12),2))

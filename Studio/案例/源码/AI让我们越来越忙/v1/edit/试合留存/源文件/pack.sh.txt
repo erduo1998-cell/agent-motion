@@ -1,0 +1,34 @@
+#!/bin/zsh
+set -euo pipefail
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+cd "${0:a:h:h}"
+mkdir -p delivery qa edit
+master='delivery/AI让我们越来越忙-v1-4K60-中英字幕.mp4'
+pending='edit/AI让我们越来越忙·合版中.mp4'
+plate='edit/AI让我们越来越忙·底片.mp4'
+if [[ -e "$master" || -e "$pending" ]]; then
+ print -u2 '已有成片或正在合版。请先检查当前版，保留已有文件。'
+ exit 1
+fi
+tags=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames,r_frame_rate -of csv=p=0 "$plate")
+[[ "$tags" = "3840,2880,60/1,15840" ]] || { print -u2 "底片信息不完整 $tags"; exit 1; }
+if [[ ! -f 'edit/AI让我们越来越忙·混音.m4a' || 'mix/终混.wav' -nt 'edit/AI让我们越来越忙·混音.m4a' ]]; then
+ ffmpeg -nostdin -v error -y -i 'mix/终混.wav' -c:a aac -b:a 320k -ar 48000 -ac 2 -movie_timescale 240000 -movflags +faststart 'edit/AI让我们越来越忙·混音.m4a'
+fi
+clean='delivery/AI让我们越来越忙-v1-4K60-无字幕.mp4'
+if [[ ! -e "$clean" ]];then
+ ffmpeg -v error -nostdin -n -xerror -i "$plate" -i 'edit/AI让我们越来越忙·混音.m4a' -map 0:v:0 -map 1:a:0 -map_metadata -1 -c copy -video_track_timescale 60000 -movie_timescale 240000 -movflags +faststart -metadata:s:a:0 language=zho -metadata title='AI 让我们越来越忙 · V1 · 无字幕' "$clean"
+fi
+[[ "$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames,r_frame_rate -of csv=p=0 "$clean")" = "$tags" ]] || exit 2
+mkdir -p delivery/字幕
+cp -n captions/轨道/*.srt delivery/字幕/
+ls -lh "$clean"
+# Each alpha frame is held to the next state. The final state is transparent.
+ffmpeg -v error -nostdin -n -xerror -stats_period 3 -progress qa/合版进度.txt \
+ -threads 6 -i "$plate" -threads 2 -i 'captions/合字缓存.mov' -i 'edit/AI让我们越来越忙·混音.m4a' \
+ -filter_complex_threads 4 -filter_complex '[1:v]crop=3840:320:0:2560,format=yuva420p[sub];[0:v][sub]overlay=x=0:y=2560:format=yuv420:alpha=straight:repeatlast=1[v]' \
+ -map '[v]' -map 2:a:0 -map_metadata -1 -c:v libx264 -profile:v high -level:v 6.0 -preset medium -crf 16.5 -maxrate 72M -bufsize 135M -threads 12 -g 120 -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 -video_track_timescale 60000 -movie_timescale 240000 -movflags +faststart -c:a copy -metadata:s:a:0 language=zho -metadata title='AI让我们越来越忙 · 初剪 V1 · 中英字幕' "$pending"
+ffprobe -v error -show_entries stream=codec_name,codec_tag_string,r_frame_rate,channels,sample_rate,start_time,width,height,pix_fmt,nb_frames,duration_ts,duration -of csv "$pending"
+[[ "$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height,nb_frames,r_frame_rate -of csv=p=0 "$pending")" = "$tags" ]] || exit 2
+mv -n "$pending" "$master"
+ls -lh "$master"

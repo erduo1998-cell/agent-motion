@@ -1,0 +1,96 @@
+"""Open with Blender 5.2.1's Video Editing application template. No external plug-ins."""
+import bpy, sys, math, re, json, pathlib, os
+from pathlib import Path
+p=Path.cwd().resolve()
+dest=p/'AI让我们越来越忙-v3-4K60.blend'
+s=bpy.context.scene
+s.name="AI让我们越来越忙 · 4K60"
+s.render.resolution_x=3840;s.render.resolution_y=2880
+s.render.resolution_percentage=100
+s.render.pixel_aspect_x=1;s.render.pixel_aspect_y=1
+s.render.fps=60;s.render.fps_base=1
+s.frame_start=1;s.frame_end=16200
+s.render.use_sequencer=True
+s.view_settings.view_transform='Standard'
+s.view_settings.look='None'
+s.view_settings.exposure=0
+s.view_settings.gamma=1
+s.sequencer_colorspace_settings.name='sRGB'
+s.sync_mode='AUDIO_SYNC'
+s.use_audio=True
+s.use_audio_scrub=False
+s.render.film_transparent=False
+s.render.filepath='//review/VSE-'
+ed=s.sequence_editor_create()
+if len(ed.strips):raise RuntimeError('sequence not empty')
+clean=ed.strips.new_movie("01  无字幕动画底片",str(p/'edit/AI让我们越来越忙·底片.mp4'),1,1)
+sub=ed.strips.new_movie("02  旁白字幕   /   中英 A",str(p/'captions/轨道/中英字幕 Alpha.mov'),2,1)
+clean.blend_type='REPLACE';sub.blend_type='ALPHA_OVER'
+for obj in [clean,sub]:
+ print('movie',obj.name,obj.frame_duration,obj.frame_final_end,obj.fps,obj.elements[0].orig_width,obj.elements[0].orig_height,flush=True)
+ assert obj.frame_duration==16200 and obj.frame_start==1 and obj.frame_final_end==16201
+ assert obj.elements[0].orig_width==3840 and obj.elements[0].orig_height==2880
+ if hasattr(obj,'use_proxy'):obj.use_proxy=False
+ obj.select=False
+ if hasattr(obj,'alpha_mode'):obj.alpha_mode='STRAIGHT'
+ obj.color_tag='COLOR_05' if obj==clean else 'COLOR_03'
+audio=[p/sound for sound in json.loads((p/'edit/可编辑分轨.json').read_text())['layers']]
+assert len(audio)==16
+seqs=[clean,sub]
+for n,f in enumerate(audio):
+ i=n+3
+ note=ed.strips.new_sound(f'{i:02d}  '+f.stem.split('-',1)[1],str(f),i,1)
+ print('audio',note.name,note.frame_duration,note.frame_final_end,flush=True)
+ assert note.frame_duration==16200
+ note.volume=1.0
+ note.show_waveform=True
+ note.color_tag='COLOR_01' if n==0 else ('COLOR_04' if n<=8 else 'COLOR_06')
+ note.select=False
+ seqs.append(note)
+print('channels',len(ed.channels))
+for i,v in enumerate(seqs):
+ if len(ed.channels)>i+1:ed.channels[i+1].name=v.name
+ed.active_strip=sub
+sub.select=True
+s.audio_volume=1.
+marks=[
+ (0,'为什么越强越忙'),(49,'AI 完成'),(108,'新活三次落桌'),(224,'算错的一笔账'),(694,'工时表'),(1075,'七格日光'),(1240,'前提'),(1511,'什么算剪完了'),(1857,'标准往远处走'),
+ (1932,'剪辑台'),(2298,'剪口误'),(2569,'八十分'),(2923,'剩下二十'),(3420,'想剪掉停顿'),(3641,'剪刀接管节奏'),(3898,'侧逆光'),(4090,'弦乐渐入'),(4155,'两秒 · 想一想'),(4267,'要放点什么'),(4318,'先听到木盒'),(4342,'靠近二'),(4366,'靠近三'),(4390,'靠近四'),(4414,'摆锤一'),(4438,'摆锤二'),(4462,'摆锤三'),(4486,'照片 · 拍子继续'),(4510,'退后二'),(4534,'退后三'),(4558,'最后一拍'),(4702,'两秒 · 飞进海湾'),(4928,'两小时停表'),(5208,'欲望跟着长'),(5447,'片场'),(5812,'撤掉挡板'),
+ (5880,'研究夹 · HBR'),(6148,'标题划线'),(6312,'跟踪八个月'),(6390,'约两百人'),(6514,'折页办公室'),(6772,'主动多揽活'),(6961,'常常没人要求'),(7100,'自己也能做'),(7299,'举手'),(7437,'伯克利哈斯访谈'),(7594,'原来的额外付出'),(7703,'常规要求'),(7841,'每天都要做'),(8155,'拿票想休息'),
+ (8385,'放映机'),(8593,'剧场效应'),(8800,'第一位站起来'),(8957,'跟着站起来'),(9138,'全场站稳'),(9351,'看向座位下面'),(9608,'AI 折梯'),(9681,'话筒旁'),(10140,'抬起梯子'),(10306,'双手接握'),(10491,'梯子展开'),
+ (10596,'间奏 · 第一架'),(10620,'脚跟 · 一级'),(10644,'二级'),(10668,'三级'),(10692,'后排探身'),(10788,'半拍接力'),(10884,'抬头仰望'),(10980,'穹顶'),(11076,'退到电脑屏幕'),(11246,'第一个搬梯子的人'),(11376,'所有人都跟上'),(11674,'手里只剩一张票'),(11747,'举起八十分'),(11979,'挡住最后一道光'),
+ (12036,'压印机'),(12320,'做了加分'),(12444,'不做扣分'),(12548,'三个变化'),(13060,'能做'),(13293,'想做'),(13616,'不得不做'),(13698,'俯看人群'),(13771,'便利'),(14040,'压力'),(14251,'回到桌前'),
+ (14656,'今天 · 上午十点'),(14807,'导出 · 悬停'),(14913,'兴致来了'),(14960,'快切 · 打字'),(14984,'让飞机飞出来'),(15043,'按下 AI 键'),(15056,'片格落入轨道'),(15091,'生成完毕'),(15098,'螺旋桨起转'),(15120,'海湾飞出屏幕'),(15184,'飞到眼前'),(15331,'擦过镜头'),
+ (15336,'半年后'),(15438,'还是上午十点'),(15594,'导出 · 再次悬停'),(15678,'犹豫'),(15729,'指尖悬起'),(15757,'飞机的倒影'),(15785,'停在原处'),(15828,'观众失望'),(15868,'票根落下'),(15884,'翻起座椅'),(15888,'只剩空座'),(15932,'不做扣分'),(15955,'回到导出按钮'),(15967,'不加能行吗'),(16110,'远处梯扣'),(16151,'淡出')]
+assert sorted(marks)==marks and len({i for i,n in marks})==len(marks)
+for i,(fr,name) in enumerate(marks):
+ s.timeline_markers.new(f'{i+1:02d}  {name}',frame=fr+1)
+with open('plan/镜头书签.tsv','w') as out:
+ print('成片帧','成片秒','定位','Blender 帧',sep='\t',file=out)
+ for fr,name in marks:print(fr,round(fr/60,3),name,fr+1,sep='\t',file=out)
+for notice in ['plan/声音接续.md','plan/导演表.md','plan/气口.tsv','plan/来源与转述.md','plan/词音-字幕对位.tsv','plan/镜头书签.tsv','score/重拍.tsv','sound/动作与声源.tsv']:
+ txt=bpy.data.texts.new(Path(notice).name)
+ txt.write((p/notice).read_text())
+notes=bpy.data.texts.new('先读我.md')
+notes.write('''AI 让我们越来越忙 · 第三版  /  音效接续   /   3840 × 2880    60 帧   /   48 kHz
+第一帧在 1。标记按成片零起算的帧数加 1，按 Home 适配时间线。
+建议从 01:09、01:11.97、01:14.77、01:38、02:56、03:04、03:15、04:03 定位。
+01 为无声动画。源镜头用同目录 src 中的 C++ 与 Metal 文件生成。
+02 为全尺寸透明字幕。静音该轨可隐藏双语字幕，片中原文和中文标注会保留。
+03 为旁白，04 至 11 为配乐，12 至 18 为器物、环境和片尾梯扣。
+各分轨已处理推子和动态，音量 1.0。不要再叠加终混。两秒对视留有弱乐。最后一次预演在 266.04 秒收乐，影院和乐句的尾响随人回桌边。
+场景内的动作改动要回到源镜头。工程使用相对路径，移动时保留同一目录。
+''')
+for area in bpy.context.screen.areas:
+ if area.type!='SEQUENCE_EDITOR':continue
+ space=area.spaces.active
+ print('editor',area.type,space.view_type)
+ # Keep native resolution and the template view. No proxy files are required.
+# Paths below are interpreted relative to the destination .blend file.
+for m in [clean,sub]:m.filepath='//'+str(Path(m.filepath).relative_to(p))
+for a in bpy.data.sounds:a.filepath='//'+str(Path(a.filepath).relative_to(p))
+s.frame_set(1)
+s.frame_end=16200
+if dest.exists():raise RuntimeError('Version already saved, create a new version for edits.')
+bpy.ops.wm.save_as_mainfile(filepath=str(dest),compress=True,relative_remap=False)
+print('SAVED',dest,len(ed.strips),len(s.timeline_markers))

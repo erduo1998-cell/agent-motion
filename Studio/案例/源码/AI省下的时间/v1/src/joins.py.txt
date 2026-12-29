@@ -1,0 +1,14 @@
+"""Player-facing test of the two sides of the projection plane. Native pixels, before the subtitle composite."""
+from stage import *
+import memory,rain
+from PIL import Image,ImageDraw
+def draw(p,t):
+ arr=memory.draw(p,t) if t<78.5 else rain.draw(p,t)
+ if arr is None:arr=p.flush()
+ global prev,pt
+ if 'prev' in globals() and abs(t-pt)<.095:
+  print('seam',round(t*60),float(abs(prev-arr[::5,::5,:3].astype('f')).mean()))
+ prev=arr[::5,::5,:3].astype('f')
+ pt=t
+ print(round(t*60),prev.mean((0,1)).round(2))
+ return arr

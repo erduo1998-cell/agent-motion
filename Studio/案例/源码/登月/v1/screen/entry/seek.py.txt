@@ -1,0 +1,28 @@
+import os,json,subprocess,concurrent.futures,sys,math
+from pathlib import Path
+import cv2,numpy as np
+root=Path(__file__).resolve().parent
+os.chdir(root)
+paths=[f['path'] for f in json.load(open('../../../交接-1216/素材索引.json'))['实操录屏'][:2]]
+def grab(i,t,precise=True,force=False):
+ p=paths[i-1]
+ out=Path('scouting/.scratch')/('%d-%07.3f%s.png'%(i,t,'' if precise else 'k'))
+ if force or not out.exists():
+  cmd=['ffmpeg','-v','error','-nostdin','-threads','3','-ss','%.6f'%t]+([] if precise else ['-noaccurate_seek','-skip_frame','nokey'])+['-i',p,'-map','0:v:0','-vf','scale=in_color_matrix=bt709:out_range=full,format=rgb24','-an','-frames:v','1','-compression_level','1','-y',str(out)]
+  subprocess.run(cmd,check=True)
+ return out
+def contact(i,ts,label,w=450,n=3,box=(540,165,2220,1470),precise=True):
+ x,y,a,b=box
+ h=round(w*b/a)
+ cs=np.zeros((math.ceil(len(ts)/n)*(h+23),n*w,3),np.uint8)
+ def do(z):
+  t=ts[z]
+  im=cv2.imread(str(grab(i,t,precise)))
+  ox=(z%n)*w; oy=(z//n)*(h+23)
+  cs[oy:oy+h,ox:ox+w]=cv2.resize(im[y:y+b,x:x+a],(w,h),interpolation=cv2.INTER_AREA)
+  cv2.putText(cs,'%.3f'%t,(ox+5,oy+h+16),cv2.FONT_HERSHEY_SIMPLEX,0.5,(125,255,255),1,cv2.LINE_AA)
+ with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex: list(ex.map(do,range(len(ts))))
+ cv2.imwrite('scouting/.scratch/'+label+'.jpg',cs,[cv2.IMWRITE_JPEG_QUALITY,93])
+if __name__=='__main__':
+ contact(1,[4,26,33,36,42,58,77,100,125,155,187,208,236,264,284,303,322,328,340,356,371,383,386,390], 'initial',405,4)
+ contact(2,[.25,3,7,11,15,19,23,27,32,36,39,41], 'second',490,3)

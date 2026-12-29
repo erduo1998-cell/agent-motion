@@ -1,0 +1,38 @@
+from story import *
+from contact import preview
+import numpy as np, cv2 as cv
+import subprocess as sp,sys
+cv.setNumThreads(3)
+def fast_source(roll,i):return preview(roll)[i]
+def frame_at(shots,k,w=960,source=fast_source,flt=cv.INTER_CUBIC):
+ h=w*3//4
+ q=np.full((h,w,3),(18,17,16),np.uint8)
+ row=current(shots,k);items=row['views']
+ for view,(a,b) in zip(items,boxes(len(items),w)):
+  r,i,x,y,z=focus(row,k,view)
+  img=source(r,i)
+  l,t,rw,rh=rect(img.shape,x,y,z,b-a,h)
+  m=np.array([[rw/(b-a),0,l+(rw/(b-a)-1)*.5],[0,rh/h,t+(rh/h-1)*.5]],dtype=np.float32)
+  cv.warpAffine(img,m,(b-a,h),dst=q[:,a:b],flags=flt|cv.WARP_INVERSE_MAP,borderMode=cv.BORDER_REPLICATE)
+ return q
+def sheet(shots,ks,name,w=240,cols=5,labels=True):
+ h=w*3//4;dy=17 if labels else 0
+ out=np.zeros(((h+dy)*math.ceil(len(ks)/cols),(w+3)*cols,3),'uint8')+14
+ for j,k in enumerate(ks):
+  v=cv.resize(frame_at(shots,k,640),(w,h),interpolation=cv.INTER_AREA)
+  x=j%cols*(w+3);y=j//cols*(h+dy);out[y:y+h,x:x+w]=v
+  if labels:cv.putText(out,'%03d %.3f'%(k,k/48),(x+3,y+h+13),cv.FONT_HERSHEY_SIMPLEX,.395,(227,238,246),1,cv.LINE_AA)
+ cv.imwrite('review/'+name+'.jpg',out,[cv.IMWRITE_JPEG_QUALITY,95])
+def reel(shots,name='rough',music='a',w=800):
+ cmd=['ffmpeg','-nostdin','-loglevel','error','-y','-f','rawvideo','-pixel_format','bgr24','-framerate','48','-video_size',f'{w}x{w*3//4}','-i','-','-i','review/audio/opt-'+music+'.wav','-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p','-c:v','libx264','-crf','14','-preset','veryfast','-threads','6','-t','10','-c:a','aac','-b:a','288k','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','review/'+name+'.mp4']
+ proc=sp.Popen(cmd,stdin=sp.PIPE)
+ for k in range(480):proc.stdin.write(frame_at(shots,k,w).tobytes())
+ proc.stdin.close();assert not proc.wait()
+def check(shots,name):
+ Path('edit/'+name+'.json').write_text(json.dumps(shots,ensure_ascii=False,indent=2))
+ ids=[k for r in shots for k in [r['start'],(r['start']+r['end'])//2,r['end']-1]]
+ sheet(shots,ids,name,w=216,cols=6)
+if __name__=='__main__':
+ a=edit();check(a,sys.argv[1])
+ if len(sys.argv)>2:reel(a,sys.argv[1],sys.argv[2])
+

@@ -11,7 +11,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = 'release.config.json'
-TEXT = {'.md','.txt','.json','.py','.mjs','.js','.rs','.ts','.html','.css','.srt','.yaml','.yml','.toml','.svg','.sh','.mdc','.bat','.command'}
+TEXT = {'.tsv','.c','.md','.txt','.json','.py','.mjs','.js','.rs','.ts','.html','.css','.srt','.yaml','.yml','.toml','.svg','.sh','.mdc','.bat','.command'}
 PRIVATE = re.compile(rb'-----BEGIN (?:OPENSSH |RSA |EC |DSA )?PRIVATE KEY-----|(?<![\w-])(?:sk-(?:proj-|ant-)?[\w-]{24,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[\w]{30,}|AKIA[A-Z0-9]{16})(?![\w-])')
 ABS_HOME = re.compile(rb'/(?:Users|home)/[^$<{\s/\\]+/|[A-Za-z]:\\+Users\\+[^<\s\\]+\\+')
 DENIED = {'.git','.env','.runtime','.venv','node_modules','__pycache__','work','secrets','credentials','delivery-manifest.json','.DS_Store'}

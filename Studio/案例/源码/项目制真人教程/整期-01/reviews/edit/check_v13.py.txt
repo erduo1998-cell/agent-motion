@@ -1,0 +1,37 @@
+from pathlib import Path
+import json,hashlib,numpy as np, soundfile as sf
+W=Path(__file__).resolve().parents[2]/'edit'
+c12,c13=(json.loads((W/i/'patch.json').read_text()) for i in ['v12','v13'])
+r=[(19011488,19107664),(22570176,22578880)]
+assert [tuple(c['exact_region_samples']) for c in [c12,c13]]==r
+assert c12['result_sha256']==c13['source_sha256']
+p,q=W/'v11/voice.wav',W/'v13/voice.wav'
+for f,k in [(p,c12['source_sha256']),(q,c13['result_sha256'])]:
+ with f.open('rb') as fhd: h=hashlib.file_digest(fhd,'sha256').hexdigest()
+ print(f.parent.name,h);assert h==k
+ with sf.SoundFile(str(f)) as y:
+  print(y.frames,y.samplerate,y.channels,y.subtype);assert (y.frames,y.samplerate,y.channels,y.subtype)==(40348800,48000,1,'PCM_24')
+def db(x):return np.round(20*np.log10(np.maximum(np.abs(x),1e-10)),2)
+def rms(x):return np.mean(x**2)**.5
+with sf.SoundFile(str(p)) as a,sf.SoundFile(str(q)) as b:
+ idx=[];k=0
+ while k<a.frames:
+  v=a.read(480000,dtype='int32');w=b.read(480000,dtype='int32')
+  d=np.flatnonzero(v!=w)
+  if len(d):idx.append(d+k)
+  k+=len(v)
+ idx=np.concatenate(idx); print('all changed samples',len(idx));inside=0
+ for cue,(start,end) in zip([207,250],r):
+  hits=idx[(idx>=start)&(idx<end)]; print('cue',cue,'changed',len(hits),hits[0],hits[-1]);inside+=len(hits)
+  a.seek(start);v=a.read(end-start);b.seek(start);w=b.read(end-start)
+  print('rms before / after',db(rms(v)),db(rms(w)),'peak',db(max(abs(w))),'max_sample_at',np.argmax(abs(w))/48000+start/48000)
+  for j in [start,end]:
+   b.seek(j-1);t=b.read(2);print('edge step in dBFS',db(t[1]-t[0]))
+  if cue==207:
+   left,right=(round(s*1600) for s in [11895.44,11927.23]); a.seek(left+24000);o=a.read(right-left,dtype='int32');b.seek(left);vi=b.read(right-left,dtype='int32');neq=np.where(o!=vi)[0]; print('moved 207 exact samples',len(o)-len(neq),'/',len(o))
+   print('moving region before and after rms',db(rms(w[2400:left-start-2400])),db(rms(w[right-start+2400:-2400])))
+   print('inner 207 diff after removing 50 ms each side',np.sum(o[2400:-2400]!=vi[2400:-2400])); assert np.all(o[2400:-2400]==vi[2400:-2400])
+  else:
+   print('inner 250 rms away from fades',db(rms(w[1400:-600])))
+ print('outside changes',len(idx)-inside)
+ assert inside==len(idx)==104876

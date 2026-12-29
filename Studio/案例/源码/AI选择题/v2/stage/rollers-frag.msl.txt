@@ -1,0 +1,20 @@
+ if(k==25){
+  float2 p1=v.point.xz;
+  float t=m.p.x;
+  float2 r=p1*.042+float2(.63,-2.31)*t;
+  float rip=grain2(r*.91)+.36*grain2(r*3.3)+.21*grain2(r*8.)-.747;
+  n=normalize(n+float3(rip*.52,0,(grain2(r.yx*1.56)-.5)*.72));
+  float F=pow(1.-abs(dot(n,V)),4.6);
+  float3 reflected=reflect(-V,n);
+  float3 sky=mix(float3(.277,.43,.507),float3(.055,.13,.194),smoothstep(.1,.95,-reflected.y));
+  float shine=pow(saturate(dot(reflected,normalize(float3(-.73,-.13,-1.)))),30.);
+  float3 horizon=float3(.269,.401,.476);
+  sky+=float3(.52,.213,.061)*shine+float3(.13,.24,.398)*m.p.z;
+  float3 tint=mix(float3(.011,.048,.081),float3(.038,.219,.256),smoothstep(-62.,145.,v.w.x)*.76);
+  c=mix(tint,sky,.25+.67*F);
+  c+=float3(.085,.11,.154)*rip;
+  float seafoam=smoothstep(1.057,1.673,v.w.y+1.37*rip+.09*v.w.w)*smoothstep(7.,108.,v.w.x);
+  c=mix(c,float3(.797,.898,.971),seafoam*(.74+.24*rip));
+  float d=(1.-smoothstep(-975.,15.,v.point.z));
+  c=mix(c,horizon,d*.64);a*=smoothstep(-1090.,-660.,v.point.z);
+ }

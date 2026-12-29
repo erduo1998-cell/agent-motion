@@ -1,0 +1,47 @@
+"""One-off local alternate line render. No change to trained profiles or parameters."""
+import os, sys, json
+from pathlib import Path
+os.umask(0o077)
+root = Path(__file__).resolve().parents[1]
+v = root/'voice'
+r = v/'episode'
+t = [
+ ('photo','让豆包工作从刚才三个维度帮你拆解一下，再替换掉我提示词里面对应的内容就可以了。'),
+ ('teach','让豆包工作从刚才三个维度，帮你拆解一下，再替换掉我提示词里面对应的内容就可以了。'),
+ ('teach','最近豆包工作也接入了很多第三方模型，像 DeepSeek。'),
+ ('teach','选好模型以后，把你的产品图和你喜欢的摄影参考图发给豆包工作。'),
+ ('teach','我给豆包工作生图用到的提示词，看着是不是挺长？'),
+ ('photo','接着，把产品图、模特白底图和场景图一起发给豆包工作，复制第二组提示词。'),
+ ('fix','那哪里有问题，直接告诉豆包工作，让它单独去修改，其他地方保持不变就可以了。'),
+ ('teach','让豆包工作根据确认好的分镜，调整好每个镜头里的人物动作和摄影机的运动。')
+]
+if sys.argv[1]=='prep':
+ from common import *
+ r.mkdir(exist_ok=True, mode=0o700)
+ for name,start,end,text in [
+   ('teach',38.884,45.702,'教你怎么用豆包工作，从一张普通的产品图开始，做出一条极具真实摄影质感的商业广告。'),
+   ('photo',148.913,154.36,'当然，这些摄影参数你完全可以不懂，你只需要找到一张你自己喜欢的照片。'),
+   ('fix',194.81,198.335,'分镜生成以后，一定要对照自己的产品图检查一遍。')]:
+  x,sr=sf.read('../v3/mix/01-旁白.wav',start=s(start),stop=s(end),dtype='float32')
+  assert sr==48000
+  y=signal.resample_poly(x[:,0],147,160)
+  sf.write(r/(name+'.wav'),y,44100,subtype='PCM_24')
+  save(r/(name+'.json'),dict(text=text))
+else:
+ import importlib
+ sys.path.insert(0, str(Path.cwd()))
+ import tune.dual as d
+ import re
+ prod=(d.BASE/'tune/produce.py').read_text()
+ def digest(key): return re.search('^'+key+"='([a-f0-9]+)'",prod,flags=re.M)[1]
+ d.PROFILES=r
+ engine=d.Renderer()
+ for name, begin, end in [('A',0,4),('B',4,8)]:
+  out=v/('合成候选-'+name)
+  if (out/'takes.json').exists():continue
+  settings=dict(out=str(out),adapter=digest('SLOW'),strength=.93,acoustic=digest('FAST'),acoustic_strength=.74,jobs=[])
+  for i in range(begin,end):
+   style,text=t[i]
+   params=[[91+i*3+j,*vals] for j,vals in enumerate(((.80,.82,.80),(.91,.91,.86),(.96,.94,.91)))]
+   settings['jobs'].append(dict(style=style,text=text,params=params))
+  engine.render(settings)

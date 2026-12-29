@@ -1,0 +1,73 @@
+"""Graphite cutaways on multiple planes, then return to the approved original film."""
+from pen import *
+from objects_ import *
+from chapter import evidence
+
+def ink(p,k,x,y,w,a=1,col='#202634',pow=1.,intensity=1.55,lod=0.,feather=(.08,.06),**opt):
+ p.img(p.art(k),x,y,w,a=a,c=col,mode=13,params=(.951,intensity,pow,int(k=='plumePrint')),lod=lod,feather=feather,**opt)
+def smoke(p,t):
+ # A single, continuous leftward dolly. The ground and smoke are the film's actual printed layers.
+ enter=ease(t,129.62,130.59)
+ close=ease(t,130.31,131.99)
+ u=lin(t,129.65,132.64)
+ if not enter:return
+ c=1.+.86*close
+ with p.group(800,610+(1-enter)*1170,rz=3.6*(1-enter)-1.1*close,ry=-10.2*(1-enter),a=sm(enter,.12,.78)):
+  p.box(0,0,2370,1780,'#F5F1EA',26,to='#D9D7CE',rim=4)
+  with p.group(0,0,s=1.29):p.back('#F3F0E8','#D9D7D1','#D1C3AB','#A2B7D5',.39,.22,phase=.27*t,grain=.077)
+  # Horizon line with original water tower, a second plane of pale ink.
+  ink(p,'spaceCoast',288+116*u,49-133*close,2922+487*close,.81,col='#3D3C39',intensity=2.18,lod=1.36+1.5*close,z=-155)
+  p.glow(380,270,1636,428,'#818587',.12)
+  ink(p,'plumePrint',-368+215*u+288*close,-113-332*close,2010*c,.86,feather=(.21,.28),col='#343434',pow=.87,intensity=1.93,lod=1.35-1.02*close,z=-12)
+  # Shadow of the paper art falls across the low clouds.
+  ink(p,'padGrate',382+509*close,560-44*close,979+104*close,.31,col='#4D4546',lod=2.25,rx=53,ry=13,rz=2)
+  x=278+185*u+793*close
+  cutout(p,'slsRocket',x,310+174*close,798+215*close,swivel=8-14*close,roll=-.3,dof=1.4*close)
+  ink(p,'plumePrint',-1173+839*u+376*close,-315-319*close,3550+528*close,.86,col='#262C33',pow=.90,intensity=1.64,lod=2.24-1.51*close,z=135,rz=-5.,feather=(.18,.19))
+  # Sides of a close print pass the camera at different speeds.
+  ink(p,'plumePrint',-2340+2147*u,-740,5190,.47,col='#45483F',pow=.97,intensity=1.8,lod=3.25,z=432,feather=(.21,.25))
+def surface(p,t):
+ # The crater plate rolls down and the camera skims its relief.
+ open_=ease(t,131.72,132.61);skim=sm(t,131.86,134.62)
+ par=lin(t,131.67,135.91)
+ orbit=ease(t,133.48,134.9)
+ if open_<=0:return
+ p.paper(phase=t*.23,a=sm(open_,.1,.98))
+ p.glow(1282,283,1603,1164,'#FFFCF4',.58*open_)
+ # Earthrise is a separate vertical print, revealed behind the falling foreground leaf.
+ if orbit>0:
+  emerge=rise(t,133.55,135.57,2.1)
+  with p.group(852-208*emerge-169*sm(t,135.05,136.31),943-480*emerge,ry=-8+6*orbit,rx=3*orbit):
+   ink(p,'earthrisePrint',0,-31,2088+99*emerge,a=orbit,col='#252225',pow=.79,intensity=1.9,lod=.04)
+  p.glow(383,892,2156,367,'#F1EAE0',.71*orbit)
+  ink(p,'lunarRidge',-113+733*orbit,864-35*orbit,3100,orbit,col='#40414E',pow=.89,intensity=1.78,lod=.73)
+ # Relief uses vertex sampling on this original ink plate, with low raking light.
+ y=592+1516*(1-open_)+644*orbit+48*sin(par*pi)
+ w=2619-321*skim+410*orbit
+ with p.group(464+635*par,y,-9,rx=22+30*skim+6*orbit,ry=-8+14*skim,rz=-10+10*skim):
+  p.img(p.art('farSideBasin'),0,0,w,mode=14,grid=144,params=(128,0,.55,0),c='#222630',to='#FAF7EF',feather=(.16,.3),a=sm(open_,0,.57),bend=(0.,.32,.0,0.))
+ p.glow(830,710,2404,236,'#F4EEE0',.3*orbit)
+ if orbit:
+  # A hard rim of paler stock with a finer line etching on the foreground edge.
+  ink(p,'lunarRidge',1054-230*orbit-290*par,1374-414*orbit,2832,.89*orbit,col='#3B3531',intensity=2.52,lod=.2)
+def land(p,t):
+ # The master already includes a real lunar lander popping up and astronauts walking in.
+ # The moving window first opens to the left so that Earth remains visible next to the lander.
+ tf=p.fr/30
+ st=2.89+max(0,tf-135.67)
+ aperture=ease(t,135.13,136.36)
+ amp=ease(t,135.94,137.9)
+ w=mix(620,1718,aperture)+415.33333*amp
+ h=w*9/16
+ x=800+1530*(1-aperture)+114*sin(amp*pi)-95*sm(t,139.64,141.48)
+ y=600+69*(1-aperture)
+ with p.group(x,y,ry=-39*(1-aperture),rx=11*(1-aperture),rz=4.8*(1-aperture),a=sm(aperture,.08,.63)):
+  if amp<1:
+   p.shade(0,0,w+54,h+54,29,.85,lift=.98,c='#292937')
+   p.box(0,0,w+47,h+47,'#FFFEFA',29,to='#EDE7E0',rim=6)
+  p.img(p.film(st),0,0,w,h,21*(1-amp))
+def world(p,t):
+ if t<130.48:evidence(p,t)
+ if t<132.67:smoke(p,t)
+ if t>131.72 and t<137.91:surface(p,t)
+ if t>135.13:land(p,t)

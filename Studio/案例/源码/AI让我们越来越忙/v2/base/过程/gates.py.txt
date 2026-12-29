@@ -1,0 +1,32 @@
+exec(open('base/过程/refine.py').read().split('modify("engine.h"')[0])
+modify("flex.h",('''  softly(m,p,q,.022,.022,skin,faceID,.039,Y);
+  softly(m,q,t,.021,.0205,skin,faceID,.039,Y);
+  ball(m,q,.0214,skin,smallID);ball(m,t,.0203,skin,smallID);''','''  // Keep the knuckle tangents continuous, even as the palm turns over.
+  digit((side>0?6:2)+1+i,m,p-Z*.012,q*.69+p*.31,q*.78+t*.22,t,.0201,skin);'''),(''' softly(m,a,b,.03,.0265,skin,faceID,.048,Y);softly(m,b,c,.0245,.025,skin,faceID,.039,Y);
+ ball(m,b,.026,skin);ball(m,c,.0237,skin);''',''' digit((side>0?9:5),m,a,b,mix(b,c,.63),c,.0238,skin);'''))
+modify('craft_ticket.h',('-.236,-.009,.032+.024*(1-lock)','-.236,-.009,.03255+.024*(1-lock)'))
+modify('craft_pause.h',('.35+.017*loose+.023','.35+.029*loose+.023'))
+modify("studio_gates.h",(''' for(int j=0;j<2;j++){
+  float f=j?1:-1;
+  p.set(j,v(f*(.329+.116*recline),.801-.016*recline+.073*wake,.122+.26*wake),v(f*.7,-1,-.5));
+ }''',''' p.closeRig=true;p.upper=.246;p.lower=.236;
+ for(int j=0;j<2;j++){
+  float f=j?1:-1;
+  float relax=e(19.132+.05*j,19.789+.05*j,s)*(1-e5(20.706,21.456,s));
+  p.set(j,v(f*(.343+.094*relax),.930-.092*relax+.029*wake,.241+.037*relax+.117*wake));
+  p.elbowY[j]=.87-.041*relax+.036*wake;
+  p.twist[j]=f*(.42+.781*relax);
+  p.reachDir[j]=v(-f*(.211-.145*relax),-.113-.053*relax,.87);
+  p.curl[j]=.375-.18*relax+.075*wake;
+  p.fan[j]=.27*relax;
+ }'''))
+modify('armtests.h',('if(f<227||(f>=14251))','if(f<227||(f>=1128&&f<1290)||(f>=14251))'),('if(f<227)inspectPart','if(f<227||(f>=1128&&f<1290))inspectPart'),(' workTests(frameIndex,j,hand);',''' workTests(frameIndex,j,hand);
+ if(frameIndex>=1128&&frameIndex<1290){
+  inspectPart(hand?"palm.chair":"arm.chair",m*T((j?1:-1)*.323,.694,.04),v(.045,.029,.191));
+ }
+ if(frameIndex>=5222&&frameIndex<5880){
+  // Even the closest visible wingtip stays in front of the actor.
+  inspectPart(hand?"palm.toStage":"arm.toStage",T(0,1,.392),O,10);
+ }'''))
+modify('probe.cpp',('}else if(g.k==9){','}else if(g.k==10){r=-p.z;\n   }else if(g.k==9){'))
+modify('riglog.py',('spans=[(0,227),(1932','spans=[(0,227),(1128,1290),(1932'))

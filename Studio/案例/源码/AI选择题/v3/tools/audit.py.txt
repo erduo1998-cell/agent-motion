@@ -1,0 +1,71 @@
+"""最后一次封装后检查文件与交付说明是否一致。"""
+import sys,json,re
+from pathlib import Path
+sys.path.insert(0,'src')
+from assemble import *
+from quiet import QA
+def read(p):return json.loads(Path(p).read_text())
+def status():
+ pairs=read('review/双版差异.json')
+ spots=pairs['spot_comparison']; assert len(spots)==56
+ bad=[q for q in spots if q['mae_top']>2.3 or (q['bright_diff_pixels']>100)!=q['caption']]
+ assert not bad,bad
+ files=read('review/交付文件.json')
+ solo=read('review/审听版.json')
+ assert len(files)==3
+ hashes={v['aac_sha256'] for v in files.values()}
+ assert hashes=={pairs['aac_payload_sha256']}
+ assert all(v['frames']==19080 and v['audio_samples']==15264000 and v['duration_s']==318 for v in files.values())
+ for f in [CLEAN,SUB,LIGHT]:assert f.stat().st_size==files[f.name]['bytes']
+ assert QA.stat().st_size==solo['bytes'] and solo['frames']==N and solo['duration']==D
+ assert len([p for p in (OUT/'字幕').glob('*.srt')])==3
+ flash=read('review/闪帧快检.json');assert flash['video']==SUB.name and flash['frames']==N
+ assert Path('review/闪帧快检.json').stat().st_mtime>=SUB.stat().st_mtime
+ z=read('review/声画落点.json')
+ assert max(abs(w['lag_samples']) for w in z['aac_windows'])==0
+ assert len(z['foley']['keys'])==97 and len(z['foley']['presses'])==9
+ assert len(z['foley']['responses'])==2 and not any(r['caption_overlaps'] for r in z['holds'])
+ assert z['score']['max_grid_difference_frames']<=1
+ caps=read('review/字幕检查.json')
+ assert caps['cues']==143 and caps['frames']==N
+ assert caps['vo_frames']+caps['duration_by_ink_frames']['blank']==N
+ shots=read('edit/底片装配.json')['parts']
+ assert len(shots)==43 and sum(k['frames'] for k in shots)==N
+ assert all(q['end']==p['first'] for q,p in zip(shots,shots[1:]))
+ for k in shots:assert sha(k['file'])==k['sha256']
+ pre=read('build/校片前/edit/底片装配.json')['parts']
+ changed=[i for i in range(43) if pre[i]['sha256']!=shots[i]['sha256']]
+ assert changed==[13,22,26,27,28,32,35,37,41],changed
+ assert all(shots[i]['first']==pre[i]['first'] and shots[i]['end']==pre[i]['end'] for i in range(43))
+ q=read('review/工程检查.json')
+ assert q['reopened'] and q['markers']==106 and q['missing']==0 and q['frames']==N
+ assert q['picture']==43 and q['sound']==9 and q['subtitles']['frames']==N
+ player=read('review/放映页检查.json')
+ assert len(player['reviewed_chapters'])==34 and len(player['versions'])==4 and len(player['quick_access'])==6
+ assert not player['errors'] and player['nonlocal_requests']==0
+ x=read('review/脱敏.json')
+ assert x['approved_bubbles']==21 and x['original_private_files_in_source']==0
+ assert x['snow_rect']==[0,832,1104,710]
+ for file in ['source/旁白及对话-r3.wav','mix/09-完整混音.wav','captions/Alpha/中英字幕 Alpha.mov','AI选择题-v3-剪辑.blend']:
+  assert Path(file).is_file()
+ peaks=[];leads=[]
+ for f in [CLEAN,SUB,LIGHT,QA]:
+  check=read('review/对拍-'+f.stem+'.json')['rows']
+  assert len(check)==6 and all(r['target']==r['measured'] for r in check)
+  peaks.extend(r['peak_ms'] for r in check);leads.extend(r['rising_ms'] for r in check)
+ assert max(map(abs,leads))<1000/60,(min(leads),max(leads))
+ for file,h in read('review/两段摘录.json').items():
+  assert sha(Path('review')/file)==h['sha256']
+ # 审片目录只应有影片、章节页、封面和旁白字幕。
+ allow={CLEAN,SUB,LIGHT,QA,OUT/'分段审看.html',OUT/'封面-让AI给你出选择题.jpg',*(OUT/'字幕').glob('*.srt')}
+ assert allow=={f for f in OUT.rglob('*') if f.is_file() and not f.name.startswith('.')}
+ errors=[]
+ for p in ['说明.md','plan/导演表.md','plan/字稿.md','plan/工程入口.md','music/本期说明.md','music/SOURCES.md','mix/本期音源.md','review/交付检查.md']:
+  doc=Path(p)
+  for dest in re.findall(r'\[[^\]]*\]\(([^)\n]*)\)',doc.read_text()):
+   if dest.startswith(('https:','http:','#')):continue
+   if not (doc.parent/dest.split('#')[0].strip('<>')).exists():errors.append([p,dest])
+ assert not errors,errors
+ print('通过。本地文件、链接、时长、三份 SRT、交付目录、播放器和检查结果一致。')
+ write('review/定版汇总.json',dict(fps=F,frames=N,shots=len(shots),touched=changed,files=[str(f) for f in sorted(allow)],subs=143,spot_checks=len(spots),max_mae_top=max(q['mae_top'] for q in spots),frame_hit_edge_ms=[min(leads),max(leads)],frame_hit_peak_ms=[min(peaks),max(peaks)],short_flash_review=flash['review'],file_link_errors=errors,approved_by_creator=False))
+if __name__=='__main__':status()

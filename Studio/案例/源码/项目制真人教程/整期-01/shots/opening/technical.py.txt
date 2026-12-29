@@ -1,0 +1,222 @@
+"""A drawing that is hard to see through, then the hands-on tasks it hides."""
+from .draw import *
+from art.kit import _put,_rgbmix
+@lru_cache(maxsize=5)
+def _equations(s):
+ # A diagram of source control, not a screenshot.
+ k=Kit(s)
+ o=k.layer()
+ rows=[
+  ('def render(scene, frame):',0),('image = scene.draw(frame)',1),('return image',1),
+  ('for frame in timeline:',0),('render(scene, frame)',1),('project/',0),
+  ('assets/',1),('images/',2),('scenes/',1),('opening.py',2),('edit.py',2),('main.py',1)]
+ for j,(t,n) in enumerate(rows):
+  k.text(o,t,22+26*n,30+42*j,25,ICE if j%3!=0 else LILAC,'medium','lm',.66)
+ return o.crop((0,0,round(413*s),round(540*s)))
+@lru_cache(maxsize=5)
+def _draft(s):
+ k=Kit(s)
+ o=k.layer()
+ for i in range(22):
+  y=i*21+20
+  L=25+24*([0,1,2,1,0,1,2,2,3,0,1][i%11])
+  for j in range(4):
+   size=14+((j*11+i*4)%53)
+   col=ACCENTS[(i+j)%3] if j==0 else MUTED
+   k.rect(o,(L,y,L+size,y+8),4,col,.56 if j<2 else .29)
+   L+=size+11
+ return o.crop((0,0,round(350*s),round(500*s)))
+def pane(k,im,src,x,y,w,h,angle,pitch=0,a=1,blur=0):
+ if a<=0:return
+ corners=[]
+ for X,Y in ((-w/2,-h/2),(w/2,-h/2),(w/2,h/2),(-w/2,h/2)):
+  z=1200/(1200+X*sin(angle)+Y*sin(pitch))
+  corners.append(((x+X*cos(angle)*z)*k.s,(y+Y*cos(pitch)*z)*k.s))
+ base=np.float32([[0,0],[src.width-1,0],[src.width-1,src.height-1],[0,src.height-1]])
+ xx,yy=np.asarray(corners).T
+ lx=max(0,math.floor(min(xx))-2);top=max(0,math.floor(min(yy))-2)
+ wid=min(k.W,math.ceil(max(xx))+2)-lx;hei=min(k.H,math.ceil(max(yy))+2)-top
+ if wid<=0 or hei<=0:return
+ mat=cv2.getPerspectiveTransform(base,np.float32(corners)-np.float32([lx,top]))
+ obj=Image.fromarray(cv2.warpPerspective(np.asarray(src),mat,(wid,hei),flags=cv2.INTER_LINEAR))
+ if blur:obj=soft(obj,blur*k.s)
+ _put(im,obj,lx,top,a)
+def version_tree(k,im,f):
+ # Seven joints, bent connectors, perspective camera. Green and amber are separate routes.
+ opening=u(f,1586,1631)
+ retreat=u(f,1764,1868)
+ theta=.88-.92*u(f,1583,1748)-.25*retreat
+ dx=27*arc(phase(f,1585,1766))
+ zoom=.8+.2*u(f,1593,1680)+.33*u(f,1750,1884)
+ center_y=352-40*u(f,1624,1742)
+ def project(pt):
+  X,Y,Z=pt
+  U=X*cos(theta)-Z*sin(theta)
+  V=Z*cos(theta)+X*sin(theta)
+  z=zoom*1180/(1180+V)
+  return (480+dx+U*z,center_y+(Y+.17*V)*z)
+ cuts=[(0,236,0),(0,125,0),(-198,14,-30),(-198,-118,-30),(0,-12,0),(166,-74,112),(166,-213,112),(0,-227,0)]
+ def bend(i,j,x=.4):
+  a=cuts[i];b=cuts[j];distance=b[1]-a[1]
+  return [project(t) for t in [a,(a[0],a[1]+distance*.85,a[2]),(b[0],b[1]-distance*.85,b[2]),b]]
+ wires=[(0,1,1),(1,2,0),(2,3,0),(1,4,1),(4,5,2),(5,6,2),(4,7,1)]
+ opacity=opening*(1-retreat*.81)
+ for i,(aa,bb,col) in enumerate(wires):
+  pts=bend(aa,bb)
+  t=phase(f,1592+i*13,1621+i*13)
+  if t<=0:continue
+  co=ACCENTS[col]
+  for w,c,a in [(15,INK,.65),(11,co,.19),(5,co,.84),(1,WHITE,.59)]:
+   path(k,im,pts,c,w,a*opacity,0,ease(t))
+  beam(k,im,pts,phase(f,1593+i*13,1635+i*13)*1.3,co,opacity)
+  if f>1714:
+   r=phase(f,1717+i*7,1760+i*7)
+   beam(k,im,pts,r*1.32,co,opacity)
+ for i,j in enumerate([1,1,0,0,1,2,2,1]):
+  p=u(f,1590+13*i,1611+13*i)
+  if p<=0:continue
+  x,y=project(cuts[i])
+  size=(48 if i in (1,4) else 34)*zoom
+  chip(k,im,x,y,size*(.7+.3*p),j,opacity*p,.63)
+def engraved(k,im,x,y,name,a=1,z=1,angle=0,col=ICE):
+ if a<=0 or z<=.1:return
+ w=242 if len(name)>2 else 170
+ h=106
+ # Transparent acrylic stock with a white upper edge and inlaid type.
+ obj=tag(k.s,name,col)
+ pane(k,im,obj,x,y,w*z,h*z,angle,.15,a)
+@lru_cache(maxsize=10)
+def tag(s,name,col):
+ k=Kit(s)
+ w=242 if len(name)>2 else 170
+ h=106
+ o=Image.new('RGBA',(round(w*k.s),round(h*k.s)))
+ k.gradient(o,(0,0,w,h),((67,74,111),(38,38,68),(40,37,69)),22,.96,65)
+ k.rect(o,(0,0,w,h),22,None,.65,outline=col,width=1.5)
+ k.rect(o,(3,3,w-3,h-6),19,None,.19,outline=WHITE,width=1.25)
+ k.glow(o,30,3,87,col,.17)
+ k.text(o,name,w/2,h/2+1,50 if name=='Git' else 46,col,'bold','mm')
+ return o
+def techspace(k,f):
+ im=k.bg(f/30)
+ shift=u(f,1584,1840)
+ glow=win(f,1591,1627,1813,1894)
+ k.glow(im,460,397,387,(79,113,182),.22*glow)
+ # Large vanishing lines tie the sculpture to a floor.
+ for j in range(-8,9):
+  line(k,im,[(440+j*25,390),(480+j*184,764)],LILAC,1,.105*glow)
+ for j in range(7):
+  yy=390+11*(j+.23*shift)**1.77
+  line(k,im,[(0,yy),(960,yy)],LILAC,1,.09*glow)
+ q=u(f,1604,1680)
+ src=_equations(k.s)
+ al=1-u(f,1800,1880)*.66
+ pane(k,im,src,180-87*shift,322,394,516,.64+.23*(1-shift),-.16,.52*q*al,1.25)
+ pane(k,im,_draft(k.s),850-30*shift,330,345,496,-.56,.08,.54*q*al,1.9)
+ pane(k,im,src,680-155*shift,343,301,375,-.15,.2,.18*q*al,2.7)
+ version_tree(k,im,f)
+ return im
+def terms(k,im,f):
+ # Fills the frame in three beats then rolls clear of the host's face before live returns.
+ leave=u(f,1866,1896)
+ fall=u(f,2008,2085)
+ for j,(name,at_f,x,y) in enumerate([('代码树',1814,265,233),('Git',1841,468,334),('版本库',1859,681,430)]):
+  p=at(f,at_f-36,at_f+7)
+  if not p:continue
+  a=win(f,at_f-33,at_f-10,2005+j*6,2074+j*6)
+  q=win(f,at_f-7,at_f,at_f+3,at_f+16)
+  tx=(1-leave)*mix(478,x,p)+leave*[145,806,790][j]+fall*(-106 if j==0 else 123)
+  ty=mix(y-105*(1-p),[163,141,235][j],leave)-85*fall
+  z=mix(.42,1.18,p)*(1+.05*q)*(1-.39*leave)
+  angle=(1-j)*(.47-.26*p)+.36*(1-p)
+  k.glow(im,tx,ty,143,ACCENTS[j],q*.28)
+  engraved(k,im,tx,ty,name,a,z,angle,ACCENTS[j])
+def technical(k,f,live):
+ if f<1584:
+  im=crop(live,1.054-.054*u(f,1470,1552),480,250)
+  if f<1483:k.glow(im,214,317,105,GOLD,(1-u(f,1470,1483))*.41)
+  return im
+ if f<2038:
+  if f<1896:
+   im=techspace(k,f)
+   if f<1603:im=transfer(k,live,im,phase(f,1584,1603),mode='focus')
+  else:
+   im=crop(live,1+.055*u(f,1914,2006),480,222)
+  terms(k,im,f)
+  if f>2022:im=transfer(k,im,creative(k,f),phase(f,2022,2038),mode='swipe')
+  return im
+ return creative(k,f)
+
+def audio_bars(k,im,x,y,w,h,a=1,progress=1,col=ICE):
+ if a<=0:return
+ n=round(w/5)
+ for j in range(max(0,round(n*progress))):
+  amp=.28+.13*sin(j*.16)+.15*cos(j*.55)+.39*sin(j*1.26)**2
+  k.rect(im,box(x+5*j,y,2.9,max(1,h*amp)),1.4,col,a)
+def film(k,im,x,y,w,a=1,slides=0):
+ if a<=0:return
+ h=w*.083
+ b=(x-w/2,y-h/2,x+w/2,y+h/2)
+ k.rect(im,b,8,(12,15,37),a)
+ for j in range(7):
+  cx=x-w*.422+j*w*.1407
+  name=('snow_01','snow_01','snow_02_before','snow_02_after','snow_02_after','snow_03','snow_03')[j]
+  k.fit(im,pic(name,round(128*k.s)),box(cx,y,w*.135,h*.82),4,a*.87)
+ k.rect(im,b,8,None,a*.83,outline=ICE,width=1)
+def creative(k,f):
+ # The same winter campaign moves from chart to copy to artboard to moving picture.
+ im=k.bg(f/30)
+ z=u(f,2025,2062)
+ release=u(f,2148,2189)
+ outgoing=u(f,2190,2212)
+ w=584+120*release-418*outgoing
+ x=581-101*release-185*outgoing
+ y=308-49*release+99*outgoing
+ b=box(x,y,w,w*9/16)
+ op=1-.94*outgoing
+ if outgoing:
+  k.glow(im,226,315,194,GOLD,.25*outgoing)
+ k.shadow(im,b,20,26,10,.54*op)
+ thumb(k,im,pic('snow_02_after',round(765*k.s)),x,y,w,op,False)
+ # A restrained chart grows out of the board; no fabricated performance figures.
+ a=z*(1-u(f,2147,2185))
+ k.text(im,'运营',144,201,24,MUTED,'medium','mm',a)
+ for i,hh in enumerate((109,65,139,164)):
+  p=at(f,2034+4*i,2063+4*i)
+  if p<=0:continue
+  xx=83+i*33
+  k.gradient(im,(xx,417-hh*p,xx+24,417),[GOLD,APRICOT],9,a,79)
+ path(k,im,[(72,307),(135,209),(154,347),(225,207)],GOLD,2,a*.8,0,z)
+ if 2036<=f<2080:spark(k,im,*cubic([(72,307),(135,209),(154,347),(225,207)],z),.72,GOLD,a)
+ # Copy appears directly on the artwork.
+ co=u(f,2056,2081)
+ if co>0:
+  snowtype(k,im,b,'去看雪'[:max(1,math.ceil(co*3))],a=op*min(1,co*4))
+  if co<1:
+   X=mix(b[0],b[2],.765)
+   Y=mix(b[1],b[3],.26)
+   k.rect(im,(X+26*math.ceil(co*3),Y-20,X+26*math.ceil(co*3)+2,Y+20),1,WHITE,.85)
+ bb=focusbox(b)
+ selected=win(f,2076,2090,2139,2163)
+ if selected:
+  # Settle the tip on the handle before pressing. The corner yields, then springs back.
+  press=win(f,2090,2094,2096,2103)
+  bb=(bb[0],bb[1],bb[2]-6*press,bb[3]-4*press)
+  k.rect(im,bb,0,None,selected,outline=ICE,width=1)
+  for xx in (bb[0],bb[2]):
+   for yy in (bb[1],bb[3]):
+    n=8+4*press if xx==bb[2] and yy==bb[3] else 8
+    k.rect(im,box(xx,yy,n,n),1,WHITE,selected,ICE,1)
+  approach=1-u(f,2076,2090)
+  k.cursor(im,bb[2]+53*approach,bb[3]+40*approach,press,selected)
+ a=u(f,2092,2118)*(1-u(f,2186,2208))
+ fy=y+w*9/32+49+42*(1-a)
+ if a:
+  film(k,im,x,fy,w,a)
+  audio_bars(k,im,x-w/2,fy+w*.067+4,w,25,a,at(f,2100,2141))
+  xx=x-w*.43+u(f,2100,2197)*w*.79
+  k.rect(im,(xx-1.2,fy-w*.059,xx+1.2,fy+w*.091),1,GOLD,a)
+  dot(k,im,xx,fy-w*.059,5,GOLD,a)
+ if f<2071:terms(k,im,f)
+ return im
+

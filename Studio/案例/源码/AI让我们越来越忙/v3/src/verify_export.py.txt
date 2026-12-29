@@ -1,0 +1,81 @@
+"""Read real deliveries. Check packet timing, decode AAC audio, check alignment with the approved local edit."""
+import sys,json,subprocess as sp
+from pathlib import Path
+import numpy as np, soundfile as sf
+from mix import r128, sr,N
+from scipy.signal import correlate
+def cmd(*args):
+ return sp.run(args,stdout=sp.PIPE,check=True).stdout
+def ffprobe(path,*args):
+ return json.loads(cmd('ffprobe','-v','error',*args,'-of','json',str(path)))
+def db(x):
+ return 20*np.log10(1e-12+float(x))
+def rms(x):
+ return float(np.sqrt(np.mean(np.square(x,dtype=np.float64))))
+def verify_vo():
+ j=json.loads(Path('edit/时间映射.json').read_text())
+ src,s=sf.read(next(Path('source').glob('03-*.wav')),dtype='float32')
+ rec,r=sf.read('mix/01-旁白.wav',dtype='float32')
+ assert s==r==48000 and len(rec)==N
+ parts=j['parts'];old=new=0;removed=[];diff=0;kept=0;quiet=0
+ for row in parts:
+  a,b,d,e=(row[f] for f in ['src_start','src_end','dst_start','dst_end'])
+  assert a>=old and d>=new and b-a==e-d
+  if a>old:removed.append([old/s,a/s,db(max(abs(src[old:a])))])
+  kept+=b-a
+  if new<d:quiet=max(quiet,float(max(abs(rec[new:d]))))
+  diff=max(diff,float(np.max(abs(src[a+120:b-120]-rec[d+120:e-120]))))
+  old=b;new=e
+ assert old==len(src) and len(removed)==1 and np.isclose(removed[0][1]-removed[0][0],.7) and removed[0][-1]<-32 and diff<2e-7
+ out=dict(src_s=len(src)/sr,kept_s=kept/sr,silence_insert_and_tail=(N-kept)/sr,kept_at_input_speed=True,source_exclusion_start_end_peak=removed,parts=len(parts),excluding_fades_ms=2.5,max_delta=diff,gap_peak=db(quiet))
+ print('Voice',out,flush=True);return out
+def verify_mux(p):
+ q=ffprobe(p,'-show_streams','-show_format')
+ assert len(q['streams'])==2
+ v,a=q['streams']
+ assert v['codec_name']=='h264' and v['width']==3840 and v['height']==2880 and v['pix_fmt']=='yuv420p' and v['color_space']=='bt709' and v['color_transfer']=='bt709'
+ assert v['r_frame_rate']==v['avg_frame_rate']=='60/1' and int(v['nb_frames'])==16200 and a['channels']==2 and int(a['sample_rate'])==sr and a['codec_name']=='aac'
+ for k in [v,a,q['format']]:assert float(k['start_time'])==0 and float(k['duration'])==270
+ packets=ffprobe(p,'-select_streams','v:0','-show_packets','-show_entries','packet=pts,dts,duration,flags')['packets']
+ assert v['time_base']=='1/60000' and len(packets)==16200
+ assert sorted(int(i['pts']) for i in packets)==list(range(0,16200000,1000))
+ assert all(int(i['duration'])==1000 and 'C' not in i['flags'] for i in packets)
+ assert all(int(p1['dts'])+1000==int(p2['dts']) for p1,p2 in zip(packets,packets[1:]))
+ out={'probe':q,'video_timing_complete':True,'keyframes':sum('K' in i['flags'] for i in packets)}
+ print('Timing',p,len(packets),'frames. Keyframes',out['keyframes'],flush=True)
+ return out
+def verify_audio(p):
+ a=np.frombuffer(cmd('ffmpeg','-nostdin','-xerror','-v','error','-i',str(p),'-map','0:a:0','-f','f32le','-'),'float32').reshape(-1,2)
+ ref,s=sf.read('mix/终混.wav',dtype='float32')
+ # AAC-LC contains whole blocks, even when the last presentation sample is partial.
+ packets=ffprobe(p,'-select_streams','a:0','-show_packets','-show_entries','packet=pts,duration')['packets']
+ assert int(packets[0]['pts'])==-1024 and int(packets[-1]['pts'])+int(packets[-1]['duration'])==N
+ assert all(int(a0['pts'])+int(a0['duration'])==int(a1['pts']) for a0,a1 in zip(packets,packets[1:]))
+ padding=len(a)-N
+ assert padding in (0,(-N)%1024) and a.shape[1]==2 and ref.shape==(N,2) and s==sr and np.isfinite(a).all()
+ a=a[:N]
+ segs={}
+ for sec in sorted(set([.1,2,11,32.2,44.2,60.7,65,68,69.29,70.47,71.23,71.85,72.18,72.71,73.14,73.45,73.9,74.27,74.67,75.1,75.48,75.88,78.46,79.84,80.36,81.31,97.83,98.37,105.33,116.4,122.6,128.57,139.87,149,154,160.11,161.55,169.24,175.3,176.6,179.5,184.6,187.44,195.63,207.3,217.66,221.67,226.94,232.4,236.18,244.28,246.64,248.56,249.42,250.53,251.18,251.86,252.82,253.33,254.83,255.47,255.71,256.37,257.26,258.78,259.81,260.34,261.42,262.47,263.1,264.26,264.75,265.33,265.98,267.4,268.42,269.3]+[round(int(row.split(chr(9))[1])/60-.15,6) for row in Path("qa/前后声场.tsv").read_text().splitlines()[1:]])):
+  start=round(sec*sr)
+  chunk=ref[start:start+24000].mean(axis=1).astype('float64')
+  got=a[start-2000:start+24000+2000].mean(axis=1).astype('float64')
+  cv=correlate(got,chunk,mode='valid',method='fft')
+  lag=int(np.argmax(cv))-2000
+  cc=np.corrcoef(got[2000:-2000],chunk)[0,1]
+  segs[str(sec)]=dict(delay=lag,correlation=round(float(cc),6))
+ levels=r128(p)
+ r=lambda z: np.sqrt(np.mean(z.reshape(-1,4800),axis=1,dtype='float64')+1.e-16)
+ delta=20*np.log10(r(np.square(a))/r(np.square(ref)))
+ strong=delta[r(np.square(ref))>1.e-3]
+ out=dict(samples=len(a),aac_coded_padding_after_presentation=padding,EBU=levels,max_delay_samples=max(abs(x['delay']) for x in segs.values()),SNR=round(db(rms(ref)/rms(ref-a)),3),local_corr=min(x['correlation'] for x in segs.values()),max_level_delta_over_minus60db_50ms=float(np.max(abs(strong))),tests=segs)
+ print('Audio',p,{k:v for k,v in out.items() if k!='tests'},flush=True)
+ return out
+if __name__=='__main__':
+ vo=verify_vo()
+ if '--voice' in sys.argv:raise SystemExit()
+ for name in sys.argv[1:]:
+  p=Path(name)
+  q=dict(file=name,source=vo,**verify_mux(p),audio=verify_audio(p))
+  Path('qa/'+p.stem.split('-')[-1]+'·编码核验.json').write_text(json.dumps(q,ensure_ascii=False,indent=2))
+  a=q['audio']
+  assert a['EBU']['dBTP']<-.9 and abs(a['EBU']['LUFS']+16)<.5 and a['max_delay_samples']<=1 and a['local_corr']>.95 and a['max_level_delta_over_minus60db_50ms']<1

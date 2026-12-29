@@ -1,0 +1,7 @@
+set -e
+export PATH=/opt/homebrew/bin:LOCAL_ROOT/.local/bin:$PATH
+cd "${0:a:h:h}"
+id=$1; out=$2; w=$3; cols=$4; sz=$5; shift 5
+mkdir -p "review/$id/$out"
+/bin/zsh src/solo.sh "$id" "$w" 2 "review/$id/$out" "$@"
+python3 src/contact.py "review/$id/$out.jpg" "$cols" "$sz" "review/$id/$out"/f*.jpg

@@ -1,0 +1,4 @@
+#!/bin/zsh
+set -euo pipefail
+/opt/homebrew/bin/python3 src/nativeType.py
+/opt/homebrew/bin/python3 src/states.py

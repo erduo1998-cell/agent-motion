@@ -1,0 +1,18 @@
+from privacy import *
+import json,subprocess
+src=json.load(open('../../../交接-1216/素材索引.json'))['实操录屏']
+def frames(i,start,stop,xywh,fps=30):
+ x,y,w,h=xywh
+ cmd=['ffmpeg','-v','error','-threads','3','-ss',str(start),'-i',src[i-1]['path'],'-an','-vf',f'crop={w}:{h}:{x}:{y},fps=fps={fps}:start_time=0:round=near,format=gray','-frames:v',str(round((stop-start)*fps)),'-threads','1','-f','rawvideo','pipe:1']
+ return np.frombuffer(subprocess.check_output(cmd),dtype='uint8').reshape(-1,h,w)
+def deleted(a,templ):
+ r=cv2.matchTemplate(a[:,1448:1654] if a.shape[1]>=1654 else a,templ,cv2.TM_CCOEFF_NORMED)
+ y=int(np.argmax(r));score=round(float(r.max()),4)
+ return y,score
+if __name__=='__main__':
+ t=cv2.imread(str(prev/'frames/3_000.980.png'),0)[1277:1300,1448:1654]
+ for i,start,stop in [(3,0,4.15),(4,246.8,249.5)]:
+  a=frames(i,start,stop,(1448,0,206,1460))
+  for j,im in enumerate(a):
+   y,s=deleted(im,t)
+   if j%4==0 or y<200 or s<.87:print(i,j,round(start+j/30,4),y,s)

@@ -1,0 +1,259 @@
+// Erased chalk line, brass time scale, sixteen edges of a life
+void transitionWord(float s){
+ float u=drift(189.71,197.48,s),wipe=e5(190.38,193.94,s),q=e5(193.66,195.319,s),brassPass=e(195.42,197.42,s);
+ stage(v(.0,1.48,0),.786,.649);C.rim=rgb(0xffc057)*.643;C.beam=.024;C.lower=.53;C.dust=.439;C.texture=.138;
+ C.keyP=v(-.576+1.159*u,3.128,2.422);C.angle=31;C.width=2.733;C.ambient*=1.241;
+ C.bulb(0,v(1.086,1.19,.487),0xffab37,.22+.793*brassPass,.84);
+ M b=T(0,1.486,-.039);
+ board(b,-1,false);
+ M face=b*T(0,0,.031);
+ float edge=mix(-1.957f,2.154f,wipe);
+ for(int j=0;j<7;j++){
+  float x=(j-3)*.544;
+  M piece=face*T(x,.049,0);
+  float left=1-e(x-.242,x+.103,edge);
+  if(left>.001){
+   if(j%3==0)label(piece,L::EQ2,v(0,.19,.044),.821*left,chalk);
+   if(j%3==1)label(piece,L::FUNC,v(.092,-.143,.042),.637*left,chalk);
+   if(j%3==2)label(piece,L::EQ,v(.105,.053,.041),.597*left,chalk);
+   for(int i=0;i<6;i++){
+    float offset=(rnd(i+39*j)-.5)*.142;
+    block(piece,v(offset,-.32+i*.018,.011),v((.262+.39*rnd(j+17*i))*left,.005,.004),chalk*.58);
+   }
+  }
+ }
+ // An eraser leaves a single thin mark; chalk dust has a ballistic fall.
+ M eraser=face*T(edge,.121+.083*sinf(wipe*5),.045)*Rz(.064*sinf(wipe*14));
+ block(eraser,O,v(.347,.861,.062),carbon,.019);
+ block(eraser,Z*.048,v(.361,.867,.067),walnut,.014);
+ block(eraser,Z*.079,v(.234,.588,.079),oak,.017);
+ for(int j=0;j<497;j++){
+  float moment=190.818+2.689*rnd(j*24+1),p=s-moment;
+  if(p<0||p>1.719)continue;
+  float X0=-1.957+4.111*e5(190.38,193.94,moment);
+  V pos=v(X0-.079-.279*p*rnd(j+11),.24+(rnd(j*89)-.5)*.84-.4*p*p,.132+.083*p);
+  ball(face,pos,.0051*rnd(j+97)*(1-e(0,1.718,p)),chalk,tinyID);
+ }
+ float mark=step(-1.276,1.276,edge),morph=e(194.313,196.15,s);
+ float stretch=1+1.18*brassPass;
+ block(face,v((-1+mark)*1.291,-.317+.174*brassPass,.018),v(mark*2.583*stretch,.006+.008*morph,.005),morph<.46?chalk:bright.hot(.19));
+ if(q>.001){
+  M word=face*T(0,.128,.083)*Rx(1.379*(1-q))*S(.961+.039*q);
+  label(word,L::PHASE,O,1.801,lamp(0xffdd9e,.201+.294*q),.514);
+  for(int j:{-1,1})for(int n=0;n<3;n++){
+   block(word,v((1.096+.059*n)*j,0,.004),v(.013,(n==1?.233:.089)*q,.017),bright.hot(.32));
+  }
+ }
+ // A single track at chalk height. Follow the one crossing, then let the word come to us.
+ float begin=out(190.16,190.839,s),release=e5(191.588,194.516,s);
+ V start=v(-1.489+.284*begin+2.521*wipe,1.674-.113*wipe,.972+.583*begin);
+ V aim=mix(v(-1.206+2.042*wipe,1.583+.048*begin,.046),v(0,1.542,.04),release);
+ V cam=mix(start,v(-.07,1.573,3.195),release);
+ cam+=v(.089,-.087,.152)*brassPass;
+ C.keyP+=v(-1.662,0,0)*(1-release);
+ C.bulb(1,v(edge,1.69,.37),0xffd294,.593*(1-release),1.167);
+ camera(cam,aim,35.5,.009,0,-.021*(1-release));
+ focus(aim);
+}
+void finial(M m,int labelID,int hue,float on,float extension=0){
+ Mat glow=lamp(hue,.027+.99*on);
+ cyl(m,Y*.037,.166,.074,teal);ring(m,Y*.071,.151,.009,oldBrass);
+ cyl(m,Y*(.178+extension*.5),.026,.244+extension,brass);ball(m,Y*(.31+extension),.061,glow);
+ if(on>.005){
+  M sign=m*T(0,.783+extension,.0)*Rx(-1.48*(1-on));
+  label(sign,labelID,v(-.051,0,0),labelID==L::FIVE?.312:.539,glow,.382);
+  label(sign,L::YEAR,v(labelID==L::FIVE?.228:.342,-.09,.009),.147,glow);
+ }
+}
+void timeline(float s){
+ float u=drift(196.81,204.886,s),pull=e5(197.68,200.66,s),years=e(200.34,202.79,s);
+ stage(v(0,1.17,.09),1.67,.728);C.cone=.51;C.beam=.087;C.angle=30;C.place=.724;C.glow=.129;
+ C.rim=rgb(0x72b5d9)*1.572;C.ambient*=1.246;C.dust=.263;C.lower=.484;
+ C.bulb(0,v(-2.182,1.61,.491),0xffb141,1.268,1.981);
+ C.bulb(1,v(2.182,1.61,.391),0x4fbbf8,1.268,1.981);
+ floorBoards(Id,0x091221,83);C.density=.014;C.haze=rgb(0x0e1623);C.vignette=.56;
+ M b=T(0,.843,0);
+ // Split dial laid out straight, 15 long strokes and their smaller subdivisions.
+ block(b,v(0,-.16,.021),v(7.841,.347,.597),night,.041);
+ block(b,v(0,-.19,.022),v(7.845,.022,.609),brass,.009);
+ for(int j:{-1,1}){
+  cyl(b,v(3.738*j,-.337,0),.097,.884,teal);ring(b,v(3.738*j,-.591,0),.094,.017,brass);
+  block(b,v(0,.018,j*.246),v(7.821,.023,.022),brass,.006);
+ }
+ for(int i=0;i<76;i++){
+  float x=-2.294+i*.0621f;
+  float d=i%5?.077:i%25?.171:.283;
+  float reach=e(200.596+i*.021,200.964+i*.021,s);
+  block(b,v(x,.021,.246-d*.5),v(i%5?.012:.022,.013,d),lamp(0xffc16b,.039+reach*1.084),.003);
+  if(i%5==0)block(b,v(x,-.063,.322),v(.018,.089,.014),reach<.4?oldBrass:bright.hot(.52));
+ }
+ V o=v(-2.292,.033,.023);
+ Pose p;p.time=s;p.nod=.026-.143*years;p.yaw=.424+.178*sinf(s*2.2);p.smile=.36;
+ castMember(b*T(o)*Ry(.875)*S(.679),p);
+ label(b,L::NOW,o+Y*1.482,.431,lamp(0xffc166,.651));
+ float w=e(198.081,199.473,s);
+ if(w>.001){
+  miniature(b*T(3.3082,.013,0)*Ry(.478*s)*S(.526*w),s,.736);
+  label(b,L::FUTURE,v(3.191,1.486,.008),.79*w,lamp(0x94dbfd,.746));
+ }
+ for(int i=0;i<3;i++){
+  float ts[]={201.153f,201.641f,202.021f};
+  int txt[]={L::FIVE,L::TEN,L::FIFTEEN};
+  float rise=e(ts[i]-.188,ts[i]+.181,s);M lamp=b*T(.311+(i-1)*1.548,.02,0);
+  finial(lamp,txt[i],0xffbc62,rise,.193*i*rise);
+ }
+ V aim=mix(v(-2.191,1.741,0),v(.372,1.337,.014),pull)+v(.157,.096,0)*years;
+ V eye=bez(v(-1.338,1.888,2.853),v(-1.318,3.66,5.746),v(.076,2.58,7.656),pull);
+ eye+=v(1.43,-.663,-.934)*e(200.88,204.76,s);
+ camera(eye,aim,35.8+4.05*pull,.008,0,.026*(1-pull));
+}
+void scaleOfLife(float s){
+ float u=drift(204.15,214.28,s),zoom=e5(206.791,210.117,s),rise=e(208.143,211.01,s),rot=drift(210.331,213.961,s);
+ stage(v(0,1.142,.006),1.383,.689);C.density=.014;C.rim=rgb(0x60a6ee)*1.137;C.place=.29;
+ C.glow=.12;C.beam=.049;C.lower=.438;C.cone=.441;C.angle=30;C.dust=.693;
+ C.bulb(0,v(-4.183,2.641,1.016),0xffbd70,2.51*zoom,1.863);C.bulb(1,v(4.015,2.731,1.116),0x97e7ff,2.73*zoom,1.859);C.ambient*=1.f+zoom;C.place=.12;
+ float span=.051+.431*zoom;float scale=.753/span;
+ // A section of a vast circle straightens. Its 15 lit intervals become a bridge.
+ M m=T(0,1.032,0);
+ float curve=.006+.91*(1-zoom);
+ auto arc=[&](float n){
+  float l=n*span,r=1.0*scale+3.442*zoom;
+  float angle=l/r*curve;
+  return m*T(r*sinf(angle)/curve,r*(cosf(angle)-1)/curve,0)*Rz(-angle);
+ };
+ for(int i=-264;i<=264;i++){
+  int number=i+7;
+  float lit=i>=-7&&i<=8;
+  if(fabsf(i*span)>15)continue;
+  M b=arc(i-.5);
+  Mat c=lit?bright:steel;
+  float h=lit?.267:.051+(i%5==0?.279:.041);
+  block(b,v(0,-.061,0),v(span*.963,.126,.483),lit?teal:night,.007);
+  block(b,v(0,-.009,.244),v(span*.97,.021,.009),lit?lamp(0xffbf61,.767):c);
+  block(b,v(0,h*.48,.243),v(.013,h,.013),lit?lamp(0xffc268,.743):c,.002);
+  if(lit&&i<8&&zoom>.021){
+   float open=e(208.27+(i+7)*.121,209.071+(i+7)*.121,s);
+   M a=arc(float(i));int hue=i%2?0xf0ac51:0x61c4f3;
+   if(open>.003){
+    M door=a*T(0,.012,-.204)*S(.271*open);
+    doorSlab(door,number,1.f,-.43*open,i%2,false);
+   }
+  }
+ }
+ if(zoom<.67)label(m,L::HUMAN,v(0,1.713,.054),2.496*(1-e(206.978,208.758,s)),lamp(0x9cbddc,.63));
+ if(zoom<.441){
+  float b=1-e(206.66,208.453,s);
+  block(m,v(0,.553,.03),v(.009,.461*b,.009),bright);
+  label(m,L::YEARS,v(0,.676,.133),.863*b,lamp(0xffb861,.87));
+ }
+ if(rise>.003){
+  float count=e(210.392,212.446,s);
+  for(int side:{-1,1}){
+   M endpoint=arc(side*8.046);
+   Pose p;p.time=s;p.age=side>0?1:0;p.smile=.238;p.uneasy=.242;p.nod=.087;p.yaw=-side*.19;
+   p.gaze=-side*.519;
+   M man=endpoint*Ry(-side*.848)*S(.833*rise);castMember(man,p);
+   label(endpoint,side>0?L::FIFTY:L::THIRTY,v(-.11,2.157,0),.584*rise,lamp(side>0?0x91defe:0xfabd65,.83));
+   label(endpoint,L::AGE,v(.322,2.051,.009),.212*rise,lamp(side>0?0x91defe:0xfabd65,.83));
+  }
+  label(m,L::LIFE,v(0,1.694,.091),1.389*count,lamp(0xffd28a,.764));
+  for(int g:{-1,1})block(m,v(g*2.124,1.736,.067),v(2.258*count,.011,.016),bright.hot(.231));
+ }
+ V aim=v(0,1.816+.108*zoom,.021);
+ V eye=mix(v(-4.183,3.091,11.342),v(.0,2.856,11.273),e(204.159,207.478,s));
+ eye+=v(.221,.446,-.084)*rot+v(0,0,-6.724)*pulse(206.121,210.373,1.847,s);
+ camera(eye,aim,39.8,.0065,0,-.037+.054*zoom);C.vignette=.471;
+}
+constexpr float waits[]={221.25,222.733333f,224.266667f,226.083333f};
+void waiting(float s){
+ int tags[]={L::AI,L::IND,L::DIRECTION,L::MONEY};
+ float u=drift(220.47,232.231,s);
+ float season=0,flap=0;int current=-1;
+ for(int i=0;i<4;i++){
+  season+=e(waits[i]-.221,waits[i]+.269,s);
+  if(s>=waits[i]-.012)current=i;
+  flap+=pulse(waits[i]-.215,waits[i]+.196,.193,s);
+ }
+ float away=e(227.778,229.921,s),reveal=e(228.712,231.976,s),wide=e(220.38,221.91,s);
+ float sweep=e(227.45,228.61,s);
+ int colors[]={0xffc679,0x7eccda,0xf59d39,0x71a9ea,0xffac55};
+ float at=season-floor(season);int j=min(3,int(floor(season)));
+ V light=mix(rgb(colors[j]),rgb(colors[j+1]),season-j);
+ V warm=rgb(0xffb376);
+ C.haze=light*.158;C.sky=light*.074;C.below=light*.57;
+ C.rimDir=v(-.88,.33,-.71);C.rim=light*1.881;C.density=.054;
+ C.ambient=rgb(0x85b9dd)*(.28-.164*away);C.vignette=.568;C.glow=.144;C.dust=.581;
+ C.lower=.494;C.beam=.024;C.texture=.283;C.exposure=.941;
+ key(v(-2.193+1.326*away,3.183,1.853),v(0,1.198,.094),0xffdeb0,2.184,29,2.884,2.761);
+ C.key=mix(light*2.641f,rgb(0xffd7a2)*2.331f,away);
+ C.bulb(0,v(-.517,1.127,.561),0xffb362,.689,.612);
+ C.bulb(1,v(.779,1.146,.523),0x6ebed5,.437+.14*season,.706);
+ floorBoards(Id,0x301d1c,26);
+ M room=T(0,0,-1.551);
+ wallTrim(room*T(.15,0,-.044),6.041);cabinet(room*T(1.764,0,.271),s);
+ wallClock(room*T(-.02,1.928,.013),.371+s/3600+season*1.0776+.354*sweep);
+ M w=room*T(-1.384,.818,.014);
+ window(w,1.701,1.644,false,2);
+ block(w,v(0,.831,.017),v(1.624,1.584,.01),Mat(light,.462,.271,GLAZE,.417-.284*away));
+ for(int i=0;i<45;i++){
+  float a=frac(rnd(141+i)+s*(.189+.097*rnd(i*9)));
+  M b=w*T(-.76+1.527*rnd(111+i)+.028*sinf(a*8),1.58-1.447*a,.033)*Rz(.18*sinf(5*i+s*.73));
+  int mode=current+1;
+  if(mode==1||mode==3)ball(b,O,mode==1?.011:.014,ivory.hot(.61),tinyID);
+  else emit(leafID,b*Rx(-2.116)*Ry(11*i+s*.213)*S(.017,.059,.078),Mat(mode==2?0x517354:0xab5d25,.68,0,LEAF));
+ }
+ M desk=Id;
+ chair(desk,teal);workDesk(desk,s,true);
+ Pose p;p.sit=1;p.time=s;p.nod=-.113+.079*flap+.046*season+.167*away;p.lean=.037+.012*season-.069*reveal;
+ p.yaw=.13*sinf(1.25*s)+.356*away-.661*reveal;p.smile=.09-.107*season+.298*reveal;
+ p.uneasy=.13+.169*season-.56*reveal;p.roll=.026*season-.084*reveal;
+ p.gaze=.413*sinf(s*2.104);p.eyeY=.4-.154*season;
+ p.set(0,v(-.194,.837,.41));p.set(1,mix(v(.173,.854,.392),v(.302,.986,.358),e(223.73,225.018,s)*(1-away)));p.carry[1]=1;
+ castMember(Id,p);
+ for(int i=0;i<4;i++){
+  float q=in(waits[i]-.183,waits[i],s);
+  if(q>.001){
+   M a=T(-.014,.769+i*.033+.28*(1-q)+.003*sin(PI*step(waits[i],waits[i]+.103,s)),.664)*Ry(.114-.055*i);
+   bindBook(a,spine(i+4),.281,.235,.031,tags[i]);
+  }
+ }
+ M score=T(.891+.334*away,1.414-.174*sweep,.093-.703*away);
+ if(current>=0||flap>.001){
+  M tile=score*Rx(.018)*Rz(-.011)*S(out(221.032,221.278,s)*(.954-.416*away));
+  block(tile,O,v(.667,.935,.085),brass,.037);
+  block(tile,v(0,.0,.034),v(.642,.909,.046),night,.027);
+  for(int i:{-1,1})screw(tile*T(.285*i,.413,.061)*Rx(PI*.5),O,s,1.649);
+  M charSlot=tile*T(0,.133,.066)*Rx((s>waits[max(current,0)]?-1:1)*.047*flap);
+  label(charSlot,L::WAIT,O,.414,Mat(0xffd279,.431,.16,ENAMEL,.53+.492*flap));
+  M plate=tile*T(0,-.24,.082)*Rx((current>=0&&s>=waits[current]&&s<waits[current]+.211?-1:1)*flap*1.503);
+  block(plate,O,v(.561,.233,.036),black,.017);
+  if(current>=0)label(plate,tags[current],v(0,0,.021),current?.307:.197,lamp(0xffe7b8,.443));
+  for(int i=0;i<4;i++)block(tile,v((i-1.5)*.093,-.399,.063),v(.078,.016,.011),lamp(0xfcac44,current>=i?1.318:.014),.004);
+ }
+ // Hold on the ringing chord when he thinks he can start living.
+ V eye=mix(v(0,1.476,2.374),v(.026,1.633,2.731),wide);
+ V aim=mix(v(0,1.173,.186),v(.336,1.261,.157),wide);
+ eye+=v(.192+.017*flap,-.087,-.223)*(.25*season);
+ eye=mix(eye,v(-.315,1.408,1.719),away);aim=mix(aim,v(.01,1.298,.143),away);
+ camera(eye,aim,34+.911*season-.57*flap,.011+.016*away,0,.012*sinf(PI*u));
+ focus(v(.011,1.317,.17));
+ // Each "等": quicker camera compression, a stronger sidelight and a longer after-image.
+ for(int i=0;i<4;i++){
+  float dt=s-waits[i];
+  float hit=out(-.073,.049,dt)*(1-e(.053,.354+.071*i,dt));
+  float ringOut=step(.0,.34,dt);
+  float side=i%2?-1:1;
+  C.eye+=v(side*.047,.018,-.096-.028*i)*hit;
+  C.roll+=side*(.004+.004*i)*hit;C.target.x+=hit*.034;
+  C.rim*=1+hit*(.28+.16*i);C.key*=1+hit*(.071+.049*i);
+  if(dt>0&&dt<.44){
+   float height=.041*(1-e(.01,.43,dt));
+   M flare=T(0,.789+i*.033,.641);
+   for(int d=-1;d<=1;d+=2)for(int j=0;j<8+i*2;j++){
+    float v0=.163+.028*j;
+    V p=v(d*(.073+v0*ringOut),(.06+.093*rnd(451+j))*sin(PI*ringOut),.14*(rnd(14+j)-.5)*ringOut);
+    ell(flare*T(p)*Rz(j+dt*4.14),O,v(.009,height*.24+.00015,.003),lamp(i%2?0xffb65a:0x94e8ff,.58),tinyID);
+   }
+  }
+ }
+}

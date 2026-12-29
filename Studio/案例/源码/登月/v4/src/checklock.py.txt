@@ -1,0 +1,18 @@
+"""证实节目母带和两版 MP4 的压缩音频逐字节一致。"""
+from common import *
+from finish import MP4,CLEAN,MASTER
+def aac(movie):
+ value=subprocess.check_output(['ffmpeg','-v','error','-xerror','-nostdin','-i',str(movie),'-map','0:a:0','-c:a','copy','-f','hash','-hash','sha256','-']).decode().strip()
+ assert value.startswith('SHA256=') and len(value)==71
+ return value.split('=')[1]
+def check_audio():
+ old=R.parent/'v3'
+ prev=next((old/'delivery').glob('*.mp4'))
+ original=sha(old/'mix/登月-全混-v3.wav')
+ assert original==sha(MASTER)
+ clean,subbed,previous=[aac(p) for p in [CLEAN,MP4,prev]]
+ assert clean==subbed==previous
+ report=dict(original=original,revision=sha(MASTER),master_identical=True,original_aac=previous,captioned_aac=subbed,clean_aac=clean,all_streams_identical=True)
+ save('review/对照上版母带.json',report)
+ return clean
+if __name__=='__main__':print(check_audio())

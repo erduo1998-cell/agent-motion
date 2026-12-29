@@ -1,0 +1,63 @@
+"""TL01 v1.2. De-duplicate #207 with one natural complete second phrase."""
+from pathlib import Path
+import json,hashlib
+import numpy as np
+import soundfile as sf
+here=Path(__file__).resolve().parent
+edit=here.parent
+sr=48000;spf=1600
+def digest(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+def rmsdb(x):return float(10*np.log10(max(np.mean(x*x),1e-14)))
+def f(n):return round(n*spf)
+def crossfade(a,b):
+ w=np.linspace(0,np.pi/2,len(a))
+ return np.cos(w)*a+np.sin(w)*b
+vo=edit/'v11/voice.wav'
+assert digest(vo)=='412a7a4d16c725b75f499f357604f01a86257146c6777d0f2ca66b30e545952e'
+a,fs=sf.read(vo,dtype='float64')
+assert fs==sr and len(a)==40348800
+# End of 件 is continuous into the false start. Finish the release before the first /g/.
+p=f(11882.18);q=f(11942.29);r=f(11882.91)
+g=f(11910.44);h=f(11942.23)
+retained=a[g:h].copy()
+shift=f(15)
+d=g-shift;e=h-shift
+with sf.SoundFile(edit/'TL01_continuous_118.wav') as room:
+ room.seek(f(14565));bed=room.read(f(33),dtype='float64')
+ assert -66<rmsdb(bed)<-56
+ bed*=10**((-60.5-rmsdb(bed))/20)
+new=a[p:q].copy()
+first=bed[:d-p+960]
+second=bed[len(bed)-(q-e+960):]
+new[:len(first)]=first
+new[-len(second):]=second
+new[:r-p]=crossfade(a[p:r],first[:r-p])
+new[-600:]=crossfade(second[-600:],a[q-600:q])
+# Preserve complete second saying and its unaltered pitch. Split regained time 13+15 frames.
+n=round(.018*sr);m=round(.018*sr)
+new[d-p:d-p+n]=crossfade(new[d-p:d-p+n],retained[:n])
+new[d-p+n:e-p-m]=retained[n:-m]
+new[e-p-m:e-p]=crossfade(retained[-m:],new[e-p-m:e-p])
+a[p:q]=new
+out=here/'voice.wav';sf.write(out,a,sr,subtype='PCM_24')
+del a
+with sf.SoundFile(vo) as x0,sf.SoundFile(out) as x1:
+ assert len(x0)==len(x1)==40348800 and x0.samplerate==x1.samplerate==sr
+ assert x0.channels==x1.channels==1 and x0.subtype==x1.subtype=='PCM_24'
+ outside=0;inside=0;index=0
+ for a,b in zip(x0.blocks(blocksize=sr,dtype='int32'),x1.blocks(blocksize=sr,dtype='int32')):
+  diff=np.flatnonzero(a!=b)+index
+  allowed=(diff>=p)&(diff<q)
+  inside+=int(allowed.sum());outside+=int((~allowed).sum())
+  index+=len(a)
+ assert index==40348800 and outside==0
+ x0.seek(g+n);x1.seek(d+n)
+ assert np.array_equal(x0.read(h-g-m-n,dtype='int32'),x1.read(e-d-m-n,dtype='int32'))
+summary=dict(version='TL01-v1.2',source='v11/voice.wav',prior_cues_unchanged=[142,152],total_frames=25218,rate_hz=sr,samples=index,
+ pcm_changes_outside=outside,pcm_changes_inside=inside,source_sha256=digest(vo),result_sha256=digest(out),cue=207,
+ region_frames=[11882,11943],exact_region_f=[p/spf,q/spf],exact_region_samples=[p,q],exact_region_s=[p/sr,q/sr],
+ removed='该挂载什么词 那',retained='该挂载什么 Skill',source_v11_frames=[g/spf,h/spf],dest_v12_frames=[d/spf,e/spf],
+ recommended_subtitle_f=[11896,11927],unchanged_next_cue=11941,vo_delay_frames=-15,
+ checked_identical_except_fades=True,air_source_continuous_frames=[14565,14598],air_dbfs=-60.5)
+(here/'patch.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2)+'\n')
+print(json.dumps(summary,ensure_ascii=False,indent=2))

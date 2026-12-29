@@ -1,0 +1,4 @@
+#!/bin/zsh
+set -euo pipefail
+/opt/homebrew/bin/python3 ../../../工具/字幕/render_alpha.py --source 'edit/时间机器·底片.mp4' --layout captions/layout.json --cues captions/cues.json --output-dir captions/轨道 --ffmpeg-prefix /opt/homebrew/opt/ffmpeg
+/opt/homebrew/bin/python3 src/states.py

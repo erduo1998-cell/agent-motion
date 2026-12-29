@@ -1,0 +1,18 @@
+exec(open('base/过程/refine.py').read().split('modify("engine.h"')[0])
+p=Path('src/studio_morning.h')
+s=p.read_text()
+s=s[:s.index('  for(float side:{-1.f,1.f}){\n   float x=side*.151')]+'  witness("EYE_PROJECTOR",T(goal),.079);\n'+s[s.index('  camera(front,goal,34.3'):]
+s=s.replace('void movieUI(M m,const Morning& r){','void movieUI(M m,const Morning& r,bool onlyFrame=false){').replace(' // A physically designed editor',' if(!onlyFrame){\n // A physically designed editor').replace(' block(base,v(0,-.529',' }\n block(base,v(0,-.529')
+s=s.replace('float lookUp=e(258.721,258.982,s);','float lookUp=e(258.831,258.982,s);p.reflection=.086+.83*e(258.838,259.052,s);')
+p.write_text(s)
+modify("actor.h",('float talk=-1;', 'float talk=-1,reflection=0;'),(' Mat lens(0x241e25',' if(P.reflection>0){inkEye.type=21;inkEye.scale=P.reflection;}\n Mat lens(0x241e25'))
+modify("stage.metal",(' result+=emit*col;', ''' if(mat==21u){
+   // The soft oval is reflected in the convex pupil, not placed on the glasses.
+   float3 local=a.local/float3(.039,.059,.016);
+   float2 surface=(local.xy-float2(.018,-.038))*float2(-.58,-1.03);
+   float2 uvR=surface*(.885+.648*dot(surface,surface))+.5+float2(v.x*.077,.008*v.y);
+   float border=saturate((1.-smoothstep(.26,.516,length(uvR-.5)))*smoothstep(.34,.89,local.z));
+   float2 loc=(float2(3106.,5858.)+saturate(uvR)*float2(3068,2300))/8192.;
+   result+=float3(poster.sample(texS,loc,level(3.3)).xyz)*float3(.716,.801,.967)*(.441*obj.surf.w*border);
+ }
+ result+=emit*col;'''))

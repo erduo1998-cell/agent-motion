@@ -1,0 +1,30 @@
+from pathlib import Path
+import numpy as np
+import soundfile as sf
+from PIL import Image, ImageDraw,ImageFont
+audio,rate=sf.read('mix/voice.wav')
+assert audio.ndim==1 and rate==48000
+H=214;W=1520;left=70
+D=Image.new('RGB',(W+left,H*4),'#0e1115')
+t=ImageDraw.Draw(D)
+ft=ImageFont.truetype('/System/Library/Fonts/Menlo.ttc',13)
+for i,(a,b) in enumerate([(5092,5152),(5182,5272),(5278,5338),(5340,5450)]):
+    y=H*i;T=172;half=530
+    centers=np.round(np.linspace(a,b,W)*rate/60).astype(int)
+    samples=audio[centers[:,None]+np.arange(-half,half)[None,:]]
+    fft=20*np.log10(1.e-7+np.abs(np.fft.rfft(samples*np.hanning(2*half),n=2048))/half)
+    f=np.geomspace(9900,70,T)
+    p=fft[:,np.round(f*(2048/rate)).astype(int)].T
+    colors=np.stack([np.interp(p,[-78,-62,-47,-34,-16],[10,32,121,254,255]),np.interp(p,[-78,-62,-47,-34,-16],[13,39,129,154,255]),np.interp(p,[-78,-62,-47,-34,-16],[25,79,147,66,188])],axis=-1).astype('uint8')
+    D.paste(Image.fromarray(colors),(left,y))
+    for h in [100,300,1100,3000,7000]:
+        j=np.argmin(abs(f-h))
+        t.text((4,int(y+j-6)),str(h),fill='#efefef',font=ft)
+    for k in range(a,b):
+        x=left+int(W*(k-a)/(b-a))
+        t.line((x,y+T,x,y+T+6),fill='#9aafcf')
+        if k%5==0:
+            t.text((x-17,y+T+9),str(k),fill='#f9be78',font=ft)
+            for v in range(y,y+T,6):t.point((x,v),fill='#d7e5fc')
+D.save('review/对白音节定位.png')
+

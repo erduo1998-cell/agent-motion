@@ -1,0 +1,315 @@
+"""The last choice. A full day's work, or the hour that he had asked for."""
+from office import *
+from people import arm
+from memory import dust
+from clockwork import flap
+from receipts import approval,pencil
+from letters import number
+from choices import token
+
+def pile(p,m,t):
+ spot=m@T(1.269,1.271,1.103)@S(.875)
+ for j,at in enumerate([.01,*E['stack']]):
+  if t<at-.49:continue
+  u=1.-ramp(t,at-.384,at)**2
+  bounce=hit(t,at,10.55,33.3)
+  n=spot@T(.031*cos(1.7*j)+.78*u,.302*j+u*3.72+.084*abs(bounce),.028*sin(j*1.6)+.179*u)@RY((3.-j)*-4+6.2*sin(j*7)-11*u+2*bounce)@RZ((12.5*u+1.382*bounce)*(-1)**j)
+  filepile(p,n,j)
+  # readable index on every file
+  a=n@T(0.,.145,.421)
+  p.box(a,(.334,.147,.012),'fff0c7',.006,seg=1,flags=3)
+  number(p,a@T(0.,0.,.009),f'0{j+1}',.119,'61331e',weight=12)
+
+def day(p,t,m,second=False):
+ id=int(second)
+ room(p,m,t,id,header=False,dual=True,stocks=not id,mins=(608.+(t-169.83)*1.15 if not id else 644.))
+ desk(p,m,t,id,rulerMode=2 if id else 1,accessories=bool(id))
+ if not second:
+  lamp(p,m@T(-1.415,1.263,1.162)@S(.877),1.,False)
+  pile(p,m,t)
+ else:
+  k=sm(t,189.74,190.831)
+  sitter(p,m,t,1,'calm',look=(9-9.6*k,-21.33+13.4*k,2+4.616*k),gaze=(-.658+.601*k,-.164+.232*k),smile=.57+.294*k,brow=.34+.281*k)
+  return
+ idea,delight=E['idea']
+ run=sm(t,170.31,170.618)*(1.-sm(t,173.611,173.91))+sm(t,184.878,185.317)
+ line=sm(t,173.421,174.616)
+ windup=gate(t,179.68,180.869,181.57,182.015)
+ light=sm(t,181.798,182.107)
+ off=sm(t,184.646,185.313)
+ pulse=hit(t,182.135,6.3,16.)
+ stare=sm(t,182.552,182.957)*(1.-off)
+ impacts=sum(hit(t,x,8,18.3) for x in E['stack'])
+ clap=gate(t,181.813,182.183,182.523,182.906)
+ tilt=gate(t,179.7,180.868,181.637,182.197)
+ attention=-.387+.941*line-.55*stare-.928*off
+ arms=typearms(t,1+.057*run+.11*off,run)
+ l=[]
+ for s,(el,wa,rot,r,g) in zip([-1,1],arms):
+  el=mix(vec(el),vec([.762*s,.721,.316]),clap)
+  hand=mix(vec(wa)+vec([.036*s*run,-.061*run,.259*run]),vec([.897*s,1.286,.521]),clap)
+  pose=mix(vec(rot),vec([-77.,-23*s,3*s]),clap)
+  l.append((el,hand,pose,.097*clap,.15+.55*clap))
+ smile=.56-.476*tilt+.531*light-.116*off
+ body,head,hands=sitter(p,m,t,0,look=(5.-15.2*line+4*windup-5.8*clap+8*stare+14*off,1.+2.63*sin(t*2.2)-8.19*windup+23*stare,3.43*tilt-4.38*light+6.6*off+3.24*pulse-1.32*impacts),
+    lean=(1.+2.9*run-4.2*clap,1.3*sin(t*2.5),2.05*windup+.725*sin(2.1*t)),gaze=(.213*sin(2.36*t)-.417*windup+.734*stare,attention),smile=smile,brow=.212+.479*line+.331*tilt-.388*off,
+    arms=l,height=.01+.132*clap+.057*pulse-.034*impacts,flop=2.18*pulse+.284*impacts+.116*sin(t),talk=.421*clap)
+ if t>181.676 and t<182.99:
+  for j in range(5):
+   delta=j*.031
+   k=gate(t,181.814+delta,182.031+delta,182.496+delta,182.755+delta)
+   if not k:continue
+   n=head@RZ(-76+36*j)@T(0.,1.014+.18*k,.399)@S(k)
+   p.ell(n,(.038,.151,.038),'ffcc54',e=.6,kind=13,em=1.542)
+
+def momentum(p,t):
+ atmosphere(p,t,(-.115,1.776,.834),width=7.894,warm=.48)
+ wall(p,I)
+ day(p,t,I)
+ if t<172.237:
+  move=sm(t,169.83,172.361)
+  # low pass along the row of eight hour tiles
+  eye=vec([2.866-3.484*move+.048*sin(1.6*t),1.588+.921*move,3.56+1.364*move])
+  a=vec([.41-.374*move,1.042+.617*move,1.49-.348*move])
+  f=mix(vec([.61,.916,1.8]),vec([.13,1.55,1.362]),sm(t,170.523,171.92))
+  p.camera(eye,a,28.9,f,.0254,roll=-3.+4.32*move)
+ elif t<173.769:
+  # keyboard insert, high angle just past the monitor
+  q=sm(t,172.22,173.8)
+  p.camera((-.798+.287*q,2.637-.147*q,1.006+.206*q),(.005,1.44,1.051),38.53,(0.,1.423,1.061),.0071,roll=12-6.3*q)
+ else:
+  d=sm(t,173.76,174.79)
+  p.camera((-1.511+.644*d,2.96-.334*d,4.783-.484*d),(-.203,2.36+.124*d,.631),30.41,(0.,2.371,.682),.0312,roll=-1.+1.451*d)
+
+def dial(p,t):
+ # Eight illuminated keys belong to an actual counter. All six unused sockets stay visible.
+ start,end=E['shrink']
+ w=sm(t,174.882,176.011)
+ settle=sm(t,177.232,179.1)
+ atmosphere(p,t,(0,1.996,1.721),width=5.968,warm=.183,ev=.831)
+ wall(p,I);room(p,I,t,0,header=False,mins=638)
+ n=T(0.,2.022,2.149)@RZ(hit(t,end,8,18)*.33)
+ p.box(n,(4.256,2.059,.314),'784026',.151,kind=1)
+ p.box(n@T(0,0,.146),(4.112,1.944,.071),'eda749',.032,**BRASS)
+ p.box(n@T(0,0,.192),(4.023,1.871,.087),'81331e',.042,kind=11,rate=83)
+ for s in [-1,1]:
+  for v in [-1,1]:
+   screw(p,n@T(s*1.864,.804*v,.247),.054)
+  p.disk(n@T(s*1.512,1.812,.0),.026,1.643,GOLD,**BRASS)
+  p.ring(n@T(s*1.512,1.12,.0)@RY(90),.144,.038,GOLD,**BRASS)
+ top=n@T(.0,.328,.268)
+ p.box(top@T(-1.073,0,0),(.709,.572,.089),'1f5454',.043,kind=11,rate=38)
+ label(p,top@T(-1.073,0,.054),'AI',.372,'fff2b3',face='avb',em=.127+1.09*w)
+ label(p,top@T(-.093,0,.014),'工作',.323,'ffeab0',face='ht',em=.181)
+ v=[(-1,'8',0)]+[(mix(177.38,end,(i+1.)/6),str(7-i),.207) for i in range(6)]
+ flap(p,top@T(.709,0,.002),t,v,'ffd45c',h=.888)
+ label(p,top@T(1.323,-.032,.012),'小时',.251,'ffe794',face='ht',em=.149)
+ ruler(p,n@T(0,-.468,.242),t,0,1)
+ eye=key(t,(174.79,(-1.912,2.572,7.957)),(175.762,(-.617,2.439,7.906)),(177.25,(.003,2.422,8.765)),(179.65,(.287,2.158,8.093)))
+ aim=key(t,(174.79,(-.111,2.115,2.377)),(176.197,(.039,1.92,2.448)),(179.65,(.081,1.98,2.447)))
+ p.camera(eye,aim,30.661,(aim[0],2.048,2.464),.021,roll=-1.226*(1.-w))
+def opportunity(p,t):
+ atmosphere(p,t,(0.,2.076,.817),width=8.17,warm=.487)
+ wall(p,I)
+ day(p,t,I)
+ if t<182.761:
+  a=sm(t,179.65,181.754)
+  b=sm(t,181.799,182.386)
+  p.camera((.92-.713*a-.433*b,2.7-.371*a+.144*b,4.731-1.121*a+1.796*b),(.134-.167*a,2.421+.064*a-.086*b,.451),31.43,(.0,2.45,.68),.026,roll=2.7*a*(1-b))
+ else:
+  bounce=sum(hit(t,x,8,20) for x in E['stack'])
+  eye=key(t,(182.759,(2.641,2.087,4.146)),(184.537,(1.588,2.684,5.827)),(185.526,(.502,2.791,6.371)),(188.821,(-.214,3.246,7.771)))
+  aim=key(t,(182.759,(1.113,1.533,1.258)),(184.483,(.938,1.868,1.01)),(185.641,(.331,1.933,.625)),(188.821,(.072,1.755,.679)))
+  z=sm(t,184.426,185.585)
+  focus=mix(vec([1.267,1.72,1.404]),vec([.001,2.39,.511]),z)
+  p.camera(eye,vec(aim)+vec([0,.023*bounce,0]),31.713+1.114*z,focus,.0128+.0079*gate(t,182.62,183.116,184.82,185.98),roll=1.6*cos(t*1.4)+.45*bounce)
+def crossing(p,t):
+ u=sm(t,188.804,190.853);v=sm(t,190.58,191.761)
+ atm=-R+2*R*u
+ atmosphere(p,t,(atm,2.09,.818),width=11.357,warm=.481,dual=True)
+ wall(p,I,True)
+ for j in [0,1]:day(p,t,T((-1+2*j)*R,0.,0.),bool(j))
+ eye=key(t,(188.76,(-3.531,3.246,7.771)),(189.796,(.106,2.484,9.482)),(190.879,(3.514,2.378,6.264)),(191.69,(3.719,2.306,5.327)))
+ aim=key(t,(188.76,(-3.245,1.755,.679)),(189.796,(.0,1.993,.638)),(190.879,(3.332,1.934,.545)),(191.69,(3.272,2.153,.401)))
+ p.camera(eye,aim,32.827,(atm,2.424,.587),.016+.015*v)
+def draw(p,t):
+ if t<174.79:momentum(p,t)
+ elif t<179.65:dial(p,t)
+ elif t<188.76:opportunity(p,t)
+ elif t<191.69:crossing(p,t)
+ elif t<201.84:keepsake(p,t)
+ elif t<205.18:morning(p,t)
+ elif t<207.39:approval(p,t,1)
+ else:lunch(p,t)
+
+
+def goalpaper(p,t,n):
+ # Pocket folio. The inside of the cover gives the income condition, the leaf on the right the hour.
+ a,b=E['goal']
+ turn=sm(t,a-.079,b)
+ hinge=n@T(-1.325,0,.092)
+ lid=hinge@RY(-180.*turn+.48*hit(t,b,8,20))@T(1.322,0,.0)
+ base=n@T(0.,0.,-.068)
+ ivory='ffe8b5';accent='a53a23';ink='184944'
+ p.box(base,(2.704,2.27,.12),'753423',.059,kind=1)
+ p.box(base@T(0,0,.066),(2.614,2.179,.041),ivory,.018,kind=5,rate=163)
+ p.box(lid,(2.647,2.227,.043),accent,.02,kind=11,rate=71)
+ front=lid@T(0,0,.024)
+ for s in [-1,1]:
+  p.box(front@T(0,.994*s,0),(2.422,.019,.01),'f3b754',.005,flags=3)
+  p.box(front@T(1.205*s,0,0),(.014,1.99,.01),'f3b754',.005,flags=3)
+  for u in [-1,1]:
+   p.ring(front@T(1.176*s,.969*u,.001),.047,.009,'efb958',nn=24,kk=8)
+ label(p,front@T(.016,-.094,.012),'给一年后的我',.344,'ffe9ae',face='song',em=.14)
+ p.ring(front@T(0,.461,.007),.184,.018,'fbd47d')
+ p.box(front@T(-.041,.507,.014)@RZ(32),(.027,.112,.024),'f7cd76',.011)
+ p.box(front@T(0.,.533,.012),(.026,.149,.019),'f7cd76',.009)
+ p.ell(front@T(0,.458,.017),(.027,.027,.018),'ffe192')
+ for s in [-1,1]:
+  p.box(front@T(.482*s,-.647,.019),(.653,.014,.013),'ecb962',.006,**BRASS)
+ p.ell(front@T(0,-.647,.019)@RZ(45),(.044,.044,.009),'ffdb72',e=.34)
+ # Inside both pages are handwritten and legible even at the widest framing.
+ aL=lid@RY(180)@T(0.,.0,.027)
+ p.box(aL,(2.592,2.177,.012),ivory,.006,kind=5,rate=147)
+ L=aL@T(.0,.0,.008)
+ R=base@T(0.,0.,.09)
+ for u in [L,R]:
+  for n0 in [1.,-1.]:
+   p.box(u@T(0.,n0*.917,.004),(2.234,.012,.008),accent,.004,seg=1,flags=3)
+   p.disk(u@T(n0*1.113,.918,.014)@RX(90),.024,.006,accent,detail=16,flags=3)
+  for y in [-.371,.331]:
+   for j in range(19):p.box(u@T(-1.066+j*.119,y,.004),(.072,.007,.004),'cf9c68',.002,seg=1,flags=3)
+ label(p,L@T(0,.589,.017),'月收入',.298,ink,weight=1.24)
+ label(p,L@T(-.921,-.014,.017),'¥',.283,ink,face='avb',em=.036)
+ for j,c in enumerate('20000'):
+  number(p,L@T(-.581+.328*j+.105*int(j>=2),-.006,.018),c,.473,ink,weight=11)
+ p.ell(L@T(-.043,-.184,.017)@RZ(-16),(.018,.052,.009),ink)
+ label(p,L@T(0,-.637,.017),'不变',.319,accent,face='ht')
+ label(p,R@T(0,.592,.017),'上午',.287,ink,face='ht')
+ number(p,R@T(-.034,-.012,.026),'11:00',.589,accent,track=.629,weight=11)
+ label(p,R@T(0,-.641,.016),'下班',.413,ink,weight=1.19)
+ # sewing along the hinge
+ for j in range(7):
+  p.disk(hinge@T(.0,-.923+.309*j,.0),.041,.193,GOLD,b=.118,**BRASS)
+ # a thumb draws the page from right to left
+ hand=point(lid,(1.166,-.931,.065))
+ k=sm(t,194.122,194.601)
+ hand=hand+vec([.481,-.618,.414])*(1-k)+vec([-.16,-.181,.115])*turn+vec([.0,-.244,.108])
+ hand+=vec([-.491,-1.161,.452])*sm(t,196.115,196.708)
+ if 194.124<t<196.708:
+  hand+=vec([.214,-1.051,.053])*(1-k)
+  elbow=hand+vec([-.038-.781*turn,-1.091,.142])
+  base=elbow+vec([-.137,-1.183,.147])
+  arm(p,T(*base),1,-1,elbow-base,hand-base,(-92.+8*turn,-5.-31*turn,11.-18*turn),0.,.469)
+def keepsake(p,t):
+ from receipts import expose
+ a,b=E['goal']
+ d=sm(t,a-.122,b+.19)
+ exposed=sm(t,191.69,193.616)
+ right=sm(t,198.678,199.946)
+ # Table, envelope, cup of morning tea viewed from above.
+ expose(p,t,(.197,.028,.013),width=10.32,focus=(-1.68,.912),intensity=.974,depth=.775)
+ p.g[18,:3]=unit((-1.143,1.047,1.386))
+ for j in range(9):
+  p.box(T(0.,4.29-j*1.026,-.281),(16.7,1.025,.20),['ae693a','9f572d','a35c33'][j%3],.016,kind=1,rate=.917)
+ for j in range(2):
+  p.box(T(-1.76-.083*j,.124+.035*j,-.147+j*.058)@RZ(5.+2.371*j),(3.291,2.622,.058),['154d4d','dfad68'][j],.022,kind=5,rate=111)
+ # green blotter under open part of card
+ p.box(T(1.72,.092,-.126)@RZ(-4.),(4.84,3.411,.089),'1f5656',.044,kind=11,rate=81)
+ for j in [-1,1]:
+  p.box(RZ(-4)@T(1.73,.203+1.516*j,-.076),(4.469,.016,.009),'d4a266',.004,seg=1,flags=3)
+ p.disk(T(-2.473,1.504,-.019)@RX(90),.698,.126,'ffc579',b=.279)
+ p.disk(T(-2.473,1.504,.044)@RX(90),.635,.047,'eccb93',b=.248)
+ cup(p,T(-2.473,1.504,.064)@RX(90)@RY(45)@S(2.576),'fff0cc')
+ pencil(p,T(3.102,-.243,.028)@RZ(-8.37),'dfa632')
+ pencil(p,T(3.361,-.138,.025)@RZ(-11.27),'88362a')
+ # first image of the letter enters sideways, then is unfolded without a cut
+ n=T(1.189+.146*exposed,.327-.231*exposed,.133-.038*exposed)@RZ(-8.28+6.04*exposed+1.716*d)
+ goalpaper(p,t,n)
+ dust(p,t,(0,0,.83),(3.314,1.693,.494),88,.875)
+ eye=key(t,(191.69,(3.54,-3.759,4.371)),(193.666,(1.731,-1.631,5.071)),(194.646,(1.627,-.921,5.791)),(196.325,(.326,-1.798,8.389)),(197.637,(-1.959,-.876,5.618)),(198.771,(-1.417,-.486,5.075)),(200.323,(1.368,-.317,4.719)),(201.84,(1.477,-.72,4.533)))
+ aim=key(t,(191.69,(.659,.161,.067)),(193.578,(1.306,.0,.122)),(194.472,(1.249,-.123,.117)),(196.079,(.013,-.081,.139)),(196.709,(-.133,-.15,.165)),(197.871,(-1.269,.012,.127)),(198.728,(-1.332,.013,.127)),(200.315,(1.374,-.031,.146)),(201.84,(1.372,-.015,.148)))
+ p.camera(eye,aim,31.785,aim,.022+.009*(1.-exposed),roll=1.512-2.245*exposed+1.268*d)
+
+
+def late_light(p,t,center=(.174,1.937,.411),extent=9.147,quit=0.):
+ # The same workspace in sunlight, no night grade on the empty desk.
+ p.lighting(center=center,width=extent,key=(-.746,.75,1.),rim=(.658,.768,-1.),keyC=(.888,.72,.609),rimC=(2.421,1.951,1.19),upper=(.273,.362,.45),lower=(.224,.114,.108),wash=(.026,.02,.031),lamp=(-1.435,2.31,1.118,.842*(1.-quit)),lamp2=(1.863,3.859,-1.491,.844+.23*sin(t*.59)),lampC=(1.,.554,.211),gain=.923+.034*quit,ev=(1.042,1.019,1.),soft=(.255,.186),ao=1.359,vignette=1.282,floor=.748,haze=(.23,.156,.092,.009),bloom=.199,grain=.018,sat=1.047,edge=1.27)
+def walltime(p,t):
+ wall(p,I)
+ world(p,I,1,t,width=8.74,extras=False,camera=False)
+ last=E['clock'][-1]
+ offset=t-last
+ # A true one-second escapement, phase locked to every audible click on the mix.
+ seconds=floor(offset)
+ k=seconds+sm(offset,seconds+.938,seconds+1.001)+.076*hit(offset,seconds,18,44)
+ # settle onto twelve at the third tick, minute hand on its engraved index
+ mins=659.+sm(t,last-.102,last)
+ watch=T(-1.51,4.4,-2.291)
+ clock(p,watch,k,mins,.485)
+ for x in range(1,13):
+  u=radians(x*30)
+  number(p,watch@T(sin(u)*.303,cos(u)*.303,.061),str(x),.066,'412522' if x!=11 else 'be301f',weight=11 if x!=11 else 14,stretch=.945)
+ plant(p,T(3.29,0,-1.57)@S(2.07),'9c482a')
+ plant(p,T(2.13,1.333,-2.117)@S(.724),'c65832')
+ vase(p,T(.335,1.332,-2.095)@S(.806),'feb648',True)
+ for i in range(3):
+  p.box(T(-.007,.056+i*.095,-1.807)@RY(i*7),(.773,.092,.584),['d0ac64','785054','b15835'][i],.02,kind=1)
+ books(p,T(-2.761,2.057,-1.759),5,54)
+
+def morning(p,t):
+ mark=E['clock'][-1];c0,c1=E['shut']
+ if t<203.736:
+  late_light(p,t,(-1.604,4.147,-2.136),4.43)
+  walltime(p,t)
+  v=sm(t,201.856,203.68)
+  dust(p,t,(-1.639,4.433,-1.717),(1.098,.711,.48),46,.604)
+  p.camera((-1.946+.503*v,4.213+.162*v,.215-.361*v),(-1.524,4.328,-2.206),29.773,(-1.511,4.369,-2.231),.0102,roll=1.4*(1.-v))
+  return
+ close=ramp(t,c0,c1)
+ close=close*close*(1.767-.767*close)
+ settle=hit(t,c1,15,43)
+ k=sm(t,203.985,205.19)
+ letgo=sm(t,204.638,205.15)
+ late_light(p,t)
+ p.g[31,3]=.796
+ walltime(p,t)
+ corner=desk(p,I,t,1,close=close-.023*settle,rulerMode=2,lit=True)
+ # Exact linkage of the hand to the lid hinge, easing away once it rests on the base.
+ wrist=vec([.395+.147*letgo,corner[1]-.731+.081+.054*letgo,corner[2]-.029-.297*letgo])
+ armR=((.753,.759+.324*(1.-close)-.135*letgo,.421+.304*(1.-close)),wrist,(12.-7.*close+12*letgo,-8.-17*letgo,-11*close),.042*(1.-close),.282*(1-close)+.164)
+ armL=((- .672,.459,.204),(-.793,.712,.712),(11.,-.4,-9.),.0,.09)
+ sitter(p,I,t,1,'calm',look=(4.+6.*close-6.39*letgo,4.18-9.*letgo,-2.111+4.43*letgo),gaze=(.37-.331*letgo,-.718+.726*letgo),smile=.492+.439*close,brow=.274,lean=(.0,.0,0.),arms=[armL,armR],flop=.376*settle)
+ dust(p,t,(.184,2.095,.98),(1.276,1.349,.932),53,.771)
+ eye=vec([2.249+.451*k,1.944-.349*k,2.849+.089*k])
+ target=vec([.068,1.725-.234*k-.027*settle,1.001+.028*k])
+ focus=np.array([.241,1.85-.431*close,1.391-.289*close])
+ p.camera(eye,target,29.464+.83*k,focus,.013,roll=1.44-1.736*k)
+
+def lunch(p,t):
+ start,*steps=E['walk']
+ # The sound vanishes round the corner before the cut. He does not fill the empty hours.
+ beat=(t-start)/.52
+ stride=min(1.,max(.01,.94+.028*cos(t*3)))
+ phase=pi*(beat+.5)
+ x=.897+beat*.909+.026*sin(phase*2)
+ z=-.431+.087*sin(beat*.89)
+ pan=sm(t,start,209.731);breath=sm(t,209.608,212.793)
+ late_light(p,t,quit=1.)
+ p.g[31,3]=.881+.172*breath
+ walltime(p,t)
+ # A small cuff of light runs across the closed lid.
+ desk(p,I,t,1,close=1.,rulerMode=2,lit=False,accessories=False)
+ lamp(p,T(-1.415,1.263,1.162)@S(.877),0.,False)
+ cup(p,T(1.217,1.267,1.246)@RY(136),'f5ddbf')
+ chair(p,T(-.324,.017,-.62)@RY(-19),1)
+ if x<6.3:
+  actor(p,T(x,.039,z)@RY(79.+6.1*pan),1,t,phase=phase,stride=stride,
+    look=(-4.7+.95*cos(phase),-12.61+7.01*pan,2.9*sin(phase)),gaze=(.48,.09),smile=.962,lean=(1.4,.0,1.17*sin(phase)),brow=.37,flop=.729*sin(phase+.87),height=-.016*sin(2*pi*t*.34+1.)-.039*abs(cos(phase))-.034*sm(t,208.03,208.434))
+ dust(p,t,(1.13,2.51,-.13),(2.129,1.619,1.409),171,.891)
+ # End on the workday, including the six unfilled slots. Let the cut breathe.
+ eye=key(t,(207.39,(-.833,2.843,6.955)),(209.979,(-.513,2.721,8.918)),(213.,(-.247,2.849,9.147)))
+ aim=key(t,(207.39,(.278,1.976,.364)),(208.631,(.733,2.046,.243)),(210.65,(.243,1.918,.387)),(213.,(.138,1.913,.412)))
+ focus=key(t,(207.39,(1.241,2.391,.087)),(208.573,(2.847,2.534,-.043)),(209.496,(.098,1.443,1.114)),(213.,(.06,1.704,1.064)))
+ p.camera(eye,aim,32.24+1.3*pan,focus,.029-.008*pan)
+

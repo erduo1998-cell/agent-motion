@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""可重渲染本片、单章或任意帧。例 python3 src/show.py --sheet 42 44 46 50.5 52 55 --name handover"""
+from pen import *
+import argparse, importlib
+CUTS=[('blank',0),('imagine',18.6),('reveal',29.335),('view',36.315),('models',50.92),('install',63.72),('files',68.61),('request',88.225),('activity',100.095),('crew',108.575),('evidence',119.71),('world',129.76),('beat',142.308),('timing',149.54),('style',168.96),('mobile',176.75),('offer',181.23),('end',190.5030625)]
+CUTINDEX=[round(t*FPS) for name,t in CUTS]+[N]
+def shoot(p,fr,shutter=1,angle=.43):
+ shot=next(j for j,q in enumerate(CUTINDEX[1:]) if fr<q)
+ name,start=CUTS[shot]
+ fn=getattr(importlib.import_module('acts'),name)
+ a,b=CUTINDEX[shot:shot+2]
+ if (name=='blank' and fr>=378) or (name=='view' and fr<1269) or (name=='beat' and fr>=4417):
+  shutter=1
+ for i in range(shutter):
+  # 量化采样时空。中间片段交接帧不对两个场景作溶解。
+  clock=fr/FPS+(i+.5-shutter/2)*angle/shutter/FPS
+  t=max(start,clock)
+  if fr>=378 and fr<558:t=fr/FPS
+  p.begin(t);p.fr=fr
+  fn(p,t)
+  if p.n==0 and not(378<=fr<558): raise ValueError(f'Unexpected empty frame {name} {fr}')
+  p.flush(i,shutter)
+ return p.out
+def cli():
+ a=argparse.ArgumentParser()
+ a.add_argument('--sheet',type=float,nargs='+');a.add_argument('--range',type=float,nargs=2);a.add_argument('--width',type=int,default=960);a.add_argument('--cols',type=int,default=3)
+ a.add_argument('--part',type=int,nargs='+');a.add_argument('--mb',type=int,default=1);a.add_argument('--name',default='test')
+ a.add_argument('--frame',type=float,nargs='+');a.add_argument('--crf',type=float,default=15);a.add_argument('--size',type=int,default=460)
+ a.add_argument('--overwrite',action='store_true');a.add_argument('--quality',default='fast');a.add_argument('--final',action='store_true')
+ args=a.parse_args()
+ if args.final:args.width=2880;args.crf=13;args.quality='fast';args.mb=3
+ W=args.width;H=W*3//4
+ p=Pen(W,H)
+ if args.sheet or args.frame:
+  frames=args.sheet or args.frame
+  col=min(args.cols,len(frames));unit=args.size;hh=unit*3//4
+  if args.sheet:
+   r=Image.new('RGB',(col*(unit+2),math.ceil(len(frames)/col)*(hh+22)),'#11141A');d=ImageDraw.Draw(r)
+  for j,sec in enumerate(frames):
+   f=min(N-1,round(sec*FPS));im=Image.fromarray(shoot(p,f,args.mb)).convert('RGB')
+   if args.sheet:
+    im=im.resize((unit,hh),Image.Resampling.LANCZOS);x=j%col*(unit+2);y=j//col*(hh+22);r.paste(im,(x,y));d.text((x+4,y+hh+2),f'{sec:.3f}',font_size=14)
+   else:im.save('preview/%s-%07.3f.png'%(args.name,sec))
+  if args.sheet:r.save(f'preview/{args.name}.jpg',quality=96,subsampling=0)
+  p.purge();return
+ if args.range: targets=[(round(args.range[0]*FPS),min(N,round(args.range[1]*FPS)),f'preview/{args.name}.mp4')]
+ else:
+  targets=[(CUTINDEX[i],CUTINDEX[i+1],f'render/{i:02d}_{CUTS[i][0]}.mp4') for i in (args.part or list(range(len(CUTS))))]
+ for start,end,fname in targets:
+  if Path(fname).exists() and not args.overwrite:print('kept',fname);continue
+  temp=fname.replace('.mp4','.encoding.mp4')
+  print(f'{start:04d}–{end:04d}    {W}×{H}   {fname}',flush=True)
+  cmd=['ffmpeg','-v','warning','-hide_banner','-nostdin','-y','-f','rawvideo','-s:v',f'{W}x{H}','-pix_fmt','rgba','-r',str(FPS),'-i','pipe:0','-an','-vf','scale=out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p','-c:v','libx264','-threads','9','-preset',args.quality,'-crf',str(args.crf),'-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv','-x264-params','keyint=60:min-keyint=15:aq-mode=3:aq-strength=0.82:deblock=-1,-1', '-video_track_timescale','90000',temp]
+  b=subprocess.Popen(cmd,stdin=subprocess.PIPE);st=time.monotonic()
+  try:
+   for f in range(start,end):
+    frame=shoot(p,f,args.mb);b.stdin.write(frame.data)
+    if ((f-start+1)%120)==0:print(f'    {f-start+1:03d}/{end-start}    {(f-start+1)/(time.monotonic()-st):.1f} fps',flush=True)
+   b.stdin.close();ret=b.wait();assert not ret
+  except BaseException:
+   if b.stdin:b.stdin.close()
+   b.wait();raise
+  p.purge()
+  count=int(subprocess.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=nb_frames','-of','csv=p=0',temp]));assert count==end-start
+  os.replace(temp,fname)
+  print(f'    ✓  {count}f in {time.monotonic()-st:.2f}s',flush=True)
+if __name__=='__main__':cli()

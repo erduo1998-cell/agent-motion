@@ -1,0 +1,30 @@
+"""Draw the two titles as curves, using locally installed Helvetica Neue Medium."""
+from fontTools.ttLib import TTFont
+from fontTools.pens.basePen import BasePen
+from pathlib import Path
+import json
+font=TTFont('/System/Library/Fonts/HelveticaNeue.ttc',fontNumber=10)
+glyphs=font.getGlyphSet()
+class Pen(BasePen):
+ def _moveTo(self,p):
+  self.out.append([p])
+ def _lineTo(self,p):
+  self.out[-1].append(p)
+ def _curveToOne(self,b,c,d):
+  a=self.out[-1][-1]
+  for k in range(1,15):
+   t=k/14; u=1-t
+   self.out[-1].append(tuple(u*u*u*a[j]+3*u*u*t*b[j]+3*u*t*t*c[j]+t*t*t*d[j] for j in [0,1]))
+ def _closePath(self):
+  if self.out[-1][0]==self.out[-1][-1]:self.out[-1].pop()
+def title(s):
+ x=0; paths=[]
+ for i,ch in enumerate(s):
+  name=font.getBestCmap()[ord(ch)];pen=Pen(glyphs);pen.out=[]
+  if i:x+=39+font['kern'].kernTables[0].kernTable.get((s[i-1],ch),0)
+  glyphs[name].draw(pen)
+  paths+=[[(p+x,q) for p,q in path] for path in pen.out]
+  x+=font['hmtx'][name][0]
+ xs=[x for path in paths for x,y in path];cx=(min(xs)+max(xs))/2
+ return [[(round((x-cx)/714,5),round((y-357)/714,5)) for x,y in path] for path in paths]
+Path('titles.json').write_text(json.dumps({s:title(s) for s in ('WAV','SRT')}))

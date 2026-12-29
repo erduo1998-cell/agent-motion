@@ -1,0 +1,76 @@
+"""事件时间、分轨实际响度、渲染底片关键动作和 AAC 解码延迟分开记录。"""
+from pathlib import Path
+import numpy as np, soundfile as sf,json,sys,csv,subprocess as sp
+sys.path.insert(0,'src')
+from pulse import *
+from assemble import CLEAN,sha
+def read(name):return json.load(open(name))
+def decibels(x):return 20*np.log10(np.sqrt(np.mean(x*x,axis=-1))+1e-10)
+def ms(x):return round(1000*x/S,4)
+def span(a,threshold):
+ active=a>threshold
+ l=np.flatnonzero(np.diff(np.r_[False,active,False])).reshape(-1,2)
+ return [(round(int(a)/F,4),round(int(b)/F,4)) for a,b in l]
+def level(file):
+ x,s=sf.read(file,dtype='float32')
+ assert s==S and len(x)==S*D
+ return decibels(x.reshape(N,-1))
+def verify():
+ a=read('music/剪辑表.json');ev=read('music/分谱.json')
+ an=dict(ANIM)
+ att=[f for row in a for f in row['attacks']]
+ assert len(att)==len(set(att)) and set(att)==set(z['frame'] for z in ev)
+ assert set(att)<=set(an)
+ rows=list(csv.DictReader(open('music/节拍.tsv'),delimiter='\t'))
+ assert len(rows)==len(att)
+ lv=level('mix/05-配乐.wav')
+ drums=level('music/stems/节拍.wav')
+ resp=level('mix/08-观众反应.wav')
+ diff=np.load('build/diff.npy')
+ assert len(diff)==N
+ music={}
+ for f,r in zip(att,rows):
+  i=round(f)
+  notes=[v for v in ev if v['frame']==f]
+  assert all(v['piece']==r['乐句'] for v in notes) and r['动画落点'] and abs(f-float(r['秒'])*F)<.001
+  assert int(r['帧'])==i
+  delta=round(min((v['attack']-f/F)*S for v in notes))
+  assert abs(delta)<=1,(r,delta)
+  music[f]={'frame':f,'event':r['动画落点'],'score_delta_samples':delta,'change_adjacent_Y':round(float(diff[i]),3),'stem_rms_dbfs_0_50ms':round(float(lv[i:i+3].max()),2)}
+ # 检查实际编码的试镜片。第 1 幅是硬切，后 4 幅应当在击弦这一帧制动，下一帧变化几乎停止。
+ reel=[]
+ for j in range(5):
+  f=12588+54*j
+  k=next((i for i in range(f-7,f+6) if diff[i]>5 and diff[i+1]<1.8),None)
+  assert k==f and lv[f]>lv[f-1]+4.0
+  reel.append(dict(**music[f],resolved_frame=k,delta_Y_next=round(float(diff[f+1]),3),db_change=round(float(lv[f]-lv[f-1]),2)))
+ assert diff[38]>44 and diff[39]<5 and diff[290]>diff[291] and diff[362]>diff[363]
+ assert lv[2130:2850].max()<-140 and lv[14532:14748].max()<-140
+ assert lv[657:902].max()<-100
+ reactions=span(resp,-55)
+ assert len(reactions)==3
+ timings=read('edit/映射.json')['map']
+ speed=[]
+ for line in timings:
+  if not line['in']:continue
+  speed.append(line['speed'])
+  i,j=line['in'];k,l=line['out']
+  target=1.15 if line['role']=='耳朵旁白' else 1.
+  assert line['speed']==target and abs(round((j-i)/target)-(l-k))<2
+ # 成片中抓到的对白与导出前 PCM 做短窗互相关。用样本位置取窗，避免 seek 对 AAC 首帧的影响。
+ pcm=sf.read('mix/09-完整混音.wav',dtype='float32')[0].mean(axis=1)
+ decoded=np.frombuffer(sp.check_output(['ffmpeg','-v','error','-i',str(CLEAN),'-map','0:a:0','-ac','1','-ar',str(S),'-f','f32le','-']),np.float32)
+ assert S*D<=len(decoded)<S*D+1024
+ sync={}
+ for t in [.2,4.56,14.35,37.4,44.28,85.,124.9,172.9,206.2,209.6,212.79,243.05,264.4,305.79]:
+  i=round(t*S);j=i+S
+  a1=pcm[i:j].astype('f8');a2=decoded[i:j].astype('f8')
+  cc=np.fft.irfft(np.fft.rfft(a1)*np.conj(np.fft.rfft(a2)))
+  peak=int(cc.argmax());peak=peak-S if peak>S//2 else peak
+  coeff=float(cc.max()/(np.linalg.norm(a1)*np.linalg.norm(a2)))
+  sync[t]=[peak,round(coeff,6)];assert abs(peak)<=2 and coeff>.97,(t,sync[t])
+ dur=np.array([row['out']-row['music_in'] for row in a])
+ summary=dict(reference='按导出演奏时钟核乐句事件。起音按乐器各自包络预移，声部有先后。此数不代表每一个音的主观听感。',frames=N,fps=F,sample_rate=S,score_cues=len(a),median_cue_sec=round(float(np.median(dur)),3),longest_cue_sec=round(float(dur.max()),3),different_music_anchors=len(music),half_frame_anchors=sum(round(f)!=f for f in att),score_notes=len(ev),music_track_above_minus54_sec=round(int((lv>-54).sum())/F,3),rhythm_stem_above_minus54_sec=round(int((drums>-54).sum())/F,3),responses_over_minus55=reactions,cmp='每帧立体声 RMS，角色反应按可闻主体计，混响尾不计。鼓组单独一轨，拨弦等其他声部亦有节奏。',voices=len(speed),sample_AB=[A,B+6],aac_vs_pcm_lag_samples_correlation=sync,opening=[music[f] for f in [2,20,38,74,110,146,182,218,290,326,362]],still_film=reel,all_anchors=list(music.values()))
+ write('review/声画落点.json',summary)
+ print({k:v for k,v in summary.items() if k not in ('all_anchors','opening','still_film')})
+if __name__=='__main__':verify()

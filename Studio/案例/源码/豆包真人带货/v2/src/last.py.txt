@@ -1,0 +1,304 @@
+from boards import *
+def takeoff(p,t):
+ deep(p)
+ q=accent(t,215.31,216.07)
+ hand=accent(t,216.83,217.71)
+ off=accent(t,218.79,219.61)
+ follow=accent(t,221.21,222.22)
+ ui=accent(t,223.14,223.88)
+ model=accent(t,223.64,224.51)
+ leave=accent(t,226.86,228.23)
+ if off<1:
+  inset(p,1000 if t<217.24 else 3506,.93*q,a=1-off)
+  if q:
+   if hand<1:
+    refmark(p,3,'动作与运镜',q*(1-hand),125)
+    floatui(p,1000,(583,1129,1289,752),q,800-1051*hand,577-48*hand,1276,tilt=9*sin(q*pi)+23*hand,r=41,gl=.39,a=sm(q,0,.36)*(1-hand))
+   if hand:
+    x,y,w,h=floatui(p,3506,(599,664,812,705),hand,807-142*off,522-211*off,1015,tilt=9*sin(pi*hand)+14*off,rx=16*off,gl=.33,a=hand*(1-off))
+    ink(p,x-.074*w,y-.409*h,w*.808,h*.075,sm(hand,.47,.94)*(1-off),t,r=15)
+ if off and ui<1:
+  a=off*(1-ui)
+  k=int(np.interp(t,[218.93,219.58,221.64,223.66],[26,31,59,86]))
+  with p.group(441-565*ui,527+378*(1-off),a=a,ry=23*(1-off)-16*ui):
+   soft(p,raw(p,6,k),0,0,541,893,49)
+   p.edge(0,0,541,893,49,3,.39,t*.167)
+  # A miniature overhead view follows the subject and camera along one line.
+  with p.group(1103+502*ui,509,a=a):
+   intro=accent(t,219.45,220.22)
+   p.txt('人物',-219,-290,43,PALE,'pm',intro,align='l')
+   p.txt('迎面走来',-219,-189,89,W,'pm',intro,align='l')
+   p.txt('摄影机',-219,160,43,PALE,'pm',follow,align='l')
+   p.txt('后退跟拍',-219,264,89,W,'pm',follow,align='l')
+   with p.group(0,-5,a=intro):
+    for j in range(16):
+     xx=-229+j*32
+     p.box(xx,72,3,11+10*(j%5==0),'#7b99bf',1.5)
+    tr=sm(t,219.45,223.37)
+    at=-200+271*tr
+    dot(p,at,0,68)
+    for j in range(7):
+     p.circle(at+47+j*18,0,7,BLUE2,.9-j*.09)
+    # camera faces left, travelling backwards
+    with p.group(33+199*follow,0,s=.79,a=follow):
+     p.box(9,0,103,70,C,13)
+     p.box(-56,0,27,36,C,4)
+     p.box(-72,0,10,50,C,3)
+     p.circle(9,-1,41,DARK)
+     p.circle(9,-1,24,SAPPHIRE)
+ if ui:
+  inset(p,1137,model*.89,scale=.84+.16*ui,a=ui*(1-leave))
+  if model:
+   with p.group(800,515-465*leave,rx=23*leave,a=1-leave,anchor=(800,515)):
+    bx(p,800,172,'8 秒试作',h=86,fs=43,c=PALE,tone='#172a4d',alpha=model)
+    x,y,w,h=floatui(p,1137,(605,368,662,304),model,800,569,1191,gl=.41,a=sm(model,.04,.32),r=52)
+    ink(p,x+.004*w,y-h*.092,w*.814,h*.186,swell(t,224.39,224.82,226.75,227.24),t,r=17)
+  if leave:
+   ribbon(p,t,leave,-8,.73*sin(pi*leave))
+   with p.group(800,600+488*(1-leave),s=.22+.78*leave,rx=-19*(1-leave),a=leave):
+    pic(p,'f09',0,0,1600,1200,108*(1-leave),v=.381,z=1.08)
+   floor(p,leave)
+def headline2(p,t):
+ deep(p)
+ a=accent(t,228.45,229.51)
+ shift=accent(t,230.79,231.96);hand=accent(t,232.65,233.9)
+ toshow=accent(t,234.69,235.54)
+ if shift<1:
+  pic(p,'f09',800,600,1600,1200,v=.381,z=1.08-.08*a)
+  p.box(800,600,1600,1200,'#030817',0,.28*a)
+  floor(p)
+  for j in range(3):
+   e=accent(t,228.55+j*.17,229.38+j*.17)
+   if not e:continue
+   with p.group(800+265*(j-1)-813*shift,724+107*(1-e),s=.82+.18*e,ry=19*(1-e),a=e*(1-shift)):
+    p.img('art/letter%d.png'%j,0,0,267,267,mask=True,c=W if j!=1 else '#85d9ff')
+  if shift:deep(p,a=shift)
+ if shift:
+  with p.group(492+871*(1-shift),527,s=.78+.22*shift,ry=-17*(1-shift),a=shift):
+   soft(p,'f08',0,0,766,887,58,v=.407)
+   if hand:
+    pic(p,'f09',0,0,766,887,58,v=.407,clip=(766*(1-hand),0,766,887),cr=53,cf=6)
+    if hand<1:p.box(381-765*hand,0,4,767,W,2,sin(hand*pi))
+   if toshow:pic(p,still(p,6,267),0,0,766,887,58,v=.413,a=toshow)
+   p.edge(0,0,766,887,58,3.3,.57*shift,t*.14)
+  if toshow<1:
+   with p.group(1190+344*(1-shift),493-225*toshow,a=shift*(1-toshow)):
+    p.txt('面部特写',0,-135,53,PALE,'pm')
+    p.txt('撩头发',0,31,112,W,'pm',hand)
+    p.box(0,164,437*hand,6,SAPPHIRE,3,hand)
+def hair(p,t,k):
+ deep(p)
+ play=accent(t,242.98,243.66)
+ # Frame 267 starts the authentic colour close-up. Preserve the order of all source frames.
+ n=round(np.interp(t,[235.42,237.78,238.42,239.86,241.41,242.11,243.64],[267,270,274,300,325,338,360]))
+ if k>=243.6666:n=min(360,267+(p.tick-11696)//2)
+ tx=raw(p,6,n)
+ x=mix(492,800,play);y=mix(527,600,play)
+ w=mix(766,1600,play);h=mix(887,1200,play)
+ pic(p,tx,x,y,w,h,58*(1-play),v=.413-.026*play)
+ if 235.81<t<238.46:
+  # A focus trail goes over the actual strand instead of moving or warping her face.
+  c=swell(t,235.81,236.32,237.74,238.46)
+  u=sm(t,235.96,237.59)
+  def strand(x):
+   return (765-380*x,375+213*x+28*sin(pi*x))
+  for j in range(31):
+   z=u-(30-j)*.014
+   if z<0:continue
+   p.line(*strand(z),*strand(z+.012),2.5,'#cbeaff',c*(.074+.79*j/31))
+  xx,yy=strand(u)
+  p.glow(xx,yy,72,72,'#8fd6ff',.55*c)
+  p.circle(xx,yy,11,W,c)
+ if play<1:
+  p.edge(x,y,w,h,58*(1-play),3.3,.57*(1-play),t*.14)
+  q=accent(t,235.39,236.12)
+  with p.group(1196+540*play,525,a=q*(1-play)):
+   bx(p,-107,-341,'慢放',h=80,fs=40,c=PALE,tone='#122b52')
+   for j,(label,when) in enumerate([('风吹乱头发',235.53),('伸手',238.02),('捋到耳后',239.95),('抬眼',241.53)]):
+    u=accent(t,when,when+.661)
+    y0=-165+j*126
+    hold=u*(1-(accent(t,[238.02,239.95,241.53,244][j],[238.51,240.54,242.1,245][j]) if j<3 else 0))
+    if j<3:p.line(-188,y0+25,-188,y0+101,3,'#304669')
+    p.arc(-188,y0,31,4,'#8199b2',a=.54)
+    if u:
+     p.circle(-188,y0,26,SAPPHIRE,u)
+     if hold:p.arc(-188,y0,48,3,BLUE2,a=hold)
+     tick(p,-188,y0,22,u*(1-hold))
+    p.txt(label,-129+28*(1-u),y0,55,tint('#92a9c1',W,hold),'pm',.28+.72*u,align='l')
+   p.box(0,350,423,7,'#33405e',4)
+   progress=.12+.88*lin(n,267,360)
+   p.box(-211+211*progress,350,423*progress,7,'#8dcaff',4)
+   dot(p,-211+423*progress,350,27)
+ if play:
+  floor(p,.71*play)
+  q=swell(t,243.66,243.89,244.79,245.39)
+  bx(p,186,157,'原速',w=159,h=86,fs=39,c=DARK,tone=W,alpha=q)
+def reason(p,t):
+ a=accent(t,247.52,248.53)
+ if a<1:
+  deep(p)
+  pic(p,still(p,6,360),800,600,1600,1200,v=.387)
+  floor(p,.71)
+ light(p,a=a)
+ off=accent(t,253.29,254.22)
+ if off:deep(p,a=off)
+ for i,(n,tag) in enumerate([(271,'头发挡住脸'),(289,'伸手去捋'),(357,'抬头看镜头')]):
+  q=accent(t,247.54+(2-i)*.197,248.64+(2-i)*.197)
+  at=accent(t,249.04+.5*i,249.66+.5*i)
+  dest=accent(t,253.11+.092*i,254.1+.092*i)
+  if q<=0 or dest>=1:continue
+  x=800+455*(i-1);y=454
+  if i==2:
+   x=mix(800,x,q);y=mix(600,y,q)
+  x=mix(x,1251,dest);y=mix(y,453,dest)
+  w=mix(1600,414,q) if i==2 else 414
+  h=mix(1200,544,q) if i==2 else 544
+  with p.group(x,y+[(1-q)*651,(1-q)*651,0][i]-39*sin(pi*at),a=q*(1-dest),s=1-.35*dest,ry=23*sin(pi*dest)-7*sin(q*pi)):
+   soft(p,still(p,6,n),0,0,w,h,54*q,v=.388)
+   bx(p,0,298,tag,h=93,fs=42,c=W,tone=SAPPHIRE,alpha=at)
+ m=accent(t,250.26,251.27)
+ if m:p.txt('给动作一个理由',800,909+63*(1-m),70,DARK,'pm',m*(1-off))
+ if off:inset(p,3946,0,a=off)
+def motion(p,t,k):
+ if k<228.1875:takeoff(p,t)
+ elif k<235.42:headline2(p,t)
+ elif k<247.542:hair(p,t,k)
+ elif k<254.25:reason(p,t)
+ elif k<DEMO:devices(p,t)
+ elif k<DEMO+361/24:
+  p.grain=0
+  n=(p.tick-round(DEMO*F))//2
+  p.box(800,600,1600,1200,'#000000')
+  p.img(p.movie('art/hero.mp4',n/24),800,600,675,1200)
+ else:outro(p,t)
+
+def devices(p,t):
+ deep(p)
+ u=accent(t,255.42,257.19)
+ split=accent(t,255.08,256.64)
+ play=accent(t,259.22,261.26)
+ dark=accent(t,259.81,261.48)
+ x=mix(1242,800,u);y=mix(424,524,u)+76*play
+ w=390+132*u+153*play;h=w*16/9
+ if play<1:
+  inset(p,3946,u*.97,a=1-sm(u,.19,1))
+  if split:ribbon(p,t,split,180*(1-u),.72*split*(1-play),x=846,y=539)
+  if u:
+   for j,txt in enumerate(('电脑','手机')):
+    a=sm(u,.53,.99)*(1-play)
+    sx=308+j*985
+    p.txt(txt,sx,466-91*(1-a),79,W,'pm',a)
+    p.txt(['生成任务','接着看'][j],sx,611+71*(1-a),47,PALE,'pm',a)
+ if dark:
+  p.box(800,600,1600,1200,'#000000',0,dark)
+ if u:
+  with p.group(x,y,a=u,ry=-26*sin(u*pi)+11*sin(play*pi),rx=-6*sin(u*pi),rz=-5*sin(u*pi)):
+   r=69*(1-play)
+   if play<1:
+    p.box(0,0,w+36,h+36,'#abb4ce',r+19,1-play,mode=19)
+    p.box(0,0,w+26,h+26,'#080b10',r+14,1-play,rim=3)
+    p.box(-w/2-18,-190,9,113,'#c5d0e3',4,1-play)
+    p.box(-w/2-18,-65,9,91,'#c5d0e3',4,1-play)
+    p.box(w/2+18,-108,9,161,'#c5d0e3',4,1-play)
+   p.img(still(p,6,0),0,0,w,h,r)
+   if play<1:
+    p.box(0,-h/2+32,132,32,'#050609',16,1-play)
+    p.box(0,h/2-27,154,6,W,3,.72*(1-play))
+    p.edge(0,0,w+33,h+33,r+17,3.7,.57*(1-play),t*.226,.11,5)
+   q=sm(u,.36,1)*(1-sm(play,0,.73))
+   if q:
+    p.circle(0,0,128,'#08122a',.67*q)
+    p.arc(0,0,128,3,W,a=q)
+    # triangular optical play symbol
+    for j in range(26):
+     hh=(1-j/26)*60
+     p.box(-17+2*j,0,3,hh,W,1,q)
+ if t>258.68:floor(p,swell(t,258.68,259.28,261.41,261.77))
+def stamp(p,t,x,y,a,n):
+ if a<=0:return
+ with p.group(x,y,ry=(1-a)*29,rz=(1-a)*-9,a=a,s=.55+.45*a):
+  glass(p,0,0,480,483,84,.54,t)
+  p.box(0,-155,409,99,'#e6f0ff',49)
+  for j in (-1,1):
+   p.box(j*119,-208,33,111,SAPPHIRE,16.5,1,mode=6,to='#365afa')
+  for j in range(30):
+   xx=(j%6-2.5)*62;yy=(j//6-2)*58+58
+   v=pop(n,j-.16,j+1.15)
+   p.circle(xx,yy,41,'#e6eeff')
+   if v:
+    p.circle(xx,yy,43*v,SAPPHIRE if j<29 else RED)
+    tick(p,xx,yy,29,v)
+def brand(p,x,y,a=1,scale=1):
+ with p.group(x,y,s=scale,a=a):
+  p.img('art/logo.png',-177,0,93,93,46.5)
+  p.txt('豆包电脑版',61,1,59,DARK,'pm')
+def thirty(p,t,x,y,a):
+ if a<=0:return
+ with p.group(x,y,s=.8+.2*a,a=a):
+  p.txt('3',-177,92*(1-a),344,SAPPHIRE,'eb')
+  p.txt('0',27,-98*(1-a),344,SAPPHIRE,'eb')
+  p.txt('天',209,72,89,DARK,'pm',a)
+def outro(p,t):
+ white=accent(t,276.93,277.52)
+ q=accent(t,277.06,277.88)
+ deal=accent(t,278.65,279.67)
+ new=accent(t,279.54,280.81)
+ old=accent(t,281.84,282.87)
+ sign=accent(t,284.32,285.58)
+ close=accent(t,286.98,288.12)
+ turn=accent(t,288.65,289.74)
+ end=accent(t,294.07,294.98)
+ if white<1:p.box(800,600,1600,1200,'#000000')
+ if white:light(p,a=white)
+ if deal<1:
+  if q<1:
+   with p.group(800,600-165*q,rz=5*q,ry=-15*q,s=1-.65*q,a=1-q):
+    p.img(still(p,6,360),0,0,675,1200,r=28*q)
+  for j,key in enumerate(['f01','f03','f08','f02','f07']):
+   a=accent(t,277+j*.053,277.78+j*.053)
+   if a:
+    k=j-2
+    with p.group(800+k*259*a*(1-deal),528+44*abs(k)+547*(1-a)-981*deal,ry=-16*k,rz=6*k*a-9*deal,a=a*(1-deal)):
+     soft(p,key,0,0,348,622,39,v=.455)
+  with p.group(800,539+338*(1-q)-981*deal,s=.42+.58*q,ry=-18*(1-q),rz=-2+5*deal,a=q*(1-deal)):
+   soft(p,'product',0,0,565,708,42)
+ if deal and turn<1:
+  brand(p,800,167+156*close-475*turn,deal*(1-turn),.89+.3*close)
+ if deal and old<1:
+  with p.group(800,563-547*old,rx=-29*old,a=deal*(1-old)):
+   bx(p,284*new,-183*new+159*(1-deal),'新用户',h=94,fs=52,c=W,tone=SAPPHIRE,alpha=deal)
+   thirty(p,t,-304,12,new)
+   p.txt('免费领',281,4,106,DARK,'pm',new)
+   p.txt('体验套餐',285,158,76,DARK,'pm',new)
+ if old and close<1:
+  with p.group(800,556+427*(1-old)-319*close,rx=21*(1-old),a=old*(1-sm(close,0,.67)),s=1-.48*close):
+   stamp(p,t,-336,12,old,inter(t,282.33,0,283.52,7,284.31,13,285.31,30.7))
+   if sign<1:
+    bx(p,282,-171,'老用户',h=95,fs=48,c=W,tone=SAPPHIRE,alpha=1-sign)
+    p.txt('签到、做任务',282,14-149*sign,87,DARK,'pm',1-sm(sign,.05,.47))
+    p.txt('也能获得额度',282,166-142*sign,61,MIST,'pm',1-sm(sign,.05,.47))
+   if sign:
+    p.txt('签到',288,-207+94*(1-sign),65,DARK,'pm',sign)
+    with p.group(293,0,s=.675):thirty(p,t,0,0,sign)
+    p.txt('拿到的额度比会员还多',290,198+92*(1-sign),49,DARK,'pm',sm(t,285.53,286.08))
+ if close and turn<1:
+  for j,key in enumerate(['product','model','place']):
+   u=accent(t,287.17+j*.089,287.93+j*.089)
+   with p.group(800+(j-1)*305,642+413*(1-u),ry=24*(1-u),rz=5*(j-1)*u+8*turn,s=1-.67*turn,a=u*(1-turn)):
+    soft(p,key,0,0,285,402,37,v=.42)
+ if turn:
+  with p.group(800,531+431*(1-turn),s=1-.12*end,a=sm(turn,.31,.93)*(1-end)):
+   blink=inter(t,289,0,289.88,1.23,290.77,1.87,291.3,2.17,291.71,3.81,292.21,4.22)
+   eyes(p,0,-286,blink,.746)
+   u=accent(t,289.26,290.31)
+   p.txt('完整提示词和流程',0,-18+58*(1-u),78,DARK,'pm',u)
+   a=accent(t,291.04,291.91)
+   if a:
+    with p.group(0,229+86*(1-a),s=.82+.18*a,a=a):
+     glass(p,0,0,741,196,98,.91,t)
+     p.txt('评论区自取',0,-2,95,SAPPHIRE,'pm')
+     press=bump(t,292.24,.102)
+     pointer(p,617-346*a,238-204*a,98,sm(a,.38,.91)*(1-sm(t,292.65,293.08)),-9,press)
+     flashring(p,271,34,t,292.24,123)
+ if end:p.box(800,600,1600,1200,DARK,0,end)
+

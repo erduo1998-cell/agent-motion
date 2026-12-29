@@ -1,0 +1,31 @@
+#pragma once
+#include "decor.hpp"
+inline int origamiId(int mode){
+ return art.cached("paperboat"+std::to_string(mode),[=](G&g){
+  auto tri=[&](V a,V b,V c){
+   int k=g.verts.size();
+   V n=normalize(cross(b-a,c-a));
+   g.push(a,n,{0,1});g.push(b,n,{1,1});g.push(c,n,{.5,0});g.face(k,k+1,k+2);
+  };
+  if(mode==0||mode==1)for(float j:{-1.f,1.f}){
+   V front=V{1.23f,.73,0},back=V{-1.23f,.73f,0};
+   V a=V{.643,0,j*.267f},b=V{-.643,0,j*.267f},c=V{0,.401,j*.47f};
+   if(mode==0){tri(a,b,c);tri(front,a,c);tri(b,back,c);tri(a,front,V{.643,0,0});tri(b,back,V{-.643,0,0});}
+   else{tri(c,front,Y*.389f);tri(c,back,Y*.391f);tri(Y*.96f,V{.66f,.146f,.144f*j},V{-.66f,.146f,.144f*j});}
+  }
+  if(mode==2||mode==3)for(float j:{-1.f,1.f}){
+   V a=V{0,0,-1.5f},b=V{1.11f*j,0,1.07f},c=V{.175f*j,0,.655f},d=V{0,-.451,.661};
+   if(mode==2){tri(a,b,c);tri(a,c,d);}
+   else tri(a,b,V{1.132f*j,.213f,.731f});
+  }
+ });
+}
+inline void paperboat(M m,Brush b=ivory){
+ draw(origamiId(0),m,b);draw(origamiId(1),m,b.tint(.874));
+ for(float j:{-1.f,1.f})for(int k:{-1,1})
+  join(m,V{0,.4f,.471f*j},V{1.229f*k,.73,0},.009f,gold);
+}
+inline void dart(M m,float beat=0){
+ draw(origamiId(2),m,ivory);draw(origamiId(3),m,red);
+ for(float j:{-1.f,1.f})join(m,V{0,0,-1.49},V{1.106f*j,.004f,1.066},.012f,gilt);
+}

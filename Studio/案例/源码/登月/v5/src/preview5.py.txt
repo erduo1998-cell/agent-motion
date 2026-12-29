@@ -1,0 +1,20 @@
+"""Assemble a short review copy from the final, burned-in file. No overlays or speed change."""
+from finish import MP4,N,REVIEW,probe
+from common import save,subprocess
+def main():
+ out=REVIEW/'三处改动连看.mp4'
+ cuts=[(903,1077),(2181,2283),(6642,N)]
+ tools=['ffmpeg','-v','error','-nostdin','-y','-xerror']
+ filters=[]
+ for i,(a,b) in enumerate(cuts):
+  tools+=['-threads','4','-ss',str(a/30),'-t',str((b-a)/30),'-i',str(MP4)]
+  filters+=[f'[{i}:v]trim=end_frame={b-a},setpts=PTS-STARTPTS,scale=1440:1080:flags=lanczos,setsar=1[v{i}]',
+    f'[{i}:a]atrim=end_sample={(b-a)*1600},asetpts=PTS-STARTPTS,afade=t=in:ns=480,afade=t=out:ss={(b-a)*1600-864}:ns=864[a{i}]']
+ filters+=['[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[outv][outa]']
+ subprocess.run(tools+['-filter_complex',';'.join(filters),'-map','[outv]','-map','[outa]','-c:v','libx264','-threads','6','-crf','16','-preset','fast','-pix_fmt','yuv420p','-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-r','30','-c:a','aac','-ar','48000','-b:a','256k','-movflags','+faststart',str(out)],check=True)
+ v,a=probe(out)['streams']
+ assert (int(v['nb_frames']),v['width'],v['height'],int(a['sample_rate']))==(sum(b-a for a,b in cuts),1440,1080,48000)
+ assert abs(float(v['duration'])-float(a['duration']))<.001
+ save(REVIEW/'连看时间段.json',dict(movie=MP4.name,preview=out.name,cuts_at_30fps=cuts,frames=int(v['nb_frames']),seconds=v['duration']))
+ print(out.name,v['duration'],out.stat().st_size)
+if __name__=='__main__':main()

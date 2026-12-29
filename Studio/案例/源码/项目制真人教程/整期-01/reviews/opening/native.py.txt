@@ -1,0 +1,19 @@
+from director.stage import *
+from subs.overlay import apply,at_frame
+import csv,os
+cv2.setNumThreads(1)
+dest=ROOT/'reviews/opening'
+p=subprocess.Popen(['ffmpeg','-loglevel','error','-threads','2','-i','stage/native/opening.mkv','-vf','scale=240:180','-f','rawvideo','-pix_fmt','gray','-'],stdout=subprocess.PIPE)
+prev=None
+scores=[]
+for f in range(3966):
+ b=p.stdout.read(43200)
+ if len(b)!=43200:break
+ x=np.frombuffer(b,np.uint8).reshape(180,240)
+ diff=cv2.absdiff(x,prev) if prev is not None else np.zeros_like(x)
+ scores.append([f,round(np.mean(x),2),round(np.std(x),2),round(np.mean(diff),3),round(np.mean(diff[:120,70:170]),3),round(np.mean(diff[148:]),3)])
+ prev=x
+p.stdout.close(); p.wait()
+print('read',len(scores));print('dark',sorted(scores,key=lambda x:x[1])[:7]); print('cuts',sorted(scores,key=lambda x:-x[3])[:25]);print('same',sum(q[3]==0 for q in scores))
+with open(dest/'native.csv','w') as csvf:
+ w=csv.writer(csvf);w.writerow(['f','mean','std','delta','central','lower']);w.writerows(scores)

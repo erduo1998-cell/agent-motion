@@ -1,0 +1,32 @@
+#include "route.hpp"
+#include "inscriptions.hpp"
+#include <cstdio>
+void mark(const char* name,int i,double tm,double x=0,double y=0){
+ printf("%s%d\t%.6f\t%lld\t%.4f\t%.4f\n",name,i,tm,llround(tm*60),x,y);
+}
+int main(){
+ printf("点位\t秒\t帧\tx\ty\n");
+ for(int i=0;i<=4;i++){
+  double t=firstRally+2.*i/3.;
+  V a=rally(t);
+  mark("碰拍",i,t,a.x,a.y);
+  if(i==4)break;
+  t+=5./12.;a=rally(t);mark("落台",i,t,a.x,a.y);
+ }
+ int k=0;
+ for(auto f:steps){
+  if(f>=15385)break;
+  mark("脚步",k++,f/60.,pace(f/60.),0);
+ }
+ for(int n=1;n<=15;n++){
+  double a=268.78,b=286.74;
+  for(int j=0;j<24;j++){double t=(a+b)/2;if(ascend(t)<n*4.f-2.6555f)a=t;else b=t;}
+  V p=stairPos(n*4,4.946);mark("点灯",n,(a+b)/2,p.x,p.y);
+ }
+ int out=0;for(int f=17763;f<=17921;f++){
+  V p=lastAnswer(f/60.);
+  if(p.y<=lastAnswer((f-1)/60.).y&&p.y<lastAnswer((f+1)/60.).y)mark("回球",out++,f/60.,p.x,p.y);
+ }
+ k=0;for(auto h:cuts){mark("过镜",k++,h.t,h.k,h.h);}
+ for(auto h:phrases){mark("字起",h.id,h.a,h.x,h.y);mark("字定",h.id,h.b,h.x,h.y);}
+}

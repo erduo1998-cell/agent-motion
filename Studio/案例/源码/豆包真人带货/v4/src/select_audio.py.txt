@@ -1,0 +1,40 @@
+from lock_audio import *
+from functools import partial
+src=sf.read('mix/总混.wav',dtype='float32')[0]
+def isolated(rate):
+ a,b=bands[1]
+ x=src[(a-9)*1024:(b+9)*1024]
+ arr=sp.check_output(['ffmpeg','-v','error','-f','f32le','-ac','2','-ar','48000','-i','pipe:0','-c:a','aac','-b:a',str(rate*1000),'-f','adts','-'],input=x.tobytes())
+ return adts(arr)[9:9+b-a]
+def one():
+ a,b=bands[1]
+ seq=edited[a:b]
+ init=measure(seq)
+ choices={}
+ for i in range(4,len(seq)-4):choices[i]={}
+ rates2=list(range(288,391))
+ with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+  for r,enc in zip(rates2,ex.map(isolated,rates2)):
+   for i,d in choices.items():
+    v=measurement(enc[i])
+    if v<0 or v==init[i]:continue
+    delta=v-init[i]
+    if delta not in d or d[delta][0]<r:d[delta]=(r,enc[i])
+ print({i:{t:p[0]for t,p in d.items()}for i,d in choices.items()if d},flush=True)
+ desired=targets[1]-sum(init);paths={0:(0,[])}
+ for i,d in choices.items():
+  update=dict(paths)
+  for step,(rate,candidate) in d.items():
+   for old,(cost,route) in paths.items():
+    nxt=old+step;new=cost+1+.005*abs(360-rate)+int(i>=56)*.4
+    if nxt not in update or new<update[nxt][0]:update[nxt]=(new,route+[(i,step,rate)])
+  paths=update
+ if desired not in paths:return
+ print('take',paths[desired],flush=True)
+ for i,s,r in paths[desired][1]:seq[i]=choices[i][s][1]
+ assert key(seq)==key(base[a:b]);return seq
+if __name__=='__main__':
+ candidate=one()
+ if candidate:
+  pieces=adts((D/'locked.aac').read_bytes());a,b=bands[1];pieces[a:b]=candidate
+  (D/'locked.aac').write_bytes(b''.join(pieces))

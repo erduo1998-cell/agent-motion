@@ -1,0 +1,752 @@
+"""TL01 · two obstacles. Render in absolute frame space; no renderer-local state."""
+from director.stage import *
+from art.kit import *
+from math import sin,cos,pi
+import wave
+from snow.scene import frame as cabin
+cv2.setNumThreads(1)
+HERE=Path(__file__).resolve().parent
+RIDGES=(11,8,43)
+APEX=(.5360243,.5082465,.4969618)
+TILES=('snow_01','snow_02_after','snow_03')
+DARK=(17,19,38)
+NIGHT=(26,29,52)
+EDGE=(106,115,152)
+CLAY=(252,152,136)
+SKY=(59,67,105)
+TRACKS=('粗剪','包装','配音','音效')
+TINT=(ICE,LILAC,MINT,GOLD)
+
+def rect(x,y,w,h):return (x-.5*w,y-.5*h,x+.5*w,y+.5*h)
+
+def txt(k,im,s,x,y,n=23,c=WHITE,a=1.,wt='medium',align='mm',track=0):
+    k.text(im,s,x,y,n,c,wt,align,a,track)
+
+def drift(f,a,b):
+    t=phase(f,a,b)
+    return 1-(1-t)**3*(1-2.6*t)
+
+def line(k,im,pts,color=WHITE,w=1,alpha=1):
+    if alpha<=0:return
+    d=ImageDraw.Draw(im,'RGBA' if im.mode=='RGB' else None)
+    d.line([(round(x*k.s),round(y*k.s)) for x,y in pts],(*color[:3],round(255*clamp(alpha))),width=max(1,round(w*k.s)),joint='curve')
+
+def rivet(k,im,x,y,r=3,c=GOLD,a=1):
+    if a>0:k.rect(im,rect(x,y,r*2,r*2),r,c,a)
+
+def box(k,im,b,r=22,a=1,raised=True):
+    if a<=0:return
+    if raised:k.shadow(im,b,r,13,9,.45*a)
+    k.gradient(im,b,((43,48,78),(24,27,49),(33,32,58)),r,.98*a,121)
+    k.rect(im,b,r,None,.58*a,(125,139,180),1.15)
+
+def clip(k,im,b,src,r=14,a=1):
+    l,t,h,v=b
+    if a==0:return
+    s=src if not isinstance(src,int) else pic(TILES[src],round((384 if h-l<384 else 960)*k.s))
+    k.fit(im,s,b,r,a)
+    k.rect(im,b,r,None,.26*a,WHITE,1)
+
+def blur(im,n):
+    if n<.11:return im
+    s=im.width/960
+    d=2 if n>2 else 1
+    if d==2:im=im.resize((im.width//2,im.height//2),Image.Resampling.BILINEAR)
+    result=im.filter(ImageFilter.GaussianBlur(n*s/d))
+    return result.resize((im.width*2,im.height*2),Image.Resampling.BILINEAR) if d==2 else result
+
+@lru_cache(24)
+def peaks(s,idx):
+    a=Image.open(HERE/f'ridge_{RIDGES[idx]}.png').convert('RGBA')
+    if s==1:a=a.resize((960,567),Image.Resampling.LANCZOS)
+    return a
+
+def spindrift(k,im,f,a=1):
+    t=(f-3966)/30
+    d=ImageDraw.Draw(im,'RGBA')
+    for j in range(145):
+        z=(j*137%103)/103
+        x=(53*j*j-8*j+math.sin(j+1.4*t)*25*t**0.12-17*t*(.25+z))%984-12
+        y=(379*j+21*j*j+14*t*(.3+z*1.6))%650
+        r=(.67+1.08*z*z)*k.s
+        al=.15*(1.7+sin(j*.9+t))*(.25+.75*z)*a*clamp((624-y)/89)
+        d.ellipse((x*k.s-r,y*k.s-r,x*k.s+r,y*k.s+r),fill=(221,232,255,round(255*al)))
+
+def third_peak(k,f,a,b,name='交接断档'):
+    if not a<b or not name:raise ValueError('third_peak expects nonempty interval and name')
+    return mountains(k,f,2,(a,b,name))
+
+def mountains(k,f,idx=0,custom=None):
+    im=k.bg(f/30)
+    if idx==0:
+        zoom=u(f,4524,4566)
+        text_t=4540
+        stage=phase(f,4440,4679)
+    elif idx==1:
+        zoom=u(f,6072,6127)
+        text_t=6146
+        stage=phase(f,6054,6235)
+    else:
+        first,last,headline=custom
+        stage=phase(f,first,last)
+        zoom=ease(phase(stage,.16,.47))
+        text_t=first+.375*(last-first)
+    k.glow(im,490,291,441,(71,110,186),.43)
+    k.glow(im,181+68*zoom,295,317,(243,141,94),.35)
+    k.glow(im,792,217,284,LILAC,.13)
+    # Back ridge, two forward ridges on independent tracks. The camera travels
+    # across their stage. Moving the focus affects the unselected group only.
+    for j in (1,2,0):
+        at=(4476,4494,4512)[j]
+        intro=drift(f,at-19,at) if idx==0 else 1.
+        if intro<=0:continue
+        w0=(570,732,556)[j]; h0=(324,396,305)[j]
+        h=h0*intro
+        x=(212,489,767)[j];y=(246,145,268)[j]+h0-h
+        if j==idx:
+            x=mix(x,240+21*stage,zoom)
+            y=mix(y,220-17*stage,zoom)
+            w=mix(w0,846+47*stage,zoom)
+            h=mix(h,420+25*stage,zoom)
+        else:
+            x+=zoom*((x-(212,489,767)[idx])*.6+(40,-210,-522)[idx])
+            y+=zoom*(54 if idx==1 else -30)
+            w=w0*(1+zoom*.28);h*=1+zoom*.24
+            if x+w*.55<0 or x-w*.55>960:continue
+        x0=round((x-APEX[j]*w)*k.s)
+        y0=round((y-h*.013)*k.s)
+        ww=max(8,round(w*k.s));hh=max(5,round(h*k.s))
+        peak=peaks(k.s,j)
+        # Ridges rendered against atmosphere, fading at their feet.
+        layer=cv2.resize(np.asarray(peak),(ww,hh),interpolation=cv2.INTER_LINEAR)
+        if zoom>0 and j!=idx:
+            # Dilated highlights, soft plate behind typography.
+            scale=.3 if zoom>.3 else .55
+            tmp=cv2.resize(layer,None,fx=scale,fy=scale,interpolation=cv2.INTER_AREA)
+            tmp=cv2.GaussianBlur(tmp,(0,0),max(.1,5.5*k.s*scale*zoom))
+            layer=cv2.resize(tmp,(ww,hh),interpolation=cv2.INTER_LINEAR)
+        a=(1-.89*zoom) if j!=idx else 1.
+        k.paste(im,Image.fromarray(layer),x0/k.s,y0/k.s,a)
+        aa=(1-u(f,at+3,at+20)) if idx==0 else 0.
+        k.glow(im,x,y,104,GOLD,.47*aa*clamp(intro))
+        tag=(u(f,at-4,at+6) if idx==0 else 1.)*(1-zoom if j!=idx else 1.)
+        tag*=clamp((x-42)/36)*clamp((918-x)/36)
+        if idx==1 and j==2:tag*=1-u(f,6070,6097)
+        if tag>0:
+            line(k,im,[(x,y-6),(x,y-26)],GOLD,1.6,tag)
+            rivet(k,im,x,y-3,3.1,GOLD,tag)
+            txt(k,im,f'0{j+1}',x,y-48,24+12*(zoom if j==idx else 0),GOLD,tag,'bold')
+    spindrift(k,im,f)
+    name=['不拆流程','上下文压缩'][idx] if idx<2 else headline
+    for j,c in enumerate(name):
+        t=phase(f,text_t+j*3,text_t+16+j*3) if idx<2 else phase(stage,.375+j*.021,.505+j*.021)
+        x=644+(j-.5*(len(name)-1))*(80 if idx==0 else min(75,446/len(name)))
+        txt(k,im,c,x,289+30*(1-out(t)),73 if idx==0 else min(67,392/len(name)),WHITE,ease(t),'bold')
+    if idx==1:
+        a=win(f,6070,6089,6131,6148)
+        txt(k,im,'同一会话',635,284,43,WHITE,a,'medium')
+    return im
+
+@lru_cache(maxsize=32)
+def waveform(n):
+    # Absolute frames 4796..4919 in the consolidated TL01 voice track. Read once.
+    with wave.open(str(ROOT/'edit/voice.wav'),'rb') as stream:
+        assert stream.getnchannels()==1 and stream.getsampwidth()==3
+        stream.setpos(4796*1600)
+        raw=np.frombuffer(stream.readframes((4919-4796)*1600),dtype=np.uint8).reshape(-1,3)
+    pcm=raw[:,2].view(np.int8).astype(np.int32)*65536+raw[:,1].astype(np.int32)*256+raw[:,0]
+    sample=np.abs(pcm[:len(pcm)//n*n].reshape(n,-1)).max(1).astype(float)
+    return np.clip((sample/np.percentile(sample,99.5))**.7,0,1)
+
+def signal(k,im,x,y,w,h,a=1,color=MINT,n=148):
+    d=ImageDraw.Draw(im,'RGBA')
+    for i,q in enumerate(waveform(n)):
+        X=x-w*.5+(i+.5)*w/n
+        L=max(1,h*q/2)
+        d.line((round(X*k.s),round((y-L)*k.s),round(X*k.s),round((y+L)*k.s)),fill=(*color,round(255*a)),width=max(1,round(k.s*(w/n)*.54)))
+
+def reel(k,im,x,y,w,h,a=1,order=(0,1,2)):
+    if a<=0:return
+    n=len(order);pad=5;slot=(w+pad)/n
+    for i,j in enumerate(order):clip(k,im,rect(x-w/2+i*slot+(slot-pad)/2,y,slot-pad,h),j,min(10,h/6),a)
+
+def close_x(k,im,x,y,a=1):
+    for s in (-1,1):line(k,im,[(x-7,y-s*7),(x+7,y+s*7)],MUTED,2,a)
+
+def task(k,f):
+    im=k.bg(f/30)
+    enter=out(phase(f,4110,4132));pick=u(f,4221,4257)
+    slide=out(phase(f,4130,4157))
+    rise=u(f,4257,4303)
+    rim=(121,374-34*pick-247*rise+80*(1-enter),839,564+80*(1-enter))
+    box(k,im,rim,27,enter)
+    legend=enter*(1-win(f,4220,4231,4252,4261))
+    txt(k,im,'同一会话',162,rim[1]+41,26,WHITE,legend,'bold','lm')
+    k.rect(im,rim,27,None,.84*win(f,4220,4239,4257,4276),ICE,2)
+    line(k,im,[(160,rim[1]+70),(799,rim[1]+70)],EDGE,1,.56*legend*(1-rise))
+    label(k,im,alpha=enter)
+    y=213+106*(1-slide)+262*pick-273*rise
+    w=522+106*pick
+    h=154-74*pick
+    if slide>0:
+        b=rect(480,y,w,h)
+        k.shadow(im,b,21,13,7,.58*slide)
+        k.gradient(im,b,((198,230,255),(188,209,255),(206,190,250)),20,slide,12)
+        txt(k,im,'做一条视频',b[0]+32,y,36-7*pick,INK,slide,'bold','lm')
+        # All media travel with the brief as one single object.
+        c=b[2]-110
+        for j in range(3):
+            a=u(f,4152+9*j,4166+9*j)
+            clip(k,im,rect(c+(j-1)*(32+18*pick),y+(j-1)*(7-7*pick)+28*(1-a),124-36*pick,76-23*pick),[2,0,1][j],8,a)
+    for j,name in enumerate(('素材','包装','配音')):
+        t=u(f,4276+j*18,4294+j*18)
+        if t<=0:continue
+        yy=y+98+j*82+12*(1-t)
+        txt(k,im,name,174,yy,23,TINT[j],t,'medium','lm')
+        if j==0:reel(k,im,546,yy,486,68,t)
+        if j==1:
+            k.rect(im,rect(546,yy,486,60),12,LILAC,.19*t)
+            txt(k,im,'去看雪',546,yy,25,LILAC,t,'bold','mm',5)
+        if j==2:signal(k,im,546,yy,485,58,t,MINT,128)
+    # Contact and travel belong to a single drag. No second click.
+    x=ramp(f,(4178,807),(4213,551),(4257,559),(4281,695))
+    cy=ramp(f,(4178,316),(4213,244),(4221,244),(4257,488),(4281,537))
+    k.cursor(im,x,cy,win(f,4215,4221,4251,4257),win(f,4178,4192,4263,4281))
+    if f>=4328:
+        # More source piles occupy the same frame, with the important action
+        # stepping out of the otherwise orderly window.
+        for j,(xx,yy) in enumerate(((749,397),(213,432),(588,373),(414,299),(718,224))):
+            a=u(f,4369+12*j,4385+12*j)
+            if a<=0:continue
+            xc=mix(480,xx,a);yc=mix(344,yy,a)
+            ww=234*a;hh=131*a
+            b=rect(xc,yc,ww,hh)
+            k.shadow(im,b,14,14,7,.6*a)
+            if j in (0,1,3):
+                clip(k,im,b,[2,0,1,1,2][j],14,a)
+            else:
+                k.rect(im,b,14,NIGHT,a,EDGE)
+                if j==2:signal(k,im,xc,yc,198*a,80*a,a,n=70)
+                else:txt(k,im,'去看雪',xc,yc,31,LILAC,a,'bold')
+    return im
+
+@lru_cache(12)
+def track_face(s,i):
+    """Local geometry. Keep text out of the crowded region when tracks fold."""
+    k=Kit(scale=s)
+    im=Image.new('RGB',(round(736*s),round(88*s)),DARK)
+    base=[(52,67,102),(72,60,111),(30,66,74),(80,53,53)][i]
+    k.gradient(im,(0,0,736,88),(base,tuple(round(v*.78) for v in base)),0,.98,14)
+    c=TINT[i]
+    k.rect(im,(0,0,6,88),0,c)
+    txt(k,im,TRACKS[i],59,44,24,c,1,'bold')
+    line(k,im,[(110,14),(110,74)],c,1,.38)
+    if i==0:
+        reel(k,im,424,44,600,72,1,(0,0,1,1,2))
+    elif i==1:
+        txt(k,im,'去看雪',207,44,31,WHITE,1,'bold','mm',4)
+        points=[(310+352*j/124,62-36*u(j,27,89)) for j in range(125)]
+        line(k,im,points,LILAC,2.3,.96)
+        for x,y in (points[26],points[89]):
+            line(k,im,[(x-7,y),(x,y-7),(x+7,y),(x,y+7),(x-7,y)],WHITE,2,1)
+    elif i==2:
+        signal(k,im,425,44,594,73,n=179)
+    else:
+        # Stylised attacks and decays. These marks represent events, not a fake audio file.
+        line(k,im,[(128,44),(715,44)],GOLD,1.4,.4)
+        for j,x in enumerate([154,247,369,522,612]):
+            peak=[24,16,31,14,25][j]
+            outpts=[(x+i*1.7,44-peak*math.exp(-i*.11)*math.sin(i*1.27)) for i in range(44)]
+            line(k,im,outpts,GOLD,2.4,.98)
+            rivet(k,im,x,44,3.1,GOLD)
+    mask=Image.new('L',im.size)
+    ImageDraw.Draw(mask).rounded_rectangle((0,0,im.width-1,im.height-1),round(13*s),fill=255)
+    k.rect(im,(0,0,736,88),13,None,.52,c,1)
+    im.putalpha(mask)
+    return im
+
+def tilted(k,im,tile,x,y,w,h,angle,a=1,shade=.47):
+    if a<=.004 or w<1 or h<1:return
+    # Subpixel position + rotation on a local padded canvas.
+    c=cos(angle*pi/180);s=sin(angle*pi/180)
+    w*=k.s;h*=k.s;x*=k.s;y*=k.s
+    rw=abs(w*c)+abs(h*s);rh=abs(h*c)+abs(w*s)
+    if x+rw*.5<-1 or x-rw*.5>im.width+1:return
+    if y+rh*.5<-1 or y-rh*.5>im.height+1:return
+    left=math.floor(x-rw*.5-2);top=math.floor(y-rh*.5-2)
+    mat=np.float32([[w/tile.width*c,-h/tile.height*s,x-left-(w*c-h*s)*.5],
+                    [w/tile.width*s,h/tile.height*c,y-top-(w*s+h*c)*.5]])
+    data=cv2.warpAffine(np.asarray(tile),mat,(math.ceil(rw)+5,math.ceil(rh)+5),flags=cv2.INTER_LINEAR)
+    if shade:
+        mask=Image.fromarray(data[:,:,3])
+        shadow=mask.point(lambda v:round(v*shade*a))
+        im.paste((5,6,20),(left,top+round(7*k.s),left+mask.width,top+round(7*k.s)+mask.height),shadow)
+    k.paste(im,Image.fromarray(data),left/k.s,top/k.s,a)
+
+def deck(k,f,live=None):
+    im=k.bg(f/30)
+    if f<4796 and live is not None:im=transfer(k,live,im,phase(f,4785,4796),center=(546,481))
+    gather=u(f,4919,4961)
+    pressed=win(f,4919,4961,5140,5207)
+    chaos=win(f,5042,5077,5158,5198)
+    a=1-u(f,4921,4957)
+    more=u(f,5140,5194)
+    label(k,im,'后期制作  ·  分轨示意',alpha=max(a*u(f,4789,4803),more))
+    txt(k,im,'一人包办',481,83,36,WHITE,win(f,4944,4961,5140,5158),'bold')
+    # Time ruler and the monitor head follow the editor's horizontal material.
+    p=u(f,4780,4817)
+    ruler=max((1-u(f,4920,4940))*p,u(f,5166,5198))
+    for j in range(45):
+        x=234+14*j
+        line(k,im,[(x,109),(x,100-(j%4==0)*7)],MUTED,1.8,.66*ruler)
+    line(k,im,[(231,111),(852,111)],MUTED,1,.48*ruler)
+    if pressed>0:
+        # A clock, with the film running across the middle. Time is physically
+        # represented by the rim, leaving the tracks as the only central target.
+        cx=480;cy=341;radius=220
+        k.glow(im,cx,cy,305,(119,115,198),pressed*.28)
+        progress=phase(f,4951,5140)
+        d=ImageDraw.Draw(im,'RGBA')
+        for j in range(60):
+            ang=(j/30-.5)*pi
+            t=1 if j%5==0 else .4
+            dx,dy=cos(ang),sin(ang)
+            h=radius-17*t
+            line(k,im,[(cx+h*dx,cy+h*dy),(cx+dx*radius,cy+dy*radius)],MUTED,2.4 if j%5==0 else 1,(.38+.33*t)*pressed)
+        bb=tuple(round(q*k.s) for q in rect(cx,cy,466,466))
+        theta=360*progress-90
+        d.arc(bb,-90,theta,(*GOLD,round(212*pressed)),width=max(2,round(3*k.s)))
+        tx=cx+233*cos(theta*pi/180);ty=cy+233*sin(theta*pi/180)
+        k.glow(im,tx,ty,38,GOLD,.69*pressed)
+        rivet(k,im,tx,ty,5,GOLD,pressed)
+    # Tracks enter in spoken order, then end up entrusted to the same place.
+    for j in range(4):
+        start=(4781,4837,4857,4877)[j]
+        end=(4817,4853,4871,4889)[j]
+        offer=out(phase(f,start,end))
+        compress=u(f,4919+4*j,4951+4*j)
+        release=u(f,(5140,5150,5160,5171)[j],(5167,5180,5190,5198)[j])
+        z=compress*(1-release)
+        xx=480+(-1 if j%2==0 else 1)*815*(1-offer)
+        yy=179+104*j
+        if j==0:
+            xx=480+95*(1-offer)
+            yy+=301*(1-u(f,4785,4809))
+        dy=(-94,-38,31,88)[j]
+        xc=xx+z*((-1)**j*35+chaos*(86*sin(.079*(f-5042)+j)+(-1)**j*67))
+        yc=mix(yy,341+dy,z)+chaos*20*cos(.069*(f-5042)+j*.85)
+        rot=(j-1.5)*2.4*z+chaos*(sin(j*1.8+.054*(f-5050))*11+(-1)**j*9)
+        w=(736-216*z)*(.52+.48*offer)
+        h=(88-19*z)*(.52+.48*offer)
+        tilted(k,im,track_face(k.s,j),xc,yc,w,h,rot,offer)
+    headx=ramp(f,(4781,607),(4799,294),(4828,440),(4835,471),(4898,761),(4919,817),
+                  (5140,817),(5167,653),(5194,419),(5212,356))
+    ta=max(a,more*.93)*p
+    if ta>0:
+        top=mix(482,107,out(phase(f,4781,4808)))
+        bottom=max(top+20,ramp(f,(4781,567),(4817,226),(4853,325),(4871,441),(4889,543),(5190,543),(5212,529)))
+        line(k,im,[(headx,top),(headx,bottom)],GOLD,2,ta)
+        k.rect(im,rect(headx,top,16,13),4,GOLD,ta)
+        k.glow(im,headx,top,28,GOLD,.4*ta)
+        if 4826<=f<=4846:
+            pulse=win(f,4826,4835,4836,4846)
+            k.glow(im,headx,184,84,WHITE,.39*pulse)
+    return im
+
+def reticle(k,im,b,c=GOLD,a=1,r=14,handles=True):
+    if a<=0:return
+    l,t,h,v=b
+    for x,s in ((l,1),(h,-1)):
+        for y,u0 in ((t,1),(v,-1)):
+            line(k,im,[(x+r*s,y),(x,y),(x,y+r*u0)],c,2.2,a)
+            if handles:rivet(k,im,x,y,2.2,c,a)
+
+def palm(k,f,im):
+    # The two objects appear over the space opened by the host's hands.
+    appear=win(f,5319,5341,5441,5463)
+    if appear<=0:return im
+    separation=u(f,5351,5376)
+    for j in range(2):
+        x=480+(2*j-1)*(129+52*separation)
+        y=519+28*(1-appear)-17*separation
+        b=rect(x,y,258,79)
+        r=17 if separation>.25 else 12
+        box(k,im,b,r,appear)
+        if j==0:
+            reel(k,im,x-47,y,133,47,appear)
+        else:
+            txt(k,im,'去看雪',x-50,y,25,LILAC,appear,'bold')
+            reticle(k,im,rect(x-50,y,116,47),LILAC,appear,7,False)
+        txt(k,im,('整理','包装')[j],x+73,y,27,TINT[j],appear,'bold')
+    return im
+
+def ready(k,f):
+    im=k.bg(f/30)
+    label(k,im)
+    growth=out(phase(f,5502,5534))
+    turn=u(f,5642,5686)
+    focus=u(f,5615,5642)
+    close=u(f,5750,5766)
+    side=1-u(f,5644,5668)
+    title=1-u(f,5637,5673)
+    key_y=135+14*(1-growth)
+    txt(k,im,'做一条视频',480,key_y,41,WHITE,growth*title*u(f,5510,5526),'bold')
+    # Right panel falls out of focus when the first session becomes active.
+    if side>0:
+        t=out(phase(f,5538,5570))
+        x=688+(1-side)*210+44*(1-t);y=358+59*(1-t)
+        b=rect(x,y,381,314)
+        aa=t*side
+        box(k,im,b,26,aa)
+        txt(k,im,'会话二',x-152,y-107,23,MUTED,aa,'medium','lm')
+        txt(k,im,'包装',x-50,y-107,29,LILAC,aa,'bold','lm')
+        line(k,im,[(x-149,y-65),(x+149,y-65)],EDGE,1,.59*aa)
+        tb=rect(x,y+31,234,99)
+        reticle(k,im,tb,LILAC,aa,13)
+        txt(k,im,'去看雪',x,y+31,43,WHITE,aa,'bold','mm',6)
+    t=out(phase(f,5516,5552))
+    x=mix(272,480,turn)-36*(1-t)
+    y=mix(358,301,turn)+59*(1-t)-64*close
+    w=mix(381,664,turn)
+    peel=u(f,5716,5743)
+    h=mix(314,366,turn)-163*peel-76*close
+    y-=73*peel
+    b=rect(x,y,w,h)
+    a=t*(1-close)
+    box(k,im,b,26,a)
+    ax=b[0]+39;ay=b[1]+50
+    txt(k,im,'会话一',ax,ay,23+turn*2,MUTED,a,'medium','lm')
+    txt(k,im,'整理',ax+102,ay,29+turn*3,ICE,a,'bold','lm')
+    line(k,im,[(ax,ay+42),(b[2]-39,ay+42)],EDGE,1,.59*a)
+    close_x(k,im,b[2]-46,ay,a*turn)
+    tone=win(f,5570,5588,5624,5642)
+    k.rect(im,b,26,None,.80*tone,ICE,2)
+    if t>0:
+        split=u(f,5688,5725)
+        sorted_p=u(f,5697,5731)
+        cy=mix(y+36,332,turn)
+        cy=mix(cy,456,peel)
+        # Unsorted contact sheets fan into individually numbered shots.
+        scalea=mix(176,253,turn)
+        for j in [2,0,1]:
+            j0=[0,1,-1][j]
+            travel=mix(j0,j-1,sorted_p)
+            xx=x+mix(j0*(47+56*turn),travel*218,split)
+            yy=cy+(2-abs(j0))*-9*(1-split)+(j0*17)*(1-split)+sin(sorted_p*pi)*(-54 if j==2 else 24 if j==1 else 13)
+            width=mix(scalea,210,split)
+            bb=rect(xx,yy,width,width*9/16)
+            clip(k,im,bb,j,12,t)
+            tagged=u(f,5670,5689)
+            k.rect(im,(bb[0]+8,bb[1]+8,bb[0]+49,bb[1]+37),7,DARK,.92*tagged)
+            txt(k,im,f'0{j+1}',bb[0]+29,bb[1]+22.5,18,WHITE,tagged,'bold')
+        if peel>0:
+            # Visible asset receipt lives outside the closing panel.
+            k.rect(im,rect(480,456,669,139),20,None,.78*peel,ICE,1.7)
+            stamped=u(f,5729,5743)
+            txt(k,im,'素材已整理',480,253,28,MINT,stamped*(1-close),'bold')
+    rr=win(f,5601,5614,5658,5673)
+    k.cursor(im,mix(613,330,focus),mix(509,411,focus),win(f,5635,5642,5643,5648),rr)
+    if f>=5725:
+        press=win(f,5743,5749,5750,5755)
+        t=out(phase(f,5725,5748))
+        k.cursor(im,mix(812,766,t),mix(338,177,t),press,win(f,5725,5735,5753,5762))
+    return im
+
+def strip(k,im,a=1,active=-1):
+    for j in range(3):
+        b=rect(480+(j-1)*218,456,210,210*9/16)
+        clip(k,im,b,j,12,a)
+        k.rect(im,(b[0]+8,b[1]+8,b[0]+49,b[1]+37),7,DARK,.92*a)
+        txt(k,im,f'0{j+1}',b[0]+29,b[1]+22.5,18,WHITE,a,'bold')
+        if active==j:k.rect(im,b,12,None,.92*a,GOLD,2.4)
+    k.rect(im,rect(480,456,669,139),20,None,.78*a,ICE,1.7)
+
+def package(k,f):
+    im=k.bg(f/30)
+    label(k,im,alpha=1-u(f,5880,5910))
+    enter=out(phase(f,5766,5785))
+    command=win(f,5766,5785,5865,5892)
+    pickup=u(f,5785,5812)
+    stage=win(f,5812,5821,5865,5888)
+    framezoom=u(f,5866,5910)
+    y=222+(1-enter)*26
+    # The selected strip remains available. Its middle image is lifted for titling.
+    if command>0:
+        box(k,im,rect(480,y,664,284),24,command)
+        txt(k,im,'会话二',224,y-49,24,MUTED,command,'medium','lm')
+        txt(k,im,'包装',224,y+8,34,LILAC,command,'bold','lm')
+        line(k,im,[(374,y-93),(374,y+93)],EDGE,1,.6*command)
+        reticle(k,im,rect(590,y,377,214),LILAC,command*(1-pickup),15,False)
+    strip(k,im,1-u(f,5851,5884),1 if f>5784 else -1)
+    x=mix(mix(480,590,pickup),480,framezoom)
+    cy=mix(mix(456,y,pickup),315,framezoom)
+    w=mix(mix(210,374,pickup),832,framezoom)
+    b=rect(x,cy,w,w*9/16)
+    if pickup>0:
+        if framezoom>0:k.shadow(im,b,22,16,7,.4*framezoom)
+        clip(k,im,b,1,mix(12,22,framezoom),min(1,pickup*10))
+        reveal=out(phase(f,5808,5839))
+        shift=26*(1-reveal)
+        if reveal>0:
+            tx=mix(b[0],b[2],.765);ty=mix(b[1],b[3],.26)
+            reticle(k,im,rect(tx,ty,.298*w,.128*w),LILAC,stage,7,False)
+            snowtype(k,im,(b[0],b[1]+shift,b[2],b[3]+shift),a=reveal)
+    k.cursor(im,ramp(f,(5766,682),(5785,513),(5812,645),(5839,758)),
+             ramp(f,(5766,357),(5785,466),(5812,243),(5839,283)),
+             win(f,5779,5785,5809,5812),win(f,5767,5778,5818,5834))
+    return im
+
+def film(k,f):
+    from snow.scene import frame01,frame03
+    im=k.bg(f/30)
+    q=0 if f<5946 else 1 if f<6000 else 2
+    frames=(frame01,cabin,frame03)
+    # One uninterrupted viewing sequence. Title and film gate do not move on cuts.
+    shot=frames[q](round(832*k.s),progress=1.,t=(f-5910)/30)
+    b=rect(480,315,832,468)
+    k.shadow(im,b,22,16,7,.4)
+    clip(k,im,b,shot,22)
+    snowtype(k,im,b)
+    a=win(f,5910,5925,6033,6054)
+    k.rect(im,(115,570,845,575),2,EDGE,.75*a)
+    x=mix(115,845,phase(f,5910,6054))
+    k.rect(im,(115,570,max(116,x),575),2,ICE,.9*a)
+    for point in [5946,6000]:
+        X=mix(115,845,phase(point,5910,6054))
+        line(k,im,[(X,566),(X,579)],WHITE,2,.88*a)
+    rivet(k,im,x,572,5,ICE,a)
+    return im
+
+def note(k,im,x,y,w,h,idx,a=1):
+    if a<=0 or h<2:return
+    box0=rect(x,y,w,h)
+    col=(ICE,GOLD,LILAC)[idx]
+    k.rect(im,box0,15,col,.13*a)
+    k.rect(im,box0,15,None,.43*a,col,1)
+    x0=box0[0]
+    if idx==0:
+        txt(k,im,'去看雪',x0+25,y,28,WHITE,a,'bold','lm')
+        reel(k,im,x+97,y,355,57,a)
+    elif idx==1:
+        txt(k,im,'02',x0+25,y,26,col,a,'bold','lm')
+        txt(k,im,'右上留白',x0+94,y,32,col,a,'bold','lm')
+        b=rect(x+200,y,147,79)
+        clip(k,im,b,1,9,a)
+        reticle(k,im,(b[0]+.575*147,b[1]+8,b[0]+.95*147,b[1]+33),GOLD,a,7,False)
+    else:
+        txt(k,im,'改图记录',x0+25,y,25,LILAC,a,'medium','lm')
+        b1=rect(x+15,y,143,79);b2=rect(x+201,y,143,79)
+        clip(k,im,b1,pic('snow_02_before',round(384*k.s)),10,a)
+        snowtype(k,im,b1,a=a)
+        clip(k,im,b2,1,10,a)
+        snowtype(k,im,b2,a=a)
+        line(k,im,[(x+91,y),(x+123,y)],LILAC,1,a)
+        rivet(k,im,x+117,y,2.4,LILAC,a)
+
+def summary(k,im,x,y,w,h,a):
+    if a<=0:return
+    b=rect(x,y,w,h)
+    k.shadow(im,b,23,13,9,.49*a)
+    k.gradient(im,b,((205,226,255),(197,204,247),(212,197,249)),23,a,16)
+    txt(k,im,'摘要',b[0]+37,y,27,(64,72,110),a,'bold','lm')
+    line(k,im,[(b[0]+142,y-21),(b[0]+142,y+21)],(65,73,114),1.6,.58*a)
+    txt(k,im,'去看雪',b[0]+184,y,32,INK,a,'bold','lm')
+    txt(k,im,'3 张图',b[0]+371,y,29,INK,a,'medium','lm')
+
+def evidence(k,f):
+    im=k.bg(f/30)
+    label(k,im,'Codex  ·  压缩示意')
+    arrive=out(phase(f,6336,6365))
+    a=arrive*(1-u(f,6592,6625))
+    action=u(f,6590,6630)
+    collapse=u(f,6603,6639)
+    light=win(f,6520,6551,6615,6630)
+    h=mix(477,419,action)
+    rim=rect(480,326+34*(1-arrive),722,h)
+    if a:
+        box(k,im,rim,32,a)
+        txt(k,im,'上下文窗口',166,143,28,WHITE,a,'bold','lm')
+        gauge=ramp(f,(6346,.04),(6365,.21),(6395,.32),(6420,.51),(6438,.59),(6457,.66),(6475,.76),(6493,.87),(6512,.93),(6530,1))
+        for j in range(38):
+            x=361+j*9.7
+            color=GOLD if j>29 else ICE
+            k.rect(im,rect(x,143,6,25),3,color,(.18+.74*clamp(38*gauge-j))*a)
+        line(k,im,[(737,125),(737,161)],GOLD,2,a)
+        txt(k,im,'上限',751,143,20,GOLD,a,'medium','lm')
+        k.glow(im,737,143,65,GOLD,.52*light*a)
+        line(k,im,[(167,184),(792,184)],EDGE,1,.53*a)
+    # Visible image receipts queue at the two edges, then drop *behind*
+    # the page they belong to. The annotation stays legible while the gauge fills.
+    for n,at in enumerate((6420,6438,6457,6475,6493,6512,6530)):
+        if not at-23<f<at+4:continue
+        ty=phase(f,at-23,at)
+        sign=1 if n%2 else -1
+        tx=ramp(f,(at-23,635),(at-11,391),(at-6,374),(at,267))
+        y=240+(n%3)*112
+        ww=mix(179,136,ty)
+        amp=win(f,at-23,at-16,at-2,at+4)
+        clip(k,im,rect(480+sign*tx,y-12*(1-ty),ww,ww*9/16),n%3,11,amp)
+    # Successive exchanges accumulate under three legible notes; on compression
+    # the original traces fold to edge-on and disappear under the summary.
+    for j in range(3):
+        t=out(phase(f,6349+j*17,6376+j*18))
+        if not t:continue
+        center=480+(j%2*2-1)*80*(1-t)
+        y=mix(240+j*112,339,collapse)
+        h=92-74*collapse
+        w=610-23*collapse
+        depth=(4,6,4)[j]
+        hold=1-u(f,6612+j*2,6632+j*2)
+        for n in range(depth,0,-1):
+            tick=6420+((n-1)*3+j)*8
+            ty=out(phase(f,tick,tick+13))*hold
+            if ty:
+                delta=n*(3.7-1.5*collapse)
+                col=[(55,77,108),(109,82,62),(72,65,111)][j]
+                k.rect(im,rect(center+delta,y+delta+25*(1-ty),w,h),14,col,.87*ty,
+                       [ICE,GOLD,LILAC][j],.8)
+        k.rect(im,rect(center,y,w,h),15,(26,29,50),hold*t)
+        dissolve=u(f,6603,6621)
+        note(k,im,center,y,w,92-19*collapse,j,t*(1-dissolve))
+        k.rect(im,rect(center,y,w,h),13,(ICE,GOLD,LILAC)[j],.42*hold*dissolve)
+    # Parallel compression bars make the action visible in the music-only gap.
+    contact=win(f,6554,6590,6633,6647)
+    if contact>0:
+        for sign in (-1,1):
+            y=mix(363+sign*168,339+sign*19,collapse)
+            k.rect(im,rect(480,y,645,6),3,GOLD,.82*contact)
+            for x in (167,793):k.rect(im,rect(x,y-sign*5,10,17),5,GOLD,contact)
+        k.glow(im,480,339,264,(215,181,153),.14*contact)
+    open_note=out(phase(f,6632,6652))
+    if open_note>0:
+        summary(k,im,480,339,622,44+76*open_note,open_note)
+    return im
+
+def lost(k,im,x,y,p,txt_size=33,words='02    右上留白'):
+    """The warm rule turns to drifting particles from the right-hand edge."""
+    if p<=0:
+        txt(k,im,words,x,y,txt_size,GOLD,1,'bold','lm')
+        return
+    width=k.tw(words,txt_size,'bold')
+    if p>=1:return
+    # Use a small local crop to avoid crossing the rest of the UI.
+    band=(round((x-2)*k.s),round((y-txt_size*.7)*k.s),
+          round((x+width+3)*k.s),round((y+txt_size*.7)*k.s))
+    over=im.crop(band)
+    txt(k,over,words,2,txt_size*.7,txt_size,GOLD,1,'bold','lm')
+    progress=clamp((p-.02)/.74)
+    tip=(1-progress)*(width+8)
+    q=np.clip((tip+3-np.arange(over.width)/k.s)/5,0,1)
+    mask=Image.fromarray(np.uint8(np.broadcast_to(q*255,(over.height,over.width))))
+    im.paste(over,band[:2],mask)
+    d=ImageDraw.Draw(im,'RGBA')
+    for n in range(91):
+        loc=(n*71%97)/97
+        t=clamp((p-(1-loc)*.74)/.29)
+        if not 0<t<1:continue
+        xx=x+loc*width+((n*173%73)-14)*t
+        yy=y+.65*txt_size*((n*73%113)/113-.5)-(.4+(n*47%73)/61)*37*t*t
+        r=(1.75+.72*cos(n))*k.s*(1-t*.65)
+        d.ellipse((xx*k.s-r,yy*k.s-r,xx*k.s+r,yy*k.s+r),fill=(*GOLD,round(190*(1-t))))
+
+def compare(k,f):
+    im=k.bg(f/30)
+    label(k,im,'Codex  ·  可能遗漏的细节')
+    reveal=out(phase(f,6758,6783))
+    focus=u(f,6801,6824)
+    erased=phase(f,6816,6854)
+    old=rect(480,221,684,214)
+    box(k,im,old,24,reveal)
+    txt(k,im,'原要求',171,172,27,MUTED,reveal,'medium','lm')
+    txt(k,im,'去看雪',322,172,31,WHITE,reveal,'bold','lm')
+    txt(k,im,'3 张图',509,172,29,WHITE,reveal,'medium','lm')
+    line(k,im,[(172,212),(784,212)],EDGE,1.1,.61*reveal)
+    # The original request remains visible, while that line fails to survive
+    # below the summary. A dashed slot makes the omission literal.
+    txt(k,im,'02    右上留白',322,265,29,GOLD,reveal,'bold','lm')
+    b=rect(715,265,142,78)
+    clip(k,im,b,1,10,reveal)
+    reticle(k,im,(b[0]+.575*142,b[1]+8,b[0]+.95*142,b[1]+33),GOLD,reveal,7,False)
+    y=422+21*(1-focus)
+    summary(k,im,480,y,684,102,u(f,6770,6798))
+    if f>=6798:
+        for j in range(21):
+            x=325+j*10
+            line(k,im,[(x,563),(x+5,563)],EDGE,1.5,.91*focus)
+        if f<6815:
+            txt(k,im,'02    右上留白',322,530,29,GOLD,u(f,6799,6815),'bold','lm')
+        else:lost(k,im,322,530,erased,29)
+        txt(k,im,'未保留',419,530,26,CLAY,u(f,6849,6860),'medium')
+    return im
+
+def titlezone(b):
+    l,t,x,y=b
+    return mix(l,x,.575),mix(t,y,.10),mix(l,x,.95),mix(t,y,.42)
+
+def full(k,f):
+    im=k.bg(f/30)
+    end=f>=7181
+    b=rect(480,315,832,468)
+    if not end:
+        step=ramp(f,(6889,0),(6926,0),(6953,.45),(6962,.45),(6998,1))
+        focus=win(f,6908,6926,7016,7044)
+        hd='Codex  ·  改图示意'
+    else:
+        step=1.-u(f,7263,7303)
+        focus=win(f,7191,7213,7249,7282)
+        hd='Codex  ·  可能出现的情况'
+    k.shadow(im,b,22,16,7,.45)
+    if end and f>=7303:
+        # Exact shared still at the outgoing connection. No source replacement.
+        shot=pic('snow_02_before',round(832*k.s))
+    else:
+        shot=cabin(round(832*k.s),progress=step,t=(f-(7181 if end else 6889))/30)
+    clip(k,im,b,shot,22)
+    snowtype(k,im,b)
+    reticle(k,im,titlezone(b),GOLD,focus,23,False)
+    label(k,im,hd,alpha=1-u(f,7321,7339) if end else 1)
+    if not end:
+        txt(k,im,'02    右上留白',686,53,25,GOLD,u(f,6908,6926),'bold','lm')
+    else:
+        txt(k,im,'02',686,53,25,GOLD,1-u(f,7249,7267),'bold','lm')
+        lost(k,im,743,53,phase(f,7212,7249),25,'右上留白')
+    if end and f>=7345:
+        im=blur(im,5.7*u(f,7345,7357))
+    return im
+
+def render(k,f,live):
+    if not 3966<=f<7357:raise ValueError('Outside TL01 obstacles')
+    if f<4123:
+        if f<3980:
+            return transfer(k,slate(k,3965,3838,3966,'为什么'),live,(f-3966)/14,mode='lamp')
+        if f<4110:return live
+        return transfer(k,live,task(k,f),phase(f,4110,4123),center=(475,542),mode='lamp')
+    if f<4431:return task(k,f)
+    if f<4476:
+        return transfer(k,task(k,f),mountains(k,f),phase(f,4431,4476),mode='focus')
+    if f<4679:return mountains(k,f)
+    if f<4781:
+        if f<4689:return transfer(k,mountains(k,f),live,phase(f,4678,4689),mode='lamp')
+        return live
+    if f<5212:return deck(k,f,live)
+    if f<5222:return transfer(k,deck(k,f),live,phase(f,5211,5222),mode='swipe')
+    if f<5502:
+        im=crop(live,1.084,480,266) if 5287<=f<5409 else live.copy()
+        return palm(k,f,im)
+    if f<5517:return transfer(k,live,ready(k,f),phase(f,5502,5517),center=(552,531))
+    if f<5766:return ready(k,f)
+    if f<5910:return package(k,f)
+    if f<6042:return film(k,f)
+    if f<6065:return transfer(k,film(k,f),mountains(k,f,1),phase(f,6042,6065),mode='focus')
+    if f<6235:return mountains(k,f,1)
+    if f<6337:return live
+    if f<6351:return transfer(k,live,evidence(k,f),phase(f,6337,6351),mode='swipe')
+    if f<6675:return evidence(k,f)
+    if f<6758:return live
+    if f<6770:return transfer(k,live,compare(k,f),phase(f,6758,6770),center=(324,307))
+    if f<6889:return compare(k,f)
+    if f<6901:return transfer(k,compare(k,f),full(k,f),phase(f,6888,6901),center=(718,265))
+    if f<7029:return full(k,f)
+    if f<7181:return live
+    if f<7191:return transfer(k,live,full(k,f),phase(f,7181,7191),mode='swipe')
+    return full(k,f)

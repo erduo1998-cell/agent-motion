@@ -1,0 +1,76 @@
+"""TL01 check. Local waveform trace from every ~0.2 s of the speech.
+No dynamic resampling or cross-correlation corrections are applied to the master.
+"""
+from analyze_tl01 import *
+def db(x):return 20*np.log10(np.maximum(x,1e-12))
+def find_anchor(src,sped,xpos):
+ # Match 11 ms of output signal in a +/-60ms source interval.
+ # 1.18x FFmpeg WSOLA preserves local waveform, so true matches have high r.
+ half=264;seek=2880
+ y=sped[xpos-half:xpos+half].astype(np.float64)
+ y-=y.mean()
+ if db(np.mean(y*y)**.5)<-28:return None
+ p=round(xpos*RATE)
+ if p<seek+half or p+seek+half>len(src): return None
+ x=src[p-seek-half:p+seek+half].astype(np.float64)
+ size=len(y);n=8192
+ xy=np.fft.irfft(np.fft.rfft(x,n)*np.fft.rfft(y[::-1],n),n)[size-1:len(x)]
+ cs=np.concatenate(([0],np.cumsum(x)))
+ cs2=np.concatenate(([0],np.cumsum(x*x)))
+ s2=cs2[size:]-cs2[:-size]-(cs[size:]-cs[:-size])**2/size
+ r=xy/np.sqrt(np.maximum(s2*np.dot(y,y),1e-20))
+ i=np.argmax(r)
+ return float(r[i]),(int(i)-seek)/SR/RATE*1e3
+def verify():
+ plan=json.loads((BASE/'timeline.json').read_text())
+ segs=plan['segments'];cues=plan['cues']
+ src=sf.read(SRC48,dtype='float32',always_2d=True)[0].mean(1)
+ cont=sf.read(CONT,dtype='float32')[0]
+ stem,sr=sf.read(BASE/'voice.wav',dtype='float32')
+ assert len(stem)==plan['total_frames']*SAMPLES and sr==48000
+ assert np.isfinite(stem).all() and abs(stem).max()<1
+ dropped=plan['removed_continuous']
+ assert tuple(dropped)==(14548,14904)
+ assert sum(s['kind']=='gap' for s in segs)==39
+ assert len(cues)==409
+ assert all(c['end']>c['start'] and any(s['kind']=='voice' and s['start']<=c['start'] and s['end']>=c['end'] for s in segs) for c in cues)
+ assert all(a['end']<=b['start'] for a,b in zip(cues,cues[1:]))
+ edge=[];anchors=[];pauses=[]
+ for s in segs:
+  a=s['start']*SAMPLES;b=s['end']*SAMPLES
+  if s['kind']=='gap':
+   assert np.count_nonzero(stem[a:b])==0
+   if a>0 and b<len(stem):
+    edge.append([s['after'],s['start'],s['end'],round(float(db(np.max(abs(stem[a-192:a])))),2),round(float(db(np.max(abs(stem[b:b+192])))),2)])
+   continue
+  p=s['continuous_start']*SAMPLES;q=min(s['continuous_end']*SAMPLES,len(cont))
+  assert p>=dropped[1]*SAMPLES or q<=dropped[0]*SAMPLES
+  expected=cont[p+480:q-480]*np.float32(10**(plan['voice_gain_db']/20))
+  assert np.max(abs(expected-stem[a+480:a+q-p-480]))<1.5e-7
+  for x in range(p+4800,q-4800,9600):
+   z=find_anchor(src,cont,x)
+   if z is None:continue
+   r,ms=z
+   if r<.82:continue
+   anchors.append([s['id'],round((x-p+a)/SR,6),round(x/SR,6),round(x*RATE/SR,6),round(r,5),round(ms,4)])
+ # Expected - actual time of the voice event in terms of retained picture time.
+ with open(BASE/'sync_trace.tsv','w',encoding='utf-8',newline='') as h:
+  w=csv.writer(h,delimiter='\t',lineterminator='\n')
+  w.writerow(['segment','final_s','sped_s','expected_source_s','match_r','audio_lead_ms']);w.writerows(anchors)
+ with open(BASE/'joint_levels.tsv','w',encoding='utf-8',newline='') as h:
+  w=csv.writer(h,delimiter='\t',lineterminator='\n')
+  w.writerow(['after','start','end','tail_peak_4ms_dB','head_peak_4ms_dB']);w.writerows(edge)
+ x=np.asarray(anchors)
+ def stat(rows):
+  ms=rows[:,-1]
+  return dict(n=len(ms),first_s=float(rows[0,1]),last_s=float(rows[-1,1]),signed_median_ms=round(float(np.median(ms)),3),abs_p95_ms=round(float(np.percentile(abs(ms),95)),3),abs_max_ms=round(float(abs(ms).max()),3))
+ summary=dict(version='TL01',frames=plan['total_frames'],samples_48000=len(stem),source_peak_dbfs=float(db(np.max(abs(src)))),source_over_count=int(np.count_nonzero(abs(src)>1)),voice_peak_dbfs=float(db(np.max(abs(stem)))),voice_gaps_zero=True,all_cues_in_voice=True,all_vo_interior_equal=True,peak_at_last_or_first_4ms_dbfs=max(max(t[-2:]) for t in edge),sync=stat(x),max_rated_edge=sorted(edge,key=lambda e:max(e[-2:]),reverse=True)[:6],minute_sync=[])
+ for group in range(math.ceil(x[-1,1]/60)):
+  rows=x[(x[:,1]>=60*group)&(x[:,1]<60*(group+1))]
+  if len(rows):summary['minute_sync'].append(stat(rows))
+ summary['sync']['trend_ms_over_full_length']=round(float(np.polyfit(x[:,1],x[:,-1],1)[0]*plan['total_frames']/FPS),3)
+ (BASE/'voice_check.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2))
+ print(json.dumps(summary,indent=2))
+if __name__=='__main__':
+ import math
+ verify()

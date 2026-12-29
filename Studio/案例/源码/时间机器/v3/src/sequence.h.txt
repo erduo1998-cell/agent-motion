@@ -1,0 +1,104 @@
+constexpr int jumpFrames=216,firstInterview=765;
+float storyTime(int i){return (i<747?i:i-jumpFrames)/60.f;}
+
+struct Cut{float start,width;int kind;float x=.5,y=.5;const char* name="";};
+struct Bridge{int from,to;V4 u;};
+const Cut shots[]={
+ {0,0,0,.5,.5,"敲门·抬眼"}, // 0
+ {.65,.132,1,.5,.5,"镜圈接飞轮"},
+ {1.133,.115,2,.5,.5,"沿刻度"},
+ {1.533,.13,3,.5,.43,"键面"},
+ {2.57,.26,6,.48,.46,"十五年"},
+ {9.15,.55,3,.435,.53,"播客两席"}, // 5
+ {15.53,.59,8,.5,.5,"全员会"},
+ {23.73,.55,2,.5,.5,"收工"},
+ {29.18,.48,6,.68,.5,"回答"},
+ {35.48,.63,3,.58,.49,"十年十五年"},
+ {43.38,.62,11,.5,.5,"明天"}, // 10
+ {53.06,.70,4,.5,.5,"窗外"},
+ {58.65,.8,5,.24,.4,"丰饶工厂"},
+ {64.95,.61,2,.5,.5,"海湾"},
+ {72.52,.86,6,.37,.45,"取景窗"},
+ {81.4,.66,1,.5,.5,"世界来找我"}, // 15
+ {95.6,.63,4,.5,.5,"三十五岁"},
+ {99.37,.27,11,.5,.5,"按键"},
+ {100.67,.5,10,.5,.5,"再睁眼"},
+ {109.48,.97,5,.64,.26,"拥有的"},
+ {118.8,1.03,6,.43,.4,"舍去的"}, // 20
+ {130.64,.85,4,.5,.5,"长廊尽头"},
+ {139.19,.63,8,.5,.5,"挑一天"},
+ {152.84,.99,5,.22,.45,"高三教室"},
+ {158.57,.46,4,.5,.5,"放学路"},
+ {160.74,.29,8,.5,.5,"食堂"}, // 25
+ {163.13,.36,3,.49,.48,"周末球赛"},
+ {167.17,.43,9,.72,.31,"抬眼"},
+ {172.89,.51,7,.5,.5,"看同桌"},
+ {178.12,.27,2,.5,.5,"几次放学"},
+ {179.39,.18,1,.5,.5,"几次球"}, // 30
+ {180.29,.18,1,.5,.5,"几次早餐"},
+ {181.72,.41,6,.47,.5,"倒计时"},
+ {190.16,.88,1,.5,.5,"过渡期"},
+ {197.1,.66,2,.5,.5,"年刻度"},
+ {204.53,.7,6,.5,.5,"全部人生"}, // 35
+ {213.84,.86,4,.5,.5,"桌前的孩子"},
+ {220.89,.76,1,.5,.5,"四个等"},
+ {231.91,.57,7,.5,.5,"校门"},
+ {235.62,.65,5,.29,.32,"回家的路"},
+ {240.11,.75,4,.5,.5,"不会"}, // 40
+ {248.55,.82,6,.54,.49,"起身"},
+ {255.61,.67,4,.5,.5,"一步一步"},
+ {264.48,.81,8,.5,.5,"亮起的窗"},
+ {277.84,.93,1,.5,.5,"时间流逝"},
+ {286.92,.86,5,.76,.26,"抵达未来"}, //45
+ {295.38,.79,3,.43,.49,"回程按键"},
+ {300.91,.93,1,.5,.5,"迟疑"},
+ {307.12,.69,10,.5,.5,"今天"},
+ {308.71,.49,7,.5,.5,"有人等你"}
+};
+constexpr int nshots=sizeof(shots)/sizeof(shots[0]);
+Bridge single(int k){return {k,k,V4{}};}
+Bridge sequence(float s){
+ const int f=frameIndex;
+ // Direct cuts preserve circular registration. Each of the inserts ends on the same optical axis.
+ if(f<firstInterview){
+  if(f<67)return single(0);
+  if(f<263)return single(4);
+  if(f<338)return single(51);
+  if(f<540)return single(52);
+  if(f>=747)return single(5);
+  constexpr int ix[]={540,569,597,622,645,666,683,702,717,731,747};
+  int q=0;for(int j=1;j<11;j++)if(f>=ix[j])q=j;
+  return single(60+q);
+ }
+
+ if(f<1100)return single(5);
+ if(s>28.5f&&s<29.26f)return single(7);
+ if(s>=29.26f&&s<31.65f)return single(8);
+ if(s>=51.91f&&s<55.85f)return single(53);
+ if(s>=55.85f&&s<56.62f)return single(11);
+ if(s>=237.91f&&s<243.1f)return single(54);
+ if(s>=243.1f&&s<244.81f)return single(40);
+ if(s>=244.81f&&s<246.3f)return single(55);
+ if(s>=246.3f&&s<248.55f)return single(40);
+ if(s>=248.55f&&s<249.42f)return single(41);
+ if(s>=295.38f&&s<301.f)return single(46);
+ if(s>=301.f&&s<304.16f)return single(47);
+ if(s>=304.16f&&s<307.21f)return single(48);
+ if(s>=307.21f&&f<18856)return single(72);
+ if(f>=18856&&s<400)return single(49);
+ 
+ // The empty room owns the outgoing shot through the cut to the eraser.
+ // Arm the dismissal once, and never look up "occupied" from the shot table again.
+ if(f>=11444&&f<11492)return {32,132,V4{step(11444,11492,f),13,.5,.5}};
+ if(f>=11492&&f<11626)return single(132);
+ if(f>=11626&&f<11719)return single(33);
+ int j=0;for(int k=1;k<nshots;k++){
+  Cut q=shots[k];q.width*=((k==33||k==32||k==21||k==22||k==41)?.75f:.459f);
+  if(k==33||k==43||k==44||k==46||k==24||k==25||k==26||k==27||k==29||k==30||k==31||k==8||k==10||k==19||k==22||k==36||k==37||k==39)q.width=0;
+  float a=q.start-q.width*.5f,b=q.start+q.width*.5f;
+  if(s<a)break;
+  if(s<b)return {k==33?132:k-1,k,V4{step(a,b,s),float(q.kind),q.x,q.y}};
+  j=k;
+ }
+ return {j,j,V4{}};
+}

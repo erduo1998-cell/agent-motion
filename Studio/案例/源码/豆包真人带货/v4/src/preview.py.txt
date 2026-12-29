@@ -1,0 +1,18 @@
+from export_4k import *
+p=Film()
+def preview(lst,name,col=3,w=440):
+ panels=[]
+ for t in lst:
+  f=round(t*48)
+  s=next(g for g in SCENES if g['first_frame']<=f<g['end_frame'])
+  img=render(p,f,s.get('samples',2))
+  rgb=cv2.resize(img,(w,3*w//4),interpolation=cv2.INTER_AREA)[:,:,2::-1].copy()
+  cv2.putText(rgb,str(t),(8,19),cv2.FONT_HERSHEY_SIMPLEX,.4,(142,142,142),1,cv2.LINE_AA)
+  panels.append(rgb)
+  if len(panels)%6==0:p.purge()
+ cv2.imwrite(str(PD/f'{name}.jpg'),np.vstack([np.hstack(panels[i:i+col]) for i in range(0,len(panels),col)]),[cv2.IMWRITE_JPEG_QUALITY,94])
+ p.purge()
+if len(sys.argv)==1:
+ preview([26.98,29.54,29.76,59.68,59.85,60.1,60.5,60.81,60.95,61.20,61.38,61.75,279.14,280.6,288.88],'去头像排版')
+else:
+ preview([65.50,72.88,75.62,90.23,155.84,165.13,199.42,218.4,220.78],'纠音字幕')

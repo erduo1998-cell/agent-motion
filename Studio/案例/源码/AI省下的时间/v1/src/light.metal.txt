@@ -1,0 +1,305 @@
+#include <metal_stdlib>
+using namespace metal;
+struct Vertex {packed_float3 p,n; packed_float2 uv;};
+struct Model {float4x4 T; float4 base,style,tile,x;};
+struct Set {
+ float4x4 vp,cam,l0,l1;
+ float4 eye,screen,sun,sky,sunColor,skyColor,upper,bottom,bulb,bulb2,exposure,film,hue,practical,atmos,more;
+};
+struct Raster{float4 p [[position]];float3 w,n,local;float2 uv;uint i [[flat]];};
+struct G{half4 rgb [[color(0)]]; half4 geo [[color(1)]];};
+struct Quad {float4 p [[position]];float2 uv;};
+vertex float4 cast(const device Vertex* v [[buffer(0)]],constant Set& g [[buffer(1)]],const device Model* m [[buffer(2)]],constant int& k [[buffer(3)]],uint id[[vertex_id]],uint i[[instance_id]]){
+ return (k?g.l1:g.l0)*(m[i].T*float4(v[id].p,1));}
+vertex Raster view(const device Vertex* v [[buffer(0)]],constant Set& g [[buffer(1)]],const device Model* m [[buffer(2)]],uint id[[vertex_id]],uint i[[instance_id]]){
+ float4x4 t=m[i].T;float3 a=t[0].xyz,b=t[1].xyz,c=t[2].xyz;
+ float3x3 nm=float3x3(cross(b,c),cross(c,a),cross(a,b));
+ float4 w=t*float4(v[id].p,1.0);
+ float3 local=float3(v[id].p)*float3(length(a),length(b),length(c));
+ return {g.vp*w,w.xyz,normalize(nm*float3(v[id].n)),local,float2(v[id].uv)*m[i].tile.zw+m[i].tile.xy,i};
+}
+vertex Quad flat(uint i[[vertex_id]]){
+ float2 p=float2((i<<1)&2,i&2);
+ return {float4(p*float2(2,-2)+float2(-1,1),0,1),p};}
+constant float PI=3.14159265;
+constexpr sampler linearS(coord::normalized,address::clamp_to_edge,filter::linear);
+constexpr sampler nearS(coord::normalized,address::clamp_to_edge,filter::nearest);
+constexpr sampler trilinearS(coord::normalized,address::clamp_to_edge,filter::linear,mip_filter::linear,max_anisotropy(4));
+constexpr sampler shadowS(coord::normalized,address::clamp_to_edge,filter::linear,compare_func::less_equal);
+float random2(float2 p){ float3 p3=fract(p.xyx*float3(.1031,.1030,.0973));p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z); }
+float noise(float2 p){
+ float2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(random2(a),random2(a+float2(1,0)),f.x),mix(random2(a+float2(0,1)),random2(a+1),f.x),f.y);}
+float mod1(float x){return x-floor(x);}
+float square(float v){return v*v;}
+float cube(float v){return v*v*v;}
+float2 inv(float2 p){return float2(p.x,1-p.y);}
+float2 spin(float2 v){return float2(-.73736888*v.x-.67549*v.y,.67549*v.x-.73736888*v.y);}
+float shadowing(depth2d<float> sm, float4 coord, float soft,float bias,float phi){
+ float3 a=coord.xyz*float3(.5,-.5,1)+float3(.5,.5,0);
+ if(any(a.xy<0.)||any(a.xy>1.))return 1.;
+ float2 step=float2(cos(phi),sin(phi));
+ float result=0,delta=0,cnt=0;float texel=1./float(sm.get_width());
+ float z=a.z-bias;
+ for(int k=0;k<8;k++){
+  float r=soft*.24*sqrt(float(k)+.35);
+  float d=sm.sample(nearS,a.xy+r*step);
+  if(d<z-.00008){delta+=z-d;cnt+=1.;}
+  step=spin(step);
+ }
+ float radius=clamp(soft*(delta/max(1.,cnt))*34.,texel*1.12,soft);
+ for(int k=0;k<18;k++){
+  float r=radius*sqrt((float(k)+.4)/18.);
+  result+=sm.sample_compare(shadowS,a.xy+step*r,z-.003*r);
+  step=spin(step);
+ }
+ return result/18.;
+}
+float3 BRDF(float3 n,float3 l,float3 v,float3 base,float rough,float metal,float3 illum,float skin){
+ float3 h=normalize(l+v);
+ float nv=max(.03,dot(n,v)),nl=saturate(dot(n,l)),nh=saturate(dot(n,h)),vh=saturate(dot(v,h));
+ float a=rough*rough,a2=a*a;float norm=1.+nh*nh*(a2-1.);
+ float distrib=a2/max(.00001,norm*norm*PI);float k=square(rough+1.)*.125;
+ float visibility=.25/((nv*(1.-k)+k)*(nl*(1.-k)+k));
+ float3 fr=mix(float3(.036),base,metal);fr=fr+(1.-fr)*pow(1.-vh,5.);
+ float3 lt=mix(float3(nl),saturate((dot(n,l)+float3(.46,.20,.13))/float3(1.46,1.20,1.13)),skin);
+ return illum*(base*(1-metal)*lt+min(5.,fr*distrib*visibility)*nl);
+}
+float3 pointlit(float4 p,float3 w,float3 n,float3 base,float3 tint,float metal,float3 v){
+ float3 d=p.xyz-w;
+ float3 l=normalize(d);
+ float att=p.w/(.27+dot(d,d));
+ return tint*att*(base*(.09+saturate(dot(l,n)))+(.05+metal)*pow(saturate(dot(reflect(-v,n),l)),16.0));}
+float3 viewOut(float2 p,float time,float rain,float phase,float light){
+ float2 uv=p;uv.x+=.023*phase;
+ float2 at=uv-float2(.62,.28);
+ float sun=exp(-dot(at,at)*13.);
+ float n=noise(uv*float2(6,13)+time*.016);
+ float3 blue=mix(float3(.386,.868,1.32),float3(1.81,1.64,1.18),uv.y+n*.16);
+ float3 day=blue+float3(4.,2.2,.8)*sun;
+ float3 night=mix(float3(.032,.127,.213),float3(.28,.57,.60),uv.y+n*.26);
+ float3 rgb=mix(day,night,rain);
+ for (int i=0;i<3;i++){
+  float z=float(i);
+  float2 pt=(uv+z*1.35)*float2(12.-z*3.,18.-z*3.);
+  float cell=floor(pt.x),w=fract(pt.x);
+  float rnd=random2(float2(cell,z*7.64));
+  float top=.45+.158*z+.16*(rnd-.5)+.14*sin(.526*cell)+.09*abs(w-.5);
+  float cut=smoothstep(top-.02,top+.01,uv.y);
+  float3 shape=mix(float3(.23,.35,.44),float3(.05,.16,.22),z*.48);
+  shape*=1.3+rnd*.54;
+  float2 uv2=float2(pt.x*3.,pt.y*3.);
+  float lamp=random2(floor(uv2)+2.75*z);
+  float window=clamp(1.-length((fract(uv2)-.5)*2.1),0.,1.)*smoothstep(.39,.79,lamp);
+  rgb=mix(rgb,shape*mix(1.68,.50,rain)+float3(2,1.15,.43)*window*mix(.26,1.,rain),cut);
+ }
+ // translucent specks and rain with independent droplet tracks
+ for(int j=0;j<2;j++){
+  float q=float(j);
+  float2 g=uv*float2(29+17*q,17+7*q);
+  g.y-=time*(.44+q*.34);
+  g.y+=random2(float2(7.,floor(g.x)))*8.;
+  float id=random2(floor(g)+3.1*q);
+  float2 c=fract(g)-.5;
+  c.x+=.29*sin(id*28.+time*.78);
+  float dist=length(c*float2(2.1,1.));
+  float droplet=smoothstep(.68,.77,id)*(1.-smoothstep(.027,.107,dist));
+  rgb+=rain*(.66*float3(.5,.75,.95)*droplet);
+ }
+ float2 g1=uv*float2(57.,2.7)+float2(uv.y*6.,-time*2.6);
+ rgb+=rain*.225*pow(max(0.,sin(g1.x*6.28)),28.)*pow(random2(floor(g1)),6.)*sin(3.14159*fract(g1.y));
+ return rgb*light;
+}
+fragment G light(Raster r[[stage_in]],constant Set& g[[buffer(1)]],const device Model* objs[[buffer(2)]],depth2d<float> a[[texture(0)]],depth2d<float> b[[texture(1)]],texture2d<half> tex[[texture(2)]]){
+ Model ob=objs[r.i];float3 v=normalize(g.eye.xyz-r.w);float3 n=normalize(r.n);if(dot(v,n)<0.)n=-n;
+ float rough=ob.base.a,metal=ob.style.x,em=ob.style.y,rate=ob.style.w;
+ int kind=int(ob.style.z+.5);float3 base=ob.base.xyz;
+ float3 po=r.local;float2 p=r.uv;
+ float skin=0.,cloth=0.;
+ float3 normalView=normalize((g.cam*float4(n,0)).xyz);
+ float depth=-(g.cam*float4(r.w,1.)).z;
+ float grain=random2(r.p.xy);
+ if(kind==17){
+  float3 source=float3(tex.sample(linearS,p).rgb);
+  float3 target=pow(max(source,.0001),float3(1.005));
+  float3 B=.078-.77*target, A=1.92-1.82*target;
+  float3 cc=(sqrt(max(B*B+.72*A*target,0.))-B)/(2.*A);
+  float2 cuv=(r.p.xy/g.screen.xy-.5)*float2(1.15,1.);
+  float3 comp=g.exposure.rgb*g.exposure.w*exp(-dot(cuv,cuv)*g.film.w)*(1.-g.more.y*smoothstep(.752,1.,r.p.y/g.screen.y));
+  float3 rgb=mix(cc/max(.08,comp),cc*1.04+float3(.014,.012,.011),ob.x.x);
+  return {half4(half3(rgb),0),half4(half3(normalView),half(depth))};
+ }
+ if(kind==16){float3 col=viewOut(p,g.eye.w,ob.x.x,ob.x.y,em);return {half4(half3(col),0),half4(half3(normalView),half(depth))};}
+ if(kind==6||kind==7||kind==8||kind==14){
+  float4 item=float4(tex.sample(trilinearS,p));
+  if(item.a<.41)discard_fragment();
+  base*=item.rgb;
+  if(kind==7)return {half4(half3(base*em),0),half4(half3(normalView),half(depth))};
+ }
+ if(kind==1||kind==10){ // cabinet veneers
+  float2 c=kind==1?float2(po.x,po.y+po.z):float2(po.y,po.x+po.z);
+  c*=rate;
+  float kn=noise(c*float2(1.7,6.2));
+  float f=c.y*70+kn*1.65+sin(2.6*c.x);
+  float wv=.58*noise(float2(c.x*2.15,f))+.42*noise(float2(c.x*3.,f*3.9));
+  base*=.78+.33*wv+.085*kn+.045*sin(f*1.4);
+  rough+=.08*(wv-.5);
+ } else if(kind==2||kind==9||kind==11||kind==12){ // yarn, fine velvet and flannel
+  float2 c=(kind==11?po.xy+float2(.8,-.45)*po.z:p)*rate;
+  float2 derivative=fwidth(c);
+  float k=1.-smoothstep(.16,.75,max(derivative.x,derivative.y));
+  float rib=sin(6.283*c.x);
+  float twill=cos(6.283*c.y-2.*abs(rib));
+  float micro=noise(c*3.);
+  base*=.93+.145*micro+k*(.082*rib+.105*twill+.05*micro);
+  n=normalize(n+k*float3(.053*twill,.047*rib,0.));
+  if(kind==9)base*=1.+k*.13*rib;
+  if(kind==12){ // hand-quilted check
+    float2 a2=p*ob.x.w;
+    float2 u=abs(fract(a2)-.5);
+    float weight=max(smoothstep(.34,.36,u.x),smoothstep(.34,.36,u.y));
+    float line=max(1.-smoothstep(.009,.021,abs(u.x-.282)),1.-smoothstep(.009,.021,abs(u.y-.282)));
+    base=mix(base,ob.x.xyz,.44*weight+.39*line);
+  }
+  cloth=1.;
+ }else if(kind==3){ // glazed terracotta skin
+  skin=1.;float2 l=(po.xy-float2(0,ob.x.y))/max(.001,ob.x.z);
+  l.x=abs(l.x)-ob.x.x/max(.001,ob.x.z);
+  float blush=exp(-dot(l,l*float2(.82,1.54)))*smoothstep(0.,.22,po.z);
+  base*=mix(float3(1.),float3(1.12,.43,.41),blush*ob.x.w);
+  base*=.985+.03*noise(210*p);
+ }else if(kind==4){ // sculpted hair
+  float f=p.x*rate+1.1*sin(3.14*p.y);
+  base*=.85+.17*noise(float2(f,p.y*4))+.14*noise(float2(f*2.,p.y*2));
+  rough+=.08*sin(f*2.);
+ }else if(kind==5){
+  float2 c=(po.xy+po.z*float2(.714,.58))*rate;
+  base*=.937+.047*noise(c*.13)+.082*noise(c*2.);
+ }else if(kind==13){ // glowing practical
+  return {half4(half3(base*em),0),half4(half3(normalView),half(depth))};
+ }else if(kind==15){ // circular brushed brass
+  base*=.95+.1*noise(p*float2(19,640));
+ }
+ float3 L=g.sun.xyz,R=g.sky.xyz;
+ float phi=grain*6.28318;
+ float k0=g.sun.w,k1=g.sky.w;
+ float3 shift=n*(g.more.x+.001);
+ float vis0=shadowing(a,g.l0*float4(r.w+shift,1),k0,.000085,phi);
+ float vis1=shadowing(b,g.l1*float4(r.w+shift,1),k1,.000085,phi+2.);
+ // reflected warm floor and cooler skylight
+ float3 ambient=mix(g.bottom.rgb,g.upper.rgb,n.y*.5+.5);
+ ambient+=g.hue.rgb*(.5+.5*n.z);
+ float3 color=base*ambient*(1.-metal*.52);
+ color+=BRDF(n,L,v,base,rough,metal,g.sunColor.xyz*(.065+.935*vis0),skin);
+ color+=BRDF(n,R,v,base,rough,metal,g.skyColor.xyz*(.06+.94*vis1),skin);
+ color+=pointlit(g.bulb,r.w,n,base,g.practical.xyz,metal,v)+pointlit(g.bulb2,r.w,n,base,g.practical.xyz,metal,v);
+ float fr=1.-saturate(dot(n,v));
+ float3 refl=reflect(-v,n);
+ float edge=fr*fr*fr;
+ color+=edge*((.04+.16*cloth+.13*skin)*g.upper.w)*(g.skyColor.rgb*(.16+.84*vis1)+g.sunColor.rgb*(.07+.72*vis0));
+ if(g.more.w>0.001){
+  // Trace the low sun to the wooden sash. Its shadow stays anchored in the room.
+  float z=max(.0,r.w.z+2.17);
+  float2 pane=float2(r.w.x-1.17,r.w.y-1.26)+z*R.xy/max(.1,-R.z);
+  float pen=.016+z*.021;
+  float wind=sin(g.eye.w*1.89+pane.y*.46)*.071;
+  float aperture=(1.-smoothstep(1.30+wind-pen,1.32+wind+pen,abs(pane.x)))*
+                 (1.-smoothstep(1.72-pen,1.72+pen,abs(pane.y-1.762)));
+  aperture*=smoothstep(-pen+.037,pen+.037,abs(abs(pane.x)-.547));
+  aperture*=smoothstep(-pen+.057,pen+.057,min(abs(pane.y-1.48),abs(pane.y-2.73)));
+  float amount=g.more.w*aperture*smoothstep(.2,1.31,z)*smoothstep(.0,.37,vis1);
+  color+=base*float3(1.24,.753,.318)*amount*saturate(dot(R,n))*(1.-.34*metal);
+ }
+ color+=base*em;
+ // tall window catchlights
+ float3 spec=mix(float3(.04),base,metal);
+ color+=spec*(.09+(.36+1.1*metal)*smoothstep(.15,.72,refl.y))*(1.-rough);
+ float catchlight=smoothstep(.897+rough*.024,.96,dot(refl,normalize(float3(-.64,.72,.41))));
+ color+=spec*catchlight*float3(1.3,1.13,.91)*(2.1+metal)*(1.-rough);
+ if(kind==8)color=mix(color,base,ob.x.x);
+ return {half4(half3(color),half(1-saturate(em))),half4(half3(normalView),half(depth))};
+}
+fragment half2 occlude(Quad q[[stage_in]],constant Set& g[[buffer(0)]],texture2d<half> geo[[texture(0)]]){
+ float4 at=float4(geo.sample(nearS,q.uv));
+ float z=at.w;float3 n=at.xyz;
+ float invf=g.screen.z;float2 sz=g.screen.xy;
+ float2 cen=(q.uv-.5)*sz*float2(1,-1)*invf;
+ float phi=random2(q.p.xy)*6.28;float2 r=float2(cos(phi),sin(phi));
+ float blocked=0.; float ar=clamp(.54/(z*invf),4.,sz.y*.4);
+ for(int i=0;i<28;i++){
+  r=spin(r);
+  float2 pix=r*(2.+ar*square((float(i)+.54)/28.));
+  float zz=float(geo.sample(nearS,q.uv+pix/sz).w);
+  float dz=zz-z;
+  float3 d=float3(zz*invf*pix*float2(1,-1)+dz*cen,-dz);
+  float len=max(.001,length(d));
+  blocked+=saturate((dot(n,d)-.0016-.052*len)/len)/(1.+len*len*6.75);
+ }
+ return half2(half(clamp(1.-blocked*.090,.065,1.)),half(z));
+}
+fragment half4 smoothLight(Quad q[[stage_in]],constant Set& g[[buffer(0)]],texture2d<half> lit[[texture(0)]],texture2d<half> geo[[texture(1)]],texture2d<half> ao[[texture(2)]]){
+ float z=float(geo.sample(nearS,q.uv).w);float4 rgba=float4(lit.sample(nearS,q.uv));
+ float2 dp=2./g.screen.xy;
+ float occ=0.,wt=0.;
+ for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++){
+  float2 s=float2(ao.sample(nearS,q.uv+float2(a,b)*dp));
+  float w=1./(1.+square((s.y-z)*60./max(z*.12,.32))+.25*(a*a+b*b));
+  occ+=s.x*w;wt+=w;
+ }
+ occ=wt<.002?1.:occ/wt;
+ float3 c=rgba.xyz*mix(float3(1.),pow(float3(occ),float3(.84,1.08,1.22)*g.bottom.w),rgba.a);
+ c=mix(c,g.atmos.xyz,saturate(g.atmos.w*(z-g.screen.w+.1)));
+ float coc=clamp(g.film.x*(z-g.screen.w)/max(.015,z),-.05,.05);
+ return half4(half3(c),half(coc));
+}
+fragment half4 bloom(Quad q[[stage_in]],constant Set& g[[buffer(0)]],texture2d<half> lit[[texture(0)]]){
+ half3 a=0.;float2 r=float2(1,0);half wt=0.;
+ for(int i=0;i<18;i++){
+  r=spin(r);
+  float f=(float(i)+.5)/18.;
+  half3 c=lit.sample(linearS,q.uv+r*float2(.75,1.)*(.0015+.023*f*f)).rgb;
+  half lum=dot(c,half3(.25,.62,.13));half w=half(1.-f*.35);
+  a+=min(c,half3(5.))*w*smoothstep(.48h,2.h,lum);wt+=w;
+ }
+ return half4(a/wt,1);
+}
+fragment half4 lens(Quad q[[stage_in]],constant Set& g[[buffer(0)]],texture2d<half> lit[[texture(0)]]){
+ float4 at=float4(lit.sample(nearS,q.uv));
+ float radius=abs(at.w);float px=1./g.screen.y;
+ if(radius<px*.55)return half4(at);
+ float a=random2(q.p.xy)*6.283;
+ float2 r=float2(cos(a)*.75,sin(a));
+ float3 val=at.rgb;float wsum=1.;
+ for(int i=0;i<34;i++){
+  float z=(float(i)+.21)/34.;
+  float2 d=r*radius*sqrt(z);
+  r=float2(-.73736888*r.x-.5066175*r.y,.900653*r.x-.73736888*r.y);
+  float4 t=float4(lit.sample(linearS,q.uv+d));
+  float w=1.;
+  if(at.w>0.)w=smoothstep(-.0006,.0009,t.w-radius*sqrt(z)*.56);
+  w*=.94+min(.40,.12*t.g);
+  val+=t.rgb*w;wsum+=w;
+ }
+ return half4(half3(mix(at.rgb,val/wsum,smoothstep(px*.46,px*1.62,radius))),1);
+}
+float3 grade(float3 c){
+ c=max(float3(.0),c);
+ float3 y=c*(1.92*c+.078)/(c*(1.82*c+.77)+.18);
+ return pow(saturate(y),float3(.454545));}
+fragment half4 finish(Quad q[[stage_in]],constant Set& g[[buffer(0)]],texture2d<half> main[[texture(0)]],texture2d<half> gl[[texture(1)]]){
+ float2 c=(q.uv-.5)*float2(1.15,1.0);
+ float3 color=float3(main.sample(nearS,q.uv).rgb);
+ float3 soft=0.;
+ for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)soft+=float3(gl.sample(linearS,q.uv+float2(x,y)*5./g.screen.xy).xyz);
+ color+=soft*g.film.y/9.;
+ color*=g.exposure.rgb*g.exposure.w;
+ color*=exp(-dot(c,c)*g.film.w);
+ color*=1.-g.more.y*smoothstep(.752,1.,q.uv.y);
+ color=grade(color);
+ float lum=dot(color,float3(.23,.68,.09));
+ color=mix(float3(lum),color,g.more.z);
+ color+=float3(.019,.026,.042)*(1.-smoothstep(.0,.44,lum));
+ float grains=random2(q.p.xy*1.754+float2(g.eye.w*9.72,g.eye.w*3.267))+random2(q.p.yx*.44+g.eye.w*24.3)-1.;
+ color+=grains*g.film.z;
+ return half4(half3(color),1);
+}

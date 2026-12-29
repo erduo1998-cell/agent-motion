@@ -1,0 +1,59 @@
+"""One group of actual source previews for handoff - frames alone are held when the camera moves."""
+from pen import *
+from objects_ import *
+from lessons import sentMessage, SRT
+def messageBehind(p,t):
+ p.dark(phase=3.+(t-88.225)*.49,la=.26,ra=.18)
+ if t<102.18:
+  with p.group(a=1-sm(t,101.85,102.18)):sentMessage(p,t)
+def activity(p,t):
+ messageBehind(p,t)
+ k=ease(t,100.49,102.15)
+ take=ease(t,101.49,102.43)
+ if k>0 and t<103.28:
+  with p.group(800-48*k,1017-187*k-879*take,rx=17*(1-k),ry=-11*(1-k),s=.8+.19*k,a=k*(1-sm(t,101.87,102.19))):
+   p.img(p.proc('result'),0,0,1328,mode=9)
+ if t<101.57:return
+ if t<104.83:
+  up=ease(t,101.57,102.63)
+  move=ease(t,103.20,104.51)
+  p.box(800,600,1600,1200,'#000000',a=.985*up*(1-sm(t,104.01,104.76)))
+  f=round((t-102.17)*30)
+  tx=p.movie(HISTORY/'expand.mp4',max(0,min(f,74))/30)
+  amp=1.78+.09*up-.14*move
+  with p.group(800+46*(1-up),601+(1-up)*960-1400*move,ry=13*(1-up)-11*move,rx=10*(1-up),rz=3.2*(1-up),s=amp,a=up*(1-sm(t,103.54,103.9)),anchor=(355,257+101*sm(t,103.22,103.88))):
+   p.img(tx,363,340,726,680,crop=(0,0,726,680),mode=9,c=1.41,feather=(.07,.14))
+ if t>103.41 and t<107.1:
+  q=ease(t,103.41,104.18)
+  slow=ease(t,105.26,106.92)
+  pos=620+14415*ease(t,103.95,106.38)
+  shift=sm(t,105.61,106.64)
+  if t<106.9:
+   with p.group(831-111*slow,602+929*(1-q)-446*slow,rx=-17+10*slow,ry=-19*q+17*slow,rz=5-5*slow,s=1.53-.5*slow,a=q*(1-sm(t,105.27,105.85))):
+    # each displayed log row is cut from the corresponding real scroll, held on a cylindrical sheet
+    p.img(p.proc('log_strip'),0,0,696,1160,crop=(0,pos-580,696,1160),bend=(.08,.34,0,0),mode=9,c=1.68,feather=(.04,.34),lod=.14,params=(.5,.47,6.,pi/2))
+    p.glow(0,0,1220,308,'#387BFF',.10)
+  # Black-to-white motion continues through a stack of original frames.
+ if t>=105.39:
+  in_=ease(t,105.48,106.35)
+  go=ease(t,107.73,108.56)
+  p.dark(phase=.46*t,a=in_)
+  for j,(ts,lab) in enumerate(zip((3.6,9.85,17.94,23.38,27.11,34.9,39.82),range(7))):
+   # optional representative contact of real samples from the film; not claimed as the original QA set
+   e=pop(t,105.47+.072*j,106.26+.072*j,.22)
+   if not e:continue
+   v=j-3
+   x=800+v*359*(1-go)
+   y=382+442*(1-e)+go*218
+   if j==3:continue
+   with p.group(x,y,-100*abs(v),rx=16*(1-e),ry=-v*12,rz=v*1.2,a=e*(1-go)):
+    p.img(p.load('art/thumb-%02d.png'%j),0,0,411,r=18)
+  if in_:
+   with p.group(800,785+196*(1-in_)+672*go,a=in_*(1-go)):
+    p.txt('111',-32,-59,204,'#7AC1FF','em',align='r',res=506,to='#4785FF',ang=61,track=-.07)
+    p.txt('张静帧',12,-40,101,'#F4F8FF','pm',align='l',res=249)
+    p.img(p.proc('report_111'),0,160,1435,mode=9)
+  e=pop(t,105.64,106.51,.29)
+  if e>0:
+   w=439+1694.333*go
+   p.img(p.load('art/thumb-03.png'),800,382+442*(1-e)+go*218,w,r=18*(1-go),a=sm(e,0,.6))

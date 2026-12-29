@@ -1,0 +1,144 @@
+// Rain is a single continuous move. Link all pedestrians, tide marks
+// and the boat to the same pavement, with the puddle at its origin.
+const V curb=v(2.264,0,.325);
+struct Canopy {
+ V grip,crown;float yaw,pitch,roll;
+ Canopy(float t){
+  Walk A(1.346f,1.469,-1.641,t,.208);
+  V pos=v(A.center(),.921+A.rise(),-.293)-curb;
+  grip=pos+v(.36,.27,-.157+.039*sin(t*5.76));
+  yaw=.042*sin(t*4.5);pitch=.113+.043*ease(.23,1.4,t);roll=.033+.031*sin(A.phase*TAU);
+  crown=grip+ry(rz(rx(ey*(.792f*1.274f),pitch),roll),yaw);
+ }
+ void draw(){
+  int start=verts.size();
+  umbrella(grip,1.274,yaw,pitch,roll,Mat(0xe12716,11),true);
+  for(int i=start;i<verts.size();i++)verts[i].colour.w+=50;
+ }
+};
+void pairAt(float t,Canopy &red){
+ float k=t-2;float join=ease(280,300,frameTime);
+ Walk A(1.346f,1.469,-1.641,t,.208),B(1.346f,1.043,-1.015,t,.263);
+ V pos=v(A.center(),.921+A.rise(),-.293)-curb;
+ V qpos=v(B.center(),.543+B.rise(),.222)-curb;
+ V hip=v(-.587+1.706*k,.568+.019*cos(10.2*k),-.103);
+ qpos=mix(qpos,hip,join);
+ Mat wool(0x375867,6),pants(0x1e2d3a,6),child(0xff961f,21),blue(0x30435e,6);
+ // Catch the forward leg at the apex of its flight and plant heel first.
+ float v0=1.-clamp01((k+.012)/.312),go=ease(.52,.903,k);
+ float u=clamp01((k-.52)/.383);
+ float x=-.061-.485*v0*v0-.117*v0+.7*go+.091*u+.9*max(.0f,k-.92f);
+ float h=.173*max(.0,1.-pow(1.-v0,2.21))+.171*sin(PI*u)+u*.035;
+ if(k<0){
+  float v=clamp01((k+.213f)/.213f);
+  x=mix(-1.173f,-.621f,v*v*(3-2*v))-.213*3.37*v*v*(1-v);
+  h=.173*ease(-.214,-.012,k);
+ }
+ float tilt=-.33*ease(-.245,-.189,k)*(1-ease(-.178,-.045,k))+.153*ease(.022,.261,k)*(1-ease(.287,.349,k))-.391*ease(.478,.643,k)*(1-ease(.675,.893,k));
+ V a=v(x,h-.0044,-.021);
+ V b=v(-.595+1.304*ease(.14,.683,k)+1.12*max(.0f,k-.83f),.167*sin(PI*clamp01((k-.14)/.543)),-.194);
+ float other=-.34*ease(.056,.193,k)*(1-ease(.251,.439,k))+.193*ease(.526,.601,k)*(1-ease(.63,.681,k));
+ cam.control.y=a.x;cam.control.z=h;
+ cam.stage.y=A.center();
+ for(int s:{-1,1}){
+  legs(pos+ez*(s*.097),A.foot(s,.108,.0)+ez*pos.z-ex*curb.x,A.angle(s),pants,false,true);
+  V p=B.foot(s,.086,.0,.105)+ez*qpos.z-ex*curb.x;
+  float connect=s==1?ease(278,285,frameTime):ease(282,293,frameTime);
+  legs(qpos+ez*(s*.067),mix(p,s==1?a:b,connect),mix(B.angle(s),s==1?tilt:other,connect),blue,true);
+ }
+ coat(pos,1.,wool,false,A.phase,true);
+ coat(qpos,.667,child,true,B.phase,false);
+ face(pos+v(.058,.645,0),-.58+.163*sin(t*3),false,true,false);
+ face(qpos+v(.044,.434,0),.42*sin(t*3.26f),true,true,false);
+ V joined=(pos+qpos)*.5f+v(-.023,-.005-.011*cos(t*5.481),.086);
+ sleeve(pos+v(.048,.337,.202),joined,.094,wool,false,v(-1,0,-.16));
+ sleeve(qpos+v(.023,.249,-.147),joined,.061,child,true,v(.1,-1,.02));
+ sleeve(qpos+v(.023,.254,.138),qpos+v(.183*sin(B.phase*TAU),-.039,.206),.064,child,true,v(-1,0,.2));
+ sleeve(pos+v(.048,.365,-.201),red.grip,.094,wool,false,v(.03,-1,-.18));
+ red.draw();
+}
+void rainLens(float t,Canopy &red){
+ float f=frameTime,d=t-1,k=t-2;
+ float reveal=ease(200,226,f),fall=ease(255,302,f);
+ float tap=1-ease(178,200.7,f);
+ V roof=red.crown;
+ V nearEye=roof+v(-.143f+.0039f*(f-200),.898,.302);
+ V nearLook=roof+v(-.049f+.004f*(f-200),.012,.007);
+ V regularEye=v(-.526+.754*d,4.214-.215*d,5.685-.075*d)-curb;
+ V regularLook=v(.722*d,.892,.116)-curb;
+ V eye=mix(nearEye,regularEye,reveal),look=mix(nearLook,regularLook,reveal);
+ float tilt=mix(.168f-.007f*(f-200),.029f-.021f*d,reveal);
+ float tan=.421;
+ float track=.195f*ease(.079,2.31,k)+.078f*ease(1.06,10.68,k);
+ V groundEye=v(-.013+track,.23-.063*ease(.6,3.81,k),.781-.035*ease(1,8,k));
+ V groundLook=v(.026+track,.064+.067*ease(.581,3.29,k),0);
+ float focus=.846-.168*ease(.538,1.882,k)+.0069*cos(1.87*k)-.037*ease(2,7.87,k);
+ float boom=4.f*fall*(1.f-fall);
+ eye=mix(eye,groundEye,fall)+v(-.075,-.164,.151)*boom;
+ look=mix(look,groundLook,fall)+v(.083,-.26,.046)*boom;
+ tan=mix(tan,.542f,fall);
+ tilt=mix(tilt,-.018f+.012f*ease(0,2.36,k),fall)-.039*boom;
+ float plane=mix(len(eye-look)-.112f*reveal*(1-onRoad),focus,ease(293,303,f));
+ float iris=mix(.022f,mix(.039f,.022f,onRoad),reveal);
+ watch(eye,look,tan,mix(v(-.586,.73,-.677),v(-.644,.68,-.71),onRoad),1.72+.029*onRoad,plane,iris,.0151,.969+.017*onRoad,tilt);
+ if(tap>0){
+  V offset=cam.uyTan.xyz*(tap*1.81f)-cam.rxTan.xyz*(tap*.363f);
+  cam.eyeTime.xyz+=offset;
+ }
+ cam.post=mix(q(.253,.116,.034,.706),q(.366,.146,.033,.762),onRoad);
+ sunbox(mix(v(0,1,0)-curb,z0,onRoad),mix(8.f,2.38f,onRoad));
+}
+// Re-express the red umbrella in the dolly's coordinates on the bridge.
+// The panel mesh, the drops and the camera path stay continuous.
+void fromBridge(){
+ float f=frameTime;
+ if(f<=172||f>=200)return;
+ float t=speedTime(f)-4.f;
+ Canopy red(t);Shot bridge=cam;
+ rainLens(t,red);Shot close=cam;
+ cam=bridge;
+ auto orient=[&](V q){
+  return cam.rxTan.xyz*(dot(q,close.rxTan.xyz)*cam.rxTan.w/close.rxTan.w)
+       + cam.uyTan.xyz*(dot(q,close.uyTan.xyz)*cam.uyTan.w/close.uyTan.w)
+       + cam.fwdShot.xyz*dot(q,close.fwdShot.xyz);
+ };
+ V o=cam.eyeTime.xyz-orient(close.eyeTime.xyz);
+ {
+  Scope mount(Tform(o,orient(ex),orient(ey),orient(ez)));
+  red.draw();
+ }
+ float k=ease(184,197.5,f);
+ cam.relay.w=k;
+ cam.glowFocus.x=1.f/mix(1.f/cam.glowFocus.x,1.f/close.glowFocus.x,k);
+ cam.glowFocus.y=mix(cam.glowFocus.y,close.glowFocus.y,k);
+ cam.glowFocus.w=mix(cam.glowFocus.w,close.glowFocus.w,k);
+ cam.post=mix(cam.post,close.post,k);
+}
+void rainScene(){
+ float t=speedTime(frameTime)-4.f,k=t-2;
+ localTime=t;
+ Canopy red(t);
+ rainLens(t,red);
+ cam.eyeTime.w=k;
+ afterRain();
+ {
+  Scope earlier(-curb);
+ 
+  bystander(-1.66,-1.874,1,Mat(0x4a747b,11));
+  bystander(-1.976,-2.109,2,Mat(0x254357,11),true);
+  bystander(.374,-2.124,3,Mat(0xb88661,11),true);
+  bystander(2.913,-2.037,4,Mat(0x37536c,11),true);
+  bystander(-2.791f,-.391,6,Mat(0x173347,11));
+  bystander(8.21f,-1.25,8,Mat(0x173347,11));
+  bystander(.123,2.983,9,Mat(0x273b54,11));
+  bystander(2.68,3.023,10,Mat(0x304a4a,11));
+  bystander(6.631,2.992,11,Mat(0x253241,11));
+ }
+ if(k<4.70)pairAt(t,red);
+ else cam.control.y=33;
+ splash(k);paperboat(k);
+ leaf(v(-.156+.0197*k,.003,.122),1.159,-.36+.121*sin(k*1.471),Mat(0xd59633,1));
+ leaf(v(-.061+.037*k,.003,.284),1.426,.56+.176*sin(k*1.182),Mat(0xd58334,1));
+ leaf(v(.479+.029*k,.002,.236),.933,.413+.27*sin(k*1.46),Mat(0xb73d1f,1));
+}
+void rainRoad(){sq(v(0,0,0),ex*81,-ez*81,Mat(0x232839,31));}

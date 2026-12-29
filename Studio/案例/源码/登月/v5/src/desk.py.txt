@@ -1,0 +1,214 @@
+"""真实 3024×1898 豆包窗口。焦点和底板永远从同一个已遮隐的源帧采样。"""
+from pen import *
+from objects_ import *
+from timebase import T,local,atvoice
+from custom import word,letter
+A=Path('screen/deskA');B=Path('screen/deskB')
+recEdl=json.load(open('media/record/指令-2.json'))
+W=3024;H=1898
+def shot(p,n,frame=None,b=False):
+ folder=B if b else A
+ if frame is None:return p.load(str(folder/('stills' if b else 'still')/(n+'.png')))
+ return p.movie(folder/'video'/(n+'.mp4'),round(frame)/30)
+def room(p,ph,a=1,bright=0):
+ # Reflected light at the edge of a graphite display, with quieter blue opposite the desktop.
+ p.back(tint('#1E2B4C','#E9F2FF',bright),tint('#0C1326','#DCEAFF',bright),'#527AE1','#B7B5EF',.43,.285,phase=.18*ph+.64,wash=.05,grain=.01,a=a)
+ p.glow(186+118*sin(ph*.31),-123,1497,503,'#9EB8FF',.25*a)
+ p.glow(1410,1184,960,667,'#597BCC',.23*a)
+def window(p,tx,amt=0,*,w=1504,x=800,y=592,ry=0,rx=0,rz=0,a=1,light=1):
+ f=sat(amt);h=w*H/W
+ with p.group(x,y,ry=ry,rx=rx,rz=rz,a=a):
+  p.shade(0,12,w+8,h+7,38,lift=.91,c='#080D21')
+  p.box(0,2,w+8,h+8,'#9DB4F3',36,.76,to='#455B94',ang=72,rim=4)
+  p.box(0,0,w+5,h+5,'#060811',34,rim=2.8)
+  p.img(tx,0,0,w,h,32,mode=15,params=(f,light,0.,0.))
+  p.edge(0,0,w+1,h+1,32,1.4,.68,.13*p.now,.48,11,.05)
+def panel(p,tx,box,q,width,xx=807,yy=592,*,base=1504,bx=800,by=592,r=30,tilt=0,rot=0,accent=.34,tintfx=0,fade=1,plate=1):
+ if q<=.00001 or fade<=.0001:return
+ x,y,w,h=box
+ if x<-.1 or y<-.1 or x+w>W+.1 or y+h>H+.1:raise ValueError((box,p.now))
+ a=sat(q);bw=base*W**-1
+ px=mix(bx+(x+.5*w-W*.5)*bw,xx,a)
+ py=mix(by+(y+.5*h-H*.5)*bw,yy,a)-57*sin(a*pi)
+ ow=mix(w*bw,width,q)
+ oh=ow*h/w
+ lift=sin(a*pi)
+ with p.group(px,py,z=33*lift,ry=lift*(8 if px<800 else -8)+tilt*a,rx=4.2*lift,rz=-1.95*lift+rot*a,a=fade*sm(q,0,.155)):
+  rad=min(r,.247*oh)*a
+  if plate>0:
+   p.box(4,46*a,ow,oh,'#000419',rad,.85*a*plate,soft=36*a)
+   p.box(0,12*a,ow+2*a,oh+5*a,'#03050B',rad,.78*a*plate,soft=7*a)
+   p.box(0,0,ow+6*a,oh+6*a,'#8091B4',rad+2*a,a*.98*plate,to='#1E2D4A',ang=74,rim=3*a)
+   p.edge(0,0,ow+3*a,oh+3*a,rad+2*a,14,a*accent*plate,p.now*.28,.25,8,.43,soft=13)
+  p.img(tx,0,0,ow,oh,rad,crop=box,lod=-.26,shine=.055*lift,shx=q*2.7-.9)
+  if plate:
+   p.edge(0,0,ow,oh,rad,1.75,a*.79*plate,p.now*.27,.61,10,.28)
+  if tintfx:
+   p.box(0,0,ow,oh,'#4D96FF',rad,tintfx*.14,stroke=6.,soft=4.)
+ return px,py,ow,oh
+def wipe(p,t,at,dur,fn,sgn=1):
+ k=ease(t,at,at+dur)
+ if k<=.00001:return
+ with p.group(800+sgn*1737*(1-k),600,rx=4*(1-k),ry=-18*sgn*(1-k),s=.89+.11*k,a=sm(k,0,.38),anchor=(800,600)):
+  fn()
+def landwindow(p,k):
+ tx=shot(p,'toggle',0)
+ room(p,p.now,a=sm(k,.1,.8))
+ window(p,tx,w=1489,y=592+1510*(1-k),x=800-74*(1-k),rx=-13*(1-k),ry=-18*(1-k),rz=7*(1-k),a=sm(k,0,.34))
+def models(p,t):
+ z=p.now
+ room(p,z)
+ if z<76.1:
+  # The actual contact is f050. The extra beat after the switch restores the whole desktop.
+  fr=inter(z,72.80,0,73.64,21,74.62,50,76.1,96,fn=lin)
+  tx=shot(p,'toggle',fr)
+  f=glide(z,73.45,74.25,75.15,75.95)
+  w=1489+15*sm(z,72.9,74.39)
+  window(p,tx,.83*f,w=w)
+  panel(p,tx,(1324,636,936,401),f,1030,base=w,yy=587)
+  return
+ # All menu frames originate from the untouched display, including the change in cursor position.
+ m=inter(z,76.10,0,76.84,22,77.32,35,81.91,67,82.41,85,82.88,98,83.91,103,84.14,113,85.25,150,86.58,179,fn=lin)
+ tx=shot(p,'models',m)
+ q=glide(z,76.22,76.62,76.79,77.04)
+ full=glide(z,76.98,77.86,84.66,85.24)
+ sel=glide(z,85.29,85.77,86.05,86.58)
+ window(p,tx,max(q,full,sel)*.87)
+ panel(p,tx,(2240,1752,197,108),q,451,xx=907,yy=794)
+ if full:
+  # Start broad, push in to read actual discount rows, open for the scroll, then float the chosen line.
+  top=glide(z,78.0,79.07,81.01,82.11)
+  narrow=ease(z,82.24,83.02)
+  y0=810+564*narrow
+  hh=960-633*top-886*narrow
+  ww=554+493*top+573*narrow
+  px=812+60*sm(z,77,77.75)-68*top-34*narrow
+  py=590-18*top+1.1*narrow
+  panel(p,tx,(1857,y0,551,hh),full,ww,px,py,r=27,tilt=2.7*bump(z,78.48,.38)-5.3*bump(z,82.11,.387))
+ panel(p,tx,(2024,1742,476,130),sel,922,xx=866,yy=749)
+def install(p,t):
+ z=p.now
+ room(p,z)
+ if z<89.53:
+  from prompter import perform
+  perform(p,z)
+  return
+ m=inter(z,89.53,0,90.149,39,90.555,64,90.762,74,91.925,97,fn=lin)
+ tx=shot(p,'install_steps',m)
+ q=glide(z,89.57,89.877,90.098,90.471)
+ f=sm(z,90.554,90.919)
+ window(p,tx,.79*(q+f))
+ panel(p,tx,(806,156,598,585),q,726,xx=831,yy=587)
+ panel(p,tx,(790,322,625,131),f,1044,xx=851,yy=537)
+ if z>91.402:
+  k=sm(z,91.402,91.927)
+  p.back('#FBFCFF','#E9F1FE','#B0CCFF','#FFCFBC',.44,.45,phase=68.61*.369,wash=.045,a=k)
+def transcriptUI(p,t):
+ z=p.now
+ intro=ease(t,81.05,82.07)
+ tx=shot(p,'srt_request')
+ m=glide(t,81.67,82.36,82.82,83.34)
+ n=glide(t,83.24,84.05,85.51,86.10)
+ b=glide(t,85.98,86.64,87.44,88.04)
+ q=max(m,b,n)
+ out=ease(t,87.78,88.37)
+ room(p,z,a=intro)
+ yy=592+1208*(1-intro)-1210*out
+ window(p,tx,.83*q,y=yy,rz=3.8*(1-intro),ry=6*(1-intro),a=intro)
+ panel(p,tx,(1122,138,440,152),m,820,798,508,by=yy)
+ panel(p,tx,(777,740,788,136),n,1278,811,575)
+ panel(p,tx,(614,1077,942,328),b,1266,818,628,by=yy)
+ if out:p.dark(phase=t*.34,a=out)
+def request(p,t):
+ from lessons import limit
+ z=p.now
+ arrive=ease(z,112.205,112.89)
+ p.dark(phase=t*.34)
+ room(p,z,a=arrive)
+ f=(z-115.95)*30.
+ q=glide(z,115.54,116.34,117.9,118.95)
+ lim=glide(z,112.47,113.07,114.76,115.39)
+ y0=592+129*(1-arrive)
+ tx=shot(p,'attach_srt') if z<115.95 else (shot(p,'drop',min(f,62)) if z<119.20 else shot(p,'voice',(z-119.20)*49.64))
+ window(p,tx,q*.87+lim*.95,y=y0,ry=-5*(1-arrive),a=arrive)
+ if z<115.5:
+  limit(p,t)
+  panel(p,tx,(600,996,910,158),lim,1198,800,888,by=y0,accent=.44)
+ panel(p,tx,(580,1506,985,176),q,1267,795,667,by=y0,accent=.44)
+def playbackframe(v):
+ # Jump on room tone to the pictured part of each spoken clause. No moving cursor is invented.
+ if v<0:return 13
+ for k,seg in enumerate(recEdl):
+  if v<seg['dst_out']:
+   return max(0,round(30*(seg['rec_in']-334.8+v-seg['dst_in'])))
+ return min(570,round(442.32+(v-11.637)*36))
+def speak(p,t):
+ z=p.now;dt=z-T['speak']
+ fr=playbackframe(dt)
+ # The spacebar is held, then real transcription, recognition and the two-file bubble return.
+ tx=shot(p,'voice',fr)
+ room(p,z)
+ u=glide(dt,.31,1.2,10.98,11.73)
+ f=sm(dt,12.26,12.93)
+ wave=sm(dt,1.28,3.08)
+ mag=1+.074*bump(dt,2.01,.92)+.079*bump(dt,5.4,1.2)+.11*bump(dt,9.14,.88)
+ window(p,tx,.75*u+.76*f)
+ if u>.0005:
+  # Only the recorded wave panel. The dialogue uses the same bottom subtitle layer as the narrator.
+  xx=817+46*sin(dt*.81);yy=499+88*(1-wave)+16*sin(dt*.94)
+  p.glow(805,1014,677,281,'#02040D',.83*u)
+  panel(p,tx,(1001,1640,1095,258),u,1076*mag,xx,yy,r=42,tilt=3.7*cos(dt*.84),accent=.55)
+ if f:
+  panel(p,tx,(1238,1012,1260,332),f,1310,810,569)
+def activity(p,t):
+ z=p.now
+ room(p,z)
+ if z<134.43:
+  tx=shot(p,'voice',playbackframe(11.637+z-T['send_wait'])) if z<133.09 else shot(p,'sent_rest',11+(z-133.09)*30)
+  if z<133.09:bb=(1238,1012,1260,332)
+  else:bb=(1238,904,1260,332)
+  f=sm(z,T['send_wait']+.623,T['send_wait']+1.293)*(1-ease(z,133.28,134.22))
+  window(p,tx,.76*f)
+  panel(p,tx,bb,f,1310,810,569)
+  return
+ if z<138.7:
+  # A view of the entire history and then a gently time-compressed, continuous scroll.
+  v=z-134.43
+  f=inter(v,0,28,.91,46,2.69,136,3.49,184,4.24,215,fn=lin)
+  tx=shot(p,'scroll',f,b=True)
+  u=glide(v,.64,1.37,3.66,4.26)
+  window(p,tx,.795*u)
+  ht=627+194*ease(v,1.34,3.44)
+  panel(p,tx,(602,372,764,ht),u,837,777,583,r=31,tilt=-3.8*sin(1.17*v))
+  return
+ from timebase import T as marks
+ v=z-138.7
+ tx=shot(p,'expand',v*30,b=True)
+ f=glide(v,.17,.78,1.278,1.69)
+ window(p,tx,.85*f)
+ panel(p,tx,(610,940,743,307),f,1140,801,556,r=35,accent=.51)
+ if v>=1.575:
+  m=shot(p,'report_111',None,b=True)
+  f2=glide(v,1.58,1.90,2.32,2.73)
+  with p.group(a=sm(v,1.575,1.705)):
+   window(p,m,.90*f2)
+   panel(p,m,(615,914,430,91),f2,1050,802,588,accent=.39,r=33)
+ # One unbroken push, across the activity / astronauts cut.
+ if z>141.013:
+  room(p,z,a=sm(z,141.013,141.234));through_player(p)
+def through_player(p):
+ z=p.now
+ full=sm(z,141.013,141.234)
+ approach=ease(z,141.067,142.008)
+ tx=shot(p,'player',min(71,60+max(0.,z-141.052)*31.07),True)
+ w=1504.*(2133.333333*W/1244/1504.)**approach
+ track=1-(1-approach)**3
+ dx=(2322-1512)*w/W
+ dy=(1061-949)*w/W
+ x=800-dx*track;y=600-dy*track
+ with p.group(a=full):
+  window(p,tx,0,w=w,x=x,y=y)
+  # Real computer capture frame 71 and the source film's 701 are the same moment.
+  # As the picture grows, only player chrome dissolves. It is never cut to a later flight position.
+  emerge=sm(approach,.53,.956)
+  if emerge:p.img('art/thumb-03.png',x+dx,y+dy,1244*w/W,700*w/W,30*w/W*(1-emerge),a=emerge)

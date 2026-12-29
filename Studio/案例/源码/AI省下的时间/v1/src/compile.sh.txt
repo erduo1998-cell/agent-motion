@@ -1,0 +1,4 @@
+#!/bin/zsh
+set -eu
+cd "$(dirname "$0")"
+clang++ -O3 -fobjc-arc -std=c++17 -dynamiclib -framework Metal -framework Foundation engine.mm -o engine.dylib

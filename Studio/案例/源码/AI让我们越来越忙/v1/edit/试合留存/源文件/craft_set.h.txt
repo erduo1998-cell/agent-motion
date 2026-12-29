@@ -1,0 +1,171 @@
+#pragma once
+namespace Craft {
+namespace Stage {
+const V dialFront=v(-.464,1.351,1.129);
+const V slateFoot=v(.451,.778,1.274);
+const Mat chalk(0xffecbf,.67,.02,PAPER,.343), cinnabar(0xc03521,.57,.07,ENAMEL,.066),jet(0x102432,.41,.16,ENAMEL),glaze(0x18777b,.27,.43,GLAZE,.041);
+const Mat burnished(0xd19447,.26,.63,METAL),pad(0x102e32,.766,.01,LEATHER),leaf(0xf4c271,.68,.03,PAPER,.483);
+int flagMesh;
+void build(){
+ beginShape();
+ grid(1,1,[&](float u,float r){
+  V q=v((u-.5)*.051+(r-.5)*.039,(r-.5)*.051,0);
+  return Vertex{w(q,u),w(Z,1-r)};
+ });
+ flagMesh=endShape();
+}
+// Clock, plaque and slate sit on the front edge of the workbench.
+// The long hand turns twice and the short one advances from eight to ten.
+inline float twoHours(float f){
+ float u=step(4831,4928,f);
+ float eased=u<.16?.5*u*u/.16:u>.84?.84-.5*sq(1-u)/.16:u-.08;
+ return clamp(eased/.84)+.00127*shock((f-4928)/60,23,12);
+}
+void timepiece(float f){
+ M m=T(dialFront)*Ry(.053);
+ const float laps=twoHours(f);
+ const int face[12]={L::CR_DIAL12,L::CR_DIAL1,L::CR_DIAL2,L::CR_DIAL3,L::CR_DIAL4,L::CR_DIAL5,L::CR_DIAL6,L::CR_DIAL7,L::CR_DIAL8,L::CR_DIAL9,L::CR_DIAL10,L::CR_DIAL11};
+ const Mat watch=Mat(0x183b42,.31,.36,ENAMEL),snow(0xffecc3,.68,.02,PAPER,.226),dark=paint(0x20303a,.138);
+ M caseM=T(dialFront.x,.782,dialFront.z-.133);
+ block(caseM,v(0,.056,0),v(.749,.112,.394),wood(0x793826,2),.027);
+ block(caseM,v(0,.084,0),v(.754,.016,.401),brass,.007);
+ block(caseM,v(0,.149,0),v(.701,.129,.316),watch,.039);
+ for(float sd:{-1.f,1.f}){
+  beam(m,v(sd*.154,-.234,-.126),v(sd*.225,-.388,-.129),.061,.161,burnished,.013);
+  stud(m,v(.102*sd,-.324,-.038),.022,.672*sd);
+ }
+ coin(m,-Z*.133,.343,.21,watch);
+ coin(m,-Z*.213,.349,.036,brass);
+ rim(m,-Z*.046,.335,.021,bright);
+ rim(m,-Z*.03,.334,.016,burnished);
+ coin(m,-Z*.027,.321,.026,pad);
+ coin(m,-Z*.017,.307,.017,snow);
+ rim(m,-Z*.012,.304,.006,oldBrass);
+ rim(m,-Z*.008,.198,.0009,burnished);
+ rim(m,-Z*.008,.192,.0011,burnished);
+ rim(m,-Z*.008,.288,.0016,dark);
+ for(int i=0;i<60;i++){
+   M tooth=m*Rz(-i*tau/60);
+   block(tooth,v(0,.279,-.007),v(i%5?.00187:.006,i%5?.012:.021,.003),i%5?dark:cinnabar);
+   if(i%5==0){
+     float a=i*tau/60;
+     label(m,face[i/5],v(.235*sin(a),.235*cos(a),-.006),i==0||i>=50?.076:.038,dark,.049);
+   }
+ }
+ for(int k=0;k<2;k++){
+   float a=k?laps*2*tau:(8+laps*2)*tau/12;
+   M hand=m*T(0,0,.001+.008*k)*Rz(-a);
+   float len=k?.262:.157;
+   float wd=k?.012:.026;
+   Mat dye=k?cinnabar:jet;
+   block(hand,Y*(len*.414),v(wd,len*1.035,.0054),dye,.002);
+   ell(hand,Y*len*.889,v(wd*.663,wd*1.29,.0029),dye);
+   ell(hand,Y*len*.965,v(wd*.423,wd*1.05,.0031),dye);
+   block(hand,v(0,len*.39,.003),v(wd*.253,len*.415,.001),bright);
+   coin(hand,v(0,-.051,0),wd*.774,.006,dye);
+   block(hand,v(0,-.031,0),v(wd*.77,.044,.005),dye);
+ }
+ coin(m,Z*.01,.029,.012,jet);
+ coin(m,Z*.017,.019,.006,rimGold);
+ stud(m,Z*.019,.013,PI*laps);
+ M foot=T(dialFront.x,.897,1.257);
+ for(int d:{-1,1}){
+   beam(foot,v(.384*d,0,-.111),v(.384*d,.0,.013),.016,.039,burnished,.004);
+   cyl(foot*T(.371*d,0,0)*Rz(PI*.5),O,.023,.044,bright);
+ }
+ float turn=elastic(f,4898,4928,.008);
+ M sign=foot*Rx((1-turn)*PI);
+ block(sign,O,v(.737,.218,.069),watch,.018);
+ inlay(sign,v(0,0,.038),.692,.175,.003,brass,.005);
+ inlay(sign,v(0,0,-.038),.692,.175,.003,brass,.004);
+ for(float sd:{-1.f,1.f})stud(sign,v(.324*sd,0,.043),.009,.414*sd);
+ label(sign,L::CR_MAKE,v(-.206,-.006,.038),.166,chalk);
+ label(sign,L::CR_TWO,v(-.028,0,.038),.098,leaf);
+ label(sign,L::CR_HOUR,v(.164,-.007,.038),.219,leaf);
+}
+void slate(M m,float f){
+ Mat lid=Mat(0x131d26,.55,.08,LEATHER);
+ float close=e5(5078,5100,f)+.067*shock((f-5100)/60,46,12);
+ block(m,v(0,.101,0),v(.718,.201,.052),lid,.008);
+ inlay(m,v(.0,.101,.027),.687,.174,.004,warmWhite,.0023);
+ label(m,L::CR_FILM,v(-.198,.093,.028),.179,chalk);
+ float read=elastic(f,5083,5100,.027);
+ M counter=m*T(.133,.101,.029)*Rx(PI*(1-read));
+ block(counter,O,v(.305,.156,.008),jet,.0025);
+ Pause::seconds(counter*T(.002,-.001,.005),leaf,.225);
+ if(read<.71){
+   M rev=counter*Ry(PI);
+   for(int i=-1;i<2;i++)coin(rev,v(i*.046,0,.004),.008,.003,steel,1);
+ }
+ block(m,v(-.036,.101,.028),v(.003,.131,.003),paper);
+ for(int k=0;k<2;k++){
+   M b=m*T(-.326,.238+.054*k,0)*Rz(k?.369*(1-close):0)*T(.326,.0,0);
+   block(b,O,v(.716,.053,.053),lid,.0021);
+   for(int j=-3;j<=3;j++)emit(flagMesh,b*T(j*.099,.0,.027)*Ry(0)*S(k?-1:1,1,1),chalk);
+ }
+ M hinge=m*T(-.327,.261,.033);
+ block(hinge,O,v(.065,.103,.009),jet,.006);
+ for(float j:{-1.f,1.f})stud(hinge,v(.0,j*.026,.007),.011,.466*j);
+}
+// Wash colour moves through three ledges of wood cut to the shore line.
+// The clouds hang from brass needles and the same lighthouse is now palm size.
+void shoal(M m,float f){
+ block(m,v(.486,.038,.741),v(1.006,.078,.945),wood(0x773923),.015);
+ block(m,v(.486,.051,.741),v(1.014,.017,.951),burnished,.005);
+ block(m,v(.486,.084,.742),v(.993,.024,.936),glaze,.011);
+ for(int n=0;n<23;n++){
+  V pos=v(.081+rnd(232*n+1)*.787,.097,.383+.703*rnd(n*117+914));
+  ell(m,pos,v(.036+.033*rnd(n+88),.001,.006),Mat(0x76dad5,.37,.12,ENAMEL,.121),tinyID);
+ }
+ Air::lighthouse(m*T(.815,.107,.464)*Ry(-.153)*S(.137));
+ Air::yacht(m*T(.143,.101,1.019)*Ry(.517)*S(.187),f/60,0);
+ Air::yacht(m*T(.764,.105,.861)*Ry(.162)*S(.158),f/60,1);
+ Mat aqua(0x227884,.61,.043,PAPER,.092);
+ block(m,v(.488,.431,.292),v(.976,.76,.058),wood(0x7c442c),.017);
+ block(m,v(.488,.431,.319),v(.947,.723,.014),paint(0x3f828c,.25),.006);
+ inlay(m,v(.488,.431,.327),.921,.694,.003,brass,.0024);
+ coin(m,v(.688,.568,.332),.139,.008,paint(0xffb756,.669));
+ for(int i=0;i<6;i++){
+  float x=.163+.129*i;
+  ell(m,v(x,.22,.349+.015*rnd(i+13)),v(.112,.123+.13*rnd(i+43),.02),Mat(i%2?0x155767:0x246b72,.67,.07,OAK,.11),softID);
+ }
+ for(int j=0;j<2;j++){
+  M wire=m*T(j?.793:.207,j?.705:.641,j?.44:.4);
+  rod(wire,O,v(0,.111,-.073),.0021,oldBrass);
+  Air::puff(wire*S(.083,.064,.063),j*7+12,false,true);
+ }
+}
+void toyPlane(M a,float f){
+ float dt=(f-4822)/60;
+ float spin=dt*(.91-.19*e(5043,5110,f));
+ float h=.51+.014*sin(dt*2.53);
+ V center=v(.346,h,.804);
+ M hinge=a*T(center)*Ry(-.374-.063*sinf(dt*2))*Rz(.09+.058*sinf(dt*2.7))*Rx(-.164+.066*cosf(dt*2.4));
+ cyl(a,v(.346,.103,.804),.126,.021,oldBrass);
+ cyl(a,v(.346,.13,.804),.062,.043,steel);
+ cyl(a,v(.346,.192,.804),.036,.111,brass);
+ rod(a,v(.346,.222,.804),center-Y*.047,.01,chrome);
+ ball(a,center-Y*.064,.024,brass);
+ Air::plane(hinge*S(.463),spin);
+}
+void balance(float f){
+ ground(f,false);timepiece(f);
+ M bay=T(0,.773,.0);
+ shoal(bay,f);toyPlane(bay,f);
+ float set=e5(4941,5027,f);
+ slate(T(slateFoot+X*(.302*(1-set)))*Ry(-.351*(1-set)),f);
+ float wander=e5(4943,5068,f),pull=e5(4822,4932,f);
+ V lens=tracking(f,{{4822,v(-.603,1.289,1.659)},{4859,v(-.524,1.351,2.219)},{4928,v(-.425,1.139,2.97)},{4973,v(-.224,1.18,3.083)},{5033,v(.085,1.376,3.216)},{5100,v(.071,1.371,3.292)},{5222,v(-.037,1.436,3.391)}});
+ V at=tracking(f,{{4822,v(-.477,1.343,1.129)},{4859,v(-.464,1.317,1.121)},{4928,v(-.463,1.131,1.129)},{4987,v(-.205,1.153,1.129)},{5033,v(-.011,1.17,1.028)},{5110,v(-.005,1.129,1.121)},{5222,v(-.024,1.162,1.096)}});
+ camera(lens,at,39.1,.0077-.003*pull,0,.067*(1-pull)-.027*e(4931,5054,f)+.031*e(5054,5133,f));
+ focus(mix(dialFront,v(-.01,1.21,1.124),wander));
+ key(mix(v(-1.48,2.175,.133),v(.92,2.224,-.58),wander),mix(dialFront,v(.018,1.233,.89),wander),0xffc76f,4.453,24+8*wander,1.527,1.91);
+ C.rim=rgb(0x72c4ea)*1.552;C.rimDir=v(1,.328,-1);
+ C.ambient=rgb(0x85bfff)*.172;
+ C.bulb(0,v(-.398,1.22,1.584),0xffd291,.944,.762);
+ C.bulb(1,v(.376,1.446,1.311),0xffdfad,1.228,.677);
+ C.glow=.147;C.beam=.031+.103*pull;C.place=.586;C.dust=.323; C.vignette=.436;C.lower=.151+.489*e(4833,4860,f);
+ Meter::cloudMirror(f,4822,.441);
+}
+}
+}

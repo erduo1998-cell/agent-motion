@@ -1,0 +1,74 @@
+from director.stage import *
+from director.render import provenance
+from subs.overlay import apply,at_frame
+from pathlib import Path
+from PIL import Image
+import itertools,csv,hashlib
+qc=Path('director/QC')
+def digest(p):
+ h=hashlib.sha256()
+ with open(p,'rb') as fh:
+  for block in iter(lambda:fh.read(8*1024*1024),b''):h.update(block)
+ return h.hexdigest()
+def runs(test,mini=1):
+ out=[];i=0
+ for state,seq in itertools.groupby(test):
+  n=len(list(seq))
+  if state and n>=mini:out.append([i,i+n])
+  i+=n
+ return out
+def audit():
+ st=Path('stage/native')
+ rows=[]
+ tags=[]
+ prior=None
+ masks={}
+ sheet=Image.new('RGB',(192*8,144*8))
+ first=sorted(a for a,b in RANGES.values() if a)
+ keys={f+e:(i,j) for i,f in enumerate(first) for j,e in enumerate([-12,-5,-2,-1,0,3,7,15])}
+ for part,(a,b) in RANGES.items():
+  data=json.load(open(st/(part+'.json')))
+  assert data['files']==provenance(part),part
+  assert data['a']==a and data['b']==b and data['source']==str(SRC)
+  path=st/(part+'.mkv')
+  tags.append([part,a,b,digest(path)])
+  cap=cv2.VideoCapture(str(path));assert cap.isOpened()
+  for f in range(a,b):
+   ok,m=cap.read();assert ok,(part,f)
+   thumb=cv2.resize(m,(160,120),interpolation=cv2.INTER_AREA)
+   lum=cv2.cvtColor(thumb,cv2.COLOR_BGR2GRAY)
+   mad=cv2.absdiff(thumb,prior).mean() if f else 0
+   prior=thumb
+   if f in keys:
+    i,j=keys[f]
+    im=apply(Image.fromarray(m[:,:,::-1]),f)
+    sheet.paste(im.resize((192,144),Image.Resampling.LANCZOS),(j*192,i*144))
+   r=at_frame(f)
+   y90=y98=0
+   if r:
+    left,top,right,bottom=r['bbox']
+    file=r['file']
+    if file not in masks:
+     img=np.asarray(Image.open('subs/alpha/'+file))
+     masks[file]=((img[:,:,3]>=130)&(img[:,:,0]>=160))[::2,::2]
+    section=m[top:bottom:2,left:right:2]
+    luma=cv2.cvtColor(section,cv2.COLOR_BGR2GRAY)
+    y90,y98=np.percentile(luma[masks[file]],(90,98))
+   ymax=lum.max()
+   rows.append([f,source(f),part,round(mad,3),round(lum.mean(),1),int(ymax),int(y90),int(y98)])
+  assert not cap.read()[0],part
+  cap.release()
+  print(part,flush=True)
+ sheet.save(qc/'seams.jpg',quality=94)
+ with open(qc/'frames.csv','w') as fh:
+  wr=csv.writer(fh);wr.writerow(['f','source','part','MAD','Y','Ymax','Y90_under_type','Y98_under_type']);wr.writerows(rows)
+ with open(qc/'native.sha','w') as fh:
+  for part,a,b,sha in tags:fh.write(sha+'  stage/native/'+part+'.mkv\n')
+ diffs=np.array([x[3] for x in rows])
+ holds=runs(diffs<.08,30)
+ severe=[x for x in rows if x[4]<10 and x[5]<80]
+ light=runs([x[6]>119 for x in rows],3)
+ report={'total_count':len(rows),'boundaries':{str(i):rows[i][3] for i in first},'low_motion':holds,'cut_diffs':{str(i):round(float(diffs[i]),2) for i in np.argsort(diffs)[-22:][::-1]},'dark_frames':severe,'bright_type_bg':light,'max_type_background':sorted(rows,key=lambda x:x[6])[-4:]}
+ (qc/'stats.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+ print(report)
+if __name__=='__main__':audit()

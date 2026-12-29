@@ -1,0 +1,75 @@
+from opening import *
+import argparse,importlib
+def shots(p,t,k):
+ if k<6:opening(p,t)
+ elif k<26:runway(p,t)
+ elif k<29.5:headline(p,t)
+ else:
+  from story import film
+  film(p,t,k)
+def render(p,f,samples=1):
+ k=f/F
+ if 6<=k<26 or DEMO<=k<DEMO+361/24:samples=1
+ for ix in range(samples):
+  t=max(0,k+((ix+.5)/samples-.5)*.52/F)
+  p.begin(t);p.tick=f
+  shots(p,t,k)
+  if p.n<1:raise ValueError((t,p.n))
+  p.flush(ix,samples)
+ return p.out
+def clip(p,start,end,dest,b,crf=14,fps=48):
+ assert F%fps==0
+ import subprocess as sp
+ step=F//fps
+ tmp=dest.with_suffix('.tmp.mp4')
+ cmd=['ffmpeg','-v','error','-nostdin','-y','-f','rawvideo','-r',str(fps),'-s',f'{p.w}x{p.h}','-pix_fmt','rgba','-i','pipe:0','-filter_threads','3','-vf','scale=out_color_matrix=bt709:flags=fast_bilinear+accurate_rnd,format=yuv420p','-an','-c:v','libx264','-preset','veryfast','-crf',str(crf),'-threads','10','-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709','-color_range','tv','-g',str(fps*2),'-video_track_timescale',str(fps*1000),str(tmp)]
+ w=sp.Popen(cmd,stdin=sp.PIPE);ts=time.monotonic()
+ try:
+  for f in range(start,end,step):
+   w.stdin.write(render(p,f,b).data)
+   if (f-start+1)%240==0: print(dest.name,f+1,end,round((f-start+1)/(time.monotonic()-ts),1),'fps',flush=True)
+ finally:w.stdin.close();ret=w.wait()
+ assert ret==0
+ check=int(sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=nb_frames','-of','csv=p=0',str(tmp)]))
+ assert check==len(range(start,end,step))
+ tmp.replace(dest);p.purge()
+ print('finished',dest,start,end,round(time.monotonic()-ts,2),flush=True)
+def main():
+ a=argparse.ArgumentParser()
+ a.add_argument('--sheet',type=float,nargs='+')
+ a.add_argument('--frame',type=float,nargs='+')
+ a.add_argument('--name',default='frame')
+ a.add_argument('--cols',type=int,default=3);a.add_argument('--size',type=int,default=464)
+ a.add_argument('--width',type=int,default=960)
+ a.add_argument('--samples',type=int,default=1)
+ a.add_argument('--range',type=float,nargs=2)
+ a.add_argument('--parts',nargs='+',type=int);a.add_argument('--all',action='store_true')
+ a.add_argument('--fps',default=48,type=int)
+ args=a.parse_args()
+ if not re.fullmatch(r'[a-zA-Z0-9_-]+',args.name):raise ValueError()
+ size=2880 if args.all or args.parts else args.width
+ p=Pen(size,size*3//4)
+ Path('render').mkdir(exist_ok=True)
+ if args.sheet or args.frame:
+  a=args.sheet or args.frame
+  co=args.cols;w=args.size;h=w*3//4
+  thumb=Image.new('RGB',(co*(w+3),math.ceil(len(a)/co)*(h+25)),'#142032');d=ImageDraw.Draw(thumb)
+  for i,t in enumerate(a):
+   im=Image.fromarray(render(p,round(t*F),args.samples)).convert('RGB')
+   if args.sheet:
+    x=i%co*(w+3);y=i//co*(h+25)
+    thumb.paste(im.resize((w,h),Image.Resampling.LANCZOS),(x,y))
+    d.text((x+6,y+h+4),f'{t:.3f}',font=face('mono',14))
+   else:im.save(f'review/{args.name}-{t:.3f}.png')
+   if i%9==8:p.purge()
+  if args.sheet:thumb.save('review/'+args.name+'.jpg',quality=95,subsampling=0)
+ elif args.range:
+  clip(p,round(args.range[0]*F),round(args.range[1]*F),Path('review/'+args.name+'.mp4'),args.samples,16,args.fps)
+ else:
+  for row in json.load(open('edit/镜头表.json'))['parts']:
+   if args.parts and row['id'] not in args.parts:continue
+   path=Path(row['file'])
+   if args.all and path.is_file():continue
+   clip(p,row['first_frame'],row['end_frame'],path,row.get('samples',2),14)
+ p.purge()
+if __name__=='__main__':main()

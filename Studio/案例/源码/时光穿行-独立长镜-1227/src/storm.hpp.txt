@@ -1,0 +1,163 @@
+#pragma once
+#include "salon.hpp"
+inline void rain(M m,float time,float intensity,int count=1777,float tilt=-.23f){
+ if(intensity<.001f)return;
+ for(int i=0;i<count;i++){
+  int k=i+17637;
+  float x=15*rn(k*37),y=(phase(rnd(k)-(time-20)*(.72+.45f*rnd(k*11)))-.32f)*12.f,z=19*rn(k*43)-4;
+  float a=rnd(k*27);
+  if(a>intensity)continue;
+  draw(art.gem,m*T(x+y*tilt,y,z)*RZ(-atanf(tilt)/rad)*S(.0046,.096+.14*a,.004),Brush(0xa8c9d4,10,.1f-.36f*rnd(k*92)));
+ }
+}
+inline void darkwaves(Stage&s){
+ float t=s.time;
+ float shine=sm(31.41,34.54,t);
+ V eye=path(t,{{27.93,V{.14,4.14,1.122}},{28.824,V{.71,3.37,1.48}},{29.805,V{1.83,1.42,2.573}},{30.796,V{.13,.814,3.07}},{31.42,V{-1.27,1.11,3.66}},{32.70,V{-1.59,2.79,4.54}},{33.73,V{-.93,2.34,1.48}},{34.558,V{-.43,2.231,-5.1},-.44},{35.383,V{.115,4.44,-16.99}}});
+ V p=path(t,{{28.062,V{0,.18,0}},{29.49,V{.284,.109,.15}},{30.967,V{-.479,.214,-.26}},{31.91,V{-.661,.18,-1.217}},{33.57,V{-.524,.11,-2.378}},{35.11,V{.062,.227,-5.88}}});
+ p+=Y*(.147f*sinf((t-28)*4.6f));
+ V at=ler(p+V{0,.38f,0},V{0,3.209f,-19},sm(30.43,33.541,t));
+ at=ler(at,V{0,5.05f,-19.96f},sm(33.92,35.42,t));
+ s.camera(eye,at,54-6*sm(32.44,35.23,t),-8*sinf(t*3.19)*sm(34,32,t)+12*sm(33.71,35.55,t),ler(length(eye-p),6.f,sm(32.81,34,t)),.29);
+ s.air(0x08162a,0x657687,0x385273,.052,-.128,1.);
+ s.u.sky.xyz=ler(rgb(0x06162a),rgb(0x284763),shine);
+ s.u.low.xyz=ler(rgb(0x39425b),rgb(0xf49457),shine);
+ s.u.fog.xyz=ler(rgb(0x334468),rgb(0xa55a4d),shine*.61f);
+ s.u.tilt.w=shine;
+ s.sunlight(V{-.3,.811,-.628},V{0,0,-2.1},17,V{.72,.87,1.07},V{.37,.46,.609});
+ s.u.post={.274,1.03,1,.0};
+ float swell=io(28.21,29.91,31.64,33.58,t);
+ nightSea(T(0,-.18,-1),t,55,58,.169f+swell*.351f,Brush(0x1f5068,8,.071,.137));
+ rain(I,t,sm(28.7,30,t)*sm(33.74,32,t),1350);
+ auto sea=[&](float x,float z){
+ z+=1;
+ return -.185f+(.169f+swell*.351f)*(.68f*sinf(2.5f*z+cosf(x*1.3f)+t*1.4f)+.53f*sinf(x*.82f+z*1.48f+t*1.19f)+.24f*cosf(x*5.1f+sinf(z*4.8f+.9f*t))+.13f*sinf(x*9.9f+z*6.9f+t*2.8f));
+ };
+ float high=0;for(int k=-5;k<=5;k++)high+=sea(p.x+k*.11f,p.z-.048f*k);
+ p.y=high/11-.083f+.037f*sinf(4*t);
+ float tilt=(sea(p.x+.58f,p.z-.22f)-sea(p.x-.58f,p.z+.22f))*27;
+ M vessel=T(p)*RY(21-13*sinf(t*1.8))*RZ(sinf(4.53*t)*(4+9*swell)+tilt)*RX(.6+8*cosf(3.82*t));
+ paperboat(vessel*S(.948),Brush(0xe2d5af,0,.121,.26));
+ draw(art.star,vessel*T(.026,.562,.251)*RX(-12)*S(.168),gilt);
+ s.lamp(p+V{0,.711,.294},2.66,0xff9949,1.252);
+ for(int j:{-1,1}){
+  for(int i=0;i<8;i++){
+   float x=rn(i*5+484)*3.57f+8.661;
+   draw(art.pyramid,T(j*x,-.6,-4-i*2.21)*RY(18+i*16)*RZ(j*14)*S(3.756,9.229f*rnd(i+5)+3.89f,4.77),Brush(0x162c47,8,.07,.201));
+  }
+ }
+ for(int i=0;i<18;i++){
+  float x=rn(14*i+222)*16.f,y=6.21f+rnd(98*i+24)*3.88f+shine*5.2f;
+  smallCloud(T(x,y,-3.11f-rnd(44+i)*17.94f),2.79f+.91f*rnd(i),t,i+11,14,0x283145);
+ }
+ M tower=T(0,-.396,-21.47);
+ spire(tower,9.108,1.45,1,Brush(0x258080,3,.131));
+ V lightPos=V{0,5.059,-19.84};
+ float flare=sm(31.66,33.10,t);
+ for(int i=0;i<12;i++){
+  draw(art.gem,T(lightPos)*RZ(i*15+t)*S(.011,.3f+flare*(2.29f+4.05f*rnd(i+27)),.021),Brush(0xffc272,9,flare*.78));
+ }
+ draw(art.star,T(lightPos)*S(.09f+.47f*flare),light);
+ s.lamp(lightPos+Z*.301f,9.423f,0xff9630,4.43f*flare);
+ drum(tower*T(0,.22,0),3.08,.631,night);
+ cluster(s,V{0,4.67,-22},8,4,.331,673);
+}
+inline void gearTrain(M m,float time,int n,float distance){
+ for(int j=0;j<n;j++){
+  float a=twopi*(j+.5f)/n;
+  M g=m*T(sinf(a)*distance,cosf(a)*distance,j%2?-.13f:.237f)*RZ((j%2?13.6f:-13.6f)*time);
+  gear(g,pi/n*distance*.939,19,j%2?bronze:gold,6,false);
+ }
+}
+inline void mechanism(Stage&s){
+ float t=s.time;
+ float k=sm(35.16,36.68,t),run=sm(37.42,40.13,t);
+ V e=path(t,{{34.43,V{-.741,.569,6.66}},{35.69,V{.602,1.12,4.5}},{36.728,V{.64,1.64,2.56}},{37.67,V{1.018,2.29,1.99}},{39.17,V{.363,3.049,1.56}},{40.39,V{-.386,3.911,.668}},{41.47,V{-.041,3.937,-1.311}},{42.688,V{0,3.87,-3.32}}});
+ V at=path(t,{{34.75,V{0,1.394,0}},{36,V{0,1.81,0}},{37.39,V{-.03,2.21,-.49}},{38.89,V{.006,2.15,-1.21}},{40.594,V{.1,2.382,-2.22}},{41.46,V{0,3.19,-3.99}},{42.79,V{0,3.55,-7.42}}});
+ s.camera(e,at,51-4*k+8*run,19*sm(36,34,t)-29*sinf(pi*sm(36.7,40.62,t)),length(e-at),.33);
+ s.air(0x0c1428,0x47394a,0x242648,.041,-.06,1.77);
+ s.sunlight(V{-.99,.81,.5},V{0,2,0},7,V{1.023,.829,.602},V{.394,.444,.563});
+ M room=T(0,2.07,-.645);
+ gearTrain(room*T(0,0,-2.74)*RZ(t*2),t,9,3.47f);
+ gearTrain(room*T(0,0,-5.7)*RZ(-t),t+5,8,2.99f);
+ gearTrain(room*T(0,0,-8.7),t*.7,7,2.71f);
+ clock(T(0,2,-.74)*RY(11*sinf(t*1.144))*RZ(18*t),2.37,0,2);
+ M core=room*T(0,.12,0)*RY(18*cosf((t-37)*1.431f));
+ float jump=sm(37.5,39.06,t)*.946f+sm(39.17,39.75,t)*.69f;
+ for(int i=0;i<3;i++){
+  M m=core*RZ(i*55)*RY(37+11*i+t*13+jump*154);
+  dotring(m,1.207f+i*.131f,i==0?gold:bronze);
+  dotring(m,1.138f+i*.131f,gilt,1);
+  draw(art.gem,m*RZ(10*t+i*105)*T(0,1.2+i*.13,0)*S(.118,.204,.078),i==1?jade:light);
+ }
+ M ball=core*RY(-t*24);
+ draw(art.orb,ball*S(.768),Brush(0x24668d,5,.24,.16,2.31));
+ for(int i=0;i<8;i++)dotring(ball*RY(22.5*i),.779,gold,1);
+ for(int i=-3;i<=3;i++){
+  float y=i*.198f;
+  draw(art.slim,ball*T(0,y,0)*S(sqrtf(.781*.781-y*y)),gilt);
+ }
+ for(int i=0;i<86;i++){
+  V d=normalize(rv(i*97+9322));bead(ball*T(d*.79f),.023,rnd(i+43)>.7?light:gilt);
+ }
+ spindle(T(0,-.427,-.644),.59,1.992,Brush(0x1c675d,12,.052,.28,5));
+ clock(T(0,-.262,-.681)*RX(-90)*RZ(17*t),2.111,t,0);
+ s.lamp(V{-1.761,2.92,.522},4.6,0xffab52,1.492);s.lamp(V{1.381,1.03,-1.391},3.64,0xe56837,1.921);
+ s.lamp(V{0,3.928,-2.743},3.7,0xffbb74,1.35);
+ motes(s,V{0,2,-2},V{4.76,4.29,6.54},552,.841);
+ cluster(s,V{0,3,-9},11,9,.5,1316);
+ for(int i=0;i<13;i++){
+  M a=room*RZ(t*4+i*360.f/13.f)*T(0,2.138,-1.32);
+  draw(art.star,a*S(.112),gilt);
+ }
+}
+inline void timeStairs(M m,float t,float first,float last,bool collapse=true,int n=35,float radius=3.49){
+ for(int i=0;i<n;i++){
+  float f=i/float(n-1);float rx=(first+(last-first)*f);
+  float slide=collapse?sm(48.335f+i*.053f,48.88f+i*.053f,t):0;
+  M p=m*RY(rx)*T(0,-i*.177f-slide*(3+12*f),radius+slide*3.12f)*RZ(slide*117)*RX(-slide*62);
+  Brush marble(i%2?0xa63825:0xdbc89e,0,.053,.133);
+  box(p,V{.842,.17,1.76},marble);
+  for(int j:{-1,1}){
+   box(p*T(0,.058,j*.886),V{.866,.029,.031},gilt);
+   if(i%3==0){rod(p*T(0,.54,j*.815),.018,.93,gold);bead(p*T(0,1.04,j*.815),.063,light);}
+  }
+ }
+}
+inline void skip(Stage&s){
+ float t=s.time;
+ V e=path(t,{{41.51,V{.369,6.114,2.673}},{42.967,V{-.672,4.933,3.88}},{44.61,V{-.754,3.14,3.228}},{45.963,V{.647,2.77,2.592}},{47.112,V{2.361,4.81,2.464}},{48.441,V{1.36,7.417,.428}},{49.72,V{.047,8.73,.249}},{50.523,V{.001,7.422,.125}},{51.64,V{0,-3.67,.047}}});
+ V at=path(t,{{41.5,V{0,1.55,0}},{43.2,V{0,2.03,0}},{45.32,V{.02,1.83,-.342}},{46.584,V{0,2,-.274}},{48,V{0,1.22,0}},{49.22,V{0,-.1,0}},{51.87,V{0,-9.412,0}}});
+ // transport the roll through the vertical by using a fixed north axis
+ float top=sm(46.15,48.74,t);
+ V up=normalize(ler(Y,-Z,top));
+ s.camera(e,at,52+10*sm(45.4,49,t),-18*sm(43.65,41.6,t)+124*sm(46.52,51.42,t)+52*sm(49.41,51.79,t),length(e-at),.206,up);
+ s.sunlight(V{-.62,.932,.448},O,12,V{1.16,.84,.62},V{.486,.463,.573});
+ s.air(0x080f28,0x28223d,0x373056,.043,-.071,1.39);
+ float drop=sm(48.22,50.16,t);
+ M floor=T(0,-drop*12.31,0)*RY(-16*drop)*RZ(-drop*84);
+ drum(floor*T(0,-.169,0),2.56,.321,Brush(0x1b524f,14,.036,.179,1.33));
+ draw(art.slim,floor*S(2.56),gilt);
+ clothTable(floor*T(0,0,-.203),.912,1.168,t,Brush(0x96312b,6,.048,.147));
+ seat(floor*T(0,0,-1.674),wool2);
+ M desk=floor*T(.0,1.31,-.193);
+ tea(desk*T(.636,0,.1),t,ivory);
+ quill(desk*T(-.61,0,-.139),t);
+ M paper=desk*T(0,.31,-.04)*RX(-13-6*sinf(t*2.417));
+ box(paper,V{.89,.64,.033},ivory);word(paper*T(0,-.042,.027),9,1.27,ink);
+ box(paper*T(0,.292,.044),V{.963,.136,.093},red);
+ for(int i=0;i<6;i++)dotring(paper*T(-.33+i*.13,.357,0)*RY(90),.058,gilt,2);
+ for(int j:{-1,1})spindle(floor*T(j*1.613,0,-.551),.251,2.06,bronze);
+ for(int i=0;i<4;i++){
+  M a=floor*T((i%2?1:-1)*1.49,0,.707+(i/2)*.79)*RY(i%2?-66:66);seat(a,veil);
+ }
+ for(int k=0;k<3;k++){
+  clock(T(0,-.52-4.66*k,0)*RX(-90)*RZ(7*t),2.226+k*.315,0,2);
+ }
+ timeStairs(T(0,.743,0),t,180,-162,true,32,3.887);
+ colonnade(T(0,-6.11,0),t,19,6.901,10.771,Brush(0x226063,12,.071,.16,4.01),.389);
+ s.lamp(V{.312,3.224,1.4},3.47,0xffaf5a,1.68*sm(49.89,48.234,t));
+ s.lamp(V{-.061,-3.218,1.89},5.76,0xff7162,1.29);
+ motes(s,V{0,0,0},V{7,8,7},627,1.04);
+ cluster(s,V{0,-13,0},19,26,.584,1101);
+}

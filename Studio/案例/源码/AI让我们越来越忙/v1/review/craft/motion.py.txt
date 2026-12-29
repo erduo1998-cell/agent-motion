@@ -1,0 +1,70 @@
+from pathlib import Path
+from itertools import groupby
+import cv2 as cv
+import numpy as np
+import json
+from concurrent.futures import ThreadPoolExecutor
+base=Path("review/craft")
+cuts=[1932,2135,2226,2502,2754,3005,3428,3787,3948,4119,4276,4486,4702,4822,5222,5447,5880]
+f0,f1=cuts[0],cuts[-1]
+def runs(q):
+ return [(int(a[0]),int(a[-1])) for a in np.split(q,np.flatnonzero(np.diff(q)>1)+1) if len(a)]
+def sample(f):
+ p=base/'move'/f'f{f:05}.jpg'
+ img=cv.imread(str(p))
+ assert img is not None
+ img=cv.resize(img,(128,96),interpolation=cv.INTER_AREA)
+ return img
+with ThreadPoolExecutor(max_workers=6) as pool:
+ all_frames=np.array(list(pool.map(sample,range(f0,f1))))
+cv.setNumThreads(1)
+luma=np.array([cv.cvtColor(q,cv.COLOR_BGR2GRAY) for q in all_frames])
+mean=luma.mean(axis=(1,2))
+diff=np.r_[0,np.abs(np.diff(luma.astype(np.int16),axis=0)).mean(axis=(1,2))]
+d=np.abs(np.diff(mean))
+std=luma.std(axis=(1,2))
+cam=np.loadtxt(base/"camera.tsv",skiprows=1)
+np.savetxt(base/'luma.tsv',np.c_[np.arange(f0,f1),mean,diff,std],fmt=['%d','%.3f','%.3f','%.3f'],header='frame mean motion deviation')
+print('frames',len(luma),'camera finite',np.isfinite(cam).all(),'objects max',cam[:,-1].max())
+print('darkest',f0+np.argmin(mean),mean.min(),'brightest',f0+np.argmax(mean),mean.max())
+for a,b in zip(cuts,cuts[1:]):
+ q=diff[a+1-f0:b-f0]
+ st=a+np.argmax(q)+1
+ md=q.mean()
+ velocity=100*np.linalg.norm(np.diff(cam[a-f0:b-f0,1:4],axis=0),axis=1)/cam[a-f0+1:b-f0,-2]
+ dv=np.diff(velocity)
+ print('%d–%d    Δavg %.1f max %.1f @ %d | v %.1f @ %d  Δv %.1f @ %d | dim %.1f @%d'%(a,b-1,md,q.max(),st,velocity.max(),np.argmax(velocity)+a+1,np.max(abs(dv)),np.argmax(abs(dv))+a+2,mean[a-f0:b-f0].min(),a+np.argmin(mean[a-f0:b-f0])))
+print('identical',runs(np.flatnonzero(diff[1:]==0)+f0+1))
+print('bright jumps',[(int(k+f0+1),round(float(d[k]),1))for k in np.where(d>7.5)[0] if k+f0+1 not in cuts])
+masks={}
+for i,(cue,(_,_,_,boxes,*_)) in enumerate(zip(json.load(open("captions/cues.json")),json.load(open("captions/轨道/画面状态与测宽.json"))["design_widths"])):
+ if cue["start"]>=f1 or cue["end"]<f0:continue
+ dims=np.array(boxes)/[3840,2880,3840,2880]
+ for f in range(cue['start'],cue['end']):masks[f]=dims
+ gy=dims[:,1].min()
+ gx=min(dims[:,0])
+ a=max(0,cue["start"]-f0); b=min(f1-f0,cue["end"]-f0)
+ q=luma[a:b,round(96*gy):95,round(128*gx):127-round(128*gx)]
+ p=np.percentile(q,95,axis=(1,2))
+ if p.max()>125:print('caption',i+1,'bright',p.max(),'@',a+f0+np.argmax(p))
+names=(base/'atlas.h').read_text().split('enum : int {')[1].split('NAMES')[0].replace('\n','').strip(',').split(',')
+names.append('mounted')
+rows=np.loadtxt(base/'glyph.tsv',skiprows=1)
+conf={}
+for f,k,x0,y0,x1,y1,a in rows:
+ if int(f) not in masks: continue
+ for ax,ay,bx,by in masks[int(f)]:
+  if x0<bx and x1>ax and y0<by and y1>ay:
+   conf.setdefault(names[int(k)],set()).add(int(f))
+print('geometric candidates (before depth test)')
+for k in conf:print(k,runs(sorted(conf[k])))
+for a,b in ((1932,2226),(2226,2502),(2502,2754),(2754,3103),(3103,3428),(3428,3712),(3712,3787),(3948,4119),(4276,4486),(4486,4702),(4822,5222),(5447,5879)):
+ ids=rows[(rows[:,0]>=a)&(rows[:,0]<b)]
+ for i in np.unique(ids[:,1]):
+  key=names[int(i)]
+  if ('DIAL' in key or key=='EAR'):continue
+  samples=ids[(ids[:,1]==i)&(ids[:,2]>.02)&(ids[:,3]>.02)&(ids[:,4]<.98)&(ids[:,5]<.89)&(ids[:,6]>.43)]
+  if not len(samples):continue
+  prints=runs(np.unique(samples[:,0]).astype(int))
+  print(key, prints, 'largest %d%%'%round(max(samples[:,5]-samples[:,3])*100))
+

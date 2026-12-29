@@ -1,0 +1,32 @@
+import csv,sys,json,os
+from pathlib import Path
+from PIL import Image,ImageDraw
+import cv2,numpy as np
+cv2.setNumThreads(1)
+T=json.load(open('edit/timeline.json'))
+def src(f):
+ for s in T['segments']:
+  if s['start']<=f<s['end'] and s['kind']=='voice': return min(25274,round((s['continuous_start']+f-s['start'])*1.18))
+ return -1
+def montage(fs,video='director/raw720.mp4',dest='director/look.jpg',cols=5,w=210,raw=True):
+ c=cv2.VideoCapture(video)
+ c.set(cv2.CAP_PROP_BUFFERSIZE,1)
+ h=round(.75*w)
+ im=Image.new('RGB',(w*cols,(h+17)*((len(fs)+cols-1)//cols)))
+ dr=ImageDraw.Draw(im)
+ last=-99
+ for i,f in enumerate(fs):
+  s=src(f) if raw else f
+  if s<0:continue
+  if s-last>=160 or s<=last or last<0:c.set(1,s)
+  else:
+   for _ in range(last+1,s):c.grab()
+  a,m=c.read()
+  if not a:print('fail',s);continue
+  last=s
+  p=(i%cols*w,i//cols*(h+17))
+  n=cv2.resize(m,(w,h),interpolation=cv2.INTER_AREA)[:,:,::-1]
+  im.paste(Image.fromarray(n),p);dr.text((p[0]+6,p[1]+h),str(f),fill='white')
+ im.save(dest,quality=90)
+if __name__=='__main__':
+ montage(list(map(int,sys.argv[1:])))

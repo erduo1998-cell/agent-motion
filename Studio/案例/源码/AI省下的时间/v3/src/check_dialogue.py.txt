@@ -1,0 +1,75 @@
+"""Check center-title timing, opacity, letter positions, clearances and cleanup in the actual release."""
+from dialogue import *
+from conform import CENTER,FINAL,dump
+import rushes
+from concurrent.futures import ThreadPoolExecutor
+def gety(path,start,n):
+    search=['-ss',f'{(start-.1)/60:.9f}'] if start else []
+    cmd=['ffmpeg','-v','error','-nostdin','-xerror',*search,'-threads','4','-i',str(path),'-an','-vf',f'crop={W}:{H}:{X}:{Y},extractplanes=y','-frames:v',str(n),'-filter_threads','1','-fps_mode','passthrough','-f','rawvideo','-pix_fmt','gray','-']
+    return np.frombuffer(sp.check_output(cmd),np.uint8).reshape(n,H,W)
+def source():
+    shots=json.loads((ROOT/'edit/镜头.json').read_text())
+    return np.concatenate([gety(ROOT/r['path'],max(r['start'],A)-r['start'],min(r['end'],B)-max(r['start'],A)) for r in shots[14:16]])
+def frames(path,start):
+    check()
+    refpath=ROOT/'tmp/yroom.npy'
+    if refpath.exists():base=np.load(refpath,mmap_mode='r')
+    else:
+        base=source()
+        np.save(refpath,base)
+    actual=gety(path,start,B-A)
+    results=[];letters=[]
+    for f in range(A,B):
+        pic=actual[f-A].astype(np.float32)
+        background=base[f-A].astype(np.float32)
+        rgba=np.asarray(draw(f))
+        a=rgba[:,:,3].astype('f')/255.
+        target=background*(1-a)+a*(16.+rgba[:,:,0].astype('f')*(219./255.))
+        ink=(a>.91)&(rgba[:,:,0]>220)
+        visible=a>.04
+        delta=np.abs(pic-target)
+        edge=delta[visible]
+        metrics=dict(frame=f,mae=round(float(delta.mean()),3),active=int(visible.sum()),background_peak=int(np.max(delta[~visible])))
+        if visible.any():
+            metrics.update(ink_mae=round(float(edge.mean()),3),core=int(ink.sum()))
+            if ink.any():
+                metrics.update(mean_white=round(float(pic[ink].mean()),3),fidelity=round(float(np.mean(delta[ink]<12)),4))
+        for c,on,cx,cy,_ in words(f):
+            if on!=f:continue
+            slice2d=np.s_[cy-Y-70:cy-Y+84,cx-X-52:cx-X+52]
+            changed=(target-background)[slice2d]>30
+            err=delta[slice2d][changed]
+            assert len(err)>7 and np.mean(err)<10,(c,on,len(err),np.mean(err))
+            gain=pic[slice2d][changed]-background[slice2d][changed]
+            assert np.mean(gain)>28
+            letters.append(dict(glyph=c,onset=on,expected_visible=len(err),gain=round(float(gain.mean()),2),err=round(float(err.mean()),2)))
+        results.append(metrics)
+    good=[v['fidelity'] for v in results if 'fidelity' in v]
+    white=[v['mean_white'] for v in results if 'mean_white' in v]
+    active=[v['ink_mae'] for v in results if v['active']]
+    cn=len([c for c in letters if c['glyph'] not in '…？'])
+    brief=dict(name=path.name,first=A,end=B,total=B-A,active=len(active),min_core_light=min(white),min_fidelity=min(good),peak_mae=max(v['mae'] for v in results),peak_ink_mae=max(active),onsets=len(letters),syllables=cn)
+    print(brief,flush=True)
+    dump('对白合成像素.json' if start==0 else '成片对白像素.json',dict(summary=brief,glyphs=letters,frames=results))
+    assert len(letters)==36 and cn==32 and len(active)==330
+    assert min(white)>205 and min(good)>.86 and max(active)<7 and brief['peak_mae']<4
+def gallery(path,start):
+    targets=[5094,5097,5104,5118,5135,5145,5157,5159,5176,5209,5238,5262,5282,5285,5297,5309,5318,5330,5351,5367,5384,5406,5413,5416,5424,5429,5433,5445,5459,5465,5474]
+    if start:targets.extend([5475,5530,5602,5642])
+    seq=[n-A+start for n in targets]
+    pics=rushes.select(seq,720,name=path)
+    images={n:pics[n-A+start] for n in targets}
+    rushes.sheet(images,[5145,5262,5318,5445],2,'人物旁出字' if start else '客厅构图')
+    rushes.sheet(images,targets,5,'成片问答' if start else '客厅动作',trim=(.45,.945),step=1.15)
+def motion(path,start):
+    from PIL import ImageDraw
+    # Continuous sequence of frame crops from a real decode, in reading order, no interpolation.
+    at=(5340-A+start)
+    raw=sp.check_output(['ffmpeg','-v','error','-ss',str((at-.1)/60),'-threads','4','-i',str(path),'-an','-filter_threads','1','-vf','crop=1560:660:2100:1130,scale=312:132:flags=area:in_color_matrix=bt709:in_range=tv','-frames:v','126','-pix_fmt','rgb24','-f','rawvideo','-'])
+    px=np.frombuffer(raw,np.uint8).reshape(126,132,312,3)
+    rushes.sheet(dict(enumerate(px,5340)),[5344,5346,5358,5360,5378,5382,5403,5407,*range(5413,5445),5458,5461,5463,5465],4,'迟疑出字' if start else '起落')
+if __name__=='__main__':
+    test='--pre' in sys.argv
+    args=(CENTER,0) if test else (FINAL,A)
+    if '--view' in sys.argv:gallery(*args);motion(*args)
+    else:frames(*args)

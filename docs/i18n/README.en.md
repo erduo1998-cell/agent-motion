@@ -1,8 +1,24 @@
-# Agent Motion · Make a video with your agent
+# Agent Motion · Studio
 
-Open this whole folder in your coding agent. Tell it what you have, what the viewer should see, and where you want to stop. You can start with a single shot.
+[![Echo · 9 s](../studio/echo.gif)](../studio/echo.mp4)
 
-Choose any of five independent workflows. You decide the look, the time range and which workflows to combine. Your agent designs, builds, checks and revises within that scope. Looking up a template only returns ideas. Switching styles, adding workflows and incurring extra charges require your approval.
+[Download Studio · 3.4 MiB](../../downloads/studio.zip?raw=1) · [Setup guide](../getting-started.md)
+
+Create a folder such as **My Video Project**. Open it in a local coding agent, start a new conversation and send the following message. Replace the example with your folder name.
+
+```text
+Please set up the complete Agent Motion Studio video workspace in my open folder, “My Video Project”.
+Repository: https://github.com/erduo1998-cell/agent-motion
+Follow the install guide. Install Studio only, preserve my files, and skip optional workflows and sample packs.
+Check dependencies, show me four subtitle samples and save my choices for music, subtitles and mixing.
+Run the checks, tell me where to put my footage and wait for my first project.
+```
+
+Select **6.3 Astra** and turn on **persistent mode** before production. The author typically spends about an hour on a three-minute video. Keep creative decisions flexible. Add long-term rules sparingly.
+
+## Optional workflows · install separately
+
+[template-library](../../downloads/template-library.zip?raw=1) · [talk-motion](../../downloads/talk-motion.zip?raw=1) · [ai-shots](../../downloads/ai-shots.zip?raw=1) · [story-film](../../downloads/story-film.zip?raw=1) · [paperstage](../../downloads/paperstage.zip?raw=1)
 
 ## Choose a job
 
@@ -14,7 +30,7 @@ Choose any of five independent workflows. You decide the look, the time range an
 
 [<img src="../../examples/gallery/greening-compare.gif" width="345" alt="Before and after · muted">](../../examples/gallery/greening-compare.mp4)
 
-[Start here →](../../02-口播动效/README.md) · `node scripts/workflows.mjs enable talk-motion`
+[Start here →](../../02-口播动效/README.md)
 
 Bring your footage and matching SRT. Get an editable segment with the original audio. Local graphics need no template or paid generation.
 
@@ -27,7 +43,7 @@ Bring your footage and matching SRT. Get an editable segment with the original a
 
 [<img src="../../examples/gallery/orbit-original.gif" width="280" alt="Original → new title">](../../01-拆片建库/examples/pulse-card/previews/original.mp4) [<img src="../../examples/gallery/orbit-changed.gif" width="280" alt="Original → new title">](../../01-拆片建库/examples/pulse-card/previews/replacement.mp4)
 
-[Start here →](../../01-拆片建库/README.md) · `node scripts/workflows.mjs enable template-library`
+[Start here →](../../01-拆片建库/README.md)
 
 Bring a clip you can use and the spoken line. Get an editable template and two local previews.
 
@@ -39,7 +55,7 @@ Bring a clip you can use and the spoken line. Get an editable template and two l
 
 [<img src="../../examples/gallery/meeting.gif" width="300" alt="Cutaway">](../../examples/gallery/meeting-17.mp4)
 
-[Start here →](../../03-AI镜头生成/README.md) · `node scripts/workflows.mjs enable ai-shots`
+[Start here →](../../03-AI镜头生成/README.md)
 
 Mark one line in the SRT. Get a board or a clip with edit points. Local planning is available. Paid images and video require separate approval.
 
@@ -49,7 +65,7 @@ Mark one line in the SRT. Get a board or a clip with edit points. Local planning
 
 [<img src="../../examples/gallery/potala.gif" width="176" alt="Story film">](../../examples/gallery/potala.mp4)
 
-[Start here →](../../04-故事短片/README.md) · `node scripts/workflows.mjs enable story-film`
+[Start here →](../../04-故事短片/README.md)
 
 Bring a question. Get a narrated film, subtitles and an editable Blender project. Use a licensed recording or approve paid speech synthesis.
 
@@ -71,7 +87,7 @@ Select a preview to download the full video with sound.
 | --- | --- | --- |
 | [<img src="../../05-纸艺长镜头/examples/jensen-huang-preview.gif" width="230" alt="Paper folds open on the Jensen Huang story">](../../05-纸艺长镜头/examples/jensen-huang.mp4) | [<img src="../../05-纸艺长镜头/examples/bitcoin-preview.gif" width="230" alt="The camera travels through a papercraft Bitcoin scene">](../../05-纸艺长镜头/examples/bitcoin.mp4) | [<img src="../../05-纸艺长镜头/examples/podcast-preview.gif" width="230" alt="A credit file and podcast elements unfold">](../../05-纸艺长镜头/examples/podcast.mp4) |
 
-[Start here →](../../05-纸艺长镜头/README.md) · `node scripts/workflows.mjs enable paperstage`
+[Start here →](../../05-纸艺长镜头/README.md)
 
 Use up to 60 seconds of audio with matching SRT. Get an MP4 and an editable 3D set. Supply images or authorize an image budget.
 
@@ -81,37 +97,6 @@ Clip lengths are running times. Only the full story production has a measured ti
 
 [All examples](../../examples/gallery/README.md)
 
-## Installation and quick start
-
-Install Node.js 22 or newer. Clone the repository and list the available workflows.
-
-```sh
-git clone https://github.com/erduo1998-cell/agent-motion.git
-cd agent-motion
-node scripts/workflows.mjs list
-```
-
-Optional example for story films only. Use the corresponding command beside your chosen preview if you want the roles to appear in a new project chat.
-
-```sh
-node scripts/workflows.mjs show story-film
-node scripts/workflows.mjs enable story-film
-```
-
-On Windows and Linux, open this repository in your own coding agent. Have it set up the tools for your chosen workflow, fix any local installation errors and run a bundled example.
-
-To add the talking-head skills to your project, run the first command. The second installs the tools for real footage, including person matting. You can also double-click `start.command` on macOS or `start.bat` on Windows.
-
-```sh
-node scripts/workflows.mjs enable talk-motion
-npm run onboard
-```
-
-For the JavaScript dependencies alone, run `npm ci`. To browse the examples, start the local server and open `http://127.0.0.1:8793/examples/gallery/`.
-
-```sh
-npm run serve
-```
 
 [中文首页](../../README.md) · [22 skills](../skills.md) · [License](../../LICENSE)
 

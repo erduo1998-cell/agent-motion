@@ -1,0 +1,40 @@
+"""Look for the user's supplied character art in the render and compare with three known uses."""
+from conform4k import *
+from concurrent.futures import ThreadPoolExecutor
+image=cv2.imread('../v3/art/logo.png',cv2.IMREAD_GRAYSCALE)
+y,x=np.ogrid[-89.5:90,-89.5:90]
+image[x*x+y*y>=90**2]=249
+def thumb(n):return cv2.resize(image,(n,n),interpolation=cv2.INTER_AREA)
+templates={n:thumb(n)for n in [8,9,10,11,13,15,16,17,19,22]}
+def best(tile,tm):
+ minv,peak,mn,pt=cv2.minMaxLoc(cv2.matchTemplate(tile,tm,cv2.TM_CCOEFF_NORMED))
+ return peak,*pt
+def layer(scan):
+ return {n:max((*best(scan[i],tm),i)for i in range(0,len(scan),9)) for n,tm in templates.items()}
+def calc(n):
+ tm=templates[n];record=[]
+ for j in range(0,len(after),16):
+  line=after[j:j+16].reshape(-1,160)
+  data=cv2.matchTemplate(line,tm,cv2.TM_CCOEFF_NORMED)
+  for i in range(min(16,len(after)-j)):
+   v,px,py=cv2.minMaxLoc(data[i*120:(i+1)*120-n+1])[1::2][0],0,0
+   record.append(v)
+ return np.asarray(record)
+def locate(stamps):
+ return [[int(i),int(j)]for i,j in np.flatnonzero(np.diff(np.r_[False,stamps,False])).reshape(-1,2)]
+if __name__=='__main__':
+ before=np.load('../v3/review/字幕版亮度.npy',mmap_mode='r')
+ after=np.load(PD/'画面亮度.npy',mmap_mode='r')
+ phases=load('review/图层逐帧-v3.json')['art/logo.png']
+ print('Controls',flush=True);qc=[]
+ for a,b in phases:
+  v=max([(*val,n)for n,val in layer(before[a:b]).items()])
+  w=max([(*val,n)for n,val in layer(after[a:b]).items()])
+  print(v,w,flush=True);qc.append(dict(start=a,end=b,before=v[0],after=w[0]))
+ with ThreadPoolExecutor(max_workers=5) as pool:r=np.vstack(list(pool.map(calc,templates)))
+ np.save(PD/'图形相关.npy',r)
+ hit=r.max(0)
+ print(float(hit.max()),int(hit.argmax()),np.percentile(hit,[85,95,99]),[len(locate(hit>=t)) for t in [.8,.84,.86,.89,.9,.91,.92,.93]])
+ print('review',locate(hit>.86)[:26])
+ save(PD/'标志扫查.json',dict(frames=len(hit),controls=qc,sizes=list(templates),peak=float(hit.max()),frame=int(hit.argmax()),ranges_over_86=locate(hit>.86),method='160×120 亮度图，以旧版三处作为对照。相似度只作提示，同时检查原始图层。'))
+

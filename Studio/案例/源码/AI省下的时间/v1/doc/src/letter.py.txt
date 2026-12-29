@@ -1,0 +1,184 @@
+"""手绘主标题与道具原画。"""
+import glob
+from pathlib import Path
+from functools import lru_cache
+from PIL import Image,ImageDraw,ImageFont
+import numpy as np
+@lru_cache(maxsize=24)
+def f(kind,px):
+ if kind in ['ns','nsb','nb','nr','nm']:
+  pattern=dict(ns='H4cy*SCqyWv',nsb='H4cy*RlrCWv',nb='k3k*zjCnYw',nr='k3k*9_FnYw',nm='k3k*-3FnYw')[kind]
+  src=glob.glob(str(Path.home()/'Library'/'Fonts'/(pattern+'.ttf')))[0]
+ else:src='/System/Library/Fonts/Supplemental/'+kind+'.ttc'
+ return ImageFont.truetype(src,px)
+def draw(atlas):
+ # Letterboards. px coordinates match 3-D material atlas.
+ d=ImageDraw.Draw(atlas)
+ def type_at(x,y,s,style,px,col,stroke=0):
+  d.text((x,y),s,font=f(style,px),fill=col,anchor='mm',stroke_width=stroke,stroke_fill=col)
+ def tracked(x,y,s,style,px,adv,col):
+  for i,L in enumerate(s):type_at(x+adv*(i-(len(s)-1)*.5),y,L,style,px,col)
+ ink='#0e2929';gold='#ffdb89';mango='#ffb13c';white='#ffefba'
+ # x0 y2048 1024x256
+ d.rectangle((0,2048,1023,2303),fill=ink)
+ d.rounded_rectangle((8,2056,1016,2295),20,outline=gold,width=4)
+ type_at(161,2160,'03','nb',200,white)
+ d.line((305,2089,305,2260),fill=gold,width=4)
+ tracked(658,2139,'海港码头','nb',140,162,white)
+ tracked(663,2254,'HARBOR PIER','nm',44,54,white)
+ # x0 y2352 1300x288
+ d.rectangle((0,2352,1299,2639),fill='#133b37')
+ d.rounded_rectangle((10,2362,1289,2629),24,outline=gold,width=6)
+ tracked(650,2456,'钟楼广场    海港码头','nb',140,124,white)
+ d.line((566,2455,738,2455),fill=gold,width=6);d.polygon([(747,2455),(712,2434),(712,2476)],fill=gold)
+ tracked(649,2584,'CLOCK SQUARE    HARBOR PIER','nm',49,43,gold)
+ # x1440 y2048 1536x288
+ tracked(2208,2130,'海湾电车','nsb',170,302,gold)
+ tracked(2208,2290,'BAY ELECTRIC RAILWAY','nm',67,75,gold)
+ # x3072 y2048 640x320
+ type_at(3390,2181,'117','Baskerville',303,gold,5)
+ # x1536 y2496 640x640
+ d.ellipse((1548,2508,2164,3124),fill='#104843',outline=gold,width=24)
+ d.ellipse((1581,2541,2131,3091),outline=gold,width=5)
+ d.polygon([(1642,2877),(1834,2633),(1834,2877)],fill=gold)
+ d.polygon([(1882,2620),(2071,2877),(1882,2877)],fill=gold)
+ d.polygon([(1632,2900),(2070,2900),(1991,2968),(1703,2968)],fill=gold)
+ # x0 y2816 1280x400
+ d.rounded_rectangle((0,2816,1278,3215),106,fill='#b74627',outline=white,width=16)
+ tracked(640,2950,'海湾理发室','nb',174,231,white)
+ tracked(640,3128,'BARBER  SHOP','nm',62,75,white)
+ # x2304 y2496 1680x400
+ d.rectangle((2304,2496,3983,2895),fill='#0e3437',outline='#ffcc83',width=13)
+ tracked(3144,2641,'灯塔照相馆','nsb',207,283,white)
+ tracked(3144,2817,'LIGHTHOUSE STUDIO','nm',62,84,white)
+ # x0 y3328 1536x400
+ d.rectangle((0,3328,1535,3727),fill='#e8b270',outline='#833531',width=13)
+ tracked(768,3485,'落日面包房','nsb',226,285,'#472821')
+ tracked(768,3656,'SUNSET BAKERY','nm',58,83,'#472821')
+ # Fold lines from the harbour's orange three-stop day ticket.
+ # x1664 y3328 2304x640
+ d.rectangle((1664,3328,3967,3967),fill='#ffe9b9')
+ d.rectangle((1676,3380,3956,3674),fill='#ad2f1f')
+ d.line((1691,3705,3940,3705),fill='#b33920',width=9)
+ d.line((1691,3723,3940,3723),fill='#b33920',width=5)
+ for i in range(116):
+  d.line((1672+i*19,3910,1672+i*19,3930+(i%5==0)*17),fill=ink,width=4)
+ tracked(2231,3508,'海湾电车', 'nb',176,220,'#fff1d3')
+ type_at(3626,3508,'03','nb',253,'#fff1d3')
+ d.polygon([(3018,3554),(3168,3424),(3168,3554)],fill='#fff1d3')
+ d.polygon([(3202,3424),(3348,3554),(3202,3554)],fill='#fff1d3')
+ d.polygon([(3000,3572),(3370,3572),(3311,3632),(3051,3632)],fill='#fff1d3')
+ tracked(2230,3808,'BAY RAILWAY','nb',96,81,'#b33920')
+ tracked(3382,3808,'HARBOR PIER','nb',96,81,'#b33920')
+ if 'title' in globals():title(atlas)
+
+
+class Hand:
+ """A hand lettered, slightly oblique pen. Stroke measurements use a 600-unit square."""
+ def __init__(self,d,x,y,s=2,c='#fff7dc'):
+  self.d=d;self.x=x;self.y=y;self.s=s;self.c=c
+ def path(self,*path,fill=None):
+  contour=[]
+  for pt in path:
+   p=np.array(pt,dtype=float).reshape(-1,2)
+   if len(p)==1:contour.append(p[0])
+   else:
+    a,b,c,d=contour[-1],*p
+    for t in np.linspace(0,1,29)[1:]:
+     u=1-t;contour.append(u**3*a+3*u*u*t*b+3*u*t*t*c+t**3*d)
+  self.d.polygon([(round(self.x+(x+y*.009)*self.s),round(self.y+y*self.s)) for x,y in contour],fill=fill or self.c)
+ def bar(self,x,y,x1,rise=7,sw=15):
+  # Edges of the narrow eaves are lifted by the wind.
+  h=(x1-x)*.39;y1=y-rise
+  self.path((x,y-4),(x+h*.94,y+2,x1-h,y1+5,x1-61,y1-1),
+            (x1-36,y1-28),(x1-17,y1-17,x1-5,y1-8,x1+2,y1+6),
+            (x1+1,y1+11),(x1-6,y1+15,x1-26,y1+12,x1-46,y1+14),
+            (x1-h,y1+15,x+h,y+sw-1,x+9,y+sw),(x,y+1))
+ def upright(self,x,y,y1,w=39,drift=0,cap=True,foot=True):
+  u=x+drift;h=y1-y
+  self.path((x-w*.58,y-6),(x-w*.13,y-4,x+w*.48,y+2,x+w*.85,y+8) if cap else (x+w*.57,y+2),
+            (x+w*.48,y+17),(x+w*.37,y+.51*h,u+w*.36,y+.7*h,u+w*.46,y1-13),
+            (u+w*.31,y1+1,u-w*.12,y1+11,u-w*.56,y1+12) if foot else (u-w*.5,y1),
+            (u-w*.53,y+.8*h,x-w*.31,y+.34*h,x-w*.58,y-6))
+ def hook(self,x,y,y1,w=41,drift=1,tail=97):
+  r=x+drift;h=y1-y
+  self.path((x-w*.54,y),(x+w*.4,y-4),(x+w*.8,y+5),(x+w*.46,y+17),
+            (x+w*.32,y+h*.44,r+w*.54,y1-83,r+w*.49,y1-58),
+            (r+w*.48,y1-23,r+w*.19,y1-12,r-w*.97,y1+2),
+            (r-w*1.12,y1-28,r-tail+17,y1-39,r-tail,y1-45),
+            (r-tail+2,y1-52),(r-tail*.64,y1-49,r-tail*.49,y1-47,r-w*.78,y1-47),
+            (r-w*.46,y1-47,r-w*.44,y1-50,r-w*.44,y1-63),
+            (r-w*.48,y+h*.63,x-w*.27,y+h*.31,x-w*.54,y))
+ def drop(self,x,y,w,h,col=None):
+  self.path((x,y),(x+.28*w,y+.28*h,x+w*1.13,y+.52*h,x+w,y+.81*h),
+            (x+w*.92,y+h*1.026,x+w*.65,y+h*1.14,x+w*.414,y+h*.933),
+            (x+w*.119,y+h*.741,x+w*.336,y+h*.535,x,y),fill=col)
+ def flick(self,x,y,u,v,w=39):
+  a=u-x;b=v-y
+  self.path((x-w*.51,y),(x+w*.19,y+1,x+w*.79,y+11,x+w*.95,y+19),
+            (x+w*.38,y+25),(x+a*.04,y+b*.51,x+a*.496,y+b*.861,u+3.5,v+3),
+            (u,v-3),(x+a*.537,y+b*.664,x+a*.141,y+b*.39,x-w*.51,y))
+ def wait(self):
+  self.flick(131,12,5,191,42)
+  self.bar(99,86,286,6,14)
+  self.drop(146,99,66,69)
+  self.flick(355,4,262,135,40)
+  self.bar(340,78,577,5,14)
+  self.drop(411,91,64,69)
+  self.upright(295,157,307,43,0,True,False)
+  self.path((274,265),(309,265),(309,307),(274,307))
+  self.bar(109,218,501,6,17)
+  self.bar(14,305,586,7,18)
+  self.hook(384,309,601,44,-1,119)
+  self.bar(49,396,551,8,16)
+  self.drop(148,426,78,95)
+ def rain(self):
+  # The long upper stroke borrows the low arc of the red umbrella.
+  self.path((-25,83),(110,63,299,34,540,54),(566,25),(584,37,610,60,614,72),
+            (612,76),(457,56,170,67,-23,93))
+  self.upright(75,164,567,43,-2)
+  self.path((71,178),(229,165,355,164,495,166),(518,138),
+            (529,141,553,155,569,175),(550,191),(550,222,551,483,551,525),
+            (550,564,540,579,481,595),(475,562,419,549,399,542),
+            (400,535),(436,539,468,542,493,542),(504,542,508,536,508,526),
+            (508,467,507,234,508,183),(388,178,194,179,74,194))
+  self.upright(294,65,564,41,0,False)
+  # Warm drops echo the pierced holes in a tram ticket.
+  for x,y,h in [(145,219,93),(146,369,92),(358,213,92),(359,362,96)]:
+   self.drop(x,y,71,h,'#ffcd78')
+ def stop(self):
+  self.flick(181,7,-2,328,46)
+  self.path((94,220),(127,178),(130,236,127,460,134,570),(126,587,110,590,87,595),(90,483,93,326,94,220))
+  self.drop(321,2,67,89)
+  self.bar(173,105,602,8,17)
+  self.upright(263,163,265,39,2)
+  self.path((266,168),(336,166,416,166,454,164),(475,143),(511,168),(497,183),
+            (491,263),(453,274),(455,180),(264,182))
+  self.path((256,252),(456,249),(458,263),(258,267))
+  # A second canopy over the last leg.
+  self.path((198,301),(209,348,207,378,186,397),(175,405,156,409,150,391),
+            (146,377,157,370,169,358),(181,345,190,323,190,301))
+  self.path((201,325),(290,323,401,318,534,316),(553,292),
+            (570,298,591,316,606,338),(589,347),(564,355,540,382,526,395),
+            (518,392),(541,333),(394,332,292,335,201,341))
+  self.bar(232,407,510,5,14)
+  self.hook(382,413,604,42,-2,102)
+def title(atlas):
+ # Local antialiasing keeps the ink's thinnest lines when the reel pulls away.
+ scale=3
+ layer=Image.new('RGBA',(2350*scale,996*scale),(255,247,221,0))
+ g=ImageDraw.Draw(layer)
+ for k,name in enumerate(('wait','rain','stop')):
+  h=Hand(g,(150+k*722)*scale,(89 if k!=1 else 88)*scale,scale)
+  getattr(h,name)()
+ # Tiny paper ferry printed like a stop sign on the shot's tram ticket.
+ h=Hand(g,1175*scale,854*scale,scale,'#ffcf76')
+ h.path((-57,1),(57,1),(43,13),(-4,15),(-43,12))
+ h.path((-48,-5),(-2,-41),(-2,-6))
+ h.path((7,-36),(41,-6),(7,-6))
+ for j,t in enumerate(('海湾一日','纪录短片')):
+  for i,c in enumerate(t):
+   x=1175+(1 if j else -1)*(138+120*(i if j else 3-i))
+   g.text((x*scale,844*scale),c,font=f('nsb',66*scale),fill='#fff3d4',anchor='mm')
+ atlas.alpha_composite(layer.resize((2350,996),Image.Resampling.LANCZOS),((4096-2350)//2,0))
+

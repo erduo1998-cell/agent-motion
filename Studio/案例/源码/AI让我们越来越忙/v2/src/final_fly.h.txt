@@ -1,0 +1,135 @@
+#pragma once
+// Banking display flight. The model in the editor and the model in the
+// room are the very same aircraft. Its propeller starts before it rolls.
+inline V path(float f){
+ float q=max(f,15103.f);
+ return rail(q,{{15103,v(-.715,1.274,.748)},{15120,v(-.711,1.28,.743)},{15148,v(-.603,1.304,.62)},
+   {15182,v(-.247,1.257,.583)},{15210,v(.132,1.121,.639)},{15229,v(.339,1.262,.72)},
+   {15251,v(.432,1.674,.751)},{15276,v(.264,1.926,.931)},{15297,v(.005,1.899,1.253)},
+   {15316,v(.227,1.718,1.819)},{15327,v(.447,1.651,2.454)},{15344,v(1.061,1.882,4.457)}});
+}
+inline M flightPosition(float f){
+ V pos=path(f);
+ V forward=norm(path(max(f,15112.f)+.66f)-path(max(f,15112.f)-.66f));
+ V side=norm(cross(forward,Y)),up=norm(cross(side,forward));
+ float lift=e(15114,15167,f);
+ float bank=-.088+.519*e(15116,15157,f)-.668*e(15158,15186,f)+.659*e(15185,15227,f)
+   -1.089*e(15229,15277,f)+.804*e(15277,15313,f)-.464*e(15304,15342,f);
+ float size=.159+.058*lift+.033*e(15238,15293,f);
+ return basis(forward,up,side,pos)*Rx(bank)*S(size);
+}
+inline void flyingGold(float f){
+ if(f<15118)return;
+ for(int h:{-1,1}){
+  V wing=v(-.004,.294,.784*h);
+  V last=O;
+  for(int j=0;j<=63;j++){
+   float lag=j*.86f,t=f-lag;
+   if(t<15118)break;
+   V p=pt(flightPosition(t),wing)+v(-.007,-.029,.016*h)*sq(lag*.024);
+   if(j>0){
+    float width=.0028*(1-j/68.f)*e(15118,15132,t);
+    if(length(p-last)>.0002&&width>.00009)
+      rod(Id,last,p,width,lamp(h<0?0xffb641:0xffe192,1.94*(1-j/67.f)),pinID);
+   }
+   last=p;
+  }
+  for(int i=0;i<97;i++){
+   int n=i+231*(h+1);
+   float age=frac(.021*f+rnd(81+n))*58.f,then=f-age;
+   if(then<15124)continue;
+   V p=pt(flightPosition(then),wing);
+   V move=v(rnd(n+37)-.526,rnd(n+929)-.605,rnd(n+467)-.496)*age*.004;
+   p+=move-Y*(.000034*age*age);
+   float sz=.002f+.0042f*rnd(n+235);
+   ball(Id,p,sz*e(0,4,age)*(1-e(21,56,age)),lamp(n%2?0xffd18b:0xff8936,.75+.662*cosf(n*.65-.366*f)),tinyID);
+  }
+ }
+}
+inline Actor audience(float f){
+ // His head follows a beat behind the plane. The gaze is ahead of the head.
+ Pose p;p.closeRig=true;p.sit=1;p.time=f/60;p.observer=true;p.upper=.261;p.lower=.251;
+ float a=e(15148,15223,f),b=e(15218,15263,f),c=e(15273,15328,f);
+ float laugh=tap(f,15235,29,52);
+ p.lean=-.047-.16*a-.059*b+.084*c;
+ p.yaw=-.716+1.203*a-.368*c;
+ p.gaze=-.857+1.607*e(15146,15205,f)-1.549*e(15248,15294,f)+1.428*e(15294,15332,f);
+ p.nod=.093+.104*a-.608*b+.321*c;
+ p.eyeY=.063-.318*e(15160,15212,f)+1.191*e(15209,15252,f)-.716*e(15282,15319,f);
+ p.smile=.79+.21*e(15187,15224,f);p.talk=.537*tap(f,15206,34,29);
+ p.uneasy=-.25-.09*a; p.open=1.075+.24*b-.994*tap(f,15294,3.4,6.8);
+ p.roll=-.026+.22*e(15168,15209,f)-.339*b+.14*c;
+ for(int j:{0,1}){
+  float h=j?1:-1;
+  float open=e(15166+9*j,15216+8*j,f);
+  p.set(j,v(h*(.262+.109*open),.97+.074*open+.036*laugh,.304-.064*open));
+  p.elbowY[j]=.903-.018*open;
+  p.twist[j]=h*(.37+.79*open);
+  p.reachDir[j]=v(-.164*h,-.089+.422*open,.844);
+  p.curl[j]=.398-.18*open;
+  p.fan[j]=.446*open;
+ }
+ auto lead=castMember(Id,p);witness("RAPT",lead.head,.53);return lead;
+}
+inline void premiere(float f){
+ Morning r(249.45);
+ workspace(f,r);M b=r.monitor*S(.789);
+ filmScreen(b,v(0,0,.019),1.215,.906,122,.572);
+ border(b,v(0,0,.022),1.224,.918,brass,.011);
+ for(float u:{-1.f,1.f})for(int j=-9;j<=9;j++)
+   rect(b,.623*u,.045*j,.019,.012,.019,lamp(0xffbc54,.903));
+ Actor host=audience(f);
+ M m=flightPosition(f);
+ float run=max(0.f,f-15098);
+ float spin=(.14*run+ .86*(run<20?.025*run*run:run-10.f))/60;
+ inspectPart("exit.face",host.head,O,5);
+ inspectPart("exit.glasses",host.head,O,6);
+ inspectPart("exit.ear",host.head,O,7);
+ for(int j=0;j<2;j++)inspectPart(j?"exit.right":"exit.left",host.hand[j]*T(0,-.012,.056),v(.106,.087,.114));
+ inspectPart("exit.panel",b*T(0,0,-.065),v(.695,.54,.086));
+ inspectPart("exit.clock",r.timepiece*T(0,.274,.037),v(.456,.275,.166));
+ inspectPart("exit.page",r.timepiece*T(0,.592,.067),v(.369,.129,.088));
+ inspectPart("exit.keyboard",board()*T(0,.037,0),v(.307,.039,.128));
+ Air::plane(m,spin);
+ inspectPart(nullptr);
+ witness("AIRBORNE",m,.26);
+ flyingGold(f);
+ V p=pt(m);
+ float scale=length(vec(m,X));
+ C.near=.005;C.dust=.52;C.ao=.74;C.glow=.165;C.vignette=.291;C.lower=.338;
+ float flare=tap(f,15135,47,47);
+ C.bulb(0,p+v(.134,.224,.334),0xffe3ae,1.45,.472);
+ C.bulb(1,p+v(-.189,.243,-.252),0x90ecff,1.21,.507);
+ C.clock=-.536-.56*e(15169,15212,f);
+ C.beam=.087;C.ambient+=rgb(0xebcd9a)*.126;
+ C.rim*=1.179;C.exposure=.923-.038*flare;
+ if(f<15120){
+  float q=step(15098,15120,f);
+  V engine=pt(m,v(.485,.031,0));
+  V eye=pt(m,v(1.55+.376*q,.293-.277*q,.746-.886*q));
+  camera(eye,engine,32.4,.013,0,.132-.173*q);
+  focus(pt(m,v(.577,.0,0)));
+  C.bulb(0,eye+v(.017,.262,.033),0xffce79,1.639,.42);
+  C.clock=.0;C.glow=.114;
+ }else if(f<15184){
+  float q=e(15120,15184,f);
+  V eye=rail(f,{{15120,v(-.474,1.408,.225)},{15137,v(-.519,1.468,.067)},{15160,v(-.635,1.648,-.053)},{15184,v(-.749,1.654,-.145)}});
+  V target=mix(p,pt(b),.32f*(1-q))+v(.013,.013,0);
+  camera(eye,target,39.2+3.9*q,.009,0,-.061+.145*q);
+  focus(p);C.beam=.036;C.rim*=.56;
+  C.bulb(1,pt(b)+v(-.072,.495,-.238),0x58d1ff,1.27,.508);
+ }else{
+  float q=e(15184,15262,f),flyby=e(15299,15335,f);
+  V eye=rail(f,{{15184,v(.664,1.908,2.069)},{15212,v(.358,1.723,2.416)},
+    {15239,v(.078,1.486,2.585)},{15265,v(-.219,1.599,2.598)},
+    {15291,v(-.188,1.713,2.782)},{15313,v(.261,1.63,3.079)},{15342,v(.616,1.763,3.652)}});
+  V goal=rail(f,{{15184,v(-.108,1.286,.491)},{15210,v(.044,1.287,.407)},
+    {15234,v(.136,1.402,.528)},{15261,v(.173,1.617,.632)},
+    {15288,v(.051,1.74,.899)},{15314,v(.126,1.678,1.383)},{15340,v(.338,1.707,1.61)}});
+  camera(eye,goal,34.83+3.27*q-5.37*flyby,.015-.006*q+.012*flyby,0,.059-.118*q+.162*flyby);
+  focus(mix(p,v(0,1.395,.304),.41f*tap(f,15218,30,58)));
+  C.bulb(1,v(.132,1.531,.84),0xffcb7d,1.25,.827);
+  C.bulb(0,p+v(.384,.587,.154),0xffe6a9,1.697,.77);
+  C.clock=-.863-.286*q;C.dust=.783;C.lower=.198;
+ }
+}

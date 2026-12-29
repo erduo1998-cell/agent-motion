@@ -1,0 +1,87 @@
+from pen import *
+from walk import EDL
+from clockcut import B,DEMO,T,N,D,F,source
+import cv2 as cv
+cv.setNumThreads(1)
+DARK='#15191F';SAPPHIRE='#1463f7';ICE='#e1ecff';MIST='#65738a';W='#ffffff';AQUA='#20C6EE'; PINK='#ff6b68'
+def blend(t,x,y):return .5-.5*cos(pi*lin(t,x,y))
+def accent(t,start,end):
+ u=lin(t,start,end)
+ # smooth, short acceleration into a long brake
+ return u**2/(u**2+.47*(1-u)**3)
+def glass(p,x,y,w,h,r,g=1,t=0,alpha=1):
+ if alpha<=0:return
+ with p.group(x,y,a=alpha):
+  p.shade(0,0,w,h,r,a=.46,lift=.72,c='#364970')
+  if g>.003:p.edge(0,4,w+18,h+18,r+9,22,.52*g,t*.31,.36,7,t*.18,soft=18)
+  p.box(0,0,w,h,'#ffffff',r,to='#F8FBFF',ang=77,rim=1.76)
+  if g>.003:p.edge(0,0,w,h,r,3.4,.96*g,t*.31,.35,9,t*.18)
+def light(p,t=None,a=1,amt=1):
+ p.back('#ffffff','#f8faff','#b7ddff','#c2c5fc',.14*amt,.19*amt,(t if t is not None else p.t)*.47,1.56,.009,0,a)
+def deep(p,t=None,a=1):
+ p.back('#060917','#090c14','#215ad2','#473582',.22,.21,(t if t is not None else p.t)*.31,1.34,.0,0,a)
+def cleanattr(obj,k):return obj.load('art/'+k+'.png') if isinstance(k,str) and '/' not in k else obj.load(k) if isinstance(k,str) else k
+def crop(obj,w,h,u=.5,v=.5,z=1):
+ b=obj.w/obj.h;rx=min(1.,w/h/b)/z;ry=min(1.,b*h/w)/z
+ return (max(0,min(1-rx,u-rx/2)),max(0,min(1-ry,v-ry/2)),rx,ry)
+def pic(p,k,x,y,w,h,r=0,u=.5,v=.5,z=1,a=1,drop=0,**opts):
+ if a<.001 or w<=.1 or h<=.1:return
+ obj=cleanattr(p,k)
+ if drop:p.shade(x,y,w,h,r,a=drop*a,lift=.66)
+ p.img(obj,x,y,w,h,r,a,uv=crop(obj,w,h,u,v,z),**opts)
+def raw(p,k,n,slot=0,still=False):
+ n=min(max(round(n),0),(360 if k==6 else 89 if k==7 else 359))
+ f=('art/coat/' if k<6 else 'art/live/')+f'c{k}_{n:03d}.jpg'
+ key=('clip',slot) if not still else f
+ if p.active.get(key)==f:return p.surfs[key]
+ if not Path(f).is_file():raise FileNotFoundError(f)
+ x=cv.imread(f)
+ if k<6 and (p.w<1800 or (still and slot!=90)):
+  w=760 if p.w<1800 else 1035
+  x=cv.resize(x,(w,round(w*x.shape[0]/x.shape[1])),interpolation=cv.INTER_LINEAR)
+ x=cv.cvtColor(x,cv.COLOR_BGR2RGBA)
+ p.active[key]=f
+ return p.load(key,(x.tobytes(),x.shape[1],x.shape[0]),raw=True)
+def still(p,k,n):return raw(p,k,n,9,True)
+def frame(p,k,t,slot=0):return raw(p,k,int(max(0,t)*24+.00001),slot)
+def floor(p,a=1):
+ # soft bottom ramp for white type on footage and dark stages
+ p.box(800,1021,1630,380,opa('#060710',0),0,a,to=opa('#030408',.90))
+def bracket(p,x,y,w,h,col=W,a=1,stroke=4,r=38):
+ if a<=.001:return
+ for j in [-1,1]:
+  for i in [-1,1]:
+   xx=x+i*w/2;yy=y+j*h/2
+   p.line(xx,yy,xx-i*r,yy,stroke,col,a);p.line(xx,yy,xx,yy-j*r,stroke,col,a)
+def tick(p,x,y,d,a=1,c=W):
+ if a<=.001:return
+ p.line(x-.34*d,y,x-.09*d,y+.25*d,.106*d,c,a);p.line(x-.09*d,y+.25*d,x+.36*d,y-.25*d,.106*d,c,a)
+def dot(p,x,y,d=40,a=1,c=SAPPHIRE):
+ p.glow(x+1,y+d*.29,d*1.5,d*.88,c,.25*a)
+ p.circle(x,y,d,c,a,to='#1e56cb',mode=6)
+def pointer(p,x,y,size=60,a=1,angle=0,press=0):
+ if a<=.001:return
+ if 'arrowTx' not in p.surfs:
+  im=Image.new('RGBA',(240,278));d=ImageDraw.Draw(im)
+  pt=[(25,18),(192,158),(117,164),(158,235),(117,254),(79,182),(26,232),(25,18)]
+  d.polygon(pt,fill='#18191b');d.line(pt,'white',12,joint='curve');p.load('arrowTx',im)
+ with p.group(x,y,rz=angle,s=size/240*(1-.115*press),a=a):
+  p.img(p.surfs['arrowTx'],105,135,240,278,lod=2.2,a=.18,mask=True,c='#202337')
+  p.img(p.surfs['arrowTx'],95,121,240,278)
+def arrow(p,x,y,w,c=W,a=1,rot=0):
+ with p.group(x,y,rz=rot,a=a,s=w/100):
+  p.line(0,36,0,-34,10,c);p.line(-32,-3,0,-36,10,c);p.line(0,-36,32,-3,10,c)
+def soft(p,tx,x,y,w,h,r,up=1,lod=0,v=.5,z=1,u=.5,**opts):
+ if up<=.001:return
+ with p.group(x,y,a=up):
+  p.shade(0,0,w,h,r,.41,lift=.54)
+  pic(p,tx,0,0,w,h,r,u,v,z,lod=lod,**opts)
+  p.box(0,0,w,h,W,r,.34,stroke=1.6)
+def bx(p,x,y,txt,w=0,h=88,fs=43,c=DARK,tone=W,alpha=1):
+ w=w or tw(txt,fs)+h
+ with p.group(x,y,a=alpha):
+  p.box(0,0,w,h,tone,h/2);p.txt(txt,0,-1,fs,c,'pm')
+def cover(p,a,b,t,d=1):
+ # Follow the last point on the next layer's radius.
+ return mix(a,b,accent(t,0,d))
+

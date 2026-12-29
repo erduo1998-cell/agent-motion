@@ -1,0 +1,227 @@
+"""Chalet timbers, glass, snow and an alpine village clock tower."""
+from paint import *
+
+class Card:
+    def __init__(self,w,h,scale):
+        self.s=scale
+        self.im=Image.new('RGBA',(round(w*scale),round(h*scale)))
+        self.d=ImageDraw.Draw(self.im)
+        self.emit=[]
+    def xy(self,p): return [(round(x*self.s),round(y*self.s)) for x,y in p]
+    def poly(self,p,c):
+        self.d.polygon(self.xy(p),fill=rgb(c))
+    def line(self,p,c,w=1):
+        self.d.line(self.xy(p),fill=rgb(c),width=max(1,round(self.s*w)),joint='curve')
+    def dot(self,x,y,r,c,ry=None):
+        self.d.ellipse(self.xy([(x-r,y-(ry or r)),(x+r,y+(ry or r))]),fill=rgb(c))
+    def glow(self,x,y,r,c='ec6a1c',b=.32,ry=None):
+        self.emit.append((self.s*x,self.s*y,self.s*r,self.s*(ry or r),c,b))
+    def finish(self,seed,irreg=.5,grain=2.5):
+        ar=np.array(self.im,F)
+        h,w=ar.shape[:2]
+        rng=np.random.default_rng(seed)
+        if irreg:
+            x,y=np.meshgrid(np.arange(w,dtype=F),np.arange(h,dtype=F))
+            x+=fbm(w,h,6*self.s,rng,4,.58)*self.s*irreg*.40
+            y+=fbm(w,h,6*self.s,rng,4,.58)*self.s*irreg*.55
+            ar=cv2.remap(ar,x,y,interpolation=cv2.INTER_LINEAR)
+        ar[:,:,:3]+=rng.normal(0,grain,(h,w,1)).astype(F)
+        for g in self.emit: softlight(ar,*g)
+        return img(ar)
+
+@lru_cache(maxsize=40)
+def house(seed=0,scale=2):
+    rng=random.Random(36112+seed)
+    u=rng.uniform
+    c=Card(320,300,scale)
+    poly,line,dot=c.poly,c.line,c.dot
+    n=rng.choice([1,2,2,2,2])
+    x0,x1,x2=18,u(148,211),300
+    y0,y1,y2=u(233,255),268,u(215,248)
+    h=u(83,105) if n>1 else u(54,66)
+    g=u(62,103)
+    mid=(x1+x0)/2
+    face=lambda x:y0+(y1-y0)*(x-x0)/(x1-x0)
+    side=lambda x:y1+(y2-y1)*(x-x1)/(x2-x1)
+    light=rng.choice(['ffb046','ffce7a','ffd783','ff9942','ffbc69'])
+    wall=a(rng.choice(['3b2930','382634','26233b','443043','251e29','3a2632']))
+    snow=a(rng.choice(['8d9bcb','768bc9','86a4d7','8394c3','667eb5']))
+    if rng.random()<.10: wall=a('655a69')
+    def quad(left,right,bot,top,fn):
+        return [(left,fn(left)-bot),(right,fn(right)-bot),(right,fn(right)-top),(left,fn(left)-top)]
+    def strip(left,right,e,fn,c,w=1):
+        line([(left,fn(left)-e),(right,fn(right)-e)],c,w)
+    def window(x,y,w,h,fn,lit,door=False):
+        def b(ww,hh,dy,c):
+            poly(quad(x-ww/2,x+ww/2,y+dy,y+hh+dy,fn),c)
+        b(w+6,h+6,-3,'181624')
+        for di in [-1,1]:
+            a0=x+di*(w*.62)
+            a1=x+di*(w*.79)
+            poly(quad(a0,a1,y,y+h,fn),'1b1c2c')
+            for fy in [y+3,y+h-3]:
+                strip(a0,a1,fy,fn,'3e3341',1)
+        b(w+2,h+2,-1,'693c26' if lit else '3a3b53')
+        if lit:
+            b(w,h,0,light)
+            b(w*.91,h*.75,h*.21,rng.choice(['ffce82','ffe19b','ffe9a5']))
+            b(w*.86,h*.16,h*.71,'fff2c1')
+            for j in range(5):
+                t=rng.uniform(-.47,.47)*w
+                strip(x+t-1,x+t+1,y+u(.1,.93)*h,fn,'ffeb9e',1)
+        else:
+            b(w,h,0,'18233f')
+            b(w,h*.39,h*.55,'374569')
+        m='683221' if lit else '1b1627'
+        for i in range(1 if w<17 else 2):
+            t=x+(0 if w<17 else (i-.5)*.34*w)
+            line([(t,fn(t)-y),(t,fn(t)-h-y)],m,1.2)
+        strip(x-w/2,x+w/2,y+.54*h,fn,m,1.4)
+        strip(x-w*.72,x+w*.72,y-1,fn,'180f1f',3)
+        strip(x-w*.75,x+w*.73,y,fn,'cc8051' if lit else '8198c0',1.6)
+        if lit:
+            c.glow(x,fn(x)-y-h*.51,w*.71,'e96915',.44,h*.64)
+            c.glow(x,fn(x)-y-h*.51,w*1.52,'e8580a',.14,h*.98)
+    # Gable interior and horizontal timber courses.
+    ax0,ax1,ax2=x0-15,x1+13,x2+15
+    apex=face(mid)-h-g
+    poly([(x0,y0),(x0,y0-h),(mid,apex),(x1,y1-h),(x1,y1)],col(wall))
+    for l,r,fn,sh in [(x0,x1,face,1),(x1,x2,side,.69)]:
+        poly(quad(l,r,0,h,fn),col(wall*sh))
+        for i in range(int(h//4)):
+            strip(l,r,i*4+1,fn,col(wall*sh*u(.55,.82)),u(.75,1.3))
+            strip(l,r,i*4+2,fn,col(wall*sh*u(1.15,1.45)),u(.7,1.4))
+        for k in [0,.05,.5,.95,1]:
+            xx=l+(r-l)*k
+            line([(xx,fn(xx)),(xx,fn(xx)-h)],'151323',3)
+        strip(l-1,r+2,2,fn,'101429',6)
+        if n>1: strip(l-1,r+1,h*.49,fn,'191422',5)
+        strip(l,r,h-3,fn,'1e1422',8)
+        for j in range(n):
+            nwin=max(2,round((r-l)/46))
+            for i in range(nwin):
+                xx=l+(i+.5)*(r-l)/nwin
+                ww=(r-l)/nwin*u(.35,.52)
+                hh=h/n*u(.42,.58)
+                yy=h/n*(j+.22)
+                door=(j==0 and i==nwin//2)
+                if door:
+                    yy=1;hh=h/n*.78
+                window(xx,yy,ww,hh,fn,rng.random()<.78,door)
+    # Attic purlins and illuminated dormer.
+    for di in [-1,1]:
+        line([(mid,apex+9),(mid+(mid-x0)*di,face(mid+(mid-x0)*di)-h)],'211a2b',6)
+        xx=mid+di*(mid-x0)*.52
+        line([(xx,face(xx)-h),(xx,face(xx)-h-g*.45)],'211421',4)
+    strip(x0,x1,h,face,'161329',4.7)
+    window(mid,h+g*.11,21,25,face,True)
+    if n>1:
+        # Timber balcony, miniature snow cornice and iron uprights.
+        for ll,rr,fn in [(x0-6,x1+5,face),(x1+5,x2+2,side)]:
+            for bx in np.arange(ll,rr,5.1):
+                line([(bx,fn(bx)-h*.46),(bx,fn(bx)-h*.46-14)],'241423',2.3)
+            strip(ll,rr,h*.46,fn,'151223',6)
+            strip(ll,rr,h*.46+14,fn,'211326',3.1)
+            strip(ll,rr,h*.46+16,fn,'827493',2.2)
+            for bx in np.arange(ll+3,rr,16):
+                dot(bx,fn(bx)-h*.46+1,1.2,'967063')
+    # Project the thick roof as a quadrilateral with a snow lip and swept strata.
+    l=(ax0,face(ax0)-h+10)
+    r=(ax1,face(ax1)-h+10)
+    q=(ax2,side(ax2)-h+11)
+    m=(mid,apex-7)
+    b=(mid+(ax2-ax1),apex-7+q[1]-r[1])
+    def interp(p,q,t): return (mix(p[0],q[0],t),mix(p[1],q[1],t))
+    def down(p,k):return [(x,y+k) for x,y in p]
+    poly([l,m,b,interp(l,b,.23)],'242343')
+    poly([m,b,q,r],col(snow))
+    for j in range(31):
+        v=(j+.5)/31
+        line([interp(m,r,v),interp(b,q,v)],col(snow*(1.18-.22*v)*u(.955,1.035)),(r[1]-m[1])/30)
+    for i in range(90):
+        v=u(.03,.98)
+        p0=interp(interp(m,r,v),interp(b,q,v),u(0,.68))
+        p1=interp(p0,interp(b,q,v),u(.05,.7))
+        line([p0,p1],col(snow*u(.89,1.18)),u(.36,1))
+    for seg in [[l,m,r],[r,q]]:
+        line(down(seg,10),'131123',9)
+        line(down(seg,7),'5b3431',3)
+        line(down(seg,2),'333d70',9)
+        line(down(seg,-2),col(snow*.87),8)
+        line(down(seg,-5),col(snow*1.28),4.5)
+        for p0,p1 in zip(seg,seg[1:]):
+            for j in range(13):
+                x,y=interp(p0,p1,j/13)
+                dot(x,y-4,u(2.8,6),col(snow*u(1.06,1.30)),u(1.3,4.5))
+                if rng.random()<.41: line([(x,y+4),(x+.5,y+u(5,12))],'7187b9',.85)
+            if rng.random()<.55:
+                for j in range(12):
+                    x,y=interp(p0,p1,j/12)
+                    dot(x,y+11,u(.72,1.5),'ffe1a0')
+                    c.glow(x,y+11,2.7,'ff8a19',.51)
+    line([m,b],col(snow*1.29),3.2)
+    # A chimney with alternating warm and cool brick faces.
+    cx,cy=interp(m,b,u(.40,.78))
+    cy+=u(6,14)
+    poly([(cx-9,cy-33),(cx+2,cy-31),(cx+2,cy+1),(cx-9,cy-3)],'4b3542')
+    poly([(cx+2,cy-31),(cx+8,cy-33),(cx+8,cy-1),(cx+2,cy+1)],'25263b')
+    for j in range(6): line([(cx-8,cy-j*5-4),(cx+2,cy-j*5-2)],'322334',1)
+    line([(cx-10,cy-33),(cx+1,cy-32),(cx+11,cy-34)],'1e1725',4)
+    line([(cx-11,cy-36),(cx+1,cy-35),(cx+11,cy-37)],'b4b5d8',4)
+    im=c.finish(seed+768,.55,3.95)
+    if seed%2: im=im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    return im
+
+def church(scale=2):
+    c=Card(130,388,scale)
+    poly,line,dot=c.poly,c.line,c.dot
+    poly([(20,378),(20,160),(88,152),(111,160),(111,370),(90,385)],'80728a')
+    poly([(88,152),(111,160),(111,370),(90,384)],'393755')
+    poly([(24,373),(24,161),(82,161),(82,380)],'65516a')
+    for xx in [18,82,107]:
+        line([(xx,378),(xx,158)],'34334c',4)
+        line([(xx+2,378),(xx+2,158)],'897086',2)
+    for yy in [184,238,247,294,353]:
+        line([(17,yy),(86,yy+2),(113,yy-1)],'37314c',4)
+        line([(17,yy-3),(86,yy-1),(113,yy-4)],'b4a1c6',2)
+    for xx in [40,65,97]:
+        for yy in [270,324]:
+            a0=6 if xx<80 else 4
+            dot(xx,yy-8,a0+2,'292033',10)
+            poly([(xx-a0-2,yy-10),(xx+a0+2,yy-10),(xx+a0+2,yy+17),(xx-a0-2,yy+17)],'282335')
+            dot(xx,yy-8,a0,'ffbc61',8)
+            poly([(xx-a0,yy-9),(xx+a0,yy-9),(xx+a0,yy+16),(xx-a0,yy+16)],'ffbd5c')
+            line([(xx,yy-13),(xx,yy+17)],'8e3917',1.5)
+            for k in range(4): line([(xx-a0,yy-8+k*6),(xx+a0,yy-8+k*6)],'863825',1.4)
+            c.glow(xx,yy,9,'df6817',.55,15)
+    # Clock
+    for r,color in [(23,'382639'),(21,'cc9369'),(19,'3a2533'),(17.5,'ffd283')]:
+        dot(52,210,r,color)
+    for k in range(12):
+        phi=k*math.pi/6
+        line([(52+r*math.cos(phi),210+r*math.sin(phi)) for r in [13,16]],'6b3921',1.5)
+    line([(42,206),(52,210),(56,198)],'351723',2.5)
+    dot(52,210,2.1,'672328')
+    c.glow(52,210,24,'fc8326',.46)
+    # Slate spire and its snow-streaked facets.
+    for yy in [163,167,172,176]:
+        line([(12,yy),(86,yy+2),(119,yy-4)],'2f223b',3)
+    poly([(7,164),(28,127),(61,28),(81,115),(87,166)],'223156')
+    poly([(61,28),(99,127),(121,161),(87,166)],'141e3a')
+    poly([(7,164),(28,127),(61,28),(45,139),(37,164)],'7088be')
+    for k in range(15):
+        line([(61,28),(50+k*2,151)],'31416b',.65)
+    line([(8,164),(28,127),(61,28)],'b5c8ee',2.7)
+    line([(61,28),(99,127),(121,161)],'536693',2)
+    line([(8,164),(87,166),(121,161)],'91a2ce',3)
+    line([(61,9),(61,43)],'302437',2)
+    line([(54,19),(68,19)],'302437',2)
+    dot(61,31,3,'e5b987')
+    return c.finish(8264,.51,4)
+
+if __name__=='__main__':
+    im=Image.new('RGBA',(W,H),'#5665a0')
+    for k in range(3):
+        im.alpha_composite(house(k+2,2),(643*k,650))
+    im.alpha_composite(church(3),(2135,92))
+    preview(im.convert('RGB'),'house_test',1440)

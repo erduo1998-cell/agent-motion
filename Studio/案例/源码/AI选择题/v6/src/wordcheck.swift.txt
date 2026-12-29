@@ -1,0 +1,44 @@
+import Foundation
+import AVFoundation
+import Vision
+// 本机 Vision 对照相同帧。只输出所核字样的类型与帧号，不输出聊天内容。
+let a = CommandLine.arguments
+let asset = AVURLAsset(url: URL(fileURLWithPath: a[1]))
+let gen = AVAssetImageGenerator(asset: asset)
+gen.appliesPreferredTrackTransform = true
+gen.requestedTimeToleranceBefore = .zero
+gen.requestedTimeToleranceAfter = .zero
+gen.maximumSize = CGSize(width: 3072, height: 2304)
+let keys = [
+   ("model", "g[pP][tT]|[aA][sS][tT][rR][aAoO]|6[.·,．]3"),
+   ("product", "[即吉卽既][梦夢]|jimeng|dreamina"),
+   ("linked", "openai|seedance")
+]
+let ids = a.dropFirst(2).compactMap(Int.init).sorted()
+var lines = [[String:Any]]()
+for id in ids {
+ try autoreleasepool {
+    let ts = CMTime(value: CMTimeValue(id),timescale: 60)
+    var real = CMTime.zero
+    let image = try gen.copyCGImage(at: ts,actualTime:&real)
+    let q = VNRecognizeTextRequest()
+    q.recognitionLanguages = ["zh-Hans","en-US"]
+    q.usesLanguageCorrection = false
+    q.recognitionLevel = .accurate
+    q.minimumTextHeight = 0.008
+    let runner = VNImageRequestHandler(cgImage:image,options:[:])
+    try runner.perform([q])
+    let items = q.results ?? []
+    var hits=[String:Int]()
+    for item in items {
+       guard let rc = item.topCandidates(1).first else { continue }
+       let s = rc.string.replacingOccurrences(of:" ",with:"").lowercased()
+       for (k,pattern) in keys where s.range(of:pattern, options:[.regularExpression,.caseInsensitive]) != nil {
+           hits[k,default:0]+=1
+       }
+    }
+    lines.append(["f":id,"actual":Int((real.seconds*60.0).rounded()),"blocks":items.count,"hits":hits])
+ }
+}
+let data=try JSONSerialization.data(withJSONObject:lines,options:[.sortedKeys])
+FileHandle.standardOutput.write(data)
